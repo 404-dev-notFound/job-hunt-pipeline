@@ -10,7 +10,6 @@ from __future__ import annotations
 import argparse
 import json
 import logging
-import mimetypes
 import re
 import sys
 import threading
@@ -18,12 +17,13 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import unquote, urlparse
+from urllib.parse import urlparse
 
 PIPELINE = Path(__file__).resolve().parent.parent
 if str(PIPELINE) not in sys.path:
     sys.path.insert(0, str(PIPELINE))
 
+from dashboard.sandbox import content_type_for, header_value, safe_join  # noqa: E402
 from dashboard.workbook_api import EditError, WorkbookLocked, find_workbook, load_data, save_edit  # noqa: E402
 
 DEFAULT_ROOT = PIPELINE.parent
@@ -34,17 +34,8 @@ JOB_PATH = re.compile(r"^/api/jobs/(JOB-\d{4,})$")
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; "
        "font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; "
        "frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+INTERNAL_ERROR = b'{"error": "internal error"}'
 log = logging.getLogger("dashboard")
-
-
-def _safe_child(base: Path, rel: str) -> Path | None:
-    """Resolve rel under base; None if it escapes base or is not a file."""
-    target = (base / unquote(rel)).resolve()
-    try:
-        target.relative_to(base.resolve())
-    except ValueError:
-        return None
-    return target if target.is_file() else None
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -60,12 +51,19 @@ class Handler(BaseHTTPRequestHandler):
         return self.headers.get("Host", "") in {f"127.0.0.1:{port}", f"localhost:{port}"}
 
     def _send(self, status: int, body: bytes, ctype: str, extra: dict[str, str] | None = None) -> None:
+        headers = {"Content-Type": ctype, "Content-Length": str(len(body)),
+                   "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", **(extra or {})}
+        try:
+            safe = [(header_value(key), header_value(value)) for key, value in headers.items()]
+        except ValueError:
+            # Never emit a header that could split the response; answer with fixed headers instead.
+            log.error("refused to send a response header containing CR, LF or NUL")
+            status, body = 500, INTERNAL_ERROR
+            safe = [("Content-Type", "application/json; charset=utf-8"), ("Content-Length", str(len(body))),
+                    ("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "no-referrer"),
+                    ("Cache-Control", "no-store")]
         self.send_response(status)
-        self.send_header("Content-Type", ctype)
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Referrer-Policy", "no-referrer")
-        for key, value in (extra or {}).items():
+        for key, value in safe:
             self.send_header(key, value)
         self.end_headers()
         self.wfile.write(body)
@@ -74,14 +72,20 @@ class Handler(BaseHTTPRequestHandler):
         self._send(status, json.dumps(payload, ensure_ascii=False, default=str).encode("utf-8"),
                    "application/json; charset=utf-8", {"Cache-Control": "no-store"})
 
-    def _file(self, path: Path, csp: bool) -> None:
-        ctype = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
-        if ctype.startswith("text/") or ctype in ("application/javascript",):
-            ctype += "; charset=utf-8"
+    def _file(self, path: Path | None, csp: bool) -> None:
+        """Serve a file that safe_join (or a constant) produced; 404 when there is none or it cannot be read."""
+        if path is None:
+            self._not_found()
+            return
+        try:
+            body = path.read_bytes()
+        except OSError:
+            self._not_found()
+            return
         extra = {"Cache-Control": "no-cache"}
         if csp:
             extra["Content-Security-Policy"] = CSP
-        self._send(200, path.read_bytes(), ctype, extra)
+        self._send(200, body, content_type_for(path.name), extra)
 
     def _not_found(self) -> None:
         self._json(404, {"error": "not found"})
@@ -95,16 +99,14 @@ class Handler(BaseHTTPRequestHandler):
         if path in ("/", "/index.html"):
             self._file(STATIC / "index.html", csp=True)
         elif path.startswith("/static/"):
-            target = _safe_child(STATIC, path[len("/static/"):])
-            self._file(target, csp=True) if target else self._not_found()
+            self._file(safe_join(STATIC, path[len("/static/"):]), csp=True)
         elif path == "/api/data":
             self._json(200, load_data(self.root))
         elif path == "/api/meta":
             wb = find_workbook(self.root)
             self._json(200, {"workbook": str(wb) if wb else None, "modified": wb.stat().st_mtime if wb else None})
         elif path.startswith("/files/"):
-            target = _safe_child(self.root / "applications", path[len("/files/"):])
-            self._file(target, csp=False) if target else self._not_found()
+            self._file(safe_join(self.root / "applications", path[len("/files/"):]), csp=False)
         else:
             self._not_found()
 
