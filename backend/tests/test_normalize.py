@@ -37,6 +37,29 @@ def test_url_key_ats_ids():
     assert url_key("https://jobs.ashbyhq.com/acme/5f2e-11/application") == "ashby:acme:5f2e-11"
 
 
+def test_url_key_known_hosts_match_on_label_boundaries():
+    assert url_key("https://de.linkedin.com/jobs/view/4001") == "linkedin:4001"
+    assert url_key("https://LinkedIn.com./jobs/view/4001") == "linkedin:4001"
+    assert url_key("https://www.indeed.co.uk/viewjob?jk=ab12") == "indeed:ab12"
+    assert url_key("https://indeed.com/viewjob?jk=ab12") == "indeed:ab12"
+    assert url_key("https://au.indeed.com.au/viewjob?jk=ab12") == "indeed:ab12"
+    assert url_key("https://de.indeed.de/jobs?q=ai&vjk=ab12") == "indeed:ab12"
+    assert url_key("https://greenhouse.io/acme/jobs/123") == "greenhouse:acme:123"
+
+
+def test_url_key_lookalike_hosts_are_not_trusted():
+    assert url_key("https://evil-linkedin.com/jobs/view/4001") == "evil-linkedin.com/jobs/view/4001"
+    assert url_key("https://evil-linkedin.com.example.org/jobs/view/4001") == \
+        "evil-linkedin.com.example.org/jobs/view/4001"
+    assert url_key("https://linkedin.com.example.org/jobs/view/4001") == "linkedin.com.example.org/jobs/view/4001"
+    assert url_key("https://example.org/?u=linkedin.com/jobs/view/1") == "example.org?u=linkedin.com%2Fjobs%2Fview%2F1"
+    assert url_key("https://notgreenhouse.io/acme/jobs/123") == "notgreenhouse.io/acme/jobs/123"
+    assert url_key("https://greenhouse.io.example.org/acme/jobs/123") == "greenhouse.io.example.org/acme/jobs/123"
+    assert url_key("https://indeed.example.org/viewjob?jk=ab12") == "indeed.example.org/viewjob?jk=ab12"
+    assert url_key("https://notindeed.com/viewjob?jk=ab12") == "notindeed.com/viewjob?jk=ab12"
+    assert url_key("https://jobs.lever.co.example.org/acme/abc") == "jobs.lever.co.example.org/acme/abc"
+
+
 def test_url_key_generic_strips_tracking():
     a = url_key("https://Careers.Example.com/job/42/?utm_source=li&ref=x#apply")
     assert a == "careers.example.com/job/42"

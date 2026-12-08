@@ -1,6 +1,7 @@
 import re
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import openpyxl
 import pytest
@@ -48,7 +49,8 @@ def test_review_and_go_links_to_launch_page(store, tmp_path):
     target = ws.cell(row=2, column=col).hyperlink.target
     assert target.startswith("file:///") and target.endswith("launch.html")
     email_col = JOB_COLUMNS.index("Email 1") + 1
-    assert "mail.google.com" in ws.cell(row=2, column=email_col).hyperlink.target
+    email = urlsplit(ws.cell(row=2, column=email_col).hyperlink.target)
+    assert (email.scheme, email.hostname, email.path) == ("https", "mail.google.com", "/mail/")
 
 
 def test_status_column_has_dropdown(store, tmp_path):

@@ -1,5 +1,7 @@
+import re
+from html import unescape
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlparse, urlsplit
 
 from launch_page import SENDER, gmail_compose_url, write_launch_page
 
@@ -48,7 +50,9 @@ def test_launch_page_has_all_actions(tmp_path):
     assert "https://linkedin.com/in/jane" in html
     assert "Copy note" in html
     assert "Compose email to Bo Li" in html
-    assert "mail.google.com" in html
+    hrefs = [urlsplit(unescape(h)) for h in re.findall(r'href="([^"]*)"', html)]
+    compose = [u for u in hrefs if u.scheme == "https" and u.hostname == "mail.google.com" and u.path == "/mail/"]
+    assert len(compose) == 1 and parse_qs(compose[0].query)["to"] == ["bo@acme.ai"]
 
 
 def test_launch_page_falls_back_to_copy_for_long_email(tmp_path):

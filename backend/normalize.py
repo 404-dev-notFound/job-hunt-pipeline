@@ -28,6 +28,8 @@ LOCATION_NOISE = ("remote", "hybrid", "onsite", "on-site", "dubai", "abu dhabi",
 TRACKING_PARAMS = frozenset(
     {"ref", "trk", "refid", "trackingid", "gh_src", "lever-source", "source", "src", "from"}
 )
+# indeed.<tld>, indeed.co.<cc> or indeed.com.<cc>, optionally under a subdomain; anchored at a label boundary.
+INDEED_HOST = re.compile(r"(?:^|\.)indeed\.(?:com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})$")
 KNOWN_CITIES = (
     "abu dhabi", "dubai", "sharjah", "ajman", "ras al khaimah", "al ain", "remote",
     "riyadh", "doha", "london", "berlin", "amsterdam", "paris", "madrid", "barcelona",
@@ -79,8 +81,18 @@ def city_key(location: str) -> str:
     return " ".join(_tokens(first))
 
 
+def host_is(host: str, domain: str) -> bool:
+    """True when host is domain or one of its subdomains (label boundary, never a substring match)."""
+    return host == domain or host.endswith("." + domain)
+
+
+def _is_indeed(host: str) -> bool:
+    # Indeed runs one site per country: indeed.com, indeed.de, indeed.co.uk, indeed.com.au, ...
+    return INDEED_HOST.search(host) is not None
+
+
 def _ats_key(host: str, parts: list[str]) -> str | None:
-    if "greenhouse.io" in host and len(parts) >= 3 and parts[1] == "jobs":
+    if host_is(host, "greenhouse.io") and len(parts) >= 3 and parts[1] == "jobs":
         return f"greenhouse:{parts[0].lower()}:{parts[2]}"
     if host == "jobs.lever.co" and len(parts) >= 2:
         return f"lever:{parts[0].lower()}:{parts[1].lower()}"
@@ -98,13 +110,13 @@ def url_key(url: str) -> str:
     query = dict(parse_qsl(parsed.query))
     parts = [p for p in parsed.path.split("/") if p]
 
-    if host.endswith("linkedin.com"):
+    if host_is(host, "linkedin.com"):
         if query.get("currentJobId", "").isdigit():
             return f"linkedin:{query['currentJobId']}"
         match = re.search(r"/jobs/view/(?:[^/]*-)?(\d+)", parsed.path)
         if match:
             return f"linkedin:{match.group(1)}"
-    if "indeed." in host:
+    if _is_indeed(host):
         job_id = query.get("jk") or query.get("vjk")
         if job_id:
             return f"indeed:{job_id.lower()}"

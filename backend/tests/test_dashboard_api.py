@@ -1,5 +1,6 @@
 import os
 import time
+from urllib.parse import urlsplit
 
 import openpyxl
 import pytest
@@ -54,7 +55,9 @@ def test_load_data_shapes(root):
     assert job["links"]["cv"] == "/files/JOB-0001_acme_ai-engineer/cv.pdf"
     assert job["links"]["prep"] == "/files/JOB-0001_acme_ai-engineer/launch.html"
     assert job["links"]["linkedin"] == "https://linkedin.com/in/jane"
-    assert job["emails"][0]["label"].endswith("Bo") and "mail.google.com" in job["emails"][0]["url"]
+    email = urlsplit(job["emails"][0]["url"])
+    assert job["emails"][0]["label"].endswith("Bo")
+    assert (email.scheme, email.hostname, email.path) == ("https", "mail.google.com", "/mail/")
     assert [j["job_id"] for j in data["below"]] == ["JOB-0002"]
     assert data["contacts"][0]["email"] == "bo@acme.ai"
     assert data["runs"][0]["found"] == 2
