@@ -1,0 +1,6 @@
+data/
+__pycache__/
+*.pyc
+.coverage
+.ledger.md
+.pytest_cache/

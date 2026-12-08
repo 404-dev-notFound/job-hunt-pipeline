@@ -1,0 +1,32 @@
+name: semgrep
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  semgrep:
+    name: semgrep
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          # Fixed, Semgrep-supported Python: semgrep 1.188.0 ships wheels up to CPython 3.14, and on
+          # the "3.x" runner Python (3.15) semgrep-core was killed (exit -11) mid-scan.
+          python-version: "3.12"
+      - name: Install Semgrep OSS
+        run: python -m pip install semgrep==1.188.0
+      - name: Semgrep scan (community rules, fail on findings)
+        run: semgrep scan --config p/ci --error

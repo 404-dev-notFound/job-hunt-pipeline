@@ -1,0 +1,239 @@
+%-------------------------
+% Resume in Latex
+% Author : Jake Gutierrez
+% Based off of: https://github.com/sb2nov/resume
+% License : MIT
+%------------------------
+\documentclass[letterpaper,11pt]{article}
+
+\usepackage{latexsym}
+\usepackage[empty]{fullpage}
+\usepackage{titlesec}
+\usepackage{marvosym}
+\usepackage[usenames,dvipsnames]{color}
+\usepackage{verbatim}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{pdftitle={Jane Doe - AI Engineer CV}, pdfauthor={Jane Doe}}
+\usepackage{fancyhdr}
+\usepackage[english]{babel}
+\usepackage{tabularx}
+\usepackage{ragged2e} % Added for justified text
+\input{glyphtounicode}
+
+
+%----------FONT OPTIONS----------
+% sans-serif
+% \usepackage[sfdefault]{FiraSans}
+% \usepackage[sfdefault]{roboto}
+% \usepackage[sfdefault]{noto-sans}
+% \usepackage[default]{sourcesanspro}
+
+% serif
+% \usepackage{CormorantGaramond}
+% \usepackage{charter}
+
+\pagestyle{fancy}
+\fancyhf{} % clear all header and footer fields
+\fancyfoot{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+
+% Adjust margins
+\addtolength{\oddsidemargin}{-0.5in}
+\addtolength{\evensidemargin}{-0.5in}
+\addtolength{\textwidth}{1in}
+\addtolength{\topmargin}{-.5in}
+\addtolength{\textheight}{1.0in}
+
+\urlstyle{same}
+
+\setlength{\tabcolsep}{0in}
+
+% Sections formatting
+\titleformat{\section}{
+  \vspace{-4pt}\scshape\large
+}{}{0em}{}[\color{black}\titlerule \vspace{-5pt}]
+
+% Ensure that generated PDF is machine-readable / ATS parsable
+\pdfgentounicode=1
+
+%-------------------------
+% Custom commands
+\newcommand{\resumeItem}[1]{
+  \item\small{
+    \begin{justify} % Justify each resume item
+      {#1 \vspace{-2pt}}
+    \end{justify}
+  }
+}
+
+\newcommand{\resumeSubheading}[4]{
+  \vspace{-2pt}\item
+    \begin{tabular*}{0.97\textwidth}[t]{l@{\extracolsep{\fill}}r}
+      \textbf{#1} & #2 \\
+      \textit{\small#3} & \textit{\small #4} \\
+    \end{tabular*}\vspace{-7pt}
+}
+
+\newcommand{\resumeSubSubheading}[2]{
+    \item
+    \begin{tabular*}{0.97\textwidth}{l@{\extracolsep{\fill}}r}
+      \textit{\small#1} & \textit{\small #2} \\
+    \end{tabular*}\vspace{-7pt}
+}
+
+\newcommand{\resumeProjectHeading}[2]{
+    \item
+    \begin{tabular*}{0.97\textwidth}{l@{\extracolsep{\fill}}r}
+      \small#1 & #2 \\
+    \end{tabular*}\vspace{-7pt}
+}
+
+\newcommand{\resumeSubItem}[1]{\resumeItem{#1}\vspace{-4pt}}
+
+\renewcommand\labelitemii{$\vcenter{\hbox{\tiny$\bullet$}}$}
+
+\newcommand{\resumeSubHeadingListStart}{\begin{itemize}[leftmargin=0.15in, label={}]}
+\newcommand{\resumeSubHeadingListEnd}{\end{itemize}}
+\newcommand{\resumeItemListStart}{\begin{itemize}}
+\newcommand{\resumeItemListEnd}{\end{itemize}\vspace{-5pt}}
+
+%-------------------------------------------
+%%%%%%  RESUME STARTS HERE  %%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{document}
+
+%----------HEADING----------
+\begin{center}
+    \textbf{\Huge \scshape Jane Doe} \\ \vspace{1pt}
+    \small +1 555 010 0199 $|$ \href{mailto:jane.doe@example.com}{\underline{jane.doe@example.com}} $|$ 
+    \href{https://www.example.com/in/jane-doe}{\underline{example.com/in/jane-doe}} $|$ 
+    \href{https://www.example.com/jane-doe}{\underline{example.com/jane-doe}}
+\end{center}
+
+%-----------ABOUT ME-----------
+\section{Summary}
+\begin{justify}
+AI Engineer who ships production LLM features for retail and energy teams. At Lumen Harbor I led the retrieval and evaluation work behind a customer-support assistant used by 18 regional offices. Before that I built reporting pipelines at Quillfeather Retail that replaced a weekly spreadsheet routine. Comfortable owning a system from prototype to on-call, with a bias for measurable results and clear documentation.
+\end{justify}
+\vspace{-15pt}
+
+%-----------EDUCATION-----------
+\section{Education}
+  \resumeSubHeadingListStart
+    \resumeSubheading
+      {Westbrook Institute of Technology}{Riverton, USA}
+      {Bachelor of Science in Statistics (2022)}{GPA: 3.6}
+      \resumeItemListStart
+        \resumeItem{Dean's list in six of eight semesters; teaching assistant for introductory probability.}
+      \resumeItemListEnd
+      \vspace{3pt}
+  \resumeSubHeadingListEnd
+\vspace{-15pt}
+
+%-----------EXPERIENCE-----------
+\section{Experience}
+  \resumeSubHeadingListStart
+    \resumeSubheading
+      {Applied ML Engineer}{Mar 2024 -- Oct 2025}
+      {Lumen Harbor Systems (energy software)}{Riverton, USA}
+      \resumeItemListStart
+        \resumeItem{Reduced average ticket resolution time by 41\% by building a retrieval-augmented support assistant over 12,000 internal articles, with a weekly evaluation set that catches regressions before release.}
+        \resumeItem{Replaced the analytics team's manual month-end export with scheduled warehouse jobs, saving roughly two working days every month.}
+        \resumeItem{Designed a prompt-versioning scheme and review checklist adopted by four product squads, which cut rollbacks caused by prompt edits to near zero.}
+        \resumeItem{Mentored two junior engineers through their first production releases and ran the monthly model-quality review.}
+        \resumeItem{Maintained the nightly data-sync jobs.}
+      \resumeItemListEnd
+    \resumeSubheading
+      {Data Analyst}{Jul 2022 -- Feb 2024}
+      {Quillfeather Retail, e-commerce}{Springfield, USA}
+      \resumeItemListStart
+        \resumeItem{Built a demand-forecasting notebook suite in Python and SQL that improved weekly stock-planning accuracy by 17\% across 60 product categories.}
+        \resumeItem{Automated the supplier scorecard, replacing a hand-built workbook that took one analyst a full day each week.}
+        \resumeItem{Partnered with merchandising leads to define the metrics dashboard still used in the Monday trading meeting.}
+      \resumeItemListEnd
+    \resumeSubheading
+      {Research Assistant}{Jan 2021 -- May 2022}
+      {Westbrook Institute Statistics Lab}{Riverton, USA}
+      \resumeItemListStart
+        \resumeItem{Cleaned and documented survey datasets for a faculty study on commuting habits.}
+        \resumeItem{Wrote reproducible R scripts for the lab's regression analyses and presented results at a student symposium.}
+      \resumeItemListEnd
+  \resumeSubHeadingListEnd
+
+%-----------PROJECTS-----------
+\section{Projects}
+    \resumeSubHeadingListStart
+
+        \resumeProjectHeading
+          {\textbf{\href{https://example.com/projects/tidewatch}{Tidewatch: Coastal Sensor Anomaly Detector}} \\
+          \emph{ Python · scikit-learn · Kafka · Grafana}}{Sep 2025}
+          \resumeItemListStart
+          \resumeItem{Streaming anomaly detector for a network of 40 low-cost tide gauges, with a rolling baseline and alert thresholds tuned on two years of archived readings.}
+          \resumeItem{Cut false alarms from 31 to 6 per week compared with the fixed-threshold script it replaced.}
+        \resumeItemListEnd
+
+        \resumeProjectHeading
+          {\textbf{\href{https://example.com/projects/recipebox}{RecipeBox: Pantry-Aware Meal Planner}} \\ \emph{ TypeScript · PostgreSQL · REST API}}{Feb 2025}
+          \resumeItemListStart
+          \resumeItem{Small web app that suggests weekly menus from the ingredients already in a user's pantry and exports a shopping list as CSV.}
+        \resumeItemListEnd
+
+        \resumeProjectHeading
+          {\textbf{\href{https://example.com/projects/lexgrep}{LexGrep: Contract Clause Finder}} \\ 
+          \emph{    Python · spaCy · SQLite · CLI}}{Oct 2023}
+          \resumeItemListStart
+          \resumeItem{Command-line tool that indexes folders of contract PDFs and returns the most relevant clauses for a plain-language query, with page references.}
+        \resumeItemListEnd
+
+    \resumeSubHeadingListEnd
+
+%-----------TECHNICAL SKILLS-----------
+\section{Technical Skills}
+ \begin{itemize}[leftmargin=0.15in, label={}]
+    \small
+    \item
+    {
+     \textbf{Languages:} Python · SQL · R · TypeScript \\
+     \textbf{Machine Learning:} scikit-learn · XGBoost · PyTorch · time-series forecasting · anomaly detection \\
+     \textbf{LLM Engineering:} retrieval-augmented generation · prompt versioning · evaluation sets · LangChain · vector databases \\
+     \textbf{Data \& Platform:} PostgreSQL · BigQuery · dbt · Airflow · Docker · GitHub Actions · Linux
+    }
+
+\end{itemize}
+\vspace{-15pt}
+
+%-----------CERTIFICATIONS-----------
+\section{Certifications}
+\begin{itemize}[leftmargin=0.15in, label={}]
+    \small
+    \item
+    \resumeItemListStart
+      \resumeItem{Practical Data Engineering, Example Learning Hub }
+      \resumeItem{Applied Statistics Specialisation, Sample Online Academy }
+    \resumeItemListEnd
+\end{itemize}
+\vspace{-10pt}
+
+%-----------AWARDS-----------
+\section{Awards}
+  \resumeSubHeadingListStart
+    \resumeSubheading
+      {Riverton Civic Data Challenge}{Nov 2023}
+      {}{}
+      \vspace{-15pt}
+      \resumeItemListStart
+        \resumeItem{\textbf{Runner-up of 25 teams}, built a bus-arrival predictor that combined timetable data with weather feeds.}
+      \resumeItemListEnd
+    \resumeSubheading
+      {Regional Open Source Sprint}{June 2024}
+      {}{}
+      \vspace{-15pt}
+      \resumeItemListStart
+        \resumeItem{\textbf{Best documentation}: rewrote the onboarding guide for a community charting library.}
+      \resumeItemListEnd
+  \resumeSubHeadingListEnd
+
+
+\end{document}

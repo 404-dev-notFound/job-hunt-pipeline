@@ -1,0 +1,41 @@
+name: codeql
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 3 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  codeql:
+    name: codeql
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read  # CodeQL reads workflow run metadata
+      security-events: write  # upload SARIF results to code scanning
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          # backend/dashboard/static/app.js is real JavaScript that renders workbook
+          # data into the DOM, so JS/TS is analyzed next to Python. CodeQL init fails
+          # for a language with no sources present: keep both in step with the tree.
+          languages: python, javascript-typescript
+          build-mode: none
+      # No fixed category: analyze sets one per language (/language:python,
+      # /language:javascript-typescript), so the results do not overwrite each other.
+      - name: Analyze
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5

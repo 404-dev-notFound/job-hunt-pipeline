@@ -1,0 +1,68 @@
+# Contributing
+
+Thanks for helping. This is how changes get into the project.
+
+## Workflow
+
+1. Fork the repository to your own GitHub account.
+2. Create a branch in your fork for one change (`fix-tracker-import`, `add-cv-check`).
+3. Make the change, with tests, and commit it using a short conventional message
+   (`fix: ...`, `feat: ...`, `docs: ...`, `test: ...`, `chore: ...`).
+4. Open a pull request against `main` and fill in the template.
+5. Wait for the checks to pass and for review. Respond to review comments by pushing more commits.
+
+Only the maintainer (`404-dev-notFound`) merges. Nobody else, including contributors with write
+access, can push to `main` directly.
+
+## Required checks
+
+A pull request can merge only when all of these pass:
+
+- `test (3.10)` and `test (3.x)`: the backend tests on the oldest and newest supported Python
+- `lint`: code style and static checks
+- `gitleaks`: secret scanning
+- `codeql`: code scanning
+- `semgrep`: pattern-based security scanning
+- `dependency-review`: blocks newly added vulnerable dependencies
+- `pip-audit`: audits Python dependencies for known vulnerabilities
+- `workflow-lint`: checks the GitHub Actions workflows themselves
+- `repo-guard`: blocks personal data and forbidden files
+
+If a check fails, fix the cause. Do not ask for the check to be skipped.
+
+## Never commit secrets or personal data
+
+This repository is public, and git history is permanent. Never commit:
+
+- API keys, tokens, passwords, `.env` files, or private keys
+- CVs or resumes, cover letters, or anything from a real application
+- tracker spreadsheets or databases (`.xlsx`, `.db`) or the `applications/` folder
+- email addresses, phone numbers, or other contact details of real people
+- logs or screenshots that show any of the above
+
+Use obviously fake data in tests and examples. If you commit something sensitive by mistake, say so
+in the pull request right away so it can be handled; deleting it in a later commit does not remove
+it from history, and any exposed key must be revoked.
+
+## Running the tests locally
+
+```
+python -m pip install -r requirements-dev.txt -r backend/requirements.txt
+python -m pytest tests
+cd backend
+python -m pytest -m "not slow"
+cd ..
+ruff check backend scripts tests
+```
+
+`python -m pytest tests` runs the repository policy tests; the backend run skips the tests that
+compile LaTeX. Those are marked `slow` and need `pdflatex`; run `python -m pytest -m slow` in
+`backend` if you have it installed.
+
+## Reporting problems
+
+- Bugs and ideas: open an issue using the templates.
+- Security problems: do not open an issue. Follow [SECURITY.md](SECURITY.md).
+
+By contributing you agree that your contribution is licensed under the project's [MIT license](LICENSE)
+and that you will follow the [Code of Conduct](CODE_OF_CONDUCT.md).
