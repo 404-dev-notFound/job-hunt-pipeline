@@ -1,0 +1,9 @@
+data/
+*.db
+*.xlsx
+*.pdf
+.env*
+applications/
+.coverage
+__pycache__/
+.pytest_cache/

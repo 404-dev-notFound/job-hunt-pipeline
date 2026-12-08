@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>$job_id · $role · $company</title>
+<style>
+  body { font-family: system-ui, Segoe UI, sans-serif; max-width: 860px; margin: 32px auto; padding: 0 16px; color: #1f2328; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .meta { color: #59636e; margin-bottom: 20px; }
+  .card { border: 1px solid #d1d9e0; border-radius: 8px; padding: 14px 16px; margin: 12px 0; }
+  .card h2 { font-size: 15px; margin: 0 0 8px; }
+  a.btn, button { display: inline-block; background: #1f6feb; color: #fff; border: 0; border-radius: 6px;
+    padding: 8px 14px; margin: 4px 6px 4px 0; text-decoration: none; font-size: 14px; cursor: pointer; }
+  a.btn.secondary, button.secondary { background: #59636e; }
+  textarea { width: 100%; min-height: 70px; font: 13px/1.4 Consolas, monospace; border: 1px solid #d1d9e0; border-radius: 6px; padding: 8px; box-sizing: border-box; }
+  .muted { color: #59636e; font-size: 13px; }
+  .score { font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>$role · $company</h1>
+<div class="meta">$job_id · Score <span class="score">$score</span> · $visa_note</div>
+
+<div class="card"><h2>Why it fits</h2><div>$fit_summary</div><p class="muted">Gaps: $gaps</p></div>
+
+<div class="card"><h2>1. Apply</h2>$apply_block</div>
+<div class="card"><h2>2. LinkedIn</h2>$linkedin_block</div>
+<div class="card"><h2>3. Email decision-makers</h2>$email_block</div>
+<div class="card"><h2>Drafted application answers</h2>$answers_block</div>
+
+<p class="muted">After you submit and send, set this job's Status in Job_Applications_Tracker.xlsx.</p>
+<script>
+  document.querySelectorAll('button[data-copy]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var src = document.getElementById(b.getAttribute('data-copy'));
+      navigator.clipboard.writeText(src.value).then(function () {
+        var old = b.textContent; b.textContent = 'Copied ✓';
+        setTimeout(function () { b.textContent = old; }, 1500);
+      });
+    });
+  });
+</script>
+</body>
+</html>

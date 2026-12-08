@@ -1,0 +1,7 @@
+line-length = 120
+
+[lint]
+select = ["E", "F", "B"]
+# E501: a handful of pre-existing long lines (data tables, test lambdas) in the
+# backend; wrapping them would be pure churn with no behavior benefit.
+ignore = ["E501"]
