@@ -54,6 +54,17 @@ def test_safe_join_rejects_escapes_and_non_files(base, rel):
     assert safe_join(base, rel) is None
 
 
+def _link_directory(link, target):
+    """Make `link` point at the directory `target`: a symlink, or a junction on Windows without symlink rights."""
+    try:
+        os.symlink(target, link, target_is_directory=True)
+    except (OSError, NotImplementedError) as exc:
+        if sys.platform != "win32":
+            pytest.skip(f"cannot create a symlink on this system: {exc}")
+        import _winapi  # a directory junction needs no extra privilege on Windows
+        _winapi.CreateJunction(str(target), str(link))
+
+
 def test_safe_join_rejects_symlink_escape(base, tmp_path):
     link = base / "link.db"
     try:
@@ -67,13 +78,7 @@ def test_safe_join_rejects_directory_symlink_escape(base, tmp_path):
     outside = tmp_path / "outside"
     outside.mkdir()
     (outside / "x.pdf").write_bytes(b"x")
-    try:
-        os.symlink(outside, base / "dirlink", target_is_directory=True)
-    except (OSError, NotImplementedError) as exc:
-        if sys.platform != "win32":
-            pytest.skip(f"cannot create a symlink on this system: {exc}")
-        import _winapi  # a directory junction needs no extra privilege on Windows
-        _winapi.CreateJunction(str(outside), str(base / "dirlink"))
+    _link_directory(base / "dirlink", outside)
     assert (base / "dirlink" / "x.pdf").is_file()
     assert safe_join(base, "dirlink/x.pdf") is None
 
@@ -84,6 +89,17 @@ def test_safe_join_rejects_root_itself_and_sibling_prefix(base, tmp_path):
     (sibling / "x.pdf").write_bytes(b"x")
     assert safe_join(base, "../applications-evil/x.pdf") is None
     assert safe_join(base, "%2e") is None
+
+
+def test_safe_join_rejects_directory_link_to_sibling_sharing_the_root_prefix(base, tmp_path):
+    # `applications-evil` starts with the root's real path but is not inside it: only the
+    # separator-terminated prefix check in safe_join tells them apart once the link is resolved.
+    sibling = tmp_path / "applications-evil"
+    sibling.mkdir()
+    (sibling / "x.pdf").write_bytes(b"x")
+    _link_directory(base / "j", sibling)
+    assert (base / "j" / "x.pdf").is_file()
+    assert safe_join(base, "j/x.pdf") is None
 
 
 @pytest.mark.parametrize("value", ["a\r\nSet-Cookie: x=1", "a\nb", "a\rb", "a\x00b"])
