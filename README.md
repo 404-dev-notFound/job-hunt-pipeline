@@ -27,7 +27,7 @@ Expect rough edges and breaking changes until those land.
 
 ## Run the tests
 
-You need Python 3.10 or newer (3.10.1 or later: pytest 9 crashes on 3.10.0).
+You need Python 3.10.1 or newer (pytest 9 fails at startup with an `INTERNALERROR` on 3.10.0; 3.10.1 works).
 
 ```
 python -m pip install -r requirements-dev.txt -r backend/requirements.txt
