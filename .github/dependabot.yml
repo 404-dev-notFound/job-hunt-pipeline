@@ -22,20 +22,8 @@ updates:
     cooldown:
       default-days: 7
 
-  # No package.json exists yet; this entry becomes active once the
-  # React/Vite frontend lands in /frontend.
-  - package-ecosystem: "npm"
-    directory: "/frontend"
-    schedule:
-      interval: "weekly"
-    cooldown:
-      default-days: 7
-
-  # No Dockerfile exists yet; this entry becomes active once the backend
-  # service is containerised.
-  - package-ecosystem: "docker"
-    directory: "/"
-    schedule:
-      interval: "weekly"
-    cooldown:
-      default-days: 7
+# The npm (/frontend) and docker (/) ecosystems are left out on purpose:
+# neither manifest exists yet, so their Dependabot runs fail. When
+# frontend/package.json or a Dockerfile lands, re-add an entry like the ones
+# above (weekly schedule, cooldown default-days >= 7) and extend
+# test_dependabot_covers_ecosystems in tests/test_repo_files.py.
