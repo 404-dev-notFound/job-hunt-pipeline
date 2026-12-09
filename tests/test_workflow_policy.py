@@ -560,7 +560,8 @@ def _step_using(steps, prefix):
 
 
 def test_gitleaks_binary_version_is_pinned_to_an_explicit_release():
-    # The action downloads the *latest* gitleaks unless GITLEAKS_VERSION is set.
+    # Unset, the action uses its own built-in default (8.24.3); "latest" fetches the newest
+    # release. Require an explicit numeric version so the scanner only changes on purpose.
     step = _step_using(_single_job_steps("secrets.yml", "gitleaks"), "gitleaks/gitleaks-action@")
     version = str(step.get("env", {}).get("GITLEAKS_VERSION", ""))
     assert re.fullmatch(r"\d+\.\d+\.\d+", version), f"GITLEAKS_VERSION must be numeric, got {version!r}"

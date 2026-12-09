@@ -69,9 +69,7 @@ def test_dependabot_covers_ecosystems():
         ("pip", "/backend"),
         ("pip", "/"),  # requirements-dev.txt at the repository root
         ("github-actions", "/"),
-        ("npm", "/frontend"),
-        ("docker", "/"),
-    }
+    }  # npm (/frontend) and docker (/) return once package.json and a Dockerfile exist
     assert set(found) == expected
     for update in found.values():
         assert update["schedule"]["interval"] == "weekly"
