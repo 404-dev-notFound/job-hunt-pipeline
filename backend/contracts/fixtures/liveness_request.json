@@ -1,0 +1,13 @@
+{
+  "items": [
+    {
+      "url": "https://jobs.example.com/acme/openings/1042",
+      "provider": "greenhouse",
+      "listingIdentity": {
+        "ats_provider": "greenhouse",
+        "board_slug": "acme-example",
+        "posting_id": "1042"
+      }
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "id": "9d2a4b7e-1c3f-4e5a-8b6d-0f1e2d3c4b5a",
+  "op": "compile",
+  "main": "main.tex",
+  "inputs": [
+    "main.tex"
+  ],
+  "limits": {
+    "timeout_s": 60,
+    "max_pages": 2,
+    "max_input_bytes": 5242880
+  }
+}

@@ -1,0 +1,129 @@
+"""Contract tests for contracts/schema.sql, contracts/tables.py and the generated JSON schemas (A2, A5-A7)."""
+import json
+import re
+import sqlite3
+from pathlib import Path
+
+import pytest
+from sqlalchemy import insert, select
+
+from contracts import jsonschemas, models, tables
+
+CONTRACTS_DIR = Path(__file__).resolve().parents[2] / "contracts"
+SCHEMA_SQL = CONTRACTS_DIR / "schema.sql"
+OWNER_LINE = re.compile(r"^-- owner (WP\d+)", re.MULTILINE)
+CREATE_TABLE = re.compile(r"CREATE TABLE (\w+)\(")
+NOW = "2026-12-09T00:00:00Z"
+
+
+def _table_names(connection):
+    rows = connection.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name").fetchall()
+    return {r[0] for r in rows}
+
+
+def test_schema_sql_applies(sqlite_db):
+    assert _table_names(sqlite_db) == set(tables.TABLE_OWNERS)
+    assert sqlite_db.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    assert sqlite_db.execute("PRAGMA foreign_key_check").fetchall() == []
+    assert sqlite_db.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+
+
+def test_schema_sql_is_idempotent_safe_to_reapply_on_empty_db():
+    connection = sqlite3.connect(":memory:")
+    connection.executescript(SCHEMA_SQL.read_text(encoding="utf-8"))
+    assert len(_table_names(connection)) == 27
+
+
+def test_every_table_has_exactly_one_owner_comment_matching_tables_py():
+    text = SCHEMA_SQL.read_text(encoding="utf-8")
+    owner = None
+    seen = {}
+    for line in text.splitlines():
+        match = OWNER_LINE.match(line)
+        if match:
+            owner = match.group(1)
+        created = CREATE_TABLE.search(line)
+        if created:
+            assert owner, f"table {created.group(1)} has no owner comment above it"
+            seen[created.group(1)] = owner
+    assert seen == tables.TABLE_OWNERS
+
+
+def test_tables_py_matches_schema_sql_columns(sqlite_db):
+    for name, table in tables.metadata.tables.items():
+        live = [row[1] for row in sqlite_db.execute(f"PRAGMA table_info({name})")]
+        assert [c.name for c in table.columns] == live, name
+
+
+def test_tables_py_exposes_every_table_as_attribute():
+    for name in tables.TABLE_OWNERS:
+        assert getattr(tables, name) is tables.metadata.tables[name]
+
+
+def test_shared_writers_are_owned_tables():
+    assert set(tables.SHARED_WRITERS) <= set(tables.TABLE_OWNERS)
+    assert tables.SHARED_WRITERS["inbox"] >= {"WP2", "WP9"}
+
+
+def test_core_tables_work_through_sqlalchemy(tmp_path):
+    engine = tables.create_test_engine(tmp_path / "core.sqlite")
+    with engine.begin() as conn:
+        conn.execute(insert(tables.jobs).values(job_id="J-0001", status="Queued", created_at=NOW))
+        conn.execute(insert(tables.status_events).values(job_id="J-0001", to_status="Queued", source="system", at=NOW))
+        rows = conn.execute(select(tables.jobs.c.job_id, tables.jobs.c.status)).all()
+    assert rows == [("J-0001", "Queued")]
+
+
+def test_job_status_check_matches_contract(sqlite_db):
+    for status in models.JOB_STATUSES:
+        sqlite_db.execute("INSERT INTO jobs(job_id, status, created_at) VALUES (?, ?, ?)", (f"J-{status}", status, NOW))
+    with pytest.raises(sqlite3.IntegrityError):
+        sqlite_db.execute("INSERT INTO jobs(job_id, status, created_at) VALUES ('J-x', 'Submitted', ?)", (NOW,))
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "INSERT INTO settings(id, wizard) VALUES (1, 'not json')",
+        "INSERT INTO tasks(kind, payload, created_at) VALUES ('export', '{oops', '2026-12-09')",
+        "INSERT INTO inbox(origin, payload, received_at) VALUES ('paste', '[1,', '2026-12-09')",
+        "INSERT INTO fact_base(kind, data) VALUES ('skill', 'nope')",
+    ],
+)
+def test_json_columns_reject_invalid_json(sqlite_db, sql):
+    with pytest.raises(sqlite3.IntegrityError):
+        sqlite_db.execute(sql)
+
+
+def test_singleton_tables_refuse_second_row(sqlite_db):
+    sqlite_db.execute("INSERT INTO settings(id) VALUES (1)")
+    with pytest.raises(sqlite3.IntegrityError):
+        sqlite_db.execute("INSERT INTO settings(id) VALUES (2)")
+
+
+def test_foreign_keys_enforced(sqlite_db):
+    with pytest.raises(sqlite3.IntegrityError):
+        sqlite_db.execute("INSERT INTO job_url_keys(url_key, job_id) VALUES ('k', 'J-missing')")
+
+
+def test_description_text_capped_at_12000(sqlite_db):
+    with pytest.raises(sqlite3.IntegrityError):
+        sqlite_db.execute("INSERT INTO postings(description_text) VALUES (?)", ("x" * 12001,))
+
+
+def test_run_steps_unique_per_run_name_job(sqlite_db):
+    sqlite_db.execute("INSERT INTO run_steps(run_id, name, job_id) VALUES (1, 'triage', 'J-0001')")
+    with pytest.raises(sqlite3.IntegrityError):
+        sqlite_db.execute("INSERT INTO run_steps(run_id, name, job_id) VALUES (1, 'triage', 'J-0001')")
+
+
+@pytest.mark.parametrize("filename", sorted(jsonschemas.SCHEMA_FILES))
+def test_json_schemas_match_models(filename):
+    committed = json.loads((CONTRACTS_DIR / filename).read_text(encoding="utf-8"))
+    assert committed == jsonschemas.build(filename), f"{filename} is stale: run python -m contracts.jsonschemas"
+
+
+def test_json_schema_files_are_canonical_text():
+    for filename in jsonschemas.SCHEMA_FILES:
+        text = (CONTRACTS_DIR / filename).read_text(encoding="utf-8")
+        assert text == jsonschemas.render(filename)

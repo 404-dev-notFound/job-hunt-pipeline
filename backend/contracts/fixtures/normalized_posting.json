@@ -1,0 +1,35 @@
+{
+  "origin": "scanner",
+  "source_id": 7,
+  "source_label": "Acme Example Ltd (Greenhouse)",
+  "title": "Machine Learning Engineer",
+  "company": "Acme Example Ltd",
+  "url": "https://jobs.example.com/acme/openings/1042",
+  "apply_url": "https://jobs.example.com/acme/openings/1042/apply",
+  "location": "Dubai, United Arab Emirates",
+  "country": "AE",
+  "workplace": "hybrid",
+  "posted_at": "2026-12-07T08:00:00Z",
+  "closes_at": null,
+  "requisition_id": "REQ-1042",
+  "listing_identity": {
+    "ats_provider": "greenhouse",
+    "board_slug": "acme-example",
+    "posting_id": "1042"
+  },
+  "salary": {
+    "min": 25000,
+    "max": 32000,
+    "currency": "AED",
+    "period": "month",
+    "text": "AED 25,000 - 32,000 per month"
+  },
+  "language": "en",
+  "description_text": "Build and ship ranking models. Python, PyTorch, SQL. 3+ years of experience.",
+  "description_html_raw": "<p>Build and ship ranking models.</p>",
+  "trust": {
+    "score": 0.92,
+    "flags": []
+  },
+  "is_agency": false
+}

@@ -1,0 +1,19 @@
+{
+  "job_id": "J-0042",
+  "status": "Ready to review",
+  "company": "Acme Example Ltd",
+  "role": "Machine Learning Engineer",
+  "location": "Dubai",
+  "work_mode": "hybrid",
+  "url": "https://jobs.example.com/acme/openings/1042",
+  "apply_url": "https://jobs.example.com/acme/openings/1042/apply",
+  "origin": "match",
+  "score_5": 4.0,
+  "fit_summary": "Strong ML match.",
+  "cv_flag": null,
+  "reviewed_at": null,
+  "applied_at": null,
+  "follow_up_due": null,
+  "notes": null,
+  "created_at": "2026-12-09T09:35:00Z"
+}

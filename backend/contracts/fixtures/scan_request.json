@@ -1,0 +1,23 @@
+{
+  "scan_id": "4f9c2c6e-2d1b-4c7e-9a51-3f0f6f0c1a11",
+  "budget_s": 600,
+  "since_days": 3,
+  "sources": [
+    {
+      "source_id": 7,
+      "provider": "greenhouse",
+      "entry": {
+        "slug": "acme-example"
+      },
+      "max_pages": 3
+    },
+    {
+      "source_id": 9,
+      "provider": "rss",
+      "entry": {
+        "url": "https://feeds.example.com/jobs.xml"
+      },
+      "max_pages": 1
+    }
+  ]
+}
