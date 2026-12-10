@@ -1,0 +1,22 @@
+{
+  "name": "jhp-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local web UI (WP0 hello stub; WP7 builds the React app).",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "jhp-scanner",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Scanner sidecar: fetches public job postings for the local app (contract A5).",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "main": "service.mjs",
+  "scripts": {
+    "start": "node service.mjs",
+    "test": "node --test \"test/*.test.mjs\"",
+    "licenses": "node tools/check-licenses.mjs package-lock.json"
+  }
+}

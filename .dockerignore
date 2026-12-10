@@ -1,0 +1,8 @@
+# Build context of the root Dockerfile (app image): only the backend, without tests or caches.
+*
+!backend/
+backend/tests/
+backend/**/__pycache__/
+backend/**/*.pyc
+backend/.coverage
+backend/.pytest_cache/

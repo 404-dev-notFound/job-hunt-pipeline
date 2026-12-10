@@ -1,0 +1,15 @@
+{
+  "name": "jhp-extension",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Chromium MV3 click-to-save extension for the local app (contract A6).",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "lint": "node tests/lint.mjs",
+    "test": "node --test \"tests/*.test.mjs\""
+  }
+}
