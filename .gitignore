@@ -7,3 +7,7 @@ applications/
 .coverage
 __pycache__/
 .pytest_cache/
+node_modules/
+frontend/dist/
+workspace/
+.ruff_cache/

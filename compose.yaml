@@ -1,0 +1,166 @@
+# Local-first stack: `docker compose up` on Windows (WSL2), macOS or Linux.
+# Open http://127.0.0.1:8765 afterwards. The port is published on loopback ONLY:
+# changing it to 0.0.0.0 would expose your CV and keys to your network.
+# Policy tests: tests/test_compose_policy.py. Egress: only worker and scanner.
+name: jhp
+
+x-hardening: &hardening
+  user: "10001:10001"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs: ["/tmp:size=64m,mode=1777"]
+  pids_limit: 128
+  environment: &base-env
+    JHP_ENV: ${JHP_ENV:-prod}
+    JHP_LOG_LEVEL: ${JHP_LOG_LEVEL:-info}
+
+x-app-image: &app-image
+  image: ghcr.io/404-dev-notfound/job-hunt-pipeline-app:${JHP_VERSION:-latest}
+  build:
+    context: .
+    dockerfile: Dockerfile
+
+services:
+  init:
+    <<: [*hardening, *app-image]
+    command: ["python", "-m", "jhp.init_main"]
+    network_mode: none
+    mem_limit: 128m
+    cpus: 0.5
+    restart: "no"
+    environment:
+      <<: *base-env
+      JHP_SECRETS_DIR: /run/jhp-secrets
+    volumes:
+      - jhp_secrets:/run/jhp-secrets
+
+  api:
+    <<: [*hardening, *app-image]
+    command: ["uvicorn", "jhp.api.app:app", "--host", "0.0.0.0", "--port", "8765", "--no-server-header"]
+    ports:
+      - "127.0.0.1:8765:8765"
+    networks: [front, core]
+    mem_limit: 256m
+    cpus: 1.0
+    restart: unless-stopped
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    environment:
+      <<: *base-env
+      JHP_DATA_DIR: /var/lib/jhp
+      JHP_SECRETS_DIR: /run/jhp-secrets
+      JHP_MASTER_KEY_FILE: /run/jhp-secrets/master.key
+      JHP_WORKSPACE_DIR: /workspace
+      JHP_PUBLIC_ORIGIN: http://127.0.0.1:8765
+      JHP_EXTENSION_ID: ${JHP_EXTENSION_ID:-}
+    volumes:
+      - jhp_data:/var/lib/jhp
+      - jhp_secrets:/run/jhp-secrets:ro
+      - ./workspace:/workspace:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/healthz', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  worker:
+    <<: [*hardening, *app-image]
+    command: ["python", "-m", "jhp.worker.main"]
+    networks: [core, egress]
+    mem_limit: 512m
+    cpus: 1.0
+    restart: unless-stopped
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    environment:
+      <<: *base-env
+      JHP_DATA_DIR: /var/lib/jhp
+      JHP_SECRETS_DIR: /run/jhp-secrets
+      JHP_MASTER_KEY_FILE: /run/jhp-secrets/master.key
+      JHP_SCANNER_TOKEN_FILE: /run/jhp-secrets/scanner.token
+      JHP_SPOOL_DIR: /var/spool/jhp
+      JHP_WORKSPACE_DIR: /workspace
+      JHP_SCANNER_URL: http://scanner:8080
+      JHP_OLLAMA_URL: ${JHP_OLLAMA_URL:-http://host.docker.internal:11434}
+    volumes:
+      - jhp_data:/var/lib/jhp
+      - jhp_secrets:/run/jhp-secrets:ro
+      - jhp_spool:/var/spool/jhp
+      - ./workspace:/workspace
+    healthcheck:
+      test: ["CMD", "python", "-m", "jhp.worker.main", "--healthcheck"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  scanner:
+    <<: *hardening
+    image: ghcr.io/404-dev-notfound/job-hunt-pipeline-scanner:${JHP_VERSION:-latest}
+    build:
+      context: ./scanner
+      dockerfile: Dockerfile
+    networks: [core, egress]
+    mem_limit: 384m
+    cpus: 1.0
+    restart: unless-stopped
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    environment:
+      <<: *base-env
+      JHP_SCANNER_TOKEN_FILE: /run/jhp-secrets/scanner.token
+    volumes:
+      # Only the scanner token, never the master key.
+      - type: volume
+        source: jhp_secrets
+        target: /run/jhp-secrets/scanner.token
+        read_only: true
+        volume:
+          subpath: scanner.token
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  render:
+    <<: *hardening
+    image: ghcr.io/404-dev-notfound/job-hunt-pipeline-render:${JHP_VERSION:-latest}
+    build:
+      context: ./render
+      dockerfile: Dockerfile
+    network_mode: none
+    mem_limit: 512m
+    cpus: 1.0
+    restart: unless-stopped
+    environment:
+      <<: *base-env
+      JHP_SPOOL_DIR: /var/spool/jhp
+    volumes:
+      - jhp_spool:/var/spool/jhp
+    healthcheck:
+      test: ["CMD", "python3", "/opt/render/watcher.py", "--healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+networks:
+  front:
+    driver: bridge
+  core:
+    driver: bridge
+    internal: true
+  egress:
+    driver: bridge
+
+volumes:
+  jhp_data:
+  jhp_secrets:
+  jhp_spool:
