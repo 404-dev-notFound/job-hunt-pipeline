@@ -1,0 +1,164 @@
+{
+  "$defs": {
+    "RenderLimits": {
+      "additionalProperties": false,
+      "properties": {
+        "max_input_bytes": {
+          "default": 5242880,
+          "maximum": 5242880,
+          "minimum": 1,
+          "title": "Max Input Bytes",
+          "type": "integer"
+        },
+        "max_pages": {
+          "default": 2,
+          "maximum": 10,
+          "minimum": 1,
+          "title": "Max Pages",
+          "type": "integer"
+        },
+        "timeout_s": {
+          "default": 60,
+          "maximum": 120,
+          "minimum": 1,
+          "title": "Timeout S",
+          "type": "integer"
+        }
+      },
+      "title": "RenderLimits",
+      "type": "object"
+    },
+    "RenderRequest": {
+      "additionalProperties": false,
+      "description": "$SPOOL/in/<id>/request.json, written to <id>.tmp/ first and renamed (atomic).",
+      "properties": {
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "inputs": {
+          "items": {
+            "pattern": "^[a-z0-9_.-]{1,64}$",
+            "type": "string"
+          },
+          "maxItems": 32,
+          "minItems": 1,
+          "title": "Inputs",
+          "type": "array"
+        },
+        "limits": {
+          "$ref": "#/$defs/RenderLimits"
+        },
+        "main": {
+          "pattern": "^[a-z0-9_.-]{1,64}$",
+          "title": "Main",
+          "type": "string"
+        },
+        "op": {
+          "enum": [
+            "compile",
+            "extract"
+          ],
+          "title": "Op",
+          "type": "string"
+        },
+        "schema": {
+          "const": 1,
+          "title": "Schema",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "schema",
+        "id",
+        "op",
+        "main",
+        "inputs"
+      ],
+      "title": "RenderRequest",
+      "type": "object"
+    },
+    "RenderResult": {
+      "additionalProperties": false,
+      "description": "$SPOOL/out/<id>/result.json, written to <id>.tmp/ first and renamed (atomic).",
+      "properties": {
+        "error_code": {
+          "anyOf": [
+            {
+              "enum": [
+                "timeout",
+                "latex_error",
+                "too_many_pages",
+                "bad_input",
+                "too_large",
+                "forbidden_package"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Error Code"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "log_tail": {
+          "default": "",
+          "maxLength": 4000,
+          "title": "Log Tail",
+          "type": "string"
+        },
+        "ok": {
+          "title": "Ok",
+          "type": "boolean"
+        },
+        "outputs": {
+          "items": {
+            "pattern": "^[a-z0-9_.-]{1,64}$",
+            "type": "string"
+          },
+          "maxItems": 8,
+          "title": "Outputs",
+          "type": "array"
+        },
+        "pages": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pages"
+        },
+        "schema": {
+          "const": 1,
+          "title": "Schema",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "schema",
+        "id",
+        "ok",
+        "error_code",
+        "outputs"
+      ],
+      "title": "RenderResult",
+      "type": "object"
+    }
+  },
+  "$id": "https://example.com/jhp/contracts/render-spool.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Render spool protocol (A7): request.json and result.json",
+  "x-contract-version": "1.0.0",
+  "x-max-input-bytes": 5242880
+}

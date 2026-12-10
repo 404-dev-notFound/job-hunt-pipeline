@@ -1,0 +1,15 @@
+{
+  "fit_100": 80,
+  "score_5": 4.0,
+  "band": "apply",
+  "verdict": "Apply",
+  "confidence": "medium",
+  "penalties": 0,
+  "weights_used": {
+    "skills_match": 26,
+    "experience_level": 21,
+    "culture_behavioral": 13,
+    "career_direction": 25,
+    "compensation": 15
+  }
+}

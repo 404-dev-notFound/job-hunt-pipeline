@@ -1,0 +1,17 @@
+{
+  "provider": "anthropic",
+  "models": {
+    "triage": "claude-haiku-5-5",
+    "score": "claude-sonnet-5-5",
+    "tailor": "claude-sonnet-5-5"
+  },
+  "quality_opus": false,
+  "caps": {
+    "usd_per_run": 1.0,
+    "usd_per_day": 3.0,
+    "usd_per_month": 25.0,
+    "tokens_per_run": 150000,
+    "tokens_per_day": 400000
+  },
+  "status": "untested"
+}

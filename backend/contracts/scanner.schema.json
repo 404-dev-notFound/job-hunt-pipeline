@@ -1,0 +1,770 @@
+{
+  "$defs": {
+    "FailedSource": {
+      "additionalProperties": false,
+      "properties": {
+        "source_id": {
+          "title": "Source Id",
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "reachable",
+            "empty",
+            "slug_gone",
+            "network",
+            "auth",
+            "server",
+            "blocked",
+            "robots_disallowed",
+            "timeout",
+            "partial",
+            "unverified_zero",
+            "rate_limited"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "source_id",
+        "status"
+      ],
+      "title": "FailedSource",
+      "type": "object"
+    },
+    "FetchMeta": {
+      "additionalProperties": false,
+      "properties": {
+        "final_url": {
+          "maxLength": 2048,
+          "minLength": 9,
+          "title": "Final Url",
+          "type": "string"
+        },
+        "jsonld": {
+          "title": "Jsonld",
+          "type": "boolean"
+        },
+        "robots": {
+          "enum": [
+            "allowed",
+            "disallowed",
+            "unreadable"
+          ],
+          "title": "Robots",
+          "type": "string"
+        }
+      },
+      "required": [
+        "final_url",
+        "robots",
+        "jsonld"
+      ],
+      "title": "FetchMeta",
+      "type": "object"
+    },
+    "FetchPostingRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "url": {
+          "maxLength": 2048,
+          "minLength": 9,
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "title": "FetchPostingRequest",
+      "type": "object"
+    },
+    "FetchPostingResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "fetch_meta": {
+          "$ref": "#/$defs/FetchMeta"
+        },
+        "job": {
+          "$ref": "#/$defs/ScannerJob"
+        }
+      },
+      "required": [
+        "job",
+        "fetch_meta"
+      ],
+      "title": "FetchPostingResponse",
+      "type": "object"
+    },
+    "ListingIdentity": {
+      "additionalProperties": false,
+      "properties": {
+        "ats_provider": {
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Ats Provider",
+          "type": "string"
+        },
+        "board_slug": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Board Slug",
+          "type": "string"
+        },
+        "posting_id": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Posting Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "ats_provider",
+        "board_slug",
+        "posting_id"
+      ],
+      "title": "ListingIdentity",
+      "type": "object"
+    },
+    "LivenessItem": {
+      "additionalProperties": false,
+      "properties": {
+        "reason_code": {
+          "pattern": "^[a-z0-9_]{1,40}$",
+          "title": "Reason Code",
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "live",
+            "expired",
+            "uncertain"
+          ],
+          "title": "State",
+          "type": "string"
+        },
+        "url": {
+          "maxLength": 2048,
+          "minLength": 9,
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url",
+        "state",
+        "reason_code"
+      ],
+      "title": "LivenessItem",
+      "type": "object"
+    },
+    "LivenessQuery": {
+      "additionalProperties": false,
+      "properties": {
+        "listingIdentity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ListingIdentity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "provider": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Provider"
+        },
+        "url": {
+          "maxLength": 2048,
+          "minLength": 9,
+          "title": "Url",
+          "type": "string"
+        }
+      },
+      "required": [
+        "url"
+      ],
+      "title": "LivenessQuery",
+      "type": "object"
+    },
+    "LivenessRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/LivenessQuery"
+          },
+          "maxItems": 200,
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "LivenessRequest",
+      "type": "object"
+    },
+    "LivenessResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/LivenessItem"
+          },
+          "maxItems": 200,
+          "title": "Items",
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "title": "LivenessResponse",
+      "type": "object"
+    },
+    "ProviderInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "version": {
+          "maxLength": 40,
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "version"
+      ],
+      "title": "ProviderInfo",
+      "type": "object"
+    },
+    "Salary": {
+      "additionalProperties": false,
+      "properties": {
+        "currency": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z]{3}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Currency"
+        },
+        "max": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max"
+        },
+        "min": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min"
+        },
+        "period": {
+          "anyOf": [
+            {
+              "enum": [
+                "hour",
+                "day",
+                "week",
+                "month",
+                "year"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Period"
+        },
+        "text": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Text"
+        }
+      },
+      "title": "Salary",
+      "type": "object"
+    },
+    "ScanRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "budget_s": {
+          "default": 600,
+          "maximum": 3600,
+          "minimum": 1,
+          "title": "Budget S",
+          "type": "integer"
+        },
+        "scan_id": {
+          "format": "uuid",
+          "title": "Scan Id",
+          "type": "string"
+        },
+        "since_days": {
+          "default": 3,
+          "maximum": 60,
+          "minimum": 1,
+          "title": "Since Days",
+          "type": "integer"
+        },
+        "sources": {
+          "items": {
+            "$ref": "#/$defs/ScanSource"
+          },
+          "maxItems": 1000,
+          "title": "Sources",
+          "type": "array"
+        }
+      },
+      "required": [
+        "scan_id",
+        "sources"
+      ],
+      "title": "ScanRequest",
+      "type": "object"
+    },
+    "ScanSource": {
+      "additionalProperties": false,
+      "properties": {
+        "entry": {
+          "additionalProperties": true,
+          "title": "Entry",
+          "type": "object"
+        },
+        "max_pages": {
+          "default": 3,
+          "maximum": 10,
+          "minimum": 1,
+          "title": "Max Pages",
+          "type": "integer"
+        },
+        "provider": {
+          "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+          "title": "Provider",
+          "type": "string"
+        },
+        "source_id": {
+          "title": "Source Id",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "source_id",
+        "provider",
+        "entry"
+      ],
+      "title": "ScanSource",
+      "type": "object"
+    },
+    "ScannerJob": {
+      "additionalProperties": false,
+      "properties": {
+        "applyUrl": {
+          "anyOf": [
+            {
+              "maxLength": 2048,
+              "minLength": 9,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Applyurl"
+        },
+        "closesAt": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Closesat"
+        },
+        "company": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Company",
+          "type": "string"
+        },
+        "country": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Z]{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Country"
+        },
+        "descriptionHtmlRaw": {
+          "anyOf": [
+            {
+              "maxLength": 120000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Descriptionhtmlraw"
+        },
+        "descriptionText": {
+          "maxLength": 12000,
+          "title": "Descriptiontext",
+          "type": "string"
+        },
+        "language": {
+          "anyOf": [
+            {
+              "maxLength": 8,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Language"
+        },
+        "listingIdentity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ListingIdentity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "location": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Location"
+        },
+        "locations": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 20,
+          "title": "Locations",
+          "type": "array"
+        },
+        "postedAt": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Postedat"
+        },
+        "requisitionId": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Requisitionid"
+        },
+        "salary": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Salary"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "title": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "trust": {
+          "$ref": "#/$defs/Trust"
+        },
+        "url": {
+          "maxLength": 2048,
+          "minLength": 9,
+          "title": "Url",
+          "type": "string"
+        },
+        "workplaceType": {
+          "anyOf": [
+            {
+              "enum": [
+                "remote",
+                "hybrid",
+                "onsite"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Workplacetype"
+        }
+      },
+      "required": [
+        "title",
+        "url",
+        "company",
+        "descriptionText",
+        "trust"
+      ],
+      "title": "ScannerJob",
+      "type": "object"
+    },
+    "ScannerJobLine": {
+      "additionalProperties": false,
+      "properties": {
+        "job": {
+          "$ref": "#/$defs/ScannerJob"
+        },
+        "source_id": {
+          "title": "Source Id",
+          "type": "integer"
+        },
+        "type": {
+          "const": "job",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "source_id",
+        "job"
+      ],
+      "title": "ScannerJobLine",
+      "type": "object"
+    },
+    "ScannerLine": {
+      "discriminator": {
+        "propertyName": "type"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ScannerJobLine"
+        },
+        {
+          "$ref": "#/$defs/SourceResultLine"
+        },
+        {
+          "$ref": "#/$defs/SummaryLine"
+        }
+      ]
+    },
+    "SourceResultLine": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "minimum": 0,
+          "title": "Count",
+          "type": "integer"
+        },
+        "elapsed_ms": {
+          "minimum": 0,
+          "title": "Elapsed Ms",
+          "type": "integer"
+        },
+        "http_status": {
+          "anyOf": [
+            {
+              "maximum": 599,
+              "minimum": 100,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Http Status"
+        },
+        "source_id": {
+          "title": "Source Id",
+          "type": "integer"
+        },
+        "status": {
+          "enum": [
+            "reachable",
+            "empty",
+            "slug_gone",
+            "network",
+            "auth",
+            "server",
+            "blocked",
+            "robots_disallowed",
+            "timeout",
+            "partial",
+            "unverified_zero",
+            "rate_limited"
+          ],
+          "title": "Status",
+          "type": "string"
+        },
+        "type": {
+          "const": "source_result",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "source_id",
+        "status",
+        "count",
+        "elapsed_ms"
+      ],
+      "title": "SourceResultLine",
+      "type": "object"
+    },
+    "SummaryLine": {
+      "additionalProperties": false,
+      "properties": {
+        "elapsed_s": {
+          "minimum": 0,
+          "title": "Elapsed S",
+          "type": "number"
+        },
+        "sources_failed": {
+          "items": {
+            "$ref": "#/$defs/FailedSource"
+          },
+          "title": "Sources Failed",
+          "type": "array"
+        },
+        "sources_ok": {
+          "minimum": 0,
+          "title": "Sources Ok",
+          "type": "integer"
+        },
+        "type": {
+          "const": "summary",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "sources_ok",
+        "sources_failed",
+        "elapsed_s"
+      ],
+      "title": "SummaryLine",
+      "type": "object"
+    },
+    "Trust": {
+      "additionalProperties": false,
+      "properties": {
+        "flags": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 20,
+          "title": "Flags",
+          "type": "array"
+        },
+        "score": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Score",
+          "type": "number"
+        }
+      },
+      "required": [
+        "score"
+      ],
+      "title": "Trust",
+      "type": "object"
+    }
+  },
+  "$id": "https://example.com/jhp/contracts/scanner.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Scanner <-> worker protocol (A5): POST /v1/scan request and NDJSON lines, fetch-posting, liveness, providers",
+  "x-contract-version": "1.0.0",
+  "x-max-ndjson-line-bytes": 262144
+}

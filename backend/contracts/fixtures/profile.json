@@ -1,0 +1,50 @@
+{
+  "version": 2,
+  "template_id": "ai_ml",
+  "headline": "Machine learning engineer",
+  "summary": "Builds ranking and NLP systems.",
+  "target_titles": [
+    "Machine Learning Engineer",
+    "AI Engineer"
+  ],
+  "include_keywords": [
+    "pytorch"
+  ],
+  "exclude_keywords": [
+    "intern"
+  ],
+  "role_families": [
+    "ml"
+  ],
+  "target_locations": [
+    "Dubai",
+    "Abu Dhabi"
+  ],
+  "work_modes": [
+    "hybrid",
+    "onsite"
+  ],
+  "visa": "Needs employer visa",
+  "languages": [
+    "en"
+  ],
+  "hard_filters": {
+    "max_years_required": 8
+  },
+  "excluded_companies": [
+    "Example Staffing Co"
+  ],
+  "min_score": 4.0,
+  "max_prepare_per_run": 5,
+  "max_score_per_run": 10,
+  "salary_expectation": {
+    "min": 25000,
+    "max": null,
+    "currency": "AED",
+    "period": "month"
+  },
+  "rubric_weights": null,
+  "base_cv_document_id": 1,
+  "max_cv_pages": 2,
+  "cover_letters_enabled": false
+}

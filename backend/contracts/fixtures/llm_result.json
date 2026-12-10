@@ -1,0 +1,10 @@
+{
+  "parsed": {
+    "archetype_fit": 4
+  },
+  "model": "claude-haiku-5-5",
+  "tokens_in": 2100,
+  "tokens_out": 120,
+  "tokens_cached": 1500,
+  "est_cost_usd": 0.0003
+}
