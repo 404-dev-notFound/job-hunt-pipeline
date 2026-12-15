@@ -1,6 +1,8 @@
 """Tests for scripts/check_{trademark,notices,egress,bundle_urls}.py, plus the live repository results."""
 from pathlib import Path
 
+import pytest
+
 import check_bundle_urls
 import check_egress
 import check_notices
@@ -84,9 +86,65 @@ def test_egress_flags_http_clients_in_api(tmp_path):
     assert "backend/jhp/api/routers/bad.py:2: imports urllib.request" in hits
     assert "backend/jhp/api/routers/bad.py:3: imports socket" in hits
     assert "backend/jhp/api/routers/sneaky.py:1: imports requests" in hits
-    assert any("dynamic imports" in h for h in hits)
+    assert "backend/jhp/api/routers/sneaky.py:1: dynamic import (__import__) outside jhp.api.app" in hits
     assert not any(h.startswith("backend/jhp/api/app.py") for h in hits)
     assert check_egress.main([str(tmp_path)]) == 1
+
+
+def _api(tmp_path, router_source):
+    _write(tmp_path, "backend/jhp/__init__.py", "")
+    _write(tmp_path, "backend/jhp/api/__init__.py", "")
+    _write(tmp_path, "backend/jhp/api/routers/__init__.py", "")
+    _write(tmp_path, "backend/jhp/api/routers/r.py", router_source)
+
+
+def test_egress_follows_first_party_helpers_transitively(tmp_path):
+    _api(tmp_path, "from jhp.util import fetch\n")
+    _write(tmp_path, "backend/jhp/util/__init__.py", "from jhp.util.net import get as fetch\n")
+    _write(tmp_path, "backend/jhp/util/net.py", "import httpx\n\ndef get(url):\n    return httpx.get(url)\n")
+    hits = check_egress.find_hits(tmp_path)
+    assert "backend/jhp/util/net.py:1: imports httpx" in hits
+    assert all(h.startswith("backend/jhp/util/net.py") for h in hits)
+
+
+def test_egress_follows_relative_and_contracts_imports(tmp_path):
+    _api(tmp_path, "from . import helper\nfrom contracts import leaky\n")
+    _write(tmp_path, "backend/jhp/api/routers/helper.py", "from ..deep import thing\n")
+    _write(tmp_path, "backend/jhp/api/deep.py", "import subprocess\nthing = 1\n")
+    _write(tmp_path, "backend/contracts/__init__.py", "")
+    _write(tmp_path, "backend/contracts/leaky.py", "import requests\n")
+    hits = check_egress.find_hits(tmp_path)
+    assert "backend/jhp/api/deep.py:1: imports subprocess" in hits
+    assert "backend/contracts/leaky.py:1: imports requests" in hits
+
+
+def test_egress_ignores_modules_outside_the_api_closure(tmp_path):
+    _api(tmp_path, "X = 1\n")
+    _write(tmp_path, "backend/jhp/worker/net.py", "import httpx\n")
+    assert check_egress.find_hits(tmp_path) == []
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("import asyncio\nasync def f():\n    await asyncio.open_connection('x', 1)\n", "uses asyncio.open_connection"),
+        ("from asyncio import open_connection\n", "imports asyncio.open_connection"),
+        ("async def f(loop):\n    await loop.create_connection(None, 'x', 1)\n", "uses loop.create_connection"),
+        ("import os\nos.system('curl x')\n", "uses os.system"),
+        ("import os\nos.popen('curl x')\n", "uses os.popen"),
+        ("from os import system\n", "imports os.system"),
+        ("import ctypes\n", "imports ctypes"),
+        ("import multiprocessing\n", "imports multiprocessing"),
+        ("import pty\n", "imports pty"),
+        ("import subprocess\n", "imports subprocess"),
+        ("import urllib\nurllib.request.urlopen('x')\n", "uses urllib.request.urlopen"),
+        ("import importlib\nm = importlib.import_module('httpx')\n", "imports httpx"),
+    ],
+)
+def test_egress_flags_process_ffi_and_socket_escapes(tmp_path, source, expected):
+    _api(tmp_path, source)
+    hits = check_egress.find_hits(tmp_path)
+    assert any(h.startswith("backend/jhp/api/routers/r.py:") and h.endswith(expected) for h in hits), hits
 
 
 def test_egress_missing_package_fails_closed(tmp_path):
