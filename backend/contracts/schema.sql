@@ -83,6 +83,7 @@ CREATE TABLE scan_cycles(id INTEGER PRIMARY KEY, run_id INTEGER, started_at TEXT
 CREATE TABLE inbox(id INTEGER PRIMARY KEY, client_id TEXT UNIQUE, origin TEXT NOT NULL, source_id INTEGER,
   payload TEXT NOT NULL CHECK(json_valid(payload)), received_at TEXT NOT NULL, processed_at TEXT,
   result TEXT CHECK(result IS NULL OR json_valid(result)));  -- every source lands here first (WP2/WP9 insert, WP3 consumes)
+  -- payload = models.InboxPayload (NormalizedPosting) as JSON (models.inbox_payload_json); result = models.IngestResult
 -- owner WP3
 CREATE TABLE postings(id INTEGER PRIMARY KEY, source_id INTEGER, url_key TEXT UNIQUE, url TEXT, apply_url TEXT,
   company TEXT, company_key TEXT, role TEXT, role_key TEXT, location TEXT, city_key TEXT, work_mode TEXT,

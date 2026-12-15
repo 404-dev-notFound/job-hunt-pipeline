@@ -19,6 +19,7 @@ FIXTURES_DIR = Path(__file__).resolve().parent
 
 FIXTURE_MODELS: dict[str, type[BaseModel]] = {
     "normalized_posting.json": models.NormalizedPosting,
+    "inbox_payload.json": models.InboxPayload,  # NormalizedPosting.from_ingest(ingest_posting.json)
     "ingest_result.json": models.IngestResult,
     "triage_output.json": models.TriageOutput,
     "evaluation.json": models.Evaluation,

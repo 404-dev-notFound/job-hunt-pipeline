@@ -268,3 +268,50 @@ def test_ingest_ids_are_uuids():
     raw["id"] = "not-a-uuid"
     with pytest.raises(pydantic.ValidationError):
         models.IngestPosting.model_validate(raw)
+
+
+def test_inbox_payload_is_the_normalized_posting():
+    assert models.InboxPayload is models.NormalizedPosting
+
+
+def test_from_ingest_maps_every_field_of_the_ingest_body():
+    ingest = load_fixture("ingest_posting.json")
+    assert models.NormalizedPosting.from_ingest(ingest) == load_fixture("inbox_payload.json")
+
+
+@pytest.mark.parametrize(
+    "method, origin",
+    [("extension_click", "extension"), ("helper_search", "helper"), ("guest_cli", "guest_cli"), ("email", "import"),
+     ("paste", "paste")],
+)
+def test_from_ingest_maps_capture_method_to_origin(method, origin):
+    raw = load_fixture_json("ingest_posting.json")
+    raw["capture"]["method"] = method
+    assert models.NormalizedPosting.from_ingest(models.IngestPosting.model_validate(raw)).origin == origin
+
+
+def test_from_ingest_keeps_salary_text_unparsed_and_drops_missing_job_id():
+    raw = load_fixture_json("ingest_posting.json")
+    raw.update(source="linkedin", salary_text="AED 20k-25k / month", source_job_id=None, posted_at=None)
+    posting = models.NormalizedPosting.from_ingest(models.IngestPosting.model_validate(raw))
+    assert posting.salary == models.Salary(text="AED 20k-25k / month")
+    assert posting.listing_identity is None and posting.posted_at is None
+    assert posting.source_label == "LinkedIn"
+
+
+def test_every_ingest_method_and_source_has_a_mapping():
+    capture_methods = models.IngestCapture.model_fields["method"].annotation.__args__
+    sources = models.IngestPosting.model_fields["source"].annotation.__args__
+    assert set(models.INGEST_METHOD_ORIGIN) == set(capture_methods)
+    assert set(models.INGEST_SOURCE_LABELS) == set(sources)
+
+
+def test_inbox_payload_round_trips_through_the_inbox_table(sqlite_db):
+    posting = load_fixture("normalized_posting.json")
+    sqlite_db.execute(
+        "INSERT INTO inbox(client_id, origin, payload, received_at) VALUES ('c1', ?, ?, '2026-12-09T00:00:00Z')",
+        (posting.origin, models.inbox_payload_json(posting)),
+    )
+    (stored,) = sqlite_db.execute("SELECT payload FROM inbox WHERE client_id = 'c1'").fetchone()
+    assert json.loads(stored) == posting.model_dump(mode="json")
+    assert models.parse_inbox_payload(stored) == posting

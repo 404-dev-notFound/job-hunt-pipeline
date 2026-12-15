@@ -1,0 +1,26 @@
+{
+  "origin": "extension",
+  "source_id": null,
+  "source_label": "Other",
+  "title": "AI Engineer",
+  "company": "Acme Example Ltd",
+  "url": "https://boards.example.com/jobs/view/123456789/",
+  "apply_url": "https://boards.example.com/jobs/view/123456789/apply",
+  "location": "Dubai, United Arab Emirates",
+  "country": null,
+  "workplace": "onsite",
+  "posted_at": "2026-12-07T00:00:00Z",
+  "closes_at": null,
+  "requisition_id": null,
+  "listing_identity": {
+    "ats_provider": "other",
+    "board_slug": "boards.example.com",
+    "posting_id": "123456789"
+  },
+  "salary": null,
+  "language": null,
+  "description_text": "We are hiring an AI engineer to build retrieval systems.",
+  "description_html_raw": null,
+  "trust": null,
+  "is_agency": false
+}

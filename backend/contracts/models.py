@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import date, datetime
+from datetime import date, datetime, time, timezone
 from enum import StrEnum
 from typing import Annotated, Any, Literal, Union
 from uuid import UUID
@@ -173,6 +173,56 @@ class NormalizedPosting(Contract):
     description_html_raw: str | None = Field(None, max_length=120000)
     trust: Trust | None
     is_agency: bool = False
+
+    @classmethod
+    def from_ingest(cls, posting: IngestPosting) -> NormalizedPosting:
+        """Map an A6 ingest body (extension, contrib CLI, helper) to the shape every source lands in `inbox` as.
+
+        capture.method -> origin (INGEST_METHOD_ORIGIN); source -> source_label; capture.page_url -> url;
+        salary_text -> Salary(text=...) unparsed; posted_at (a date) -> midnight UTC; source_job_id ->
+        ListingIdentity(ats_provider=source, board_slug=<page host>, posting_id=source_job_id). Fields the
+        ingest body does not carry (country, language, trust, html, closes_at, requisition_id) stay None.
+        """
+        listing = None
+        if posting.source_job_id:
+            host = posting.capture.page_url.split("/", 3)[2].split(":")[0].lower()
+            listing = ListingIdentity(ats_provider=posting.source, board_slug=host, posting_id=posting.source_job_id)
+        posted = datetime.combine(posting.posted_at, time.min, tzinfo=timezone.utc) if posting.posted_at else None
+        return cls(
+            origin=INGEST_METHOD_ORIGIN[posting.capture.method],
+            source_id=None,
+            source_label=INGEST_SOURCE_LABELS[posting.source],
+            title=posting.title,
+            company=posting.company,
+            url=posting.capture.page_url,
+            apply_url=posting.apply_url,
+            location=posting.location,
+            country=None,
+            workplace=posting.workplace,
+            posted_at=posted,
+            closes_at=None,
+            requisition_id=None,
+            listing_identity=listing,
+            salary=Salary(text=posting.salary_text) if posting.salary_text else None,
+            language=None,
+            description_text=posting.description_text,
+            description_html_raw=None,
+            trust=None,
+            is_agency=False,
+        )
+
+
+# inbox.payload is exactly InboxPayload.model_dump(mode="json") serialised as JSON (write with
+# inbox_payload_json, read with parse_inbox_payload). WP2 and WP9 write it, WP3 reads it.
+InboxPayload = NormalizedPosting
+
+
+def inbox_payload_json(posting: NormalizedPosting) -> str:
+    return posting.model_dump_json()
+
+
+def parse_inbox_payload(text: str | bytes) -> NormalizedPosting:
+    return NormalizedPosting.model_validate_json(text)
 
 
 class IngestResult(Contract):
@@ -732,6 +782,17 @@ class IngestPosting(Contract):
     description_text: PlainText = Field(max_length=60000)
     extraction: IngestExtraction
 
+
+INGEST_METHOD_ORIGIN: dict[str, PostingOrigin] = {
+    "extension_click": "extension",
+    "helper_search": "helper",
+    "guest_cli": "guest_cli",
+    "email": "import",
+    "paste": "paste",
+}
+INGEST_SOURCE_LABELS: dict[str, str] = {
+    "linkedin": "LinkedIn", "indeed": "Indeed", "wellfound": "Wellfound", "hiringcafe": "hiring.cafe", "other": "Other",
+}
 
 WallKind = Literal["login", "captcha", "human_check", "blocked", "rate_limited", "extraction_failed"]
 
