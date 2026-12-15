@@ -42,6 +42,14 @@
           "title": "Final Url",
           "type": "string"
         },
+        "hosts": {
+          "items": {
+            "$ref": "#/$defs/NetHit"
+          },
+          "maxItems": 20,
+          "title": "Hosts",
+          "type": "array"
+        },
         "jsonld": {
           "title": "Jsonld",
           "type": "boolean"
@@ -59,7 +67,8 @@
       "required": [
         "final_url",
         "robots",
-        "jsonld"
+        "jsonld",
+        "hosts"
       ],
       "title": "FetchMeta",
       "type": "object"
@@ -220,6 +229,14 @@
     "LivenessResponse": {
       "additionalProperties": false,
       "properties": {
+        "hosts": {
+          "items": {
+            "$ref": "#/$defs/NetHit"
+          },
+          "maxItems": 1000,
+          "title": "Hosts",
+          "type": "array"
+        },
         "items": {
           "items": {
             "$ref": "#/$defs/LivenessItem"
@@ -230,9 +247,39 @@
         }
       },
       "required": [
-        "items"
+        "items",
+        "hosts"
       ],
       "title": "LivenessResponse",
+      "type": "object"
+    },
+    "NetHit": {
+      "additionalProperties": false,
+      "description": "One outbound request as the scanner reports it: host only, never a path, query or body.",
+      "properties": {
+        "bytes": {
+          "minimum": 0,
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "host": {
+          "maxLength": 253,
+          "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$",
+          "title": "Host",
+          "type": "string"
+        },
+        "status": {
+          "maxLength": 40,
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "host",
+        "status",
+        "bytes"
+      ],
+      "title": "NetHit",
       "type": "object"
     },
     "ProviderInfo": {
@@ -633,9 +680,53 @@
           "$ref": "#/$defs/SourceResultLine"
         },
         {
+          "$ref": "#/$defs/ScannerNetLine"
+        },
+        {
           "$ref": "#/$defs/SummaryLine"
         }
       ]
+    },
+    "ScannerNetLine": {
+      "additionalProperties": false,
+      "description": "Every request the scanner makes, so the worker can write network_log (the scanner has no DB access).",
+      "properties": {
+        "bytes": {
+          "minimum": 0,
+          "title": "Bytes",
+          "type": "integer"
+        },
+        "host": {
+          "maxLength": 253,
+          "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$",
+          "title": "Host",
+          "type": "string"
+        },
+        "purpose": {
+          "const": "job_source",
+          "default": "job_source",
+          "title": "Purpose",
+          "type": "string"
+        },
+        "status": {
+          "maxLength": 40,
+          "title": "Status",
+          "type": "string"
+        },
+        "type": {
+          "const": "net",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "host",
+        "status",
+        "bytes",
+        "type"
+      ],
+      "title": "ScannerNetLine",
+      "type": "object"
     },
     "SourceResultLine": {
       "additionalProperties": false,

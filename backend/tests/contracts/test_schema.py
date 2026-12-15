@@ -195,3 +195,21 @@ def test_json_schema_files_are_canonical_text():
     for filename in jsonschemas.SCHEMA_FILES:
         text = (CONTRACTS_DIR / filename).read_text(encoding="utf-8")
         assert text == jsonschemas.render(filename)
+
+
+def _check_values(sqlite_db, table, column):
+    sql = sqlite_db.execute("SELECT sql FROM sqlite_master WHERE name = ?", (table,)).fetchone()[0]
+    match = re.search(rf"{column} TEXT[^,]*?CHECK\({column} IN \(([^)]*)\)\)", sql)
+    assert match, f"{table}.{column} has no IN (...) CHECK"
+    return {v.strip().strip("'") for v in match.group(1).split(",")}
+
+
+def test_network_log_checks_match_the_contract_enums(sqlite_db):
+    assert _check_values(sqlite_db, "network_log", "component") == set(models.NET_COMPONENTS)
+    assert _check_values(sqlite_db, "network_log", "purpose") == set(models.NET_PURPOSES)
+    with pytest.raises(sqlite3.IntegrityError):
+        sqlite_db.execute("INSERT INTO network_log(ts, component, host, purpose) VALUES (?, 'api', 'x', 'ai')", (NOW,))
+    with pytest.raises(sqlite3.IntegrityError):
+        sqlite_db.execute("INSERT INTO network_log(ts, component, host, purpose) VALUES (?, 'worker', 'x', 'ads')", (NOW,))
+    sqlite_db.execute("INSERT INTO network_log(ts, component, host, purpose, status, bytes) "
+                      "VALUES (?, 'scanner', 'jobs.example.com', 'job_source', '200', 10)", (NOW,))

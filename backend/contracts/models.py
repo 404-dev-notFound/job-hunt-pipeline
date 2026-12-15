@@ -492,6 +492,17 @@ NetComponent = Literal["worker", "scanner"]
 NetPurpose = Literal["job_source", "ai", "apollo", "gmail", "rss", "update"]
 NET_COMPONENTS: tuple[str, ...] = ("worker", "scanner")
 NET_PURPOSES: tuple[str, ...] = ("job_source", "ai", "apollo", "gmail", "rss", "update")
+Hostname = Annotated[
+    str, StringConstraints(max_length=253, pattern=r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$")
+]
+
+
+class NetHit(Contract):
+    """One outbound request as the scanner reports it: host only, never a path, query or body."""
+
+    host: Hostname
+    status: str = Field(max_length=40)  # HTTP status code or an error code (timeout, dns, tls, blocked)
+    bytes: int = Field(ge=0)
 
 
 class SecretPut(Contract):
@@ -749,6 +760,13 @@ class SourceResultLine(Contract):
     http_status: int | None = Field(None, ge=100, le=599)
 
 
+class ScannerNetLine(NetHit):
+    """Every request the scanner makes, so the worker can write network_log (the scanner has no DB access)."""
+
+    type: Literal["net"]
+    purpose: Literal["job_source"] = "job_source"
+
+
 class FailedSource(Contract):
     source_id: int
     status: SourceStatus
@@ -761,11 +779,13 @@ class SummaryLine(Contract):
     elapsed_s: float = Field(ge=0)
 
 
-ScannerLine = Annotated[Union[ScannerJobLine, SourceResultLine, SummaryLine], Field(discriminator="type")]
+ScannerLine = Annotated[
+    Union[ScannerJobLine, SourceResultLine, ScannerNetLine, SummaryLine], Field(discriminator="type")
+]
 _SCANNER_LINE: TypeAdapter[Any] = TypeAdapter(ScannerLine)
 
 
-def parse_scanner_line(line: str | bytes) -> ScannerJobLine | SourceResultLine | SummaryLine:
+def parse_scanner_line(line: str | bytes) -> ScannerJobLine | SourceResultLine | ScannerNetLine | SummaryLine:
     """Parse one NDJSON line from POST /v1/scan. Raises ValueError (callers skip and count, never fail the scan)."""
     raw = line.encode("utf-8") if isinstance(line, str) else line
     if len(raw) > MAX_NDJSON_LINE_BYTES:
@@ -781,6 +801,7 @@ class FetchMeta(Contract):
     final_url: HttpsUrl
     robots: Literal["allowed", "disallowed", "unreadable"]
     jsonld: bool
+    hosts: list[NetHit] = Field(max_length=20)  # every request made for this fetch (robots, redirects, page)
 
 
 class FetchPostingResponse(Contract):
@@ -806,6 +827,7 @@ class LivenessItem(Contract):
 
 class LivenessResponse(Contract):
     items: list[LivenessItem] = Field(max_length=200)
+    hosts: list[NetHit] = Field(max_length=1000)  # every request made for this check
 
 
 class ProviderInfo(Contract):

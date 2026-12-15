@@ -5,5 +5,12 @@
       "state": "live",
       "reason_code": "ats_listed"
     }
+  ],
+  "hosts": [
+    {
+      "host": "jobs.example.com",
+      "status": "200",
+      "bytes": 48211
+    }
   ]
 }

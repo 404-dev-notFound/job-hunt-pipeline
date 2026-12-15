@@ -36,6 +36,18 @@
   "fetch_meta": {
     "final_url": "https://jobs.example.com/acme/openings/1042",
     "robots": "allowed",
-    "jsonld": true
+    "jsonld": true,
+    "hosts": [
+      {
+        "host": "jobs.example.com",
+        "status": "200",
+        "bytes": 1200
+      },
+      {
+        "host": "jobs.example.com",
+        "status": "200",
+        "bytes": 48211
+      }
+    ]
   }
 }

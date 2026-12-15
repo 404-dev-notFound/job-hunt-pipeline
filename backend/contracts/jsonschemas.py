@@ -27,6 +27,7 @@ SCHEMA_FILES: dict[str, tuple[str, tuple[type[BaseModel], ...]]] = {
             models.ScanRequest,
             models.ScannerJobLine,
             models.SourceResultLine,
+            models.ScannerNetLine,
             models.SummaryLine,
             models.FetchPostingRequest,
             models.FetchPostingResponse,
@@ -47,7 +48,7 @@ SCHEMA_FILES: dict[str, tuple[str, tuple[type[BaseModel], ...]]] = {
 
 # Extra union definitions (discriminated by "type") that Node code validates one NDJSON line against.
 UNIONS: dict[str, dict[str, tuple[str, ...]]] = {
-    "scanner.schema.json": {"ScannerLine": ("ScannerJobLine", "SourceResultLine", "SummaryLine")},
+    "scanner.schema.json": {"ScannerLine": ("ScannerJobLine", "SourceResultLine", "ScannerNetLine", "SummaryLine")},
 }
 
 LIMITS: dict[str, dict[str, int]] = {

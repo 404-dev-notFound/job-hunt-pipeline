@@ -27,6 +27,7 @@ from contracts.models import (
     Profile,
     RenderLimits,
     ScannerJobLine,
+    ScannerNetLine,
     ScanRequest,
     ScoreRecord,
     SecretInfo,
@@ -165,7 +166,7 @@ class LLMRouter(Protocol):
 
 # --------------------------------------------------------------------------- A9 service ports
 
-ScannerLine = ScannerJobLine | SourceResultLine | SummaryLine
+ScannerLine = ScannerJobLine | SourceResultLine | ScannerNetLine | SummaryLine  # = models.ScannerLine members
 FetchResult = FetchPostingResponse
 
 

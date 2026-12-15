@@ -15,6 +15,7 @@ from contracts.models import (
     Contract,
     DimensionId,
     GuardReport,
+    Hostname,
     HttpsUrl,
     IntegrationName,
     Job,
@@ -146,9 +147,6 @@ class VersionInfo(Contract):
     scanner_protocol: int = Field(ge=1)
     ingest_schema: int = Field(ge=1)
     spool_schema: int = Field(ge=1)
-
-
-Hostname = Annotated[str, StringConstraints(max_length=253, pattern=r"^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$")]
 
 
 class NetworkLogEntry(Contract):

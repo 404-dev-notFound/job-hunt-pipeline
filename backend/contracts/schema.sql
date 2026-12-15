@@ -59,7 +59,10 @@ CREATE TABLE contacts(id INTEGER PRIMARY KEY, job_id TEXT REFERENCES jobs(job_id
   email_status TEXT, linkedin_url TEXT, source TEXT CHECK(source IN ('manual','apollo')), apollo_person_id TEXT,
   credit_used INTEGER DEFAULT 0, email_subject TEXT, email_body TEXT, contacted_at TEXT, created_at TEXT NOT NULL);
 -- owner WP1
-CREATE TABLE network_log(ts TEXT, component TEXT, host TEXT, purpose TEXT, status TEXT, bytes INTEGER);  -- no paths/queries
+CREATE TABLE network_log(ts TEXT NOT NULL, component TEXT NOT NULL CHECK(component IN ('worker','scanner')),
+  host TEXT NOT NULL, purpose TEXT NOT NULL CHECK(purpose IN ('job_source','ai','apollo','gmail','rss','update')),
+  status TEXT, bytes INTEGER CHECK(bytes IS NULL OR bytes >= 0));
+  -- host only, never paths or queries; scanner rows come from its `net` NDJSON lines and fetch/liveness `hosts`
 -- owner WP1
 CREATE TABLE event_log(ts TEXT, action TEXT, object_type TEXT, object_id TEXT,
   meta TEXT CHECK(meta IS NULL OR json_valid(meta)));

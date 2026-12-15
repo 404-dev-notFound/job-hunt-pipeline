@@ -68,7 +68,8 @@ def test_scanner_stream_fixture_parses_line_by_line():
     lines = fixture_path("scanner_stream.ndjson").read_text(encoding="utf-8").splitlines()
     parsed = [models.parse_scanner_line(line) for line in lines]
     kinds = [type(p).__name__ for p in parsed]
-    assert kinds == ["ScannerJobLine", "ScannerJobLine", "SourceResultLine", "SourceResultLine", "SummaryLine"]
+    assert kinds[-1] == "SummaryLine"
+    assert {"ScannerJobLine", "SourceResultLine", "ScannerNetLine"} <= set(kinds)
     for line in lines:
         assert len(line.encode("utf-8")) <= models.MAX_NDJSON_LINE_BYTES
 
@@ -392,3 +393,18 @@ def test_inbox_payload_round_trips_through_the_inbox_table(sqlite_db):
     (stored,) = sqlite_db.execute("SELECT payload FROM inbox WHERE client_id = 'c1'").fetchone()
     assert json.loads(stored) == posting.model_dump(mode="json")
     assert models.parse_inbox_payload(stored) == posting
+
+
+def test_scanner_net_line_carries_host_only():
+    line = models.parse_scanner_line('{"type": "net", "host": "jobs.example.com", "status": "200", "bytes": 10}')
+    assert isinstance(line, models.ScannerNetLine) and line.purpose == "job_source"
+    for host in ("jobs.example.com/path", "https://jobs.example.com", "JOBS.example.com", "a..b"):
+        with pytest.raises(pydantic.ValidationError):
+            models.parse_scanner_line(json.dumps({"type": "net", "host": host, "status": "200", "bytes": 1}))
+    with pytest.raises(pydantic.ValidationError):
+        models.parse_scanner_line('{"type": "net", "host": "x.example.com", "purpose": "ai", "status": "200", "bytes": 1}')
+
+
+def test_fetch_and_liveness_responses_report_contacted_hosts():
+    assert load_fixture("fetch_posting_response.json").fetch_meta.hosts
+    assert load_fixture("liveness_response.json").hosts
