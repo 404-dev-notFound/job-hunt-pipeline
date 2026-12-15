@@ -4,10 +4,12 @@ import re
 import sqlite3
 from pathlib import Path
 
+import pydantic
 import pytest
 from sqlalchemy import insert, select
 
-from contracts import jsonschemas, models, tables
+from contracts import jsonschemas, models, ports, tables
+from contracts.fixtures import load_fixture_json
 
 CONTRACTS_DIR = Path(__file__).resolve().parents[2] / "contracts"
 SCHEMA_SQL = CONTRACTS_DIR / "schema.sql"
@@ -62,7 +64,73 @@ def test_tables_py_exposes_every_table_as_attribute():
 
 def test_shared_writers_are_owned_tables():
     assert set(tables.SHARED_WRITERS) <= set(tables.TABLE_OWNERS)
-    assert tables.SHARED_WRITERS["inbox"] >= {"WP2", "WP9"}
+    assert set(tables.SHARED_WRITERS["inbox"]) >= {"WP2", "WP9"}
+
+
+def test_shared_writer_columns_exist_and_exclude_owner_columns():
+    for name, writers in tables.SHARED_WRITERS.items():
+        columns = {c.name for c in tables.metadata.tables[name].columns}
+        for package, allowed in writers.items():
+            assert allowed and allowed <= columns, (name, package, allowed - columns)
+            assert package != tables.TABLE_OWNERS[name], f"{package} owns {name}; it needs no shared entry"
+    assert "processed_at" not in tables.SHARED_WRITERS["inbox"]["WP2"]
+    assert "status" not in tables.SHARED_WRITERS["tasks"]["WP1"]
+
+
+def test_repo_ports_are_protocols_implemented_by_the_table_owner():
+    for port_name, (implementer, written) in tables.REPO_PORTS.items():
+        proto = getattr(ports, port_name)
+        assert getattr(proto, "_is_protocol", False), port_name
+        for table in written:
+            assert tables.TABLE_OWNERS[table] == implementer, (port_name, table)
+
+
+def _port_method(via):
+    port_name, method = via.removeprefix("port:").split(".")
+    return port_name, method
+
+
+def test_every_known_write_path_is_owner_port_or_shared_insert():
+    for path in tables.WRITE_PATHS:
+        owner = tables.TABLE_OWNERS[path.table]
+        if path.via == "owner":
+            assert path.writer == owner, f"{path} claims ownership of a table owned by {owner}"
+        elif path.via == "insert":
+            assert path.writer in tables.SHARED_WRITERS.get(path.table, {}), f"{path} is not in SHARED_WRITERS"
+        else:
+            assert path.via.startswith("port:"), path
+            port_name, method = _port_method(path.via)
+            implementer, written = tables.REPO_PORTS[port_name]
+            assert path.table in written and implementer == owner, path
+            assert callable(getattr(getattr(ports, port_name), method, None)), f"{port_name}.{method} missing"
+
+
+def test_every_non_owner_write_named_by_the_review_is_routed():
+    routed = {(p.writer, p.table) for p in tables.WRITE_PATHS}
+    for needed in (
+        ("WP3", "jobs"), ("WP3", "job_url_keys"), ("WP3", "job_sources"), ("WP3", "status_events"),
+        ("WP5", "jobs"), ("WP6", "jobs"), ("WP9", "contacts"), ("WP5", "contacts"), ("WP4", "settings"),
+        ("WP8", "settings"), ("WP9", "settings"), ("WP9", "integrations"), ("WP4", "secrets"), ("WP9", "secrets"),
+        ("WP5", "profile"), ("WP6", "documents"), ("WP1", "documents"),
+    ):
+        assert needed in routed, needed
+
+
+def test_jobs_repo_exposes_the_writes_other_packages_need():
+    for method in ("create_or_merge", "set_score", "set_status", "mark_prepared", "mark_reviewed"):
+        assert callable(getattr(ports.JobsRepo, method))
+    assert callable(ports.ContactsRepo.add) and callable(ports.SettingsRepo.update_section)
+    assert callable(ports.SecretStore.set_status) and callable(ports.SecretStore.list_info)
+    assert callable(ports.DocumentsRepo.add) and callable(ports.ProfileRepo.set_base_cv_document)
+
+
+def test_job_upsert_requires_url_keys_and_https_url():
+    raw = load_fixture_json("job_upsert.json")
+    assert ports.JobUpsert.model_validate(raw).url_keys
+    with pytest.raises(pydantic.ValidationError):
+        ports.JobUpsert.model_validate({**raw, "url_keys": []})
+    with pytest.raises(pydantic.ValidationError):
+        ports.JobUpsert.model_validate({**raw, "url": "http://example.com/job"})
 
 
 def test_core_tables_work_through_sqlalchemy(tmp_path):

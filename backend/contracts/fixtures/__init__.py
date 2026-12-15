@@ -13,7 +13,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from contracts import models, ports
+from contracts import api_models, models, ports
 
 FIXTURES_DIR = Path(__file__).resolve().parent
 
@@ -45,6 +45,9 @@ FIXTURE_MODELS: dict[str, type[BaseModel]] = {
     "render_result.json": models.RenderResult,
     "llm_request.json": ports.LLMRequest,
     "llm_result.json": ports.LLMResult,
+    "job_upsert.json": ports.JobUpsert,
+    "contact_create.json": api_models.ContactCreate,
+    "document_create.json": api_models.DocumentCreate,
 }
 
 

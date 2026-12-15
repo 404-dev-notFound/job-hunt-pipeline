@@ -8,17 +8,20 @@ narrow inserts listed in SHARED_WRITERS.
 from __future__ import annotations
 
 import sqlite3
+from dataclasses import dataclass
 from pathlib import Path
 
 from sqlalchemy import Engine, MetaData, Table, create_engine, event
 
 SCHEMA_SQL_PATH = Path(__file__).with_name("schema.sql")
 
-# Table -> the only package that writes it (matches the `-- owner WPn` comments in schema.sql).
+# Table -> the package that implements every write to it (matches the `-- owner WPn` comments in schema.sql).
+# Other packages write only through the owner's repository port (REPO_PORTS) or a
+# column-level INSERT listed in SHARED_WRITERS; WRITE_PATHS lists every known write.
 TABLE_OWNERS: dict[str, str] = {
-    "settings": "WP8",
+    "settings": "WP1",
     "profile": "WP8",
-    "integrations": "WP8",
+    "integrations": "WP9",
     "secrets": "WP1",
     "jobs": "WP1",
     "job_url_keys": "WP1",
@@ -45,15 +48,88 @@ TABLE_OWNERS: dict[str, str] = {
     "source_events": "WP9",
 }
 
-# Exceptions to single ownership, all INSERT-only: sources land rows in `inbox`
-# (WP3 consumes and marks them processed); any API router may queue a `tasks`
-# row (WP6 runs it); every outbound component appends to `network_log`.
-SHARED_WRITERS: dict[str, frozenset[str]] = {
-    "inbox": frozenset({"WP2", "WP9"}),
-    "tasks": frozenset({"WP1", "WP2", "WP4", "WP5", "WP8", "WP9"}),
-    "network_log": frozenset({"WP2", "WP4", "WP9"}),
-    "event_log": frozenset({"WP2", "WP3", "WP4", "WP5", "WP6", "WP8", "WP9"}),
+# Exceptions to single ownership, all INSERT-only and column-level (table -> package -> columns it
+# may set): sources land rows in `inbox` (WP3 consumes and marks them processed); API routers queue
+# `tasks` rows (WP6 runs them); outbound components append to `network_log`; everyone appends to
+# `event_log`. Never UPDATE or DELETE through these.
+_INBOX_INSERT = frozenset({"client_id", "origin", "source_id", "payload", "received_at"})
+_TASK_INSERT = frozenset({"kind", "payload", "created_at"})
+_NETWORK_LOG_INSERT = frozenset({"ts", "component", "host", "purpose", "status", "bytes"})
+_EVENT_LOG_INSERT = frozenset({"ts", "action", "object_type", "object_id", "meta"})
+SHARED_WRITERS: dict[str, dict[str, frozenset[str]]] = {
+    "inbox": {"WP2": _INBOX_INSERT, "WP9": _INBOX_INSERT},
+    "tasks": {wp: _TASK_INSERT for wp in ("WP1", "WP2", "WP4", "WP5", "WP8", "WP9")},
+    "network_log": {wp: _NETWORK_LOG_INSERT for wp in ("WP2", "WP4", "WP9")},
+    "event_log": {wp: _EVENT_LOG_INSERT for wp in ("WP2", "WP3", "WP4", "WP5", "WP6", "WP8", "WP9")},
 }
+
+# Repository Protocols in contracts/ports.py -> (implementing package, tables they write).
+# The implementer must be the owner of every table listed.
+REPO_PORTS: dict[str, tuple[str, tuple[str, ...]]] = {
+    "JobsRepo": ("WP1", ("jobs", "job_url_keys", "job_sources", "status_events")),
+    "ContactsRepo": ("WP1", ("contacts",)),
+    "SettingsRepo": ("WP1", ("settings",)),
+    "SecretStore": ("WP1", ("secrets",)),
+    "ProfileRepo": ("WP8", ("profile",)),
+    "DocumentsRepo": ("WP5", ("documents",)),
+}
+
+
+@dataclass(frozen=True)
+class WritePath:
+    """One known write: `via` is "owner" (direct), "port:<Protocol>.<method>" or "insert" (SHARED_WRITERS)."""
+
+    writer: str
+    table: str
+    via: str
+    what: str
+
+
+WRITE_PATHS: tuple[WritePath, ...] = (
+    # jobs and their side tables (WP1 owner: PATCH /api/jobs/{id}, import_tracker, contacts router)
+    WritePath("WP1", "jobs", "owner", "PATCH /api/jobs/{id}, scripts/import_tracker.py"),
+    WritePath("WP1", "contacts", "owner", "POST /api/jobs/{id}/contacts, DELETE /api/contacts/{id}"),
+    WritePath("WP3", "jobs", "port:JobsRepo.create_or_merge", "ingest: new job or merge"),
+    WritePath("WP3", "job_url_keys", "port:JobsRepo.create_or_merge", "ingest: url keys"),
+    WritePath("WP3", "job_sources", "port:JobsRepo.create_or_merge", "ingest: sighting per source"),
+    WritePath("WP3", "jobs", "port:JobsRepo.set_score", "score_5, fit_summary, gaps"),
+    WritePath("WP3", "jobs", "port:JobsRepo.set_status", "Queued / Below threshold after scoring"),
+    WritePath("WP3", "status_events", "port:JobsRepo.set_status", "status history"),
+    WritePath("WP5", "jobs", "port:JobsRepo.mark_prepared", "cv_flag, prepared_at, folder"),
+    WritePath("WP5", "jobs", "port:JobsRepo.mark_reviewed", "POST /api/jobs/{id}/reviewed"),
+    WritePath("WP6", "jobs", "port:JobsRepo.set_status", "Ready to review after finalize_job"),
+    WritePath("WP6", "status_events", "port:JobsRepo.set_status", "status history"),
+    WritePath("WP9", "contacts", "port:ContactsRepo.add", "Apollo contacts"),
+    WritePath("WP5", "contacts", "port:ContactsRepo.set_draft", "outreach email_subject/email_body"),
+    # settings, secrets, profile, integrations, documents
+    WritePath("WP1", "settings", "owner", "PUT /api/settings"),
+    WritePath("WP8", "settings", "port:SettingsRepo.update_section", "wizard state, privacy ack"),
+    WritePath("WP4", "settings", "port:SettingsRepo.update_section", "circuit breaker: settings.ai.status"),
+    WritePath("WP9", "settings", "port:SettingsRepo.update_section", "PUT /api/integrations/{apollo|tiers}"),
+    WritePath("WP1", "secrets", "owner", "PUT/DELETE /api/secrets/{name}"),
+    WritePath("WP4", "secrets", "port:SecretStore.set_status", "AI key test result"),
+    WritePath("WP9", "secrets", "port:SecretStore.set_status", "Apollo/Gmail key test result"),
+    WritePath("WP9", "secrets", "port:SecretStore.put", "gmail:refresh_token after the OAuth exchange"),
+    WritePath("WP8", "profile", "owner", "PUT /api/profile"),
+    WritePath("WP5", "profile", "port:ProfileRepo.set_base_cv_document", "POST /api/cv/upload"),
+    WritePath("WP9", "integrations", "owner", "PUT /api/integrations/{name}, OAuth callback"),
+    WritePath("WP5", "documents", "owner", "CV, tailored tex/pdf, drafts"),
+    WritePath("WP6", "documents", "port:DocumentsRepo.add", "launch_html"),
+    WritePath("WP1", "documents", "port:DocumentsRepo.add", "export_zip"),
+    # shared INSERT-only tables
+    WritePath("WP2", "inbox", "insert", "scan_step: one row per scanner job line"),
+    WritePath("WP9", "inbox", "insert", "alerts, Gmail, eml/csv, paste, ingest API"),
+    WritePath("WP3", "inbox", "owner", "process_inbox marks processed_at/result"),
+    WritePath("WP2", "network_log", "insert", "scanner egress relayed from net lines"),
+    WritePath("WP4", "network_log", "insert", "AI provider calls"),
+    WritePath("WP9", "network_log", "insert", "Apollo, Gmail, RSS"),
+    WritePath("WP1", "tasks", "insert", "export, delete-everything"),
+    WritePath("WP2", "tasks", "insert", "add-url source detection"),
+    WritePath("WP5", "tasks", "insert", "parse_cv after upload"),
+    WritePath("WP8", "tasks", "insert", "test-ai, test-apollo, propose_template, dry run"),
+    WritePath("WP9", "tasks", "insert", "fetch_url, gmail_exchange, gmail_revoke"),
+    WritePath("WP6", "tasks", "owner", "task runner sets status/result"),
+)
 
 # Value of run_steps.job_id for steps that belong to the whole run, not to one job.
 RUN_LEVEL_JOB_ID = ""

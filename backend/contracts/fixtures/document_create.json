@@ -1,0 +1,9 @@
+{
+  "job_id": "J-0042",
+  "kind": "launch_html",
+  "path": "applications/J-0042/launch.html",
+  "sha256": "9f2c6d1b3a5e7f8091a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708",
+  "size": 18234,
+  "mime": "text/html",
+  "guard_report": null
+}

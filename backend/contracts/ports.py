@@ -9,26 +9,34 @@ import importlib
 from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
-from typing import Annotated, Literal, Protocol, get_args, runtime_checkable
+from typing import Annotated, Any, Literal, Protocol, get_args, runtime_checkable
 
 from pydantic import AfterValidator, BaseModel, Field
 
+from contracts.api_models import ContactCreate, DocumentCreate
 from contracts.models import (
     Contract,
     FetchPostingResponse,
+    HttpsUrl,
     IngestResult,
+    JobId,
+    JobStatus,
     LivenessItem,
     LivenessQuery,
     NormalizedPosting,
+    Profile,
     RenderLimits,
     ScannerJobLine,
     ScanRequest,
     ScoreRecord,
+    SecretInfo,
     SecretName,
     SecretStatus,
+    Settings,
     SourceResultLine,
     SummaryLine,
     Tier,
+    Workplace,
 )
 
 OUTPUT_MODEL_PREFIX = "contracts.models."
@@ -146,11 +154,131 @@ class RenderOutcome(Contract):
 
 @runtime_checkable
 class SecretStore(Protocol):
+    """WP1 implements it over `secrets`; key-test handlers (WP4, WP9) record results through set_status."""
+
     def put(self, name: SecretName, plaintext: str) -> None: ...
 
     def get(self, name: SecretName) -> str | None: ...
 
     def delete(self, name: SecretName) -> None: ...
+
+    def set_status(self, name: SecretName, status: SecretStatus, tested_at: datetime, error_code: str | None = None) -> None:
+        """Writes secrets.status, last_tested_at and last_error_code only."""
+        ...
+
+    def list_info(self) -> list[SecretInfo]:
+        """Names, last4 and status; never plaintext."""
+        ...
+
+
+# --------------------------------------------------------------------------- repository ports (owner-implemented)
+# A package that is not a table's owner writes that table only through these
+# Protocols (owner in contracts.tables.REPO_PORTS) or through the column-level
+# INSERTs of contracts.tables.SHARED_WRITERS.
+
+class JobSourceRef(Contract):
+    source_id: int | None
+    label: str = Field(max_length=80)
+    url: HttpsUrl
+
+
+class JobUpsert(Contract):
+    """What WP3's match/merge step hands to JobsRepo.create_or_merge (WP3 decides; WP1 writes)."""
+
+    merge_into: JobId | None  # None = create a new job; otherwise merge into this job
+    posting_id: int | None
+    origin: Literal["match", "url", "alert", "board", "import", "paste", "extension"]
+    company: str = Field(min_length=1, max_length=200)
+    company_key: str = Field(max_length=200)
+    role: str = Field(min_length=1, max_length=300)
+    role_key: str = Field(max_length=300)
+    location: str | None = Field(None, max_length=200)
+    city_key: str | None = Field(None, max_length=100)
+    work_mode: Workplace | None = None
+    url: HttpsUrl
+    apply_url: HttpsUrl | None = None
+    listing_key: str | None = Field(None, max_length=300)
+    url_keys: list[str] = Field(min_length=1, max_length=10)
+    possible_duplicate_of: JobId | None = None
+    is_agency: bool = False
+    source: JobSourceRef
+
+
+StatusSource = Literal["user", "system", "import"]
+
+
+@runtime_checkable
+class JobsRepo(Protocol):
+    """WP1 implements it over jobs, job_url_keys, job_sources and status_events (callers: WP3, WP5, WP6)."""
+
+    def create_or_merge(self, job: JobUpsert) -> IngestResult:
+        """Inserts or merges the job, its url keys and a job_sources row; never changes a USER_OWNED status."""
+        ...
+
+    def set_score(self, job_id: str, score_5: float, fit_summary: str | None, gaps: str | None) -> None:
+        """Writes jobs.score_5, fit_summary and gaps only."""
+        ...
+
+    def set_status(self, job_id: str, to_status: JobStatus, source: StatusSource, note: str | None = None) -> bool:
+        """Changes jobs.status and appends a status_events row in one transaction.
+
+        Returns False (and writes nothing) when the job's current status is in USER_OWNED and source != 'user'.
+        """
+        ...
+
+    def mark_prepared(self, job_id: str, cv_flag: str | None, folder: str, prepared_at: datetime) -> None:
+        """Writes jobs.cv_flag, folder and prepared_at only."""
+        ...
+
+    def mark_reviewed(self, job_id: str, reviewed_at: datetime) -> None:
+        """Writes jobs.reviewed_at only (POST /api/jobs/{id}/reviewed)."""
+        ...
+
+
+@runtime_checkable
+class ContactsRepo(Protocol):
+    """WP1 implements it over `contacts` (callers: WP9 Apollo, WP5 outreach drafts)."""
+
+    def add(self, job_id: str, contact: ContactCreate, source: Literal["manual", "apollo"],
+            apollo_person_id: str | None = None, credit_used: int = 0) -> int:
+        """Inserts a contact; refuses a third contact per job (MAX_CONTACTS). Returns the contact id."""
+        ...
+
+    def set_draft(self, contact_id: int, email_subject: str, email_body: str) -> None:
+        """Writes contacts.email_subject and email_body only."""
+        ...
+
+
+SettingsSection = Literal["wizard", "ai", "apollo", "sources_tiers", "ui", "privacy"]
+
+
+@runtime_checkable
+class SettingsRepo(Protocol):
+    """WP1 implements it over `settings` (callers: WP8 wizard, WP4 circuit breaker, WP9 integrations)."""
+
+    def get(self) -> Settings: ...
+
+    def update_section(self, section: SettingsSection, patch: dict[str, Any]) -> Settings:
+        """Merges `patch` into one section, validates the whole row as Settings, writes it. 'privacy' = ack fields."""
+        ...
+
+
+@runtime_checkable
+class ProfileRepo(Protocol):
+    """WP8 implements it over `profile` (caller: WP5 CV upload)."""
+
+    def get(self) -> Profile: ...
+
+    def set_base_cv_document(self, document_id: int) -> None:
+        """Writes profile.base_cv_document_id only."""
+        ...
+
+
+@runtime_checkable
+class DocumentsRepo(Protocol):
+    """WP5 implements it over `documents` (callers: WP6 launch_html, WP1 export_zip)."""
+
+    def add(self, doc: DocumentCreate) -> int: ...
 
 
 @runtime_checkable

@@ -1,12 +1,13 @@
 -- Shared SQLite schema, contract A2 of the local-first build plan (revision 0001).
 -- WP1 turns this file into Alembic revision 0001; its test asserts `alembic upgrade head` == this file.
 -- Rules: timestamps are UTC ISO-8601 text; JSON is text guarded by CHECK(json_valid(...));
--- "owner" is the only package that writes the table (contracts/tables.py TABLE_OWNERS, SHARED_WRITERS).
+-- "owner" implements every write to the table; other packages go through its repository port or a
+-- column-level INSERT (contracts/tables.py TABLE_OWNERS, REPO_PORTS, SHARED_WRITERS, WRITE_PATHS).
 PRAGMA journal_mode=WAL;
 PRAGMA foreign_keys=ON;
 PRAGMA busy_timeout=5000;
 
--- owner WP8
+-- owner WP1 (others via ports.SettingsRepo)
 CREATE TABLE settings(id INTEGER PRIMARY KEY CHECK(id=1), privacy_ack_version TEXT, ack_at TEXT,
   wizard TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(wizard)),
   ai TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(ai)),
@@ -30,7 +31,7 @@ CREATE TABLE profile(id INTEGER PRIMARY KEY CHECK(id=1), version INTEGER NOT NUL
   salary_expectation TEXT CHECK(salary_expectation IS NULL OR json_valid(salary_expectation)),
   rubric_weights TEXT CHECK(rubric_weights IS NULL OR json_valid(rubric_weights)),
   base_cv_document_id INTEGER, max_cv_pages INTEGER DEFAULT 2, cover_letters_enabled INTEGER NOT NULL DEFAULT 0);
--- owner WP8
+-- owner WP9
 CREATE TABLE integrations(name TEXT PRIMARY KEY, config TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(config)),
   status TEXT, last_ok_at TEXT, last_error TEXT);
 

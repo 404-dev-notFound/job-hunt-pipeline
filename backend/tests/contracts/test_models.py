@@ -7,13 +7,13 @@ import pydantic
 import pytest
 
 import store
-from contracts import models, ports
+from contracts import api_models, models, ports
 from contracts.fixtures import FIXTURE_MODELS, fixture_path, load_fixture, load_fixture_json
 
 
 def _contract_models():
     found = []
-    for module in (models, ports):
+    for module in (models, ports, api_models):
         for _, obj in inspect.getmembers(module, inspect.isclass):
             if issubclass(obj, pydantic.BaseModel) and obj.__module__ == module.__name__:
                 found.append(obj)
@@ -255,7 +255,8 @@ def test_llm_error_carries_a_known_code():
 def test_ports_are_protocols():
     for name in (
         "LLMProvider", "LLMRouter", "SecretStore", "ScannerClient", "IngestService", "Scorer", "CvBuilder",
-        "Drafts", "RenderClient", "ApolloClient", "AlertsSource", "Clock",
+        "Drafts", "RenderClient", "ApolloClient", "AlertsSource", "Clock", "JobsRepo", "ContactsRepo",
+        "SettingsRepo", "ProfileRepo", "DocumentsRepo",
     ):
         proto = getattr(ports, name)
         assert getattr(proto, "_is_protocol", False), f"{name} is not a Protocol"
