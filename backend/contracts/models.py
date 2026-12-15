@@ -97,6 +97,20 @@ CountryCode = Annotated[str, StringConstraints(pattern=r"^[A-Z]{2}$")]
 CurrencyCode = Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$")]
 JobId = Annotated[str, StringConstraints(pattern=r"^J-\d{4,}$")]
 Workplace = Literal["remote", "hybrid", "onsite"]
+
+
+def _remote_scope(value: list[str]) -> list[str]:
+    if "worldwide" in value and len(value) > 1:
+        raise ValueError("'worldwide' cannot be combined with regions")
+    if len(set(value)) != len(value):
+        raise ValueError("remote scope entries must be unique")
+    return value
+
+
+# Where a remote role may be done from: ["worldwide"], regions (EMEA, MENA, GCC, EU, APAC, LATAM, AMERICAS)
+# and/or ISO 3166-1 alpha-2 countries (["US", "CA"]). None = not stated. Used by the YC/HN location rule.
+RemoteRegion = Annotated[str, StringConstraints(pattern=r"^(worldwide|EMEA|MENA|GCC|EU|APAC|LATAM|AMERICAS|[A-Z]{2})$")]
+RemoteScope = Annotated[list[RemoteRegion], Field(min_length=1, max_length=10), AfterValidator(_remote_scope)]
 PayPeriod = Literal["hour", "day", "week", "month", "year"]
 
 FlagCode = Literal[
@@ -164,6 +178,7 @@ class NormalizedPosting(Contract):
     location: str | None = Field(None, max_length=200)
     country: CountryCode | None = None
     workplace: Workplace | None
+    remote_scope: RemoteScope | None = None
     posted_at: datetime | None
     closes_at: datetime | None
     requisition_id: str | None = Field(None, max_length=100)
@@ -734,6 +749,7 @@ class ScannerJob(Contract):
     locations: list[str] = Field(default_factory=list, max_length=20)
     country: CountryCode | None = None
     workplaceType: Workplace | None = None
+    remoteScope: RemoteScope | None = None
     postedAt: datetime | None = None
     closesAt: datetime | None = None
     requisitionId: str | None = Field(None, max_length=100)

@@ -213,3 +213,9 @@ def test_network_log_checks_match_the_contract_enums(sqlite_db):
         sqlite_db.execute("INSERT INTO network_log(ts, component, host, purpose) VALUES (?, 'worker', 'x', 'ads')", (NOW,))
     sqlite_db.execute("INSERT INTO network_log(ts, component, host, purpose, status, bytes) "
                       "VALUES (?, 'scanner', 'jobs.example.com', 'job_source', '200', 10)", (NOW,))
+
+
+def test_postings_remote_scope_is_json(sqlite_db):
+    sqlite_db.execute("INSERT INTO postings(url_key, remote_scope) VALUES ('k1', '[\"EMEA\"]')")
+    with pytest.raises(sqlite3.IntegrityError):
+        sqlite_db.execute("INSERT INTO postings(url_key, remote_scope) VALUES ('k2', 'EMEA')")

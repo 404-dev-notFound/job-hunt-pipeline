@@ -577,6 +577,24 @@
           "default": null,
           "title": "Postedat"
         },
+        "remoteScope": {
+          "anyOf": [
+            {
+              "items": {
+                "pattern": "^(worldwide|EMEA|MENA|GCC|EU|APAC|LATAM|AMERICAS|[A-Z]{2})$",
+                "type": "string"
+              },
+              "maxItems": 10,
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Remotescope"
+        },
         "requisitionId": {
           "anyOf": [
             {

@@ -90,6 +90,7 @@ CREATE TABLE inbox(id INTEGER PRIMARY KEY, client_id TEXT UNIQUE, origin TEXT NO
 -- owner WP3
 CREATE TABLE postings(id INTEGER PRIMARY KEY, source_id INTEGER, url_key TEXT UNIQUE, url TEXT, apply_url TEXT,
   company TEXT, company_key TEXT, role TEXT, role_key TEXT, location TEXT, city_key TEXT, work_mode TEXT,
+  remote_scope TEXT CHECK(remote_scope IS NULL OR json_valid(remote_scope)),
   requisition_id TEXT, listing_identity TEXT, country TEXT, salary TEXT, posted_at TEXT, closes_at TEXT, first_seen_at TEXT,
   last_seen_at TEXT, closed_at TEXT, lang TEXT, description_text TEXT CHECK(length(description_text)<=12000),
   description_hash TEXT, trust_score REAL, trust_flags TEXT CHECK(trust_flags IS NULL OR json_valid(trust_flags)),

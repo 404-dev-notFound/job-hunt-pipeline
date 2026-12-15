@@ -408,3 +408,34 @@ def test_scanner_net_line_carries_host_only():
 def test_fetch_and_liveness_responses_report_contacted_hosts():
     assert load_fixture("fetch_posting_response.json").fetch_meta.hosts
     assert load_fixture("liveness_response.json").hosts
+
+
+def test_scanner_stream_has_yc_hn_and_workatastartup_samples_with_remote_scope():
+    lines = fixture_path("scanner_stream.ndjson").read_text(encoding="utf-8").splitlines()
+    jobs = [p.job for p in map(models.parse_scanner_line, lines) if isinstance(p, models.ScannerJobLine)]
+    providers = {j.listingIdentity.ats_provider for j in jobs if j.listingIdentity}
+    assert {"hn-whoishiring", "yc-jobs", "workatastartup"} <= providers
+    scopes = {tuple(j.remoteScope) for j in jobs if j.remoteScope}
+    assert {("worldwide",), ("US", "CA"), ("EMEA",)} <= scopes
+
+
+@pytest.mark.parametrize("scope", [["worldwide", "US"], ["us"], ["Mars"], ["US", "US"], [], ["EU"] * 11])
+def test_remote_scope_is_a_closed_capped_vocabulary(scope):
+    raw = load_fixture_json("normalized_posting.json")
+    raw["remote_scope"] = scope
+    with pytest.raises(pydantic.ValidationError):
+        models.NormalizedPosting.model_validate(raw)
+
+
+def test_remote_scope_accepts_regions_and_countries():
+    raw = load_fixture_json("normalized_posting.json")
+    for scope in (["worldwide"], ["EMEA"], ["US", "CA"], ["MENA", "AE"], None):
+        raw["remote_scope"] = scope
+        assert models.NormalizedPosting.model_validate(raw).remote_scope == scope
+
+
+def test_source_config_location_policy_is_typed():
+    assert models.SourceConfig().location_policy == "standard"
+    assert models.SourceConfig(location_policy="remote_ok_if_region_allows").location_policy
+    with pytest.raises(pydantic.ValidationError):
+        models.SourceConfig(location_policy="anywhere")
