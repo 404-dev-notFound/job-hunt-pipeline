@@ -25,7 +25,7 @@ REQUIRED_FILES = [
 PROSE_FILES = ["README.md", "CONTRIBUTING.md", "SECURITY.md", "CODE_OF_CONDUCT.md"]
 
 REQUIRED_CHECKS = [
-    "test (3.10)",
+    "test (3.12)",
     "test (3.x)",
     "lint",
     "gitleaks",
