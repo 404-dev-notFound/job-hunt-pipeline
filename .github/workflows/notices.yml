@@ -1,0 +1,34 @@
+name: notices
+
+# Attribution, trademark and api-egress checks (standard library only).
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  notices:
+    name: notices
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.x"
+      - name: Trademark (upstream name only in attribution places)
+        run: python scripts/check_trademark.py .
+      - name: NOTICE and third_party licences
+        run: python scripts/check_notices.py .
+      - name: api package has no outbound network code
+        run: python scripts/check_egress.py .
