@@ -7,7 +7,7 @@ import pydantic
 import pytest
 
 import store
-from contracts import api_models, llm_outputs, models, ports
+from contracts import api_models, jsonschemas, llm_outputs, models, ports
 from contracts.fixtures import FIXTURE_MODELS, fixture_path, load_fixture, load_fixture_json
 
 
@@ -439,3 +439,48 @@ def test_source_config_location_policy_is_typed():
     assert models.SourceConfig(location_policy="remote_ok_if_region_allows").location_policy
     with pytest.raises(pydantic.ValidationError):
         models.SourceConfig(location_policy="anywhere")
+
+
+@pytest.mark.parametrize("name", ["-shell-escape", "-output-directory=x", ".hidden", "_x.tex", "request.json", "result.json"])
+def test_spool_names_cannot_be_options_hidden_or_reserved(name):
+    raw = load_fixture_json("render_request.json")
+    raw["inputs"] = [name]
+    raw["main"] = name
+    raw["op"] = "extract"
+    with pytest.raises(pydantic.ValidationError):
+        models.RenderRequest.model_validate(raw)
+
+
+def test_shell_escape_request_from_the_review_is_rejected():
+    raw = load_fixture_json("render_request.json")
+    with pytest.raises(pydantic.ValidationError):
+        models.RenderRequest.model_validate({**raw, "main": "-shell-escape", "inputs": ["-shell-escape"]})
+
+
+def test_reserved_names_rejected_among_other_inputs_and_outputs():
+    raw = load_fixture_json("render_request.json")
+    with pytest.raises(pydantic.ValidationError, match="reserved"):
+        models.RenderRequest.model_validate({**raw, "inputs": [raw["main"], "request.json"]})
+    result = load_fixture_json("render_result.json")
+    with pytest.raises(pydantic.ValidationError, match="reserved"):
+        models.RenderResult.model_validate({**result, "outputs": ["result.json"]})
+
+
+def test_compile_main_must_be_tex_but_extract_may_be_any_input():
+    raw = load_fixture_json("render_request.json")
+    with pytest.raises(pydantic.ValidationError, match=r"\.tex"):
+        models.RenderRequest.model_validate({**raw, "op": "compile", "main": "cv.pdf", "inputs": ["cv.pdf"]})
+    assert models.RenderRequest.model_validate({**raw, "op": "extract", "main": "cv.pdf", "inputs": ["cv.pdf"]})
+
+
+def test_ok_render_result_needs_an_output():
+    raw = load_fixture_json("render_result.json")
+    with pytest.raises(pydantic.ValidationError, match="output"):
+        models.RenderResult.model_validate({**raw, "outputs": []})
+
+
+def test_render_spool_json_schema_states_the_name_rules_for_the_stdlib_watcher():
+    request = jsonschemas.build("render-spool.schema.json")["$defs"]["RenderRequest"]
+    assert request["then"]["properties"]["main"]["pattern"] == r"\.tex$"
+    names = json.dumps(request["properties"]["inputs"])
+    assert "request.json" in names and "result.json" in names and "^[a-z0-9][a-z0-9_.-]{0,63}$" in names

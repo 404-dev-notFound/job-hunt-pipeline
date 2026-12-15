@@ -31,6 +31,13 @@
     "RenderRequest": {
       "additionalProperties": false,
       "description": "$SPOOL/in/<id>/request.json, written to <id>.tmp/ first and renamed (atomic).",
+      "if": {
+        "properties": {
+          "op": {
+            "const": "compile"
+          }
+        }
+      },
       "properties": {
         "id": {
           "format": "uuid",
@@ -39,7 +46,13 @@
         },
         "inputs": {
           "items": {
-            "pattern": "^[a-z0-9_.-]{1,64}$",
+            "not": {
+              "enum": [
+                "request.json",
+                "result.json"
+              ]
+            },
+            "pattern": "^[a-z0-9][a-z0-9_.-]{0,63}$",
             "type": "string"
           },
           "maxItems": 32,
@@ -51,7 +64,13 @@
           "$ref": "#/$defs/RenderLimits"
         },
         "main": {
-          "pattern": "^[a-z0-9_.-]{1,64}$",
+          "not": {
+            "enum": [
+              "request.json",
+              "result.json"
+            ]
+          },
+          "pattern": "^[a-z0-9][a-z0-9_.-]{0,63}$",
           "title": "Main",
           "type": "string"
         },
@@ -76,6 +95,13 @@
         "main",
         "inputs"
       ],
+      "then": {
+        "properties": {
+          "main": {
+            "pattern": "\\.tex$"
+          }
+        }
+      },
       "title": "RenderRequest",
       "type": "object"
     },
@@ -119,7 +145,13 @@
         },
         "outputs": {
           "items": {
-            "pattern": "^[a-z0-9_.-]{1,64}$",
+            "not": {
+              "enum": [
+                "request.json",
+                "result.json"
+              ]
+            },
+            "pattern": "^[a-z0-9][a-z0-9_.-]{0,63}$",
             "type": "string"
           },
           "maxItems": 8,

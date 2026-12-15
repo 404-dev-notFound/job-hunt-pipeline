@@ -84,15 +84,25 @@ def _no_html(value: str) -> str:
     return value
 
 
+# Written by the protocol itself; an input or output with one of these names could overwrite it.
+RESERVED_SPOOL_NAMES = frozenset({"request.json", "result.json"})
+
+
 def _spool_name(value: str) -> str:
-    if value in {".", ".."}:
-        raise ValueError("'.' and '..' are not file names")
+    if value in RESERVED_SPOOL_NAMES:
+        raise ValueError(f"{value!r} is reserved by the spool protocol")
     return value
 
 
 HttpsUrl = Annotated[str, StringConstraints(min_length=9, max_length=2048), AfterValidator(_https_only)]
 PlainText = Annotated[str, AfterValidator(_no_html)]
-SpoolFileName = Annotated[str, StringConstraints(pattern=r"^[a-z0-9_.-]{1,64}$"), AfterValidator(_spool_name)]
+# First character alphanumeric: a leading '-' would be read as an option by latexmk/pdftotext (e.g. -shell-escape).
+SpoolFileName = Annotated[
+    str,
+    StringConstraints(pattern=r"^[a-z0-9][a-z0-9_.-]{0,63}$"),
+    AfterValidator(_spool_name),
+    Field(json_schema_extra={"not": {"enum": sorted(RESERVED_SPOOL_NAMES)}}),
+]
 CountryCode = Annotated[str, StringConstraints(pattern=r"^[A-Z]{2}$")]
 CurrencyCode = Annotated[str, StringConstraints(pattern=r"^[A-Z]{3}$")]
 JobId = Annotated[str, StringConstraints(pattern=r"^J-\d{4,}$")]
@@ -948,7 +958,17 @@ class RenderLimits(Contract):
 class RenderRequest(Contract):
     """$SPOOL/in/<id>/request.json, written to <id>.tmp/ first and renamed (atomic)."""
 
-    model_config = ConfigDict(extra="forbid", frozen=True, populate_by_name=True, serialize_by_alias=True)
+    model_config = ConfigDict(
+        extra="forbid",
+        frozen=True,
+        populate_by_name=True,
+        serialize_by_alias=True,
+        # The render watcher (stdlib only) validates against the JSON schema: state the compile rule there too.
+        json_schema_extra={
+            "if": {"properties": {"op": {"const": "compile"}}},
+            "then": {"properties": {"main": {"pattern": "\\.tex$"}}},
+        },
+    )
 
     schema_version: Literal[1] = Field(alias="schema")
     id: UUID
@@ -961,6 +981,10 @@ class RenderRequest(Contract):
     def _main_is_an_input(self) -> RenderRequest:
         if self.main not in self.inputs:
             raise ValueError("main must be one of inputs")
+        if self.op == "compile" and not self.main.endswith(".tex"):
+            raise ValueError("compile needs a .tex main file")
+        if len(set(self.inputs)) != len(self.inputs):
+            raise ValueError("input names must be unique")
         return self
 
 
@@ -981,4 +1005,6 @@ class RenderResult(Contract):
     def _ok_xor_error(self) -> RenderResult:
         if self.ok == (self.error_code is not None):
             raise ValueError("ok results carry no error_code; failed results must carry one")
+        if self.ok and not self.outputs:
+            raise ValueError("ok results name at least one output")
         return self
