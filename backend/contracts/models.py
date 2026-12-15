@@ -62,6 +62,7 @@ class TaskKind(StrEnum):
     FETCH_URL = "fetch_url"
     EXPORT = "export"
     DELETE_EVERYTHING = "delete_everything"
+    DETECT_SOURCE = "detect_source"  # POST /api/sources/add-url: worker fetches the careers URL (egress)
 
 
 # --------------------------------------------------------------------------- shared field types
@@ -388,6 +389,23 @@ class TailoredCV(Contract):
     skills: list[SkillsEdit] = Field(max_length=12)
 
 
+class GuardCheck(Contract):
+    code: str = Field(pattern=r"^[a-z0-9_]{1,40}$")
+    severity: Literal["block", "warn", "info"]
+    message: str = Field(max_length=300)
+    slot_id: str | None = Field(None, max_length=64)
+
+
+class GuardReport(Contract):
+    """cv_guard + fact gate result for one tailored CV (documents.guard_report, GET /api/jobs/{id}/guard-report)."""
+
+    ok: bool
+    base_used: bool = False
+    fallbacks: int = Field(0, ge=0)
+    pages: int | None = Field(None, ge=0)
+    checks: list[GuardCheck] = Field(default_factory=list, max_length=200)
+
+
 # --------------------------------------------------------------------------- settings, AI, caps
 
 DEFAULT_MODELS: dict[Tier, str] = {
@@ -409,11 +427,16 @@ class Caps(Contract):
 SpendCaps = Caps
 
 
-class AiSettings(Contract):
+class AiSettingsUpdate(Contract):
+    """What the client may set (PUT /api/settings); `status` is server-owned (key test, circuit breaker)."""
+
     provider: Literal["anthropic", "gemini", "ollama"] = "anthropic"
     models: dict[Tier, str] = Field(default_factory=lambda: dict(DEFAULT_MODELS))
     quality_opus: bool = False
     caps: Caps = Field(default_factory=Caps)
+
+
+class AiSettings(AiSettingsUpdate):
     status: SecretStatus = "untested"
 
 
@@ -433,14 +456,42 @@ class SourceTiers(Contract):
     t4: bool = False
 
 
+class WizardState(Contract):
+    """settings.wizard; GET/PUT /api/wizard (resumable first-run wizard, steps 0-9)."""
+
+    step: int = Field(0, ge=0, le=9)
+    completed_steps: list[Annotated[int, Field(ge=0, le=9)]] = Field(default_factory=list, max_length=10)
+    data: dict[str, Any] = Field(default_factory=dict)
+
+
 class Settings(Contract):
     privacy_ack_version: str | None = Field(None, max_length=20)
     ack_at: datetime | None = None
-    wizard: dict[str, Any] = Field(default_factory=dict)
+    wizard: WizardState = Field(default_factory=WizardState)
     ai: AiSettings = Field(default_factory=AiSettings)
     apollo: ApolloSettings = Field(default_factory=ApolloSettings)
     sources_tiers: SourceTiers = Field(default_factory=SourceTiers)
     ui: dict[str, Any] = Field(default_factory=dict)
+
+
+class SettingsUpdate(Contract):
+    """Body of PUT /api/settings: no ack_at (server sets it), no AI status, wizard via /api/wizard."""
+
+    privacy_ack_version: str | None = Field(None, max_length=20)
+    ai: AiSettingsUpdate = Field(default_factory=AiSettingsUpdate)
+    apollo: ApolloSettings = Field(default_factory=ApolloSettings)
+    sources_tiers: SourceTiers = Field(default_factory=SourceTiers)
+    ui: dict[str, Any] = Field(default_factory=dict)
+
+
+IntegrationName = Literal["alerts", "gmail", "apollo", "tiers"]
+INTEGRATION_NAMES: tuple[str, ...] = ("alerts", "gmail", "apollo", "tiers")
+
+# network_log rows: who made the outbound request and why (contracts A2, LFD egress table).
+NetComponent = Literal["worker", "scanner"]
+NetPurpose = Literal["job_source", "ai", "apollo", "gmail", "rss", "update"]
+NET_COMPONENTS: tuple[str, ...] = ("worker", "scanner")
+NET_PURPOSES: tuple[str, ...] = ("job_source", "ai", "apollo", "gmail", "rss", "update")
 
 
 class SecretPut(Contract):
@@ -464,8 +515,9 @@ class SalaryExpectation(Contract):
     period: PayPeriod = "month"
 
 
-class Profile(Contract):
-    version: int = Field(1, ge=1)
+class ProfileUpdate(Contract):
+    """Body of PUT /api/profile: `version` (server increments) and base_cv_document_id (set by CV upload) excluded."""
+
     template_id: str | None = Field(None, max_length=60)
     headline: str | None = Field(None, max_length=200)
     summary: str | None = Field(None, max_length=2000)
@@ -484,9 +536,13 @@ class Profile(Contract):
     max_score_per_run: int = Field(10, ge=0, le=200)
     salary_expectation: SalaryExpectation | None = None
     rubric_weights: dict[DimensionId, float] | None = None
-    base_cv_document_id: int | None = None
     max_cv_pages: int = Field(2, ge=1, le=4)
     cover_letters_enabled: bool = False
+
+
+class Profile(ProfileUpdate):
+    version: int = Field(1, ge=1)
+    base_cv_document_id: int | None = None
 
 
 FactKind = Literal[
@@ -508,6 +564,13 @@ class FactCard(Contract):
     confirmed_at: datetime | None = None
     supersedes: int | None = None
     ord: int | None = None
+
+
+class FactPatch(Contract):
+    """Body of PATCH /api/facts/{id}: only the data and the review status; provenance and quotes are server-owned."""
+
+    data: dict[str, Any] | None = None
+    status: Literal["unverified", "confirmed", "rejected"] | None = None
 
 
 # --------------------------------------------------------------------------- jobs, runs, tasks
@@ -624,6 +687,17 @@ SourceStatus = Literal[
     "reachable", "empty", "slug_gone", "network", "auth", "server", "blocked", "robots_disallowed", "timeout",
     "partial", "unverified_zero", "rate_limited",
 ]
+
+
+LocationPolicy = Literal["standard", "remote_ok_if_region_allows"]
+
+
+class SourceConfig(Contract):
+    """sources.config. `remote_ok_if_region_allows` (YC/HN sources): a remote posting passes the location filter
+    unless its remote_scope names regions that exclude the user's target locations."""
+
+    entry: dict[str, Any] = Field(default_factory=dict)  # portals-style provider block sent to the scanner
+    location_policy: LocationPolicy = "standard"
 
 
 class ScanSource(Contract):

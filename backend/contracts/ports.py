@@ -174,7 +174,7 @@ class BuildResult(Contract):
     base_used: bool
     tex_document_id: int | None
     pdf_document_id: int | None
-    guard_report: dict
+    guard_report: models.GuardReport
     fallbacks: int = Field(0, ge=0)
 
 

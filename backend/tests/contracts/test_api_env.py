@@ -2,11 +2,14 @@
 import json
 import re
 from pathlib import Path
+from typing import get_args
 
+import pydantic
 import pytest
 from fastapi.testclient import TestClient
 
-from contracts import api_stub, endpoints, env, models
+from contracts import api_models, api_stub, endpoints, env, models
+from contracts.fixtures import FIXTURE_MODELS, load_fixture, load_fixture_json
 
 CONTRACTS_DIR = Path(__file__).resolve().parents[2] / "contracts"
 OPENAPI_JSON = CONTRACTS_DIR / "openapi.json"
@@ -118,3 +121,129 @@ def test_contract_fixtures_use_reserved_example_domains_only():
     assert urls
     for host in urls:
         assert host.endswith(("example.com", "example.org", "example.net")), host
+
+
+def test_every_endpoint_has_a_models_row():
+    assert set(api_stub.MODELS) == {(e.method, e.path) for e in endpoints.ENDPOINTS}
+
+
+def test_every_endpoint_is_typed_or_explicitly_allow_listed():
+    for e in endpoints.ENDPOINTS:
+        key = (e.method, e.path)
+        body, response, status = api_stub.MODELS[key]
+        if e.method == "DELETE":
+            assert body is None and response is None and status == 204, key
+            continue
+        if e.method in {"POST", "PUT", "PATCH"} and key not in api_stub.NO_BODY:
+            assert body is not None, f"{key} has no request body model"
+        if key in api_stub.NO_BODY:
+            assert body is None, key
+        if key in api_stub.RAW_RESPONSES:
+            assert response is None, key
+        else:
+            assert response is not None, f"{key} has no response model and is not on RAW_RESPONSES"
+    assert {kind for kind, _ in api_stub.RAW_RESPONSES.values()} <= {"sse", "download", "redirect", "empty"}
+
+
+def test_openapi_declares_request_bodies_and_success_schemas():
+    spec = api_stub.build_openapi()
+    for e in endpoints.ENDPOINTS:
+        op = spec["paths"][e.path][e.method.lower()]
+        key = (e.method, e.path)
+        if e.method in {"POST", "PUT", "PATCH"} and key not in api_stub.NO_BODY:
+            assert "requestBody" in op, f"{key} has no requestBody in openapi.json"
+        if e.method != "DELETE" and api_stub.RAW_RESPONSES.get(key, ("json",))[0] in {"json", "sse"}:
+            status = str(api_stub.MODELS[key][2])
+            content = op["responses"][status]["content"]
+            assert any("schema" in media and media["schema"] for media in content.values()), key
+
+
+def test_wizard_put_and_multipart_uploads_have_bodies():
+    spec = api_stub.build_openapi()
+    wizard = spec["paths"]["/api/wizard"]["put"]["requestBody"]["content"]["application/json"]["schema"]
+    assert wizard["$ref"].endswith("/WizardState")
+    for path in ("/api/cv/upload", "/api/import/eml", "/api/import/csv"):
+        assert "multipart/form-data" in spec["paths"][path]["post"]["requestBody"]["content"], path
+
+
+def test_oauth_callback_requires_state():
+    spec = api_stub.build_openapi()
+    params = {p["name"]: p for p in spec["paths"]["/api/oauth/gmail/callback"]["get"]["parameters"]}
+    assert params["state"]["required"] is True
+
+
+def test_sse_frame_is_declared_as_event_stream():
+    spec = api_stub.build_openapi()
+    content = spec["paths"]["/api/events"]["get"]["responses"]["200"]["content"]
+    assert content["text/event-stream"]["schema"]["$ref"].endswith("/SseFrame")
+
+
+def _model_classes(annotation):
+    args = get_args(annotation)
+    if isinstance(annotation, type) and issubclass(annotation, pydantic.BaseModel):
+        return [annotation]
+    return [m for a in args for m in _model_classes(a)]
+
+
+def test_every_api_model_has_a_fixture_for_the_frontend_mocks():
+    covered = set(FIXTURE_MODELS.values())
+    missing = set()
+    for body, response, _ in api_stub.MODELS.values():
+        for annotation in (body, response):
+            if annotation is None or isinstance(annotation, api_stub.Multipart):
+                continue
+            missing |= {m.__name__ for m in _model_classes(annotation) if m not in covered}
+    assert missing == set()
+
+
+@pytest.mark.parametrize(
+    "model, server_owned",
+    [
+        (models.SettingsUpdate, {"ack_at", "wizard"}),
+        (models.AiSettingsUpdate, {"status"}),
+        (models.ProfileUpdate, {"version", "base_cv_document_id"}),
+        (models.FactPatch, {"id", "kind", "source_document_id", "source_quote", "provenance", "confirmed_at",
+                            "supersedes", "ord"}),
+    ],
+)
+def test_update_bodies_cannot_set_server_owned_fields(model, server_owned):
+    assert not server_owned & set(model.model_fields)
+
+
+def test_settings_put_body_rejects_ai_status():
+    raw = load_fixture_json("settings_update.json")
+    raw["ai"]["status"] = "ok"
+    with pytest.raises(pydantic.ValidationError):
+        models.SettingsUpdate.model_validate(raw)
+
+
+def test_paste_needs_exactly_one_of_text_or_url():
+    with pytest.raises(pydantic.ValidationError, match="exactly one"):
+        api_models.PasteRequest(text=None, url=None)
+    with pytest.raises(pydantic.ValidationError, match="exactly one"):
+        api_models.PasteRequest(text="Data analyst role", url="https://jobs.example.com/x")
+    with pytest.raises(pydantic.ValidationError):
+        api_models.PasteRequest(text="<p>hidden</p>")
+
+
+def test_ingest_token_info_never_carries_the_token_or_hash():
+    assert not {"token", "token_sha256"} & set(api_models.IngestTokenInfo.model_fields)
+    assert load_fixture("ingest_token_created.json").token.startswith(env.INGEST_TOKEN_PREFIX)
+    with pytest.raises(pydantic.ValidationError):
+        api_models.IngestTokenCreated.model_validate({**load_fixture_json("ingest_token_created.json"), "token": "abc"})
+
+
+def test_document_paths_are_relative_and_cannot_escape():
+    raw = load_fixture_json("document_create.json")
+    for bad in ("/etc/passwd", "../x", "a/../../b", "a//b", "./a", "C:\\x"):
+        with pytest.raises(pydantic.ValidationError):
+            api_models.DocumentCreate.model_validate({**raw, "path": bad})
+
+
+def test_integration_body_is_discriminated_by_name():
+    adapter = pydantic.TypeAdapter(api_models.IntegrationConfig)
+    assert isinstance(adapter.validate_python(load_fixture_json("apollo_config.json")), api_models.ApolloConfig)
+    with pytest.raises(pydantic.ValidationError):
+        adapter.validate_python({"name": "apollo", "credits_per_run": 11})
+    with pytest.raises(pydantic.ValidationError):
+        adapter.validate_python({"name": "slack"})

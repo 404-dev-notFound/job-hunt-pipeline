@@ -1,6 +1,35 @@
 {
   "components": {
     "schemas": {
+      "AddSourceUrl": {
+        "additionalProperties": false,
+        "description": "Body of POST /api/sources/add-url: queues a detect_source task (the worker fetches the page).",
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "url": {
+            "maxLength": 2048,
+            "minLength": 9,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "title": "AddSourceUrl",
+        "type": "object"
+      },
       "AiSettings": {
         "additionalProperties": false,
         "properties": {
@@ -50,6 +79,106 @@
         "title": "AiSettings",
         "type": "object"
       },
+      "AiSettingsUpdate": {
+        "additionalProperties": false,
+        "description": "What the client may set (PUT /api/settings); `status` is server-owned (key test, circuit breaker).",
+        "properties": {
+          "caps": {
+            "$ref": "#/components/schemas/Caps"
+          },
+          "models": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/Tier"
+            },
+            "title": "Models",
+            "type": "object"
+          },
+          "provider": {
+            "default": "anthropic",
+            "enum": [
+              "anthropic",
+              "gemini",
+              "ollama"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "quality_opus": {
+            "default": false,
+            "title": "Quality Opus",
+            "type": "boolean"
+          }
+        },
+        "title": "AiSettingsUpdate",
+        "type": "object"
+      },
+      "AlertsConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "feeds": {
+            "items": {
+              "maxLength": 2048,
+              "minLength": 9,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Feeds",
+            "type": "array"
+          },
+          "name": {
+            "const": "alerts",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "AlertsConfig",
+        "type": "object"
+      },
+      "ApolloConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "credits_per_day": {
+            "default": 20,
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Credits Per Day",
+            "type": "integer"
+          },
+          "credits_per_run": {
+            "default": 10,
+            "maximum": 10.0,
+            "minimum": 0.0,
+            "title": "Credits Per Run",
+            "type": "integer"
+          },
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "name": {
+            "const": "apollo",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ApolloConfig",
+        "type": "object"
+      },
       "ApolloSettings": {
         "additionalProperties": false,
         "properties": {
@@ -74,6 +203,100 @@
           }
         },
         "title": "ApolloSettings",
+        "type": "object"
+      },
+      "BaseCvInfo": {
+        "additionalProperties": false,
+        "properties": {
+          "bootstrap": {
+            "title": "Bootstrap",
+            "type": "boolean"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "file_name": {
+            "maxLength": 200,
+            "title": "File Name",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "base_cv_tex",
+              "cv_upload"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "slots": {
+            "minimum": 0.0,
+            "title": "Slots",
+            "type": "integer"
+          },
+          "uploaded_at": {
+            "format": "date-time",
+            "title": "Uploaded At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "document_id",
+          "kind",
+          "file_name",
+          "slots",
+          "bootstrap",
+          "uploaded_at"
+        ],
+        "title": "BaseCvInfo",
+        "type": "object"
+      },
+      "Body_post_api_cv_upload": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_post_api_cv_upload",
+        "type": "object"
+      },
+      "Body_post_api_import_csv": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "format": "binary",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_post_api_import_csv",
+        "type": "object"
+      },
+      "Body_post_api_import_eml": {
+        "properties": {
+          "files": {
+            "items": {
+              "contentMediaType": "application/octet-stream",
+              "format": "binary",
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
+          }
+        },
+        "required": [
+          "files"
+        ],
+        "title": "Body_post_api_import_eml",
         "type": "object"
       },
       "Caps": {
@@ -113,6 +336,338 @@
         "title": "Caps",
         "type": "object"
       },
+      "ConfirmAllResult": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmed": {
+            "minimum": 0.0,
+            "title": "Confirmed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "confirmed"
+        ],
+        "title": "ConfirmAllResult",
+        "type": "object"
+      },
+      "Contact": {
+        "additionalProperties": false,
+        "properties": {
+          "contacted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contacted At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "credit_used": {
+            "default": 0,
+            "maximum": 2.0,
+            "minimum": 0.0,
+            "title": "Credit Used",
+            "type": "integer"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 254,
+                "pattern": "^[^@\\s<>]{1,64}@[A-Za-z0-9.-]{1,189}\\.[A-Za-z]{2,24}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "email_body": {
+            "anyOf": [
+              {
+                "maxLength": 4000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Body"
+          },
+          "email_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "verified",
+                  "guessed",
+                  "unavailable",
+                  "unknown"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Status"
+          },
+          "email_subject": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email Subject"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "job_id": {
+            "pattern": "^J-\\d{4,}$",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "linkedin_url": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "minLength": 9,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Url"
+          },
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "manual",
+              "apollo"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "id",
+          "job_id",
+          "name",
+          "source",
+          "created_at"
+        ],
+        "title": "Contact",
+        "type": "object"
+      },
+      "ContactCreate": {
+        "additionalProperties": false,
+        "description": "Body of POST /api/jobs/{id}/contacts (and the payload of ports.ContactsRepo.add).",
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 254,
+                "pattern": "^[^@\\s<>]{1,64}@[A-Za-z0-9.-]{1,189}\\.[A-Za-z]{2,24}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "linkedin_url": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "minLength": 9,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Url"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ContactCreate",
+        "type": "object"
+      },
+      "CvChange": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
+          "fact_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 12,
+            "title": "Fact Ids",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "summary",
+              "bullet",
+              "skills"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "slot_id": {
+            "maxLength": 64,
+            "title": "Slot Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slot_id",
+          "kind"
+        ],
+        "title": "CvChange",
+        "type": "object"
+      },
+      "CvDiff": {
+        "additionalProperties": false,
+        "properties": {
+          "base_document_id": {
+            "title": "Base Document Id",
+            "type": "integer"
+          },
+          "base_used": {
+            "title": "Base Used",
+            "type": "boolean"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/CvChange"
+            },
+            "maxItems": 200,
+            "title": "Changes",
+            "type": "array"
+          },
+          "job_id": {
+            "pattern": "^J-\\d{4,}$",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "tailored_document_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tailored Document Id"
+          }
+        },
+        "required": [
+          "job_id",
+          "base_document_id",
+          "tailored_document_id",
+          "base_used",
+          "changes"
+        ],
+        "title": "CvDiff",
+        "type": "object"
+      },
+      "CvUploadAccepted": {
+        "additionalProperties": false,
+        "description": "POST /api/cv/upload (multipart, one file <= 5 MB): stored, then a parse_cv task is queued.",
+        "properties": {
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "document_id",
+          "task_id"
+        ],
+        "title": "CvUploadAccepted",
+        "type": "object"
+      },
       "DeleteEverything": {
         "additionalProperties": false,
         "properties": {
@@ -126,6 +681,80 @@
           "confirm"
         ],
         "title": "DeleteEverything",
+        "type": "object"
+      },
+      "DocumentInfo": {
+        "additionalProperties": false,
+        "description": "GET /api/jobs/{id}/documents item. The storage path is never exposed; download by id.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "file_name": {
+            "maxLength": 200,
+            "title": "File Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "pattern": "^J-\\d{4,}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "kind": {
+            "enum": [
+              "cv_upload",
+              "base_cv_tex",
+              "tailored_tex",
+              "tailored_pdf",
+              "answers_md",
+              "outreach_md",
+              "cover_md",
+              "launch_html",
+              "export_zip"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "mime": {
+            "maxLength": 100,
+            "title": "Mime",
+            "type": "string"
+          },
+          "sha256": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Sha256",
+            "type": "string"
+          },
+          "size": {
+            "minimum": 0.0,
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "job_id",
+          "kind",
+          "file_name",
+          "sha256",
+          "size",
+          "mime",
+          "created_at"
+        ],
+        "title": "DocumentInfo",
         "type": "object"
       },
       "ErrorList": {
@@ -269,6 +898,161 @@
         "title": "FactCard",
         "type": "object"
       },
+      "FactPatch": {
+        "additionalProperties": false,
+        "description": "Body of PATCH /api/facts/{id}: only the data and the review status; provenance and quotes are server-owned.",
+        "properties": {
+          "data": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "unverified",
+                  "confirmed",
+                  "rejected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "title": "FactPatch",
+        "type": "object"
+      },
+      "GmailConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "name": {
+            "const": "gmail",
+            "title": "Name",
+            "type": "string"
+          },
+          "sender_allowlist": {
+            "items": {
+              "maxLength": 254,
+              "pattern": "^[^@\\s<>]{1,64}@[A-Za-z0-9.-]{1,189}\\.[A-Za-z]{2,24}$",
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Sender Allowlist",
+            "type": "array"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "GmailConfig",
+        "type": "object"
+      },
+      "GuardCheck": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "pattern": "^[a-z0-9_]{1,40}$",
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "maxLength": 300,
+            "title": "Message",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "block",
+              "warn",
+              "info"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "slot_id": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slot Id"
+          }
+        },
+        "required": [
+          "code",
+          "severity",
+          "message"
+        ],
+        "title": "GuardCheck",
+        "type": "object"
+      },
+      "GuardReport": {
+        "additionalProperties": false,
+        "description": "cv_guard + fact gate result for one tailored CV (documents.guard_report, GET /api/jobs/{id}/guard-report).",
+        "properties": {
+          "base_used": {
+            "default": false,
+            "title": "Base Used",
+            "type": "boolean"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/GuardCheck"
+            },
+            "maxItems": 200,
+            "title": "Checks",
+            "type": "array"
+          },
+          "fallbacks": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Fallbacks",
+            "type": "integer"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "pages": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pages"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "title": "GuardReport",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -301,6 +1085,37 @@
           "version"
         ],
         "title": "Health",
+        "type": "object"
+      },
+      "ImportResult": {
+        "additionalProperties": false,
+        "description": "POST /api/import/eml (multipart .eml files) and /api/import/csv (one CSV file).",
+        "properties": {
+          "accepted": {
+            "minimum": 0.0,
+            "title": "Accepted",
+            "type": "integer"
+          },
+          "errors": {
+            "items": {
+              "maxLength": 200,
+              "type": "string"
+            },
+            "maxItems": 50,
+            "title": "Errors",
+            "type": "array"
+          },
+          "rejected": {
+            "minimum": 0.0,
+            "title": "Rejected",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "accepted",
+          "rejected"
+        ],
+        "title": "ImportResult",
         "type": "object"
       },
       "IngestCapture": {
@@ -651,6 +1466,277 @@
         "title": "IngestResponse",
         "type": "object"
       },
+      "IngestTokenCreate": {
+        "additionalProperties": false,
+        "description": "Body of POST /api/ingest-tokens. Rotation = DELETE the old token, POST a new one.",
+        "properties": {
+          "client": {
+            "enum": [
+              "extension",
+              "contrib"
+            ],
+            "title": "Client",
+            "type": "string"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "label": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "client"
+        ],
+        "title": "IngestTokenCreate",
+        "type": "object"
+      },
+      "IngestTokenCreated": {
+        "additionalProperties": false,
+        "description": "Response of POST /api/ingest-tokens: the plaintext token, shown exactly once.",
+        "properties": {
+          "client": {
+            "enum": [
+              "extension",
+              "contrib"
+            ],
+            "title": "Client",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "label": {
+            "maxLength": 80,
+            "title": "Label",
+            "type": "string"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
+          "token": {
+            "pattern": "^jhp_it_[A-Za-z0-9_-]{43}$",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "client",
+          "created_at",
+          "token"
+        ],
+        "title": "IngestTokenCreated",
+        "type": "object"
+      },
+      "IngestTokenInfo": {
+        "additionalProperties": false,
+        "description": "GET /api/ingest-tokens item: never the token or its hash.",
+        "properties": {
+          "client": {
+            "enum": [
+              "extension",
+              "contrib"
+            ],
+            "title": "Client",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "label": {
+            "maxLength": 80,
+            "title": "Label",
+            "type": "string"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "client",
+          "created_at"
+        ],
+        "title": "IngestTokenInfo",
+        "type": "object"
+      },
+      "IntegrationInfo": {
+        "additionalProperties": false,
+        "description": "GET/PUT /api/integrations/{name}; the config's `name` must equal the path name.",
+        "properties": {
+          "config": {
+            "discriminator": {
+              "mapping": {
+                "alerts": "#/components/schemas/AlertsConfig",
+                "apollo": "#/components/schemas/ApolloConfig",
+                "gmail": "#/components/schemas/GmailConfig",
+                "tiers": "#/components/schemas/TiersConfig"
+              },
+              "propertyName": "name"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AlertsConfig"
+              },
+              {
+                "$ref": "#/components/schemas/GmailConfig"
+              },
+              {
+                "$ref": "#/components/schemas/ApolloConfig"
+              },
+              {
+                "$ref": "#/components/schemas/TiersConfig"
+              }
+            ],
+            "title": "Config"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "last_ok_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Ok At"
+          },
+          "name": {
+            "enum": [
+              "alerts",
+              "gmail",
+              "apollo",
+              "tiers"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "default": "off",
+            "enum": [
+              "off",
+              "ok",
+              "error",
+              "needs_reconnect"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "config"
+        ],
+        "title": "IntegrationInfo",
+        "type": "object"
+      },
       "Job": {
         "additionalProperties": false,
         "properties": {
@@ -922,6 +2008,263 @@
         "title": "JobPatch",
         "type": "object"
       },
+      "JobTypeTemplate": {
+        "additionalProperties": false,
+        "description": "GET /api/templates item (templates/job-types/*.yml, owned by WP8).",
+        "properties": {
+          "description": {
+            "maxLength": 400,
+            "title": "Description",
+            "type": "string"
+          },
+          "exclude_keywords": {
+            "items": {
+              "maxLength": 60,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Exclude Keywords",
+            "type": "array"
+          },
+          "id": {
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,59}$",
+            "title": "Id",
+            "type": "string"
+          },
+          "include_keywords": {
+            "items": {
+              "maxLength": 60,
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Include Keywords",
+            "type": "array"
+          },
+          "name": {
+            "maxLength": 80,
+            "title": "Name",
+            "type": "string"
+          },
+          "role_families": {
+            "items": {
+              "maxLength": 80,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Role Families",
+            "type": "array"
+          },
+          "rubric_weights": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "propertyNames": {
+                  "enum": [
+                    "skills_match",
+                    "experience_level",
+                    "culture_behavioral",
+                    "career_direction",
+                    "compensation"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rubric Weights"
+          },
+          "target_titles": {
+            "items": {
+              "maxLength": 80,
+              "type": "string"
+            },
+            "maxItems": 30,
+            "title": "Target Titles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "role_families",
+          "target_titles",
+          "include_keywords",
+          "exclude_keywords"
+        ],
+        "title": "JobTypeTemplate",
+        "type": "object"
+      },
+      "JobsPage": {
+        "additionalProperties": false,
+        "description": "GET /api/jobs?status&min_score&q&source&page&limit.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Job"
+            },
+            "maxItems": 100,
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "page": {
+            "minimum": 1.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "limit"
+        ],
+        "title": "JobsPage",
+        "type": "object"
+      },
+      "NetworkLogEntry": {
+        "additionalProperties": false,
+        "description": "GET /api/network-log item: host only, never paths, queries or bodies.",
+        "properties": {
+          "bytes": {
+            "minimum": 0.0,
+            "title": "Bytes",
+            "type": "integer"
+          },
+          "component": {
+            "enum": [
+              "worker",
+              "scanner"
+            ],
+            "title": "Component",
+            "type": "string"
+          },
+          "host": {
+            "maxLength": 253,
+            "pattern": "^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$",
+            "title": "Host",
+            "type": "string"
+          },
+          "purpose": {
+            "enum": [
+              "job_source",
+              "ai",
+              "apollo",
+              "gmail",
+              "rss",
+              "update"
+            ],
+            "title": "Purpose",
+            "type": "string"
+          },
+          "status": {
+            "maxLength": 40,
+            "title": "Status",
+            "type": "string"
+          },
+          "ts": {
+            "format": "date-time",
+            "title": "Ts",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ts",
+          "component",
+          "host",
+          "purpose",
+          "status",
+          "bytes"
+        ],
+        "title": "NetworkLogEntry",
+        "type": "object"
+      },
+      "PasteAccepted": {
+        "additionalProperties": false,
+        "properties": {
+          "inbox_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inbox Id"
+          },
+          "status": {
+            "const": "queued",
+            "title": "Status",
+            "type": "string"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "PasteAccepted",
+        "type": "object"
+      },
+      "PasteRequest": {
+        "additionalProperties": false,
+        "description": "Body of POST /api/paste: posting text (no HTML) or one https URL, exactly one of them.",
+        "properties": {
+          "text": {
+            "anyOf": [
+              {
+                "maxLength": 60000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "minLength": 9,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "title": "PasteRequest",
+        "type": "object"
+      },
       "Profile": {
         "additionalProperties": false,
         "properties": {
@@ -1155,6 +2498,223 @@
         "title": "Profile",
         "type": "object"
       },
+      "ProfileUpdate": {
+        "additionalProperties": false,
+        "description": "Body of PUT /api/profile: `version` (server increments) and base_cv_document_id (set by CV upload) excluded.",
+        "properties": {
+          "cover_letters_enabled": {
+            "default": false,
+            "title": "Cover Letters Enabled",
+            "type": "boolean"
+          },
+          "exclude_keywords": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Exclude Keywords",
+            "type": "array"
+          },
+          "excluded_companies": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "Excluded Companies",
+            "type": "array"
+          },
+          "hard_filters": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                }
+              ]
+            },
+            "title": "Hard Filters",
+            "type": "object"
+          },
+          "headline": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Headline"
+          },
+          "include_keywords": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "title": "Include Keywords",
+            "type": "array"
+          },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Languages",
+            "type": "array"
+          },
+          "max_cv_pages": {
+            "default": 2,
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Max Cv Pages",
+            "type": "integer"
+          },
+          "max_prepare_per_run": {
+            "default": 5,
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Max Prepare Per Run",
+            "type": "integer"
+          },
+          "max_score_per_run": {
+            "default": 10,
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Max Score Per Run",
+            "type": "integer"
+          },
+          "min_score": {
+            "default": 4.0,
+            "maximum": 5.0,
+            "minimum": 0.0,
+            "title": "Min Score",
+            "type": "number"
+          },
+          "role_families": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Role Families",
+            "type": "array"
+          },
+          "rubric_weights": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "propertyNames": {
+                  "enum": [
+                    "skills_match",
+                    "experience_level",
+                    "culture_behavioral",
+                    "career_direction",
+                    "compensation"
+                  ]
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rubric Weights"
+          },
+          "salary_expectation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SalaryExpectation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "target_locations": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 30,
+            "title": "Target Locations",
+            "type": "array"
+          },
+          "target_titles": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 30,
+            "title": "Target Titles",
+            "type": "array"
+          },
+          "template_id": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template Id"
+          },
+          "visa": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Visa"
+          },
+          "work_modes": {
+            "items": {
+              "enum": [
+                "remote",
+                "hybrid",
+                "onsite"
+              ],
+              "type": "string"
+            },
+            "maxItems": 3,
+            "title": "Work Modes",
+            "type": "array"
+          }
+        },
+        "title": "ProfileUpdate",
+        "type": "object"
+      },
       "RetryAfter": {
         "additionalProperties": false,
         "properties": {
@@ -1358,6 +2918,133 @@
         "title": "SalaryExpectation",
         "type": "object"
       },
+      "Schedule": {
+        "additionalProperties": false,
+        "properties": {
+          "catch_up_window_h": {
+            "default": 12,
+            "maximum": 48.0,
+            "minimum": 0.0,
+            "title": "Catch Up Window H",
+            "type": "integer"
+          },
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "last_run_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run At"
+          },
+          "next_run_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Run At"
+          },
+          "paused_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused Until"
+          },
+          "slot_times": {
+            "items": {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Slot Times",
+            "type": "array"
+          },
+          "tz": {
+            "default": "UTC",
+            "maxLength": 64,
+            "pattern": "^(UTC|[A-Za-z]+(/[A-Za-z0-9_+-]+){1,2})$",
+            "title": "Tz",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slot_times"
+        ],
+        "title": "Schedule",
+        "type": "object"
+      },
+      "ScheduleUpdate": {
+        "additionalProperties": false,
+        "description": "Body of PUT /api/schedule.",
+        "properties": {
+          "catch_up_window_h": {
+            "default": 12,
+            "maximum": 48.0,
+            "minimum": 0.0,
+            "title": "Catch Up Window H",
+            "type": "integer"
+          },
+          "enabled": {
+            "default": false,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "paused_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused Until"
+          },
+          "slot_times": {
+            "items": {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            "maxItems": 8,
+            "minItems": 1,
+            "title": "Slot Times",
+            "type": "array"
+          },
+          "tz": {
+            "default": "UTC",
+            "maxLength": 64,
+            "pattern": "^(UTC|[A-Za-z]+(/[A-Za-z0-9_+-]+){1,2})$",
+            "title": "Tz",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slot_times"
+        ],
+        "title": "ScheduleUpdate",
+        "type": "object"
+      },
       "ScoreRecord": {
         "additionalProperties": false,
         "description": "Computed by code (never trusted from the model) and stored in job_scores.",
@@ -1534,12 +3221,494 @@
             "type": "object"
           },
           "wizard": {
-            "additionalProperties": true,
-            "title": "Wizard",
-            "type": "object"
+            "$ref": "#/components/schemas/WizardState"
           }
         },
         "title": "Settings",
+        "type": "object"
+      },
+      "SettingsUpdate": {
+        "additionalProperties": false,
+        "description": "Body of PUT /api/settings: no ack_at (server sets it), no AI status, wizard via /api/wizard.",
+        "properties": {
+          "ai": {
+            "$ref": "#/components/schemas/AiSettingsUpdate"
+          },
+          "apollo": {
+            "$ref": "#/components/schemas/ApolloSettings"
+          },
+          "privacy_ack_version": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Privacy Ack Version"
+          },
+          "sources_tiers": {
+            "$ref": "#/components/schemas/SourceTiers"
+          },
+          "ui": {
+            "additionalProperties": true,
+            "title": "Ui",
+            "type": "object"
+          }
+        },
+        "title": "SettingsUpdate",
+        "type": "object"
+      },
+      "Source": {
+        "additionalProperties": false,
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/SourceConfig"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence"
+          },
+          "fail_count": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Fail Count",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "is_agency": {
+            "default": false,
+            "title": "Is Agency",
+            "type": "boolean"
+          },
+          "job_family": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Family"
+          },
+          "kind": {
+            "enum": [
+              "ats_api",
+              "careers_page",
+              "rss",
+              "json_api",
+              "posting_url",
+              "alerts_rss",
+              "gmail",
+              "extension",
+              "guest_cli",
+              "helper"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "last_ok_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Ok At"
+          },
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          },
+          "retired": {
+            "default": false,
+            "title": "Retired",
+            "type": "boolean"
+          },
+          "scope": {
+            "enum": [
+              "seed",
+              "template",
+              "custom"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "scrape_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "reachable",
+                  "empty",
+                  "slug_gone",
+                  "network",
+                  "auth",
+                  "server",
+                  "blocked",
+                  "robots_disallowed",
+                  "timeout",
+                  "partial",
+                  "unverified_zero",
+                  "rate_limited"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scrape Status"
+          },
+          "sector": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sector"
+          },
+          "seed_id": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed Id"
+          },
+          "seed_version": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed Version"
+          },
+          "tier": {
+            "anyOf": [
+              {
+                "maximum": 4.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tier"
+          },
+          "user_modified": {
+            "default": false,
+            "title": "User Modified",
+            "type": "boolean"
+          },
+          "verified_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verified On"
+          }
+        },
+        "required": [
+          "id",
+          "scope",
+          "name",
+          "kind"
+        ],
+        "title": "Source",
+        "type": "object"
+      },
+      "SourceConfig": {
+        "additionalProperties": false,
+        "description": "sources.config. `remote_ok_if_region_allows` (YC/HN sources): a remote posting passes the location filter\nunless its remote_scope names regions that exclude the user's target locations.",
+        "properties": {
+          "entry": {
+            "additionalProperties": true,
+            "title": "Entry",
+            "type": "object"
+          },
+          "location_policy": {
+            "default": "standard",
+            "enum": [
+              "standard",
+              "remote_ok_if_region_allows"
+            ],
+            "title": "Location Policy",
+            "type": "string"
+          }
+        },
+        "title": "SourceConfig",
+        "type": "object"
+      },
+      "SourceCustom": {
+        "additionalProperties": false,
+        "description": "Body of POST /api/sources/custom.",
+        "properties": {
+          "entry": {
+            "additionalProperties": true,
+            "title": "Entry",
+            "type": "object"
+          },
+          "job_family": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Family"
+          },
+          "kind": {
+            "enum": [
+              "ats_api",
+              "careers_page",
+              "rss",
+              "json_api"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "location_policy": {
+            "default": "standard",
+            "enum": [
+              "standard",
+              "remote_ok_if_region_allows"
+            ],
+            "title": "Location Policy",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "provider": {
+            "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
+            "title": "Provider",
+            "type": "string"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Region"
+          }
+        },
+        "required": [
+          "name",
+          "kind",
+          "provider"
+        ],
+        "title": "SourceCustom",
+        "type": "object"
+      },
+      "SourceHealth": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "fail_count": {
+            "minimum": 0.0,
+            "title": "Fail Count",
+            "type": "integer"
+          },
+          "last_count": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Count"
+          },
+          "last_elapsed_ms": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Elapsed Ms"
+          },
+          "last_ok_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Ok At"
+          },
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "integer"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "reachable",
+                  "empty",
+                  "slug_gone",
+                  "network",
+                  "auth",
+                  "server",
+                  "blocked",
+                  "robots_disallowed",
+                  "timeout",
+                  "partial",
+                  "unverified_zero",
+                  "rate_limited"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "source_id",
+          "name",
+          "enabled",
+          "status",
+          "last_ok_at",
+          "fail_count"
+        ],
+        "title": "SourceHealth",
+        "type": "object"
+      },
+      "SourcePatch": {
+        "additionalProperties": false,
+        "description": "Body of PATCH /api/sources (bulk enable/disable).",
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "source_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Source Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "source_ids",
+          "enabled"
+        ],
+        "title": "SourcePatch",
+        "type": "object"
+      },
+      "SourcePatchResult": {
+        "additionalProperties": false,
+        "properties": {
+          "updated": {
+            "minimum": 0.0,
+            "title": "Updated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "updated"
+        ],
+        "title": "SourcePatchResult",
         "type": "object"
       },
       "SourceTiers": {
@@ -1573,6 +3742,351 @@
           }
         },
         "title": "SourceTiers",
+        "type": "object"
+      },
+      "SseFrame": {
+        "additionalProperties": false,
+        "description": "One SSE message: `id: <id>`, `event: <event.type>`, `data: <SseFrame JSON>`. Never carries secrets.",
+        "properties": {
+          "event": {
+            "discriminator": {
+              "mapping": {
+                "heartbeat": "#/components/schemas/SseHeartbeat",
+                "job_updated": "#/components/schemas/SseJobUpdated",
+                "run_finished": "#/components/schemas/SseRunFinished",
+                "run_started": "#/components/schemas/SseRunStarted",
+                "run_step": "#/components/schemas/SseRunStep",
+                "task_finished": "#/components/schemas/SseTaskFinished"
+              },
+              "propertyName": "type"
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SseRunStarted"
+              },
+              {
+                "$ref": "#/components/schemas/SseRunStep"
+              },
+              {
+                "$ref": "#/components/schemas/SseRunFinished"
+              },
+              {
+                "$ref": "#/components/schemas/SseTaskFinished"
+              },
+              {
+                "$ref": "#/components/schemas/SseJobUpdated"
+              },
+              {
+                "$ref": "#/components/schemas/SseHeartbeat"
+              }
+            ],
+            "title": "Event"
+          },
+          "id": {
+            "minimum": 0.0,
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "event"
+        ],
+        "title": "SseFrame",
+        "type": "object"
+      },
+      "SseHeartbeat": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "type": {
+            "const": "heartbeat",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "at"
+        ],
+        "title": "SseHeartbeat",
+        "type": "object"
+      },
+      "SseJobUpdated": {
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "pattern": "^J-\\d{4,}$",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "Needs scoring",
+              "Below threshold",
+              "Queued",
+              "Ready to review",
+              "Applied",
+              "Skipped",
+              "Interview",
+              "Rejected",
+              "Offer"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "type": {
+            "const": "job_updated",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "job_id",
+          "status"
+        ],
+        "title": "SseJobUpdated",
+        "type": "object"
+      },
+      "SseRunFinished": {
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {
+            "title": "Run Id",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "partial",
+              "failed",
+              "budget_stopped",
+              "skipped_missed",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "type": {
+            "const": "run_finished",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "run_id",
+          "status"
+        ],
+        "title": "SseRunFinished",
+        "type": "object"
+      },
+      "SseRunStarted": {
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {
+            "title": "Run Id",
+            "type": "integer"
+          },
+          "trigger": {
+            "enum": [
+              "schedule",
+              "manual",
+              "onboarding"
+            ],
+            "title": "Trigger",
+            "type": "string"
+          },
+          "type": {
+            "const": "run_started",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "run_id",
+          "trigger"
+        ],
+        "title": "SseRunStarted",
+        "type": "object"
+      },
+      "SseRunStep": {
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "anyOf": [
+              {
+                "pattern": "^J-\\d{4,}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "running",
+              "succeeded",
+              "failed",
+              "skipped",
+              "budget_stopped"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "step": {
+            "maxLength": 40,
+            "title": "Step",
+            "type": "string"
+          },
+          "type": {
+            "const": "run_step",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "run_id",
+          "step",
+          "status"
+        ],
+        "title": "SseRunStep",
+        "type": "object"
+      },
+      "SseTaskFinished": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/TaskKind"
+          },
+          "status": {
+            "enum": [
+              "succeeded",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "integer"
+          },
+          "type": {
+            "const": "task_finished",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "task_id",
+          "kind",
+          "status"
+        ],
+        "title": "SseTaskFinished",
+        "type": "object"
+      },
+      "StatusEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "from_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "Needs scoring",
+                  "Below threshold",
+                  "Queued",
+                  "Ready to review",
+                  "Applied",
+                  "Skipped",
+                  "Interview",
+                  "Rejected",
+                  "Offer"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Status"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "job_id": {
+            "pattern": "^J-\\d{4,}$",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "source": {
+            "enum": [
+              "user",
+              "system",
+              "import"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "to_status": {
+            "enum": [
+              "Needs scoring",
+              "Below threshold",
+              "Queued",
+              "Ready to review",
+              "Applied",
+              "Skipped",
+              "Interview",
+              "Rejected",
+              "Offer"
+            ],
+            "title": "To Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "job_id",
+          "from_status",
+          "to_status",
+          "source",
+          "at"
+        ],
+        "title": "StatusEvent",
         "type": "object"
       },
       "Task": {
@@ -1663,7 +4177,8 @@
           "dry_run",
           "fetch_url",
           "export",
-          "delete_everything"
+          "delete_everything",
+          "detect_source"
         ],
         "title": "TaskKind",
         "type": "string"
@@ -1690,6 +4205,74 @@
         ],
         "title": "Tier",
         "type": "string"
+      },
+      "TiersConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "const": "tiers",
+            "title": "Name",
+            "type": "string"
+          },
+          "t0": {
+            "default": true,
+            "title": "T0",
+            "type": "boolean"
+          },
+          "t1": {
+            "default": true,
+            "title": "T1",
+            "type": "boolean"
+          },
+          "t2": {
+            "default": false,
+            "title": "T2",
+            "type": "boolean"
+          },
+          "t3": {
+            "default": false,
+            "title": "T3",
+            "type": "boolean"
+          },
+          "t4": {
+            "default": false,
+            "title": "T4",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "TiersConfig",
+        "type": "object"
+      },
+      "TimeInfo": {
+        "additionalProperties": false,
+        "properties": {
+          "now": {
+            "format": "date-time",
+            "title": "Now",
+            "type": "string"
+          },
+          "tz": {
+            "maxLength": 64,
+            "title": "Tz",
+            "type": "string"
+          },
+          "utc_offset_minutes": {
+            "maximum": 840.0,
+            "minimum": -840.0,
+            "title": "Utc Offset Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "now",
+          "tz",
+          "utc_offset_minutes"
+        ],
+        "title": "TimeInfo",
+        "type": "object"
       },
       "UsageSummary": {
         "additionalProperties": false,
@@ -1770,6 +4353,76 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "VersionInfo": {
+        "additionalProperties": false,
+        "description": "GET /api/version. Compatibility rules: contracts/__init__.py.",
+        "properties": {
+          "app_version": {
+            "maxLength": 40,
+            "title": "App Version",
+            "type": "string"
+          },
+          "contract_version": {
+            "pattern": "^\\d+\\.\\d+\\.\\d+$",
+            "title": "Contract Version",
+            "type": "string"
+          },
+          "ingest_schema": {
+            "minimum": 1.0,
+            "title": "Ingest Schema",
+            "type": "integer"
+          },
+          "scanner_protocol": {
+            "minimum": 1.0,
+            "title": "Scanner Protocol",
+            "type": "integer"
+          },
+          "spool_schema": {
+            "minimum": 1.0,
+            "title": "Spool Schema",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "app_version",
+          "contract_version",
+          "scanner_protocol",
+          "ingest_schema",
+          "spool_schema"
+        ],
+        "title": "VersionInfo",
+        "type": "object"
+      },
+      "WizardState": {
+        "additionalProperties": false,
+        "description": "settings.wizard; GET/PUT /api/wizard (resumable first-run wizard, steps 0-9).",
+        "properties": {
+          "completed_steps": {
+            "items": {
+              "maximum": 9.0,
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "maxItems": 10,
+            "title": "Completed Steps",
+            "type": "array"
+          },
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "step": {
+            "default": 0,
+            "maximum": 9.0,
+            "minimum": 0.0,
+            "title": "Step",
+            "type": "integer"
+          }
+        },
+        "title": "WizardState",
+        "type": "object"
       }
     }
   },
@@ -1795,12 +4448,7 @@
           }
         ],
         "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
+          "204": {
             "description": "Successful Response"
           },
           "422": {
@@ -1830,7 +4478,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/BaseCvInfo"
+                }
               }
             },
             "description": "Successful Response"
@@ -1848,14 +4498,36 @@
     "/api/cv/upload": {
       "post": {
         "operationId": "post_api_cv_upload",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_post_api_cv_upload"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/CvUploadAccepted"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           },
           "501": {
             "description": "Not implemented in the contract stub"
@@ -1929,11 +4601,14 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
+              "application/octet-stream": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
               }
             },
-            "description": "Successful Response"
+            "description": "The file as an attachment (Content-Disposition: attachment, X-Content-Type-Options: nosniff)"
           },
           "422": {
             "content": {
@@ -1961,11 +4636,14 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
-                "schema": {}
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/SseFrame",
+                  "type": "string"
+                }
               }
             },
-            "description": "Successful Response"
+            "description": "text/event-stream of SseFrame"
           },
           "501": {
             "description": "Not implemented in the contract stub"
@@ -2036,7 +4714,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmAllResult"
+                }
               }
             },
             "description": "Successful Response"
@@ -2070,7 +4750,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/FactCard"
+                "$ref": "#/components/schemas/FactPatch"
               }
             }
           },
@@ -2110,14 +4790,36 @@
     "/api/import/csv": {
       "post": {
         "operationId": "post_api_import_csv",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_post_api_import_csv"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           },
           "501": {
             "description": "Not implemented in the contract stub"
@@ -2132,14 +4834,36 @@
     "/api/import/eml": {
       "post": {
         "operationId": "post_api_import_eml",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_post_api_import_eml"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ImportResult"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           },
           "501": {
             "description": "Not implemented in the contract stub"
@@ -2158,7 +4882,13 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/IngestTokenInfo"
+                  },
+                  "title": "Response Get Api Ingest Tokens",
+                  "type": "array"
+                }
               }
             },
             "description": "Successful Response"
@@ -2174,14 +4904,36 @@
       },
       "post": {
         "operationId": "post_api_ingest_tokens",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IngestTokenCreate"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/IngestTokenCreated"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           },
           "501": {
             "description": "Not implemented in the contract stub"
@@ -2209,12 +4961,7 @@
           }
         ],
         "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
+          "204": {
             "description": "Successful Response"
           },
           "422": {
@@ -2252,18 +4999,13 @@
         },
         "responses": {
           "202": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
+            "description": "Accepted; no body"
           },
           "401": {
-            "description": "Missing, unknown or revoked ingest token"
+            "description": "Missing, unknown, expired or revoked ingest token"
           },
           "403": {
-            "description": "Foreign Origin or Host"
+            "description": "Foreign Origin or Host, or an Origin that does not match the token's client"
           },
           "413": {
             "description": "Body larger than 512 KB"
@@ -2323,10 +5065,10 @@
             "description": "Successful Response"
           },
           "401": {
-            "description": "Missing, unknown or revoked ingest token"
+            "description": "Missing, unknown, expired or revoked ingest token"
           },
           "403": {
-            "description": "Foreign Origin or Host"
+            "description": "Foreign Origin or Host, or an Origin that does not match the token's client"
           },
           "413": {
             "description": "Body larger than 512 KB"
@@ -2385,7 +5127,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationInfo"
+                }
               }
             },
             "description": "Successful Response"
@@ -2428,11 +5172,46 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "alerts": "#/components/schemas/AlertsConfig",
+                    "apollo": "#/components/schemas/ApolloConfig",
+                    "gmail": "#/components/schemas/GmailConfig",
+                    "tiers": "#/components/schemas/TiersConfig"
+                  },
+                  "propertyName": "name"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/AlertsConfig"
+                  },
+                  {
+                    "$ref": "#/components/schemas/GmailConfig"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ApolloConfig"
+                  },
+                  {
+                    "$ref": "#/components/schemas/TiersConfig"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/IntegrationInfo"
+                }
               }
             },
             "description": "Successful Response"
@@ -2550,6 +5329,18 @@
               "title": "Page",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -2557,11 +5348,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Job"
-                  },
-                  "title": "Response Get Api Jobs",
-                  "type": "array"
+                  "$ref": "#/components/schemas/JobsPage"
                 }
               }
             },
@@ -2702,11 +5489,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactCreate"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/Contact"
+                }
               }
             },
             "description": "Successful Response"
@@ -2750,7 +5549,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/CvDiff"
+                }
               }
             },
             "description": "Successful Response"
@@ -2794,7 +5595,13 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DocumentInfo"
+                  },
+                  "title": "Response Get Api Jobs Id Documents",
+                  "type": "array"
+                }
               }
             },
             "description": "Successful Response"
@@ -2838,7 +5645,13 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StatusEvent"
+                  },
+                  "title": "Response Get Api Jobs Id Events",
+                  "type": "array"
+                }
               }
             },
             "description": "Successful Response"
@@ -2882,7 +5695,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/GuardReport"
+                }
               }
             },
             "description": "Successful Response"
@@ -2926,7 +5741,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
               }
             },
             "description": "Successful Response"
@@ -3004,14 +5821,61 @@
     "/api/network-log": {
       "get": {
         "operationId": "get_api_network_log",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 1000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NetworkLogEntry"
+                  },
+                  "title": "Response Get Api Network Log",
+                  "type": "array"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           },
           "501": {
             "description": "Not implemented in the contract stub"
@@ -3026,14 +5890,66 @@
     "/api/oauth/gmail/callback": {
       "get": {
         "operationId": "get_api_oauth_gmail_callback",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "state",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 16,
+              "title": "State",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2000,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Code"
+            }
+          },
+          {
+            "in": "query",
+            "name": "error",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Error"
+            }
+          }
+        ],
         "responses": {
-          "200": {
+          "303": {
+            "description": "Redirect back to the Settings screen"
+          },
+          "422": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
               }
             },
-            "description": "Successful Response"
+            "description": "Validation Error"
           },
           "501": {
             "description": "Not implemented in the contract stub"
@@ -3049,13 +5965,8 @@
       "get": {
         "operationId": "get_api_oauth_gmail_start",
         "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
+          "307": {
+            "description": "Redirect to the Google consent page"
           },
           "501": {
             "description": "Not implemented in the contract stub"
@@ -3070,14 +5981,36 @@
     "/api/paste": {
       "post": {
         "operationId": "post_api_paste",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasteRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/PasteAccepted"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           },
           "501": {
             "description": "Not implemented in the contract stub"
@@ -3118,7 +6051,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Profile"
+                "$ref": "#/components/schemas/ProfileUpdate"
               }
             }
           },
@@ -3158,6 +6091,31 @@
     "/api/runs": {
       "get": {
         "operationId": "get_api_runs",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "minimum": 1,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -3172,6 +6130,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           },
           "501": {
             "description": "Not implemented in the contract stub"
@@ -3278,7 +6246,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/Schedule"
+                }
               }
             },
             "description": "Successful Response"
@@ -3294,14 +6264,36 @@
       },
       "put": {
         "operationId": "put_api_schedule",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleUpdate"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/Schedule"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           },
           "501": {
             "description": "Not implemented in the contract stub"
@@ -3477,7 +6469,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Settings"
+                "$ref": "#/components/schemas/SettingsUpdate"
               }
             }
           },
@@ -3521,7 +6513,13 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Source"
+                  },
+                  "title": "Response Get Api Sources",
+                  "type": "array"
+                }
               }
             },
             "description": "Successful Response"
@@ -3537,14 +6535,36 @@
       },
       "patch": {
         "operationId": "patch_api_sources",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourcePatch"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/SourcePatchResult"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           },
           "501": {
             "description": "Not implemented in the contract stub"
@@ -3559,14 +6579,36 @@
     "/api/sources/add-url": {
       "post": {
         "operationId": "post_api_sources_add_url",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddSourceUrl"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "200": {
+          "202": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/TaskRef"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           },
           "501": {
             "description": "Not implemented in the contract stub"
@@ -3581,14 +6623,36 @@
     "/api/sources/custom": {
       "post": {
         "operationId": "post_api_sources_custom",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceCustom"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/Source"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           },
           "501": {
             "description": "Not implemented in the contract stub"
@@ -3607,7 +6671,13 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SourceHealth"
+                  },
+                  "title": "Response Get Api Sources Health",
+                  "type": "array"
+                }
               }
             },
             "description": "Successful Response"
@@ -3675,7 +6745,13 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/JobTypeTemplate"
+                  },
+                  "title": "Response Get Api Templates",
+                  "type": "array"
+                }
               }
             },
             "description": "Successful Response"
@@ -3697,7 +6773,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/TimeInfo"
+                }
               }
             },
             "description": "Successful Response"
@@ -3743,7 +6821,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/VersionInfo"
+                }
               }
             },
             "description": "Successful Response"
@@ -3765,7 +6845,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/WizardState"
+                }
               }
             },
             "description": "Successful Response"
@@ -3781,14 +6863,36 @@
       },
       "put": {
         "operationId": "put_api_wizard",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WizardState"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/WizardState"
+                }
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           },
           "501": {
             "description": "Not implemented in the contract stub"

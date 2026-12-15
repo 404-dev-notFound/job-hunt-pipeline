@@ -1,0 +1,10 @@
+{
+  "slot_times": [
+    "09:30",
+    "17:30"
+  ],
+  "tz": "UTC",
+  "enabled": false,
+  "paused_until": null,
+  "catch_up_window_h": 12
+}

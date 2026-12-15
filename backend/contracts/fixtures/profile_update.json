@@ -1,0 +1,49 @@
+{
+  "template_id": "data",
+  "headline": "Product data analyst",
+  "summary": "Builds dashboards and experiment analyses.",
+  "target_titles": [
+    "Data Analyst",
+    "Product Analyst"
+  ],
+  "include_keywords": [
+    "sql"
+  ],
+  "exclude_keywords": [
+    "intern"
+  ],
+  "role_families": [
+    "data"
+  ],
+  "target_locations": [
+    "Lisbon",
+    "Remote"
+  ],
+  "work_modes": [
+    "remote",
+    "hybrid"
+  ],
+  "visa": "Has the right to work locally",
+  "languages": [
+    "en",
+    "pt"
+  ],
+  "hard_filters": {
+    "max_years_required": 6
+  },
+  "excluded_companies": [
+    "Example Staffing Co"
+  ],
+  "min_score": 4.0,
+  "max_prepare_per_run": 5,
+  "max_score_per_run": 10,
+  "salary_expectation": {
+    "min": 3500,
+    "max": null,
+    "currency": "EUR",
+    "period": "month"
+  },
+  "rubric_weights": null,
+  "max_cv_pages": 2,
+  "cover_letters_enabled": false
+}

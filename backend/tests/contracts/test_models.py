@@ -43,6 +43,9 @@ def test_fixture_round_trips(name):
     instance = load_fixture(name)
     assert isinstance(instance, model)
     dumped = instance.model_dump(mode="json", by_alias=True)
+    if model is models.SecretPut:  # write-only: a dump never round-trips the value
+        assert dumped["value"] == "**********"
+        return
     again = model.model_validate(dumped)
     assert again == instance
     assert model.model_validate_json(instance.model_dump_json(by_alias=True)) == instance
@@ -181,7 +184,7 @@ def test_ai_settings_defaults():
 def test_task_kinds_are_complete():
     assert {k.value for k in models.TaskKind} == {
         "run_now", "test_ai_key", "test_apollo", "gmail_exchange", "gmail_revoke", "parse_cv",
-        "propose_template", "dry_run", "fetch_url", "export", "delete_everything",
+        "propose_template", "dry_run", "fetch_url", "export", "delete_everything", "detect_source",
     }
 
 

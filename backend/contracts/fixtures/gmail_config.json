@@ -1,0 +1,7 @@
+{
+  "name": "gmail",
+  "enabled": false,
+  "sender_allowlist": [
+    "alerts@example.com"
+  ]
+}

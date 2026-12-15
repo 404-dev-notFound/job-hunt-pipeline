@@ -1,0 +1,7 @@
+{
+  "accepted": 3,
+  "rejected": 1,
+  "errors": [
+    "row 4: url is not https"
+  ]
+}

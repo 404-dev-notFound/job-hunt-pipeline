@@ -65,6 +65,12 @@ SECRETS_NONCE_BYTES = 12
 MASTER_KEY_BYTES = 32
 SCANNER_TOKEN_BYTES = 32
 
+# Ingest tokens (A6): 256-bit random, base64url without padding, shown once, stored only as SHA-256.
+# The fixed prefix lets log redaction and secret scanners recognise a leaked token.
+INGEST_TOKEN_PREFIX = "jhp_it_"
+INGEST_TOKEN_BYTES = 32
+INGEST_TOKEN_PATTERN = r"^jhp_it_[A-Za-z0-9_-]{43}$"
+
 
 def secrets_aad(name: str, key_version: int) -> bytes:
     """Associated data binding a ciphertext to its row: `secrets|<name>|v<key_version>`."""

@@ -1,35 +1,36 @@
 {
   "version": 2,
-  "template_id": "ai_ml",
-  "headline": "Machine learning engineer",
-  "summary": "Builds ranking and NLP systems.",
+  "template_id": "data",
+  "headline": "Product data analyst",
+  "summary": "Builds dashboards and experiment analyses.",
   "target_titles": [
-    "Machine Learning Engineer",
-    "AI Engineer"
+    "Data Analyst",
+    "Product Analyst"
   ],
   "include_keywords": [
-    "pytorch"
+    "sql"
   ],
   "exclude_keywords": [
     "intern"
   ],
   "role_families": [
-    "ml"
+    "data"
   ],
   "target_locations": [
-    "Dubai",
-    "Abu Dhabi"
+    "Lisbon",
+    "Remote"
   ],
   "work_modes": [
-    "hybrid",
-    "onsite"
+    "remote",
+    "hybrid"
   ],
-  "visa": "Needs employer visa",
+  "visa": "Has the right to work locally",
   "languages": [
-    "en"
+    "en",
+    "pt"
   ],
   "hard_filters": {
-    "max_years_required": 8
+    "max_years_required": 6
   },
   "excluded_companies": [
     "Example Staffing Co"
@@ -38,9 +39,9 @@
   "max_prepare_per_run": 5,
   "max_score_per_run": 10,
   "salary_expectation": {
-    "min": 25000,
+    "min": 3500,
     "max": null,
-    "currency": "AED",
+    "currency": "EUR",
     "period": "month"
   },
   "rubric_weights": null,

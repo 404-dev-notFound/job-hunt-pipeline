@@ -1,0 +1,7 @@
+{
+  "name": "alerts",
+  "enabled": true,
+  "feeds": [
+    "https://alerts.example.com/feeds/123/456"
+  ]
+}
