@@ -15,6 +15,8 @@ from pathlib import Path
 MASTER_KEY_BYTES = 32
 SCANNER_TOKEN_BYTES = 32
 DEFAULT_SECRETS_DIR = "/run/jhp-secrets"
+CREATED_MESSAGE = "init: created missing secret files\n"
+PRESENT_MESSAGE = "init: secrets already present\n"
 
 
 class InitError(RuntimeError):
@@ -26,7 +28,9 @@ def _write_once(path: Path, data: bytes) -> bool:
     if os.path.lexists(path):
         return False
     try:
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o400)
+        # O_BINARY (Windows only) stops newline translation from changing the key bytes.
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+        fd = os.open(path, flags, 0o400)
     except FileExistsError:
         return False
     try:
@@ -69,7 +73,8 @@ def main() -> int:
     except (InitError, OSError) as exc:
         sys.stderr.write(f"init: refusing to continue: {exc}\n")
         return 1
-    sys.stdout.write(f"init: created {', '.join(created)}\n" if created else "init: secrets already present\n")
+    # Fixed messages only: nothing derived from the secret files reaches the log.
+    sys.stdout.write(CREATED_MESSAGE if created else PRESENT_MESSAGE)
     return 0
 
 

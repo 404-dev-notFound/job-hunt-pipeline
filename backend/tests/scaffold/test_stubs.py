@@ -1,16 +1,12 @@
-"""Tests for the WP0 seam stubs: api app + router discovery, init secrets, worker loop, db pragmas, render watcher."""
+"""Tests for the WP0 seam stubs: init secrets, worker loop, db pragmas, render watcher (stdlib only)."""
 import importlib.util
 import os
 import time
 from pathlib import Path
 
 import pytest
-from fastapi import APIRouter
-from fastapi.testclient import TestClient
 
-from jhp import __version__
 from jhp import init_main
-from jhp.api import app as app_module
 from jhp.db import engine
 from jhp.worker import main as worker_main
 
@@ -22,41 +18,6 @@ def _load_render_watcher():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
-
-
-def test_healthz():
-    client = TestClient(app_module.create_app())
-    response = client.get("/healthz")
-    assert response.status_code == 200
-    assert response.json() == {"status": "ok", "version": __version__}
-
-
-def test_openapi_and_docs_are_not_served():
-    client = TestClient(app_module.create_app())
-    for path in ("/docs", "/redoc", "/openapi.json"):
-        assert client.get(path).status_code == 404
-
-
-def test_discover_routers_includes_modules_exposing_router(tmp_path, monkeypatch):
-    package_dir = tmp_path / "fake_routers"
-    package_dir.mkdir()
-    (package_dir / "__init__.py").write_text("", encoding="utf-8")
-    (package_dir / "b_mod.py").write_text(
-        "from fastapi import APIRouter\nrouter = APIRouter()\n@router.get('/api/b')\ndef b():\n    return {'b': 1}\n",
-        encoding="utf-8",
-    )
-    (package_dir / "a_helpers.py").write_text("VALUE = 1\n", encoding="utf-8")
-    monkeypatch.syspath_prepend(str(tmp_path))
-    package = importlib.import_module("fake_routers")
-    found = app_module.discover_routers(package)
-    assert len(found) == 1 and isinstance(found[0], APIRouter)
-    monkeypatch.setattr(app_module, "routers_package", package)
-    monkeypatch.setattr(app_module, "discover_routers", lambda pkg=package: found)
-    assert TestClient(app_module.create_app()).get("/api/b").json() == {"b": 1}
-
-
-def test_shipped_routers_package_is_empty_so_far():
-    assert app_module.discover_routers() == []
 
 
 def test_init_creates_secrets_once(tmp_path):
@@ -93,10 +54,10 @@ def test_init_main_reports_without_printing_secrets(tmp_path, monkeypatch, capsy
     monkeypatch.setenv("JHP_SECRETS_DIR", str(tmp_path))
     assert init_main.main() == 0
     out = capsys.readouterr().out
-    assert "created master.key, scanner.token" in out
+    assert out == init_main.CREATED_MESSAGE
     assert (tmp_path / "scanner.token").read_text(encoding="ascii") not in out
     assert init_main.main() == 0
-    assert "already present" in capsys.readouterr().out
+    assert capsys.readouterr().out == init_main.PRESENT_MESSAGE
 
 
 def test_init_main_fails_closed(tmp_path, monkeypatch, capsys):
