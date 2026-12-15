@@ -7,13 +7,13 @@ import pydantic
 import pytest
 
 import store
-from contracts import api_models, models, ports
+from contracts import api_models, llm_outputs, models, ports
 from contracts.fixtures import FIXTURE_MODELS, fixture_path, load_fixture, load_fixture_json
 
 
 def _contract_models():
     found = []
-    for module in (models, ports, api_models):
+    for module in (models, ports, api_models, llm_outputs):
         for _, obj in inspect.getmembers(module, inspect.isclass):
             if issubclass(obj, pydantic.BaseModel) and obj.__module__ == module.__name__:
                 found.append(obj)
@@ -237,12 +237,86 @@ def test_llm_request_caps_untrusted_text():
         ports.LLMRequest.model_validate(raw)
 
 
-def test_llm_request_output_model_names_a_contract_model():
+@pytest.mark.parametrize(
+    "dotted",
+    ["os.system", "contracts.models.Settings", "contracts.models.SecretPut", "contracts.models.Job",
+     "contracts.ports.LLMRequest", "contracts.api_models.ContactCreate", "contracts.models.TriageOutputX"],
+)
+def test_llm_request_output_model_must_be_an_llm_output_model(dotted):
     raw = load_fixture_json("llm_request.json")
-    raw["output_model"] = "os.system"
+    raw["output_model"] = dotted
     with pytest.raises(pydantic.ValidationError):
         ports.LLMRequest.model_validate(raw)
+    with pytest.raises(ValueError):
+        ports.resolve_output_model(dotted)
+
+
+def test_every_wp4_prompt_has_an_llm_output_model():
+    assert set(ports.PROMPT_OUTPUT_MODELS) == {
+        "triage", "evaluate", "tailor", "parse_cv", "propose_template", "answers", "outreach", "cover",
+    }
+    assert set(ports.PROMPT_OUTPUT_MODELS.values()) == set(ports.LLM_OUTPUT_MODELS)
     assert ports.resolve_output_model("contracts.models.TriageOutput") is models.TriageOutput
+    assert ports.resolve_output_model("contracts.llm_outputs.OutreachDraft") is llm_outputs.OutreachDraft
+
+
+def test_known_prompt_cannot_request_another_output_model():
+    raw = load_fixture_json("llm_request.json")
+    raw["output_model"] = "contracts.models.Evaluation"
+    with pytest.raises(pydantic.ValidationError, match="must request"):
+        ports.LLMRequest.model_validate(raw)
+
+
+def test_llm_request_caps_each_prefix_block():
+    raw = load_fixture_json("llm_request.json")
+    raw["prefix_blocks"] = ["x" * (ports.PREFIX_BLOCK_MAX_CHARS + 1)]
+    with pytest.raises(pydantic.ValidationError):
+        ports.LLMRequest.model_validate(raw)
+
+
+def test_outreach_draft_enforces_the_120_word_cap():
+    raw = load_fixture_json("outreach_draft.json")
+    raw["body"] = " ".join(["word"] * llm_outputs.OUTREACH_MAX_WORDS)
+    assert llm_outputs.OutreachDraft.model_validate(raw)
+    raw["body"] = " ".join(["word"] * (llm_outputs.OUTREACH_MAX_WORDS + 1))
+    with pytest.raises(pydantic.ValidationError, match="120 words"):
+        llm_outputs.OutreachDraft.model_validate(raw)
+
+
+def test_cover_draft_caps_words_and_paragraphs():
+    raw = load_fixture_json("cover_draft.json")
+    raw["paragraphs"] = [" ".join(["word"] * 200)] * 2
+    with pytest.raises(pydantic.ValidationError, match="words"):
+        llm_outputs.CoverDraft.model_validate(raw)
+    raw["paragraphs"] = ["short."] * 6
+    with pytest.raises(pydantic.ValidationError):
+        llm_outputs.CoverDraft.model_validate(raw)
+
+
+def test_parsed_cv_facts_need_a_source_quote_and_bounded_data():
+    raw = load_fixture_json("parsed_cv.json")
+    raw["facts"][0]["source_quote"] = ""
+    with pytest.raises(pydantic.ValidationError):
+        llm_outputs.ParsedCv.model_validate(raw)
+    raw = load_fixture_json("parsed_cv.json")
+    raw["facts"][0]["data"] = {f"k{i}": i for i in range(21)}
+    with pytest.raises(pydantic.ValidationError):
+        llm_outputs.ParsedCv.model_validate(raw)
+    raw = load_fixture_json("parsed_cv.json")
+    raw["facts"][0]["data"] = {"nested": {"x": 1}}
+    with pytest.raises(pydantic.ValidationError):
+        llm_outputs.ParsedCv.model_validate(raw)
+
+
+def test_proposed_template_and_answers_are_capped():
+    raw = load_fixture_json("proposed_template.json")
+    raw["include_keywords"] = ["kw"] * 101
+    with pytest.raises(pydantic.ValidationError):
+        llm_outputs.ProposedTemplate.model_validate(raw)
+    raw = load_fixture_json("answers_draft.json")
+    raw["answers"] = raw["answers"] * 21
+    with pytest.raises(pydantic.ValidationError):
+        llm_outputs.AnswersDraft.model_validate(raw)
 
 
 def test_llm_error_carries_a_known_code():

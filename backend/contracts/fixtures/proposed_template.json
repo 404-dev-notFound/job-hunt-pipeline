@@ -1,0 +1,9 @@
+{
+  "name": "Supply chain analyst",
+  "role_families": ["Operations", "Analytics"],
+  "target_titles": ["Supply Chain Analyst", "Demand Planner"],
+  "include_keywords": ["forecasting", "inventory", "SQL"],
+  "exclude_keywords": ["warehouse operative"],
+  "rubric_weights": {"skills_match": 0.35, "experience_level": 0.25, "culture_behavioral": 0.1, "career_direction": 0.15, "compensation": 0.15},
+  "rationale": "Built from the user's free-text description of the roles they want."
+}

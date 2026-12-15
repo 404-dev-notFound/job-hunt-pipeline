@@ -5,14 +5,14 @@ the real implementations in Wave 2. Nothing here performs I/O.
 """
 from __future__ import annotations
 
-import importlib
 from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Any, Literal, Protocol, get_args, runtime_checkable
 
-from pydantic import AfterValidator, BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field, model_validator
 
+from contracts import llm_outputs, models
 from contracts.api_models import ContactCreate, DocumentCreate
 from contracts.models import (
     Contract,
@@ -39,19 +39,47 @@ from contracts.models import (
     Workplace,
 )
 
-OUTPUT_MODEL_PREFIX = "contracts.models."
+def _dotted(model: type[BaseModel]) -> str:
+    return f"{model.__module__}.{model.__qualname__}"
+
+
+# The closed set of models an LLM may be asked to emit (LLMRequest.output_model), by dotted name.
+LLM_OUTPUT_MODELS: dict[str, type[BaseModel]] = {
+    _dotted(m): m
+    for m in (
+        models.TriageOutput,
+        models.Evaluation,
+        models.TailoredCV,
+        llm_outputs.ParsedCv,
+        llm_outputs.ProposedTemplate,
+        llm_outputs.AnswersDraft,
+        llm_outputs.OutreachDraft,
+        llm_outputs.CoverDraft,
+    )
+}
+
+# WP4's prompts (prompts/<name>.j2) -> the only output model each may request.
+PROMPT_OUTPUT_MODELS: dict[str, str] = {
+    "triage": _dotted(models.TriageOutput),
+    "evaluate": _dotted(models.Evaluation),
+    "tailor": _dotted(models.TailoredCV),
+    "parse_cv": _dotted(llm_outputs.ParsedCv),
+    "propose_template": _dotted(llm_outputs.ProposedTemplate),
+    "answers": _dotted(llm_outputs.AnswersDraft),
+    "outreach": _dotted(llm_outputs.OutreachDraft),
+    "cover": _dotted(llm_outputs.CoverDraft),
+}
 
 
 def resolve_output_model(dotted: str) -> type[BaseModel]:
-    """Map LLMRequest.output_model to its class. Only models defined in contracts.models are allowed."""
-    if not dotted.startswith(OUTPUT_MODEL_PREFIX):
-        raise ValueError("output_model must name a model in contracts.models")
-    name = dotted[len(OUTPUT_MODEL_PREFIX):]
-    module = importlib.import_module("contracts.models")
-    model = getattr(module, name, None) if name.isidentifier() else None
-    if not (isinstance(model, type) and issubclass(model, Contract)):
-        raise ValueError(f"unknown contract model {dotted!r}")
+    """Map LLMRequest.output_model to its class. Only LLM_OUTPUT_MODELS are allowed."""
+    model = LLM_OUTPUT_MODELS.get(dotted)
+    if model is None:
+        raise ValueError(f"output_model {dotted!r} is not an LLM output model")
     return model
+
+
+PREFIX_BLOCK_MAX_CHARS = 20000
 
 
 def _valid_output_model(value: str) -> str:
@@ -66,12 +94,21 @@ class LLMRequest(Contract):
     prompt_name: str = Field(pattern=r"^[a-z0-9_]{1,40}$")
     prompt_version: str = Field(max_length=40)
     system: str = Field(max_length=20000)
-    prefix_blocks: list[str] = Field(default_factory=list, max_length=4)  # cache_control applied to these
-    untrusted_text: str = Field(max_length=12000)  # always wrapped in <untrusted_posting> by the adapter
+    # Trusted text only (rubric, profile, confirmed facts); cache_control is applied to these.
+    prefix_blocks: list[Annotated[str, Field(max_length=PREFIX_BLOCK_MAX_CHARS)]] = Field(default_factory=list, max_length=4)
+    # Posting text and ANY model output derived from a posting: always wrapped in <untrusted_posting>.
+    untrusted_text: str = Field(max_length=12000)
     output_model: Annotated[str, AfterValidator(_valid_output_model)]
     max_output_tokens: int = Field(ge=1, le=32000)
     timeout_s: int = Field(60, ge=1, le=600)
     run_step_id: int | None = None
+
+    @model_validator(mode="after")
+    def _prompt_matches_output_model(self) -> LLMRequest:
+        expected = PROMPT_OUTPUT_MODELS.get(self.prompt_name)
+        if expected is not None and expected != self.output_model:
+            raise ValueError(f"prompt {self.prompt_name!r} must request {expected}")
+        return self
 
 
 class LLMResult(Contract):
