@@ -81,9 +81,18 @@ def test_init_has_no_network_and_only_secret_volumes(services):
 def test_only_worker_and_scanner_on_egress(compose, services):
     on_egress = {name for name, s in services.items() if "egress" in _networks(s)}
     assert on_egress == {"worker", "scanner"}
-    assert _networks(services["api"]) == {"front", "core"}
+    assert _networks(services["api"]) == {"front"}
     assert compose["networks"]["core"].get("internal") is True
     assert compose["networks"]["front"].get("internal") is not True
+
+
+def test_scanner_and_api_share_no_network(services):
+    assert not (_networks(services["api"]) & _networks(services["scanner"]))
+    assert not (_networks(services["api"]) & _networks(services["worker"]))
+
+
+def test_core_is_worker_and_scanner_only(services):
+    assert {name for name, s in services.items() if "core" in _networks(s)} == {"worker", "scanner"}
 
 
 def test_every_service_hardened(services):
@@ -114,9 +123,12 @@ def test_no_docker_socket_mounts(services):
 
 
 def test_secrets_mounts_are_least_privilege(services):
-    for name in ("api", "worker"):
-        secrets = [v for v in _volume_specs(services[name]) if v["source"] == "jhp_secrets"]
-        assert secrets and all(v["read_only"] for v in secrets), f"{name} must mount jhp_secrets read-only"
+    worker = [v for v in _volume_specs(services["worker"]) if v["source"] == "jhp_secrets"]
+    assert worker and all(v["read_only"] for v in worker), "worker must mount jhp_secrets read-only"
+    api = [v for v in _volume_specs(services["api"]) if v["source"] == "jhp_secrets"]
+    assert len(api) == 1 and api[0]["read_only"], "api must mount exactly one read-only secret"
+    assert api[0]["volume"]["subpath"] == "master.key"
+    assert api[0]["target"] == "/run/jhp-secrets/master.key"
     scanner = _volume_specs(services["scanner"])
     assert len(scanner) == 1
     assert scanner[0]["source"] == "jhp_secrets" and scanner[0]["read_only"]

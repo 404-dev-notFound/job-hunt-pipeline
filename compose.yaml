@@ -40,7 +40,8 @@ services:
     command: ["uvicorn", "jhp.api.app:app", "--host", "0.0.0.0", "--port", "8765", "--no-server-header"]
     ports:
       - "127.0.0.1:8765:8765"
-    networks: [front, core]
+    # api talks to no other container: outbound work is queued to the worker through the database.
+    networks: [front]
     mem_limit: 256m
     cpus: 1.0
     restart: unless-stopped
@@ -57,7 +58,13 @@ services:
       JHP_EXTENSION_ID: ${JHP_EXTENSION_ID:-}
     volumes:
       - jhp_data:/var/lib/jhp
-      - jhp_secrets:/run/jhp-secrets:ro
+      # Only the master key, never the scanner token.
+      - type: volume
+        source: jhp_secrets
+        target: /run/jhp-secrets/master.key
+        read_only: true
+        volume:
+          subpath: master.key
       - ./workspace:/workspace:ro
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/healthz', timeout=3)"]
