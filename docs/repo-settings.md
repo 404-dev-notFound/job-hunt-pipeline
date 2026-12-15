@@ -41,7 +41,8 @@ call, the default branch is already protected.
 
 Required status checks (the CI job names): `test (3.12)`, `test (3.x)`, `lint`,
 `gitleaks`, `codeql`, `semgrep`, `dependency-review`, `pip-audit`, `workflow-lint`,
-`repo-guard`. `scorecard` is scheduled-only, so it is not required. A test derives the
+`repo-guard`, `compose-policy`, `compose-config`, `hadolint`, `container-build`,
+`trivy-config`, `frontend`, `scanner`, `extension`, `notices`. `scorecard` is scheduled-only, so it is not required. A test derives the
 job names from `.github/workflows` and fails if a job is added without being added to
 `REQUIRED_CHECKS`, or if a required name no longer matches a job.
 

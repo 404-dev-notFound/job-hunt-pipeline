@@ -40,7 +40,8 @@ ALLOWED_METHODS = WRITE_METHODS | {"GET"}
 # `test (${{ matrix.python }})` rendered over the matrix ["3.12", "3.x"], plus every
 # other job. scorecard is scheduled-only and never reports on a pull request, so it
 # is not required. tests/test_repo_settings.py derives the set from the workflow
-# files and fails when a job is added without being listed here.
+# files and fails when a job is added without being listed here. The container,
+# node and notices jobs exist from WP0 on so the required set stays fixed in Wave 1.
 REQUIRED_CHECKS: list[str] = [
     "test (3.12)",
     "test (3.x)",
@@ -52,6 +53,15 @@ REQUIRED_CHECKS: list[str] = [
     "pip-audit",
     "workflow-lint",
     "repo-guard",
+    "compose-policy",
+    "compose-config",
+    "hadolint",
+    "container-build",
+    "trivy-config",
+    "frontend",
+    "scanner",
+    "extension",
+    "notices",
 ]
 
 BRANCH_RULESET_NAME = "main-protection"
@@ -68,6 +78,7 @@ GITHUB_ACTIONS_APP_ID = 15368
 # a workflow uses a third-party action that is not matched here: adding an action
 # means adding it here on purpose. aquasecurity/setup-trivy is not used by a
 # workflow directly: trivy-action runs it as a nested composite step.
+# docker/setup-qemu-action is listed ahead of use for the multi-arch release (WP10).
 ALLOWED_ACTION_PATTERNS: list[str] = [
     "anchore/sbom-action@*",
     "aquasecurity/setup-trivy@*",
@@ -76,6 +87,7 @@ ALLOWED_ACTION_PATTERNS: list[str] = [
     "docker/login-action@*",
     "docker/metadata-action@*",
     "docker/setup-buildx-action@*",
+    "docker/setup-qemu-action@*",
     "gitleaks/gitleaks-action@*",
     "ossf/scorecard-action@*",
     "sigstore/cosign-installer@*",

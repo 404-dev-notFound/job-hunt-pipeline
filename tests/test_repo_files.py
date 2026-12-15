@@ -35,6 +35,15 @@ REQUIRED_CHECKS = [
     "pip-audit",
     "workflow-lint",
     "repo-guard",
+    "compose-policy",
+    "compose-config",
+    "hadolint",
+    "container-build",
+    "trivy-config",
+    "frontend",
+    "scanner",
+    "extension",
+    "notices",
 ]
 
 EMAIL_PATTERN = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
@@ -69,7 +78,13 @@ def test_dependabot_covers_ecosystems():
         ("pip", "/backend"),
         ("pip", "/"),  # requirements-dev.txt at the repository root
         ("github-actions", "/"),
-    }  # npm (/frontend) and docker (/) return once package.json and a Dockerfile exist
+        ("npm", "/frontend"),
+        ("npm", "/scanner"),
+        ("npm", "/extension"),
+        ("docker", "/"),
+        ("docker", "/scanner"),
+        ("docker", "/render"),
+    }
     assert set(found) == expected
     for update in found.values():
         assert update["schedule"]["interval"] == "weekly"
