@@ -391,12 +391,12 @@ def test_named_job_is_reported_under_its_name_not_its_id(tmp_path):
 def test_python_matrix_name_is_expanded(tmp_path):
     job = {
         "name": "test (${{ matrix.python }})",
-        "strategy": {"matrix": {"python": ["3.10", "3.x"]}},
+        "strategy": {"matrix": {"python": ["3.12", "3.x"]}},
         "runs-on": "x",
         "steps": [],
     }
     _write_workflow(tmp_path, "t.yml", {"t": job})
-    assert _rendered_job_names(tmp_path) == {"test (3.10)", "test (3.x)"}
+    assert _rendered_job_names(tmp_path) == {"test (3.12)", "test (3.x)"}
 
 
 @pytest.mark.parametrize(
@@ -407,16 +407,16 @@ def test_python_matrix_name_is_expanded(tmp_path):
             "unsupported matrix key",
         ),
         (
-            {"name": "t", "strategy": {"matrix": {"python": ["3.10"], "os": ["a"]}}, "runs-on": "x"},
+            {"name": "t", "strategy": {"matrix": {"python": ["3.12"], "os": ["a"]}}, "runs-on": "x"},
             "unsupported matrix key",
         ),
         (
-            {"name": "t (${{ matrix.python }})", "strategy": {"matrix": {"python": ["3.10"], "include": []}}},
+            {"name": "t (${{ matrix.python }})", "strategy": {"matrix": {"python": ["3.12"], "include": []}}},
             "unsupported matrix key",
         ),
         ({"uses": "./.github/workflows/reusable.yml"}, "reusable-workflow"),
         ({"name": "t (${{ github.event_name }})", "runs-on": "x"}, "unsupported name expression"),
-        ({"strategy": {"matrix": {"python": ["3.10"]}}, "runs-on": "x"}, "ambiguous"),
+        ({"strategy": {"matrix": {"python": ["3.12"]}}, "runs-on": "x"}, "ambiguous"),
     ],
 )
 def test_unguessable_job_shapes_fail_loudly(tmp_path, job, message):

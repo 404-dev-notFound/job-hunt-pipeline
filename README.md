@@ -27,7 +27,7 @@ Expect rough edges and breaking changes until those land.
 
 ## Run the tests
 
-You need Python 3.10.1 or newer (pytest 9 fails at startup with an `INTERNALERROR` on 3.10.0; 3.10.1 works).
+You need Python 3.12 or newer (the backend uses `enum.StrEnum` and FastAPI, which need 3.11+; CI tests 3.12 and the latest 3.x).
 
 ```
 python -m pip install -r requirements-dev.txt -r backend/requirements.txt

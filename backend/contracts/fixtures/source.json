@@ -1,0 +1,28 @@
+{
+  "id": 7,
+  "seed_id": "acme-example",
+  "seed_version": "2026-12-08",
+  "scope": "seed",
+  "region": "uae",
+  "name": "Acme Example Ltd",
+  "sector": "Technology",
+  "tier": 1,
+  "is_agency": false,
+  "kind": "ats_api",
+  "provider": "greenhouse",
+  "config": {
+    "entry": {
+      "slug": "acme-example"
+    },
+    "location_policy": "standard"
+  },
+  "evidence": "https://jobs.example.com/acme",
+  "scrape_status": "reachable",
+  "verified_on": "2026-12-08",
+  "enabled": true,
+  "user_modified": false,
+  "retired": false,
+  "last_ok_at": "2026-12-09T09:00:00Z",
+  "fail_count": 0,
+  "job_family": "AI/ML"
+}

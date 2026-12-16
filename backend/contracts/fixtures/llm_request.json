@@ -1,0 +1,14 @@
+{
+  "tier": "triage",
+  "prompt_name": "triage",
+  "prompt_version": "triage@1",
+  "system": "You score job postings.",
+  "prefix_blocks": [
+    "Confirmed facts: Python, PyTorch."
+  ],
+  "untrusted_text": "Build and ship ranking models.",
+  "output_model": "contracts.models.TriageOutput",
+  "max_output_tokens": 400,
+  "timeout_s": 60,
+  "run_step_id": 301
+}

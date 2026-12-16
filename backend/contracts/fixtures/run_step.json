@@ -1,0 +1,16 @@
+{
+  "id": 301,
+  "run_id": 12,
+  "name": "triage",
+  "kind": "llm",
+  "job_id": "J-0042",
+  "status": "succeeded",
+  "attempts": 1,
+  "started_at": "2026-12-09T05:35:00Z",
+  "finished_at": "2026-12-09T05:35:04Z",
+  "error_code": null,
+  "error_detail": null,
+  "model": "claude-haiku-5-5",
+  "tokens_in": 2100,
+  "tokens_out": 120
+}

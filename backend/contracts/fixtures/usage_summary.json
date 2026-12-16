@@ -1,0 +1,14 @@
+{
+  "today_usd": 0.31,
+  "month_usd": 4.12,
+  "today_tokens": 60100,
+  "month_tokens": 830000,
+  "caps": {
+    "usd_per_run": 1.0,
+    "usd_per_day": 3.0,
+    "usd_per_month": 25.0,
+    "tokens_per_run": 150000,
+    "tokens_per_day": 400000
+  },
+  "is_estimate": true
+}

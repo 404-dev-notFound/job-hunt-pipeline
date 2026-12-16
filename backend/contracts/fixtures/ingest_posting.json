@@ -1,0 +1,30 @@
+{
+  "id": "0b6f1a52-8a0e-4f1e-b2a7-6c4d2e9f3a10",
+  "schema": 1,
+  "capture": {
+    "method": "extension_click",
+    "tool_version": "0.1.0",
+    "captured_at": "2026-12-09T10:21:00Z",
+    "page_url": "https://boards.example.com/jobs/view/123456789/",
+    "page_title": "AI Engineer - Acme Example Ltd"
+  },
+  "source": "other",
+  "source_job_id": "123456789",
+  "title": "AI Engineer",
+  "company": "Acme Example Ltd",
+  "company_url": null,
+  "location": "Dubai, United Arab Emirates",
+  "workplace": "onsite",
+  "employment_type": "full_time",
+  "posted_at": "2026-12-07",
+  "apply_url": "https://boards.example.com/jobs/view/123456789/apply",
+  "salary_text": null,
+  "description_text": "We are hiring an AI engineer to build retrieval systems.",
+  "extraction": {
+    "method": "jsonld",
+    "confidence": "high",
+    "missing": [
+      "salary_text"
+    ]
+  }
+}

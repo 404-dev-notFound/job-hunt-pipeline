@@ -1,0 +1,131 @@
+{
+  "schema_version": 1,
+  "rubric_version": "rubric_v1",
+  "prompt_version": "evaluate@1",
+  "posting": {
+    "company": "Acme Example Ltd",
+    "role": "Machine Learning Engineer",
+    "location": "Dubai",
+    "workplace_type": "hybrid",
+    "posting_language": "en",
+    "advertised_comp": {
+      "min": 25000,
+      "max": 32000,
+      "currency": "AED",
+      "period": "month"
+    },
+    "deadline": null
+  },
+  "gates": {
+    "eligibility": {
+      "verdict": "PASS",
+      "note": "No restriction stated.",
+      "quote": null
+    },
+    "language": {
+      "verdict": "PASS",
+      "note": "English only.",
+      "quote": null,
+      "required": [
+        "en"
+      ]
+    },
+    "location": {
+      "verdict": "PASS",
+      "note": "Hybrid in the target city.",
+      "quote": "Dubai"
+    },
+    "work_auth": {
+      "verdict": "FLAG",
+      "note": "Visa sponsorship not mentioned.",
+      "quote": null
+    }
+  },
+  "dimensions": [
+    {
+      "id": "skills_match",
+      "score_0_100": 84,
+      "evidence_level": "supported",
+      "rationale": "Python and PyTorch match confirmed facts.",
+      "evidence": [
+        {
+          "quote": "Python, PyTorch, SQL",
+          "source": "jd"
+        }
+      ]
+    },
+    {
+      "id": "experience_level",
+      "score_0_100": 75,
+      "evidence_level": "partial",
+      "rationale": "Asks 3+ years.",
+      "evidence": []
+    },
+    {
+      "id": "culture_behavioral",
+      "score_0_100": 70,
+      "evidence_level": "unknown",
+      "rationale": "Little culture signal.",
+      "evidence": []
+    },
+    {
+      "id": "career_direction",
+      "score_0_100": 88,
+      "evidence_level": "supported",
+      "rationale": "Ranking work fits the stated direction.",
+      "evidence": []
+    },
+    {
+      "id": "compensation",
+      "score_0_100": 72,
+      "evidence_level": "supported",
+      "rationale": "Band near the expectation.",
+      "evidence": []
+    }
+  ],
+  "requirements": [
+    {
+      "requirement": "Python",
+      "jd_quote": "Python, PyTorch, SQL",
+      "importance": "critical",
+      "evidence_tier": "stated",
+      "match": "yes",
+      "fact_ids": [
+        3
+      ]
+    }
+  ],
+  "risk_flags": [
+    {
+      "code": "comp_not_disclosed",
+      "severity": "soft",
+      "quote": null
+    }
+  ],
+  "legitimacy": {
+    "tier": "high_confidence",
+    "signals": [
+      {
+        "code": "ats_hosted",
+        "note": "Posted on a known ATS board."
+      }
+    ]
+  },
+  "strengths": [
+    {
+      "text": "Production PyTorch experience",
+      "kind": "existing",
+      "skill_tag": "pytorch"
+    }
+  ],
+  "gaps": [
+    {
+      "text": "No stated ranking-system work",
+      "kind": "gap",
+      "skill_tag": "ranking"
+    }
+  ],
+  "archetype": "ml_engineer",
+  "positioning_band": "target",
+  "next_action": "tailor_and_apply"
+}

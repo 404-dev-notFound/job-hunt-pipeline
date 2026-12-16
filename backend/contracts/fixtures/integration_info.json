@@ -1,0 +1,12 @@
+{
+  "name": "apollo",
+  "config": {
+    "name": "apollo",
+    "enabled": true,
+    "credits_per_run": 10,
+    "credits_per_day": 20
+  },
+  "status": "ok",
+  "last_ok_at": "2026-12-09T09:00:00Z",
+  "last_error": null
+}

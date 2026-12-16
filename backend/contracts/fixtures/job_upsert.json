@@ -1,0 +1,23 @@
+{
+  "merge_into": null,
+  "posting_id": 311,
+  "origin": "match",
+  "company": "Acme Example Ltd",
+  "company_key": "acme example",
+  "role": "Machine Learning Engineer",
+  "role_key": "machine learning engineer",
+  "location": "Dubai, United Arab Emirates",
+  "city_key": "dubai",
+  "work_mode": "hybrid",
+  "url": "https://jobs.example.com/acme/openings/1042",
+  "apply_url": "https://jobs.example.com/acme/openings/1042/apply",
+  "listing_key": "greenhouse:acme-example:1042",
+  "url_keys": ["jobs.example.com/acme/openings/1042"],
+  "possible_duplicate_of": null,
+  "is_agency": false,
+  "source": {
+    "source_id": 7,
+    "label": "Acme Example Ltd (Greenhouse)",
+    "url": "https://jobs.example.com/acme/openings/1042"
+  }
+}

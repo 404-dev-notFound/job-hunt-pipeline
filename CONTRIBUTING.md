@@ -18,7 +18,7 @@ access, can push to `main` directly.
 
 A pull request can merge only when all of these pass:
 
-- `test (3.10)` and `test (3.x)`: the backend tests on the oldest and newest supported Python
+- `test (3.12)` and `test (3.x)`: the backend tests on the oldest and newest supported Python
 - `lint`: code style and static checks
 - `gitleaks`: secret scanning
 - `codeql`: code scanning

@@ -1,0 +1,400 @@
+{
+  "$defs": {
+    "ErrorList": {
+      "additionalProperties": false,
+      "properties": {
+        "errors": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 50,
+          "title": "Errors",
+          "type": "array"
+        }
+      },
+      "required": [
+        "errors"
+      ],
+      "title": "ErrorList",
+      "type": "object"
+    },
+    "IngestCapture": {
+      "additionalProperties": false,
+      "properties": {
+        "captured_at": {
+          "format": "date-time",
+          "title": "Captured At",
+          "type": "string"
+        },
+        "method": {
+          "enum": [
+            "extension_click",
+            "helper_search",
+            "email",
+            "guest_cli",
+            "paste"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "page_title": {
+          "anyOf": [
+            {
+              "maxLength": 300,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Page Title"
+        },
+        "page_url": {
+          "maxLength": 2048,
+          "minLength": 9,
+          "title": "Page Url",
+          "type": "string"
+        },
+        "tool_version": {
+          "pattern": "^[0-9A-Za-z.+-]{1,32}$",
+          "title": "Tool Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "method",
+        "tool_version",
+        "captured_at",
+        "page_url"
+      ],
+      "title": "IngestCapture",
+      "type": "object"
+    },
+    "IngestEvent": {
+      "additionalProperties": false,
+      "description": "Body of POST /api/ingest/v1/events (BSO 8.4).",
+      "properties": {
+        "at": {
+          "format": "date-time",
+          "title": "At",
+          "type": "string"
+        },
+        "evidence": {
+          "maxLength": 300,
+          "title": "Evidence",
+          "type": "string"
+        },
+        "source": {
+          "enum": [
+            "linkedin",
+            "indeed",
+            "wellfound",
+            "hiringcafe",
+            "other"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "type": {
+          "const": "wall",
+          "title": "Type",
+          "type": "string"
+        },
+        "url": {
+          "maxLength": 2048,
+          "minLength": 9,
+          "title": "Url",
+          "type": "string"
+        },
+        "wall": {
+          "enum": [
+            "login",
+            "captcha",
+            "human_check",
+            "blocked",
+            "rate_limited",
+            "extraction_failed"
+          ],
+          "title": "Wall",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "source",
+        "wall",
+        "url",
+        "at",
+        "evidence"
+      ],
+      "title": "IngestEvent",
+      "type": "object"
+    },
+    "IngestExtraction": {
+      "additionalProperties": false,
+      "properties": {
+        "confidence": {
+          "enum": [
+            "high",
+            "medium",
+            "low"
+          ],
+          "title": "Confidence",
+          "type": "string"
+        },
+        "method": {
+          "enum": [
+            "jsonld",
+            "selectors",
+            "text"
+          ],
+          "title": "Method",
+          "type": "string"
+        },
+        "missing": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 20,
+          "title": "Missing",
+          "type": "array"
+        }
+      },
+      "required": [
+        "method",
+        "confidence"
+      ],
+      "title": "IngestExtraction",
+      "type": "object"
+    },
+    "IngestPosting": {
+      "additionalProperties": false,
+      "description": "Body of POST /api/ingest/v1/postings. No HTML accepted; unknown fields rejected (422); idempotent on `id`.",
+      "properties": {
+        "apply_url": {
+          "anyOf": [
+            {
+              "maxLength": 2048,
+              "minLength": 9,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Apply Url"
+        },
+        "capture": {
+          "$ref": "#/$defs/IngestCapture"
+        },
+        "company": {
+          "maxLength": 200,
+          "minLength": 1,
+          "title": "Company",
+          "type": "string"
+        },
+        "company_url": {
+          "anyOf": [
+            {
+              "maxLength": 2048,
+              "minLength": 9,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Company Url"
+        },
+        "description_text": {
+          "maxLength": 60000,
+          "title": "Description Text",
+          "type": "string"
+        },
+        "employment_type": {
+          "anyOf": [
+            {
+              "enum": [
+                "full_time",
+                "contract"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Employment Type"
+        },
+        "extraction": {
+          "$ref": "#/$defs/IngestExtraction"
+        },
+        "id": {
+          "format": "uuid",
+          "title": "Id",
+          "type": "string"
+        },
+        "location": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Location"
+        },
+        "posted_at": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Posted At"
+        },
+        "salary_text": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Salary Text"
+        },
+        "schema": {
+          "const": 1,
+          "title": "Schema",
+          "type": "integer"
+        },
+        "source": {
+          "enum": [
+            "linkedin",
+            "indeed",
+            "wellfound",
+            "hiringcafe",
+            "other"
+          ],
+          "title": "Source",
+          "type": "string"
+        },
+        "source_job_id": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Source Job Id"
+        },
+        "title": {
+          "maxLength": 300,
+          "minLength": 1,
+          "title": "Title",
+          "type": "string"
+        },
+        "workplace": {
+          "anyOf": [
+            {
+              "enum": [
+                "remote",
+                "hybrid",
+                "onsite"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Workplace"
+        }
+      },
+      "required": [
+        "id",
+        "schema",
+        "capture",
+        "source",
+        "title",
+        "company",
+        "description_text",
+        "extraction"
+      ],
+      "title": "IngestPosting",
+      "type": "object"
+    },
+    "IngestResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "job_id": {
+          "anyOf": [
+            {
+              "pattern": "^J-\\d{4,}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Job Id"
+        },
+        "status": {
+          "enum": [
+            "new",
+            "merged",
+            "duplicate",
+            "queued"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status"
+      ],
+      "title": "IngestResponse",
+      "type": "object"
+    },
+    "RetryAfter": {
+      "additionalProperties": false,
+      "properties": {
+        "retry_after": {
+          "minimum": 1,
+          "title": "Retry After",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "retry_after"
+      ],
+      "title": "RetryAfter",
+      "type": "object"
+    }
+  },
+  "$id": "https://example.com/jhp/contracts/ingest.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Click-to-save / contrib ingest API (A6): POST /api/ingest/v1/postings and /events",
+  "x-contract-version": "1.0.0",
+  "x-max-body-bytes": 524288
+}

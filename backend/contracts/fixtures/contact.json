@@ -1,0 +1,15 @@
+{
+  "id": 8,
+  "job_id": "J-0042",
+  "name": "Sam Example",
+  "title": "Engineering Manager",
+  "email": "sam@example.com",
+  "email_status": "verified",
+  "linkedin_url": null,
+  "source": "manual",
+  "credit_used": 0,
+  "email_subject": null,
+  "email_body": null,
+  "contacted_at": null,
+  "created_at": "2026-12-09T09:00:00Z"
+}

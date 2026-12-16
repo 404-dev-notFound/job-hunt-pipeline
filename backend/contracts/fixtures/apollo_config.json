@@ -1,0 +1,6 @@
+{
+  "name": "apollo",
+  "enabled": true,
+  "credits_per_run": 10,
+  "credits_per_day": 20
+}

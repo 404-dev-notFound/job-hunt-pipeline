@@ -1,0 +1,14 @@
+{
+  "slot_times": [
+    "09:30",
+    "13:30",
+    "17:30",
+    "21:30"
+  ],
+  "tz": "Asia/Dubai",
+  "enabled": true,
+  "paused_until": null,
+  "catch_up_window_h": 12,
+  "next_run_at": "2026-12-09T09:30:00Z",
+  "last_run_at": "2026-12-09T05:30:00Z"
+}

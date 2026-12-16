@@ -1,0 +1,15 @@
+{
+  "id": 3,
+  "kind": "skill",
+  "data": {
+    "name": "PyTorch",
+    "years": 3
+  },
+  "source_document_id": 1,
+  "source_quote": "PyTorch (3 years)",
+  "status": "confirmed",
+  "provenance": "cv_quote",
+  "confirmed_at": "2026-12-09T09:30:00Z",
+  "supersedes": null,
+  "ord": 4
+}

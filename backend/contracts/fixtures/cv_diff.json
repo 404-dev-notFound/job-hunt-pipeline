@@ -1,0 +1,17 @@
+{
+  "job_id": "J-0042",
+  "base_document_id": 2,
+  "tailored_document_id": 13,
+  "base_used": false,
+  "changes": [
+    {
+      "slot_id": "summary",
+      "kind": "summary",
+      "before": "Data scientist.",
+      "after": "Data scientist building ranking models.",
+      "fact_ids": [
+        3
+      ]
+    }
+  ]
+}

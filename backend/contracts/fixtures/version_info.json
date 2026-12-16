@@ -1,0 +1,7 @@
+{
+  "app_version": "0.1.0",
+  "contract_version": "1.1.0",
+  "scanner_protocol": 1,
+  "ingest_schema": 1,
+  "spool_schema": 1
+}

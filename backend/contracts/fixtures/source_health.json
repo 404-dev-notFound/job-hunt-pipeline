@@ -1,0 +1,10 @@
+{
+  "source_id": 7,
+  "name": "Acme Example Ltd",
+  "enabled": true,
+  "status": "reachable",
+  "last_ok_at": "2026-12-09T09:00:00Z",
+  "fail_count": 0,
+  "last_count": 12,
+  "last_elapsed_ms": 840
+}

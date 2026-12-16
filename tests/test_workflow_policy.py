@@ -9,7 +9,7 @@ import yaml
 WORKFLOWS_DIR = Path(__file__).resolve().parent.parent / ".github" / "workflows"
 SHA_PIN = re.compile(r"@[0-9a-f]{40}$")
 EXPECTED_JOB_NAMES = {
-    "test (3.10)",
+    "test (3.12)",
     "test (3.x)",
     "lint",
     "gitleaks",

@@ -1,0 +1,14 @@
+{
+  "id": 5,
+  "kind": "test_ai_key",
+  "payload": {
+    "provider": "anthropic"
+  },
+  "status": "succeeded",
+  "result": {
+    "ok": true
+  },
+  "error_code": null,
+  "created_at": "2026-12-09T09:01:00Z",
+  "finished_at": "2026-12-09T09:01:03Z"
+}

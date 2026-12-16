@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "id": "9d2a4b7e-1c3f-4e5a-8b6d-0f1e2d3c4b5a",
+  "ok": true,
+  "error_code": null,
+  "outputs": [
+    "cv.pdf"
+  ],
+  "pages": 2,
+  "log_tail": "Output written on main.pdf (2 pages)."
+}

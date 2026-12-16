@@ -1,0 +1,11 @@
+{
+  "archetype_fit": 4,
+  "comp_fit": 3,
+  "location_fit": 5,
+  "cv_match": 4,
+  "soft_flags": [
+    "comp_not_disclosed"
+  ],
+  "hard_dq": null,
+  "reason": "Strong ML match in the target city; pay not advertised."
+}

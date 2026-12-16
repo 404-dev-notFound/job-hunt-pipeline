@@ -1,0 +1,11 @@
+{
+  "name": "Example Startup Board",
+  "kind": "rss",
+  "provider": "rss",
+  "entry": {
+    "url": "https://feeds.example.org/jobs.xml"
+  },
+  "region": null,
+  "job_family": null,
+  "location_policy": "remote_ok_if_region_allows"
+}

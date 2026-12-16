@@ -1,0 +1,20 @@
+{
+  "id": "ai-ml",
+  "name": "AI / ML engineering",
+  "description": "Machine learning, applied AI and data science roles.",
+  "role_families": [
+    "AI/ML"
+  ],
+  "target_titles": [
+    "Machine Learning Engineer",
+    "Applied Scientist"
+  ],
+  "include_keywords": [
+    "machine learning",
+    "pytorch"
+  ],
+  "exclude_keywords": [
+    "intern"
+  ],
+  "rubric_weights": null
+}

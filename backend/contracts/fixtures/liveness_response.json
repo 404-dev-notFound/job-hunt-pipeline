@@ -1,0 +1,16 @@
+{
+  "items": [
+    {
+      "url": "https://jobs.example.com/acme/openings/1042",
+      "state": "live",
+      "reason_code": "ats_listed"
+    }
+  ],
+  "hosts": [
+    {
+      "host": "jobs.example.com",
+      "status": "200",
+      "bytes": 48211
+    }
+  ]
+}

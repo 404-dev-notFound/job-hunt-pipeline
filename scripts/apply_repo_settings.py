@@ -37,12 +37,12 @@ WRITE_METHODS = frozenset({"POST", "PUT", "PATCH"})  # DELETE is deliberately un
 ALLOWED_METHODS = WRITE_METHODS | {"GET"}
 
 # Job names of the CI workflows, as GitHub reports them as status check contexts:
-# `test (${{ matrix.python }})` rendered over the matrix ["3.10", "3.x"], plus every
+# `test (${{ matrix.python }})` rendered over the matrix ["3.12", "3.x"], plus every
 # other job. scorecard is scheduled-only and never reports on a pull request, so it
 # is not required. tests/test_repo_settings.py derives the set from the workflow
 # files and fails when a job is added without being listed here.
 REQUIRED_CHECKS: list[str] = [
-    "test (3.10)",
+    "test (3.12)",
     "test (3.x)",
     "lint",
     "gitleaks",

@@ -1,0 +1,44 @@
+{
+  "summary": {
+    "slot_id": "summary-0",
+    "text": "ML engineer shipping ranking models in Python.",
+    "fact_ids": [
+      1,
+      3
+    ]
+  },
+  "entries": [
+    {
+      "entry_id": "exp-0",
+      "bullets": [
+        {
+          "slot_id": "exp-0-b1",
+          "text": "Built a PyTorch ranking model.",
+          "fact_ids": [
+            3
+          ]
+        },
+        {
+          "slot_id": null,
+          "text": "Cut inference latency with batching.",
+          "fact_ids": [
+            4
+          ]
+        }
+      ],
+      "dropped_slot_ids": [
+        "exp-0-b3"
+      ]
+    }
+  ],
+  "skills": [
+    {
+      "slot_id": "skills-0",
+      "items": [
+        "Python",
+        "PyTorch",
+        "SQL"
+      ]
+    }
+  ]
+}

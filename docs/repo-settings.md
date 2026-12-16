@@ -39,7 +39,7 @@ call, the default branch is already protected.
 | Merge commits | Blocked (`required_linear_history`) |
 | Bypass | Repository admin role only, mode "pull request": the admin can merge their own PR without a second reviewer, but a direct push to the default branch is rejected for everyone |
 
-Required status checks (the CI job names): `test (3.10)`, `test (3.x)`, `lint`,
+Required status checks (the CI job names): `test (3.12)`, `test (3.x)`, `lint`,
 `gitleaks`, `codeql`, `semgrep`, `dependency-review`, `pip-audit`, `workflow-lint`,
 `repo-guard`. `scorecard` is scheduled-only, so it is not required. A test derives the
 job names from `.github/workflows` and fails if a job is added without being added to
