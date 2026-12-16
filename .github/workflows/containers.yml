@@ -86,8 +86,10 @@ jobs:
           done
       - name: Start the stack and wait for every healthcheck
         run: docker compose -p jhp-ci up --detach --wait --wait-timeout 180
-      - name: Probe the api on loopback
+      - name: Probe the api through edge on loopback
         run: curl --fail --silent --show-error --max-time 5 http://127.0.0.1:8765/healthz
+      - name: Runtime hardening (docker inspect) and api has no route out
+        run: python3 scripts/check_runtime.py jhp-ci
       - name: Show service state and logs
         if: always()
         run: |
