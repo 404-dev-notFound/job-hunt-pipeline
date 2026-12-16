@@ -1,0 +1,18 @@
+# Build context of the root Dockerfile (app image): only what the image needs.
+# Everything else (legacy backend modules, tests, local data, caches) stays out.
+*
+!backend/jhp/
+!backend/contracts/
+!backend/requirements-lock.txt
+
+# Never ship, even inside the allowed folders.
+**/__pycache__/
+**/*.pyc
+**/.env*
+**/*.sqlite
+**/*.sqlite-*
+**/*.db
+**/*.xlsx
+**/*.pdf
+**/*.key
+**/*.token

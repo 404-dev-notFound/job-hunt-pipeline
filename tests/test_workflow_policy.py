@@ -19,6 +19,15 @@ EXPECTED_JOB_NAMES = {
     "pip-audit",
     "workflow-lint",
     "repo-guard",
+    "compose-policy",
+    "compose-config",
+    "hadolint",
+    "container-build",
+    "trivy-config",
+    "frontend",
+    "scanner",
+    "extension",
+    "notices",
 }
 # The only write permission allowed on a pull_request-triggered workflow.
 ALLOWED_PR_WRITES = {("codeql.yml", "security-events")}
