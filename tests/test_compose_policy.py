@@ -171,6 +171,19 @@ def test_dockerfiles_run_as_non_root(dockerfile):
     assert users and users[-1] == "10001:10001", f"{dockerfile} must end as USER 10001:10001"
 
 
+def test_app_build_context_is_an_allow_list():
+    lines = [ln.strip() for ln in (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()]
+    rules = [ln for ln in lines if ln and not ln.startswith("#")]
+    assert rules[0] == "*"
+    assert {r for r in rules if r.startswith("!")} == {
+        "!backend/jhp/", "!backend/contracts/", "!backend/requirements-lock.txt",
+    }
+    for pattern in ("**/.env*", "**/*.sqlite", "**/*.db", "**/*.xlsx", "**/*.pdf"):
+        assert pattern in rules
+    copies = [ln for ln in (ROOT / "Dockerfile").read_text(encoding="utf-8").splitlines() if ln.startswith("COPY ")]
+    assert not any(" backend/ " in ln for ln in copies), "copy only jhp/ and contracts/, never the whole backend/"
+
+
 def test_app_image_installs_only_hash_locked_requirements():
     text = (ROOT / "Dockerfile").read_text(encoding="utf-8")
     assert "--require-hashes" in text and "requirements-lock.txt" in text

@@ -19,7 +19,10 @@ ENV PATH=/opt/venv/bin:$PATH \
 RUN install -d -o 10001 -g 10001 -m 0700 /var/lib/jhp /run/jhp-secrets /var/spool/jhp \
     && install -d -o 10001 -g 10001 -m 0750 /workspace
 COPY --from=build /opt/venv /opt/venv
-COPY backend/ /app/
+# Only jhp/, contracts/ and the lock reach the context (.dockerignore). Fixed modes (root-owned,
+# not writable by the service user) whatever the build host's file modes are, e.g. on Windows.
+COPY --chmod=0755 backend/jhp/ /app/jhp/
+COPY --chmod=0755 backend/contracts/ /app/contracts/
 WORKDIR /app
 USER 10001:10001
 EXPOSE 8765
