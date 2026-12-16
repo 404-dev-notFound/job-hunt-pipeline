@@ -49,6 +49,8 @@ MUTATIONS = {
     "workspace-writable-for-api": ("      - ./workspace:/workspace:ro\n", "      - ./workspace:/workspace\n"),
     "logging-driver": (API_CMD, API_CMD + "    logging: {driver: syslog}\n"),
     "api-on-front": ("    networks: [apinet]\n", "    networks: [apinet, front]\n"),
+    "swap-allowed": ("    memswap_limit: 256m\n", "    memswap_limit: 2g\n"),
+    "logging-unrotated": ("  logging:\n    driver: local\n", "  logging:\n    driver: json-file\n"),
     "api-publishes-port": ("    networks: [apinet]\n", '    networks: [apinet]\n    ports: ["127.0.0.1:8766:8765"]\n'),
     "apinet-not-internal": ("  apinet:\n    internal: true\n", "  apinet:\n    internal: false\n"),
     "edge-gets-a-volume": ("    networks: [front, apinet]\n", "    networks: [front, apinet]\n    volumes: [jhp_data:/data]\n"),

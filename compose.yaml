@@ -11,6 +11,8 @@ x-hardening: &hardening
   security_opt: ["no-new-privileges:true"]
   tmpfs: ["/tmp:size=64m,mode=1777,noexec,nosuid,nodev"]
   pids_limit: 128
+  logging:
+    driver: local
   environment: &base-env
     JHP_ENV: prod
     JHP_LOG_LEVEL: ${JHP_LOG_LEVEL:-info}
@@ -27,6 +29,7 @@ services:
     command: ["python", "-m", "jhp.init_main"]
     network_mode: none
     mem_limit: 128m
+    memswap_limit: 128m
     cpus: 0.5
     restart: "no"
     environment:
@@ -42,6 +45,7 @@ services:
     # containers. Outbound work is queued to the worker through the database.
     networks: [apinet]
     mem_limit: 256m
+    memswap_limit: 256m
     cpus: 1.0
     restart: unless-stopped
     depends_on:
@@ -84,6 +88,7 @@ services:
       - "127.0.0.1:8765:8765"
     networks: [front, apinet]
     mem_limit: 64m
+    memswap_limit: 64m
     cpus: 0.5
     restart: unless-stopped
     depends_on:
@@ -103,6 +108,7 @@ services:
     # Lets JHP_OLLAMA_URL reach a local Ollama on Linux too (Docker Desktop resolves it already).
     extra_hosts: ["host.docker.internal:host-gateway"]
     mem_limit: 512m
+    memswap_limit: 512m
     cpus: 1.0
     restart: unless-stopped
     depends_on:
@@ -138,6 +144,7 @@ services:
       dockerfile: Dockerfile
     networks: [core, egress]
     mem_limit: 384m
+    memswap_limit: 384m
     cpus: 1.0
     restart: unless-stopped
     depends_on:
@@ -167,8 +174,11 @@ services:
     build:
       context: ./render
       dockerfile: Dockerfile
+    # PID 1 reaps latexmk/pdftotext children once WP5 runs them.
+    init: true
     network_mode: none
     mem_limit: 512m
+    memswap_limit: 512m
     cpus: 1.0
     restart: unless-stopped
     environment:

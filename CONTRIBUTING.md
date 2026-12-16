@@ -27,11 +27,11 @@ A pull request can merge only when all of these pass:
 - `pip-audit`: audits Python dependencies for known vulnerabilities
 - `workflow-lint`: checks the GitHub Actions workflows themselves
 - `repo-guard`: blocks personal data and forbidden files
-- `compose-policy`: compose and Dockerfile hardening rules (loopback port, egress, non-root, digests)
+- `compose-policy`: compose and Dockerfile hardening rules on the rendered project, plus rejected mutations
 - `compose-config`: `docker compose config` validates `compose.yaml`
 - `hadolint`: Dockerfile lint
-- `container-build`: builds every image (no push) and smoke-tests the stack's healthchecks
-- `trivy-config`: Trivy misconfiguration scan of the Dockerfiles and compose file
+- `container-build`: builds every image (no push), Trivy-scans them, smoke-tests the stack and its runtime hardening
+- `trivy-config`: Trivy misconfiguration scan of the Dockerfiles
 - `frontend`: UI install from the lockfile, typecheck, tests, build, no third-party URLs in the bundle
 - `scanner`: scanner sidecar tests, `npm audit`, licence allow-list
 - `extension`: browser extension lint and unit tests

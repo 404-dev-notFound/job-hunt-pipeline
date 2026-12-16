@@ -52,13 +52,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: hadolint (v2.16.1, pinned by image digest; fails on errors, prints warnings)
+      - name: hadolint (v2.16.1, pinned by image digest; fails on warnings; DL3008 apt pins not used with digest-pinned bases)
         run: |
           for dockerfile in Dockerfile scanner/Dockerfile render/Dockerfile edge/Dockerfile; do
             echo "::group::${dockerfile}"
             docker run --rm -i \
               hadolint/hadolint@sha256:e34c5043282e5d76212d5aff8e0cf002fb9348d6ccf19bd487b4a4675a16ff6d \
-              hadolint --failure-threshold error - < "${dockerfile}"
+              hadolint --failure-threshold warning --ignore DL3008 - < "${dockerfile}"
             echo "::endgroup::"
           done
 
@@ -107,7 +107,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Trivy misconfiguration scan (Dockerfiles, compose; fail on HIGH/CRITICAL)
+      - name: Trivy misconfiguration scan of the Dockerfiles (fail on HIGH/CRITICAL; compose is checked by compose-policy)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           version: v0.70.0

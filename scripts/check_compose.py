@@ -252,14 +252,14 @@ def _hardening(name: str, svc: dict[str, Any]) -> list[str]:
     mem = svc.get("mem_limit")
     if mem is None or not 0 < parse_bytes(mem) <= MAX_MEM_BYTES:
         problems.append(f"mem_limit must be set and <= {MAX_MEM_BYTES // MiB}m")
-    if "memswap_limit" in svc and parse_bytes(svc["memswap_limit"]) != parse_bytes(mem or 0):
-        problems.append("memswap_limit must equal mem_limit (no swap)")
+    if "memswap_limit" not in svc or parse_bytes(svc["memswap_limit"]) != parse_bytes(mem or 0):
+        problems.append("memswap_limit must be set and equal mem_limit (no swap)")
     cpus = svc.get("cpus")
     if cpus is None or not 0 < float(cpus) <= MAX_CPUS:
         problems.append(f"cpus must be set and <= {MAX_CPUS}")
-    logging = svc.get("logging")
-    if logging is not None and logging.get("driver") not in ALLOWED_LOGGING_DRIVERS:
-        problems.append(f"logging driver must be one of {sorted(ALLOWED_LOGGING_DRIVERS)}")
+    logging = svc.get("logging") or {}
+    if logging.get("driver") not in ALLOWED_LOGGING_DRIVERS or set(logging) - {"driver"}:
+        problems.append(f"logging must be exactly driver {sorted(ALLOWED_LOGGING_DRIVERS)} (rotated, local)")
     return [f"{name}: {p}" for p in problems]
 
 
