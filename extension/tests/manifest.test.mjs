@@ -10,9 +10,20 @@ test("manifest is MV3", () => {
   assert.equal(manifest.manifest_version, 3);
 });
 
-test("no powerful or browsing-data permissions", () => {
-  for (const permission of [...manifest.permissions, ...(manifest.optional_permissions ?? [])]) {
+const ALLOWED_PERMISSIONS = ["activeTab", "scripting", "storage"];
+const FORBIDDEN_KEYS = ["content_scripts", "externally_connectable", "web_accessible_resources", "background",
+  "optional_permissions", "optional_host_permissions", "declarative_net_request", "chrome_url_overrides", "update_url"];
+
+test("permissions are exactly the allow-list", () => {
+  assert.deepEqual([...manifest.permissions].sort(), [...ALLOWED_PERMISSIONS].sort());
+  for (const permission of manifest.permissions) {
     assert.ok(!FORBIDDEN_PERMISSIONS.includes(permission), `forbidden permission ${permission}`);
+  }
+});
+
+test("no always-on page access, external messaging or exposed resources", () => {
+  for (const key of FORBIDDEN_KEYS) {
+    assert.equal(manifest[key], undefined, `manifest must not declare ${key}`);
   }
 });
 
