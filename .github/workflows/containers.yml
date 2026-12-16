@@ -72,6 +72,18 @@ jobs:
           persist-credentials: false
       - name: Build all images (no push)
         run: docker compose build
+      - name: Trivy image scan (trivy 0.70.0 pinned by digest; fail on fixable CRITICAL, report HIGH)
+        run: |
+          trivy="aquasec/trivy@sha256:be1190afcb28352bfddc4ddeb71470835d16462af68d310f9f4bca710961a41e"
+          for image in app scanner render edge; do
+            ref="ghcr.io/404-dev-notfound/job-hunt-pipeline-${image}:latest"
+            echo "::group::${ref}"
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro -v jhp-trivy-cache:/root/.cache \
+              "${trivy}" image --quiet --scanners vuln --severity HIGH --exit-code 0 "${ref}"
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock:ro -v jhp-trivy-cache:/root/.cache \
+              "${trivy}" image --quiet --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1 "${ref}"
+            echo "::endgroup::"
+          done
       - name: Start the stack and wait for every healthcheck
         run: docker compose -p jhp-ci up --detach --wait --wait-timeout 180
       - name: Probe the api on loopback
