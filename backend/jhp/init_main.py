@@ -1,8 +1,13 @@
 """One-shot `init` service: create the master key and the scanner token once, then exit.
 
 WP0 stub with the real file rules; WP1 owns this file from Wave 1.
-Files are created with O_EXCL (never overwritten) and mode 0400. An existing
-file with the wrong size or a group/world-readable mode is refused, not repaired.
+Files are written atomically and durably (temp file, fsync, hard link, directory
+fsync), never overwritten, mode 0400. An existing file with the wrong size or a
+group/world-readable mode is refused, not repaired.
+
+Note for WP1: store a key-check value (e.g. HMAC of a constant under a key derived
+from master.key) in the database, so a lost jhp_secrets volume with a surviving
+jhp_data volume is detected at start instead of silently minting a new key.
 """
 from __future__ import annotations
 
@@ -23,21 +28,58 @@ class InitError(RuntimeError):
     """The secrets directory is in a state init refuses to touch."""
 
 
-def _write_once(path: Path, data: bytes) -> bool:
-    """Create `path` with `data` and mode 0400. Returns False if it already existed (any file type)."""
-    if os.path.lexists(path):
-        return False
+# O_BINARY (Windows only) stops newline translation from changing the key bytes.
+_CREATE_FLAGS = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+
+
+def _write_all(fd: int, data: bytes) -> None:
+    """os.write may write fewer bytes than asked; loop until everything is written."""
+    view = memoryview(data)
+    while view:
+        written = os.write(fd, view)
+        if written <= 0:
+            raise OSError("short write")
+        view = view[written:]
+
+
+def _fsync_dir(directory: Path) -> None:
+    """Persist the new directory entry (POSIX; Windows has no directory fsync)."""
+    if os.name != "posix":
+        return
+    fd = os.open(directory, os.O_RDONLY)
     try:
-        # O_BINARY (Windows only) stops newline translation from changing the key bytes.
-        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
-        fd = os.open(path, flags, 0o400)
-    except FileExistsError:
-        return False
-    try:
-        os.write(fd, data)
+        os.fsync(fd)
     finally:
         os.close(fd)
-    os.chmod(path, 0o400)
+
+
+def _write_once(path: Path, data: bytes) -> bool:
+    """Atomically create `path` with `data` and mode 0400; never overwrite.
+
+    The bytes go to a private temporary file that is fsynced, then hard-linked to the
+    final name (link fails if the name exists, so there is no clobbering and no
+    half-written key under the final name), then the directory is fsynced.
+    Returns False if `path` already existed (any file type).
+    """
+    if os.path.lexists(path):
+        return False
+    temp = path.with_name(f".{path.name}.{secrets.token_hex(8)}.tmp")
+    # 0400 from creation on POSIX; on Windows 0400 sets the read-only attribute and the temp
+    # name could then not be unlinked (the mode check does not apply there).
+    fd = os.open(temp, _CREATE_FLAGS, 0o400 if os.name == "posix" else 0o600)
+    try:
+        try:
+            _write_all(fd, data)
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        try:
+            os.link(temp, path)
+        except FileExistsError:
+            return False
+    finally:
+        os.unlink(temp)
+    _fsync_dir(path.parent)
     return True
 
 

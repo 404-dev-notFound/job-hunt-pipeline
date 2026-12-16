@@ -38,6 +38,49 @@ def test_init_files_are_owner_read_only(tmp_path):
         assert (tmp_path / name).stat().st_mode & 0o777 == 0o400
 
 
+@pytest.mark.skipif(os.name != "posix", reason="POSIX file modes")
+@pytest.mark.parametrize("mode", [0o440, 0o404, 0o600 | 0o004])
+def test_init_refuses_group_or_world_readable_key(tmp_path, mode):
+    key = tmp_path / "master.key"
+    key.write_bytes(b"k" * 32)
+    key.chmod(mode)
+    with pytest.raises(init_main.InitError, match="readable by group or others"):
+        init_main.ensure_secrets(tmp_path)
+
+
+def test_init_leaves_no_temporary_files(tmp_path):
+    init_main.ensure_secrets(tmp_path)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["master.key", "scanner.token"]
+
+
+def test_init_handles_short_writes(tmp_path, monkeypatch):
+    real_write = os.write
+    monkeypatch.setattr(init_main.os, "write", lambda fd, data: real_write(fd, bytes(data[:3])))
+    init_main.ensure_secrets(tmp_path)
+    assert len((tmp_path / "master.key").read_bytes()) == 32
+    assert len((tmp_path / "scanner.token").read_bytes()) == 64
+
+
+def test_init_never_clobbers_an_existing_name(tmp_path, monkeypatch):
+    real_link = os.link
+
+    def racing_link(src, dst):
+        Path(dst).write_bytes(b"x" * 32)  # another writer wins the race
+        return real_link(src, dst)
+
+    monkeypatch.setattr(init_main.os, "link", racing_link)
+    assert init_main._write_once(tmp_path / "master.key", b"y" * 32) is False
+    assert (tmp_path / "master.key").read_bytes() == b"x" * 32
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["master.key"]
+
+
+def test_init_write_failure_removes_the_temporary_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(init_main.os, "fsync", lambda fd: (_ for _ in ()).throw(OSError("disk full")))
+    with pytest.raises(OSError, match="disk full"):
+        init_main._write_once(tmp_path / "master.key", b"z" * 32)
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_init_refuses_wrong_size_key(tmp_path):
     (tmp_path / "master.key").write_bytes(b"short")
     with pytest.raises(init_main.InitError, match="unexpected size"):
