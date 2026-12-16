@@ -9,10 +9,10 @@ x-hardening: &hardening
   read_only: true
   cap_drop: [ALL]
   security_opt: ["no-new-privileges:true"]
-  tmpfs: ["/tmp:size=64m,mode=1777"]
+  tmpfs: ["/tmp:size=64m,mode=1777,noexec,nosuid,nodev"]
   pids_limit: 128
   environment: &base-env
-    JHP_ENV: ${JHP_ENV:-prod}
+    JHP_ENV: prod
     JHP_LOG_LEVEL: ${JHP_LOG_LEVEL:-info}
 
 x-app-image: &app-image
@@ -77,6 +77,8 @@ services:
     <<: [*hardening, *app-image]
     command: ["python", "-m", "jhp.worker.main"]
     networks: [core, egress]
+    # Lets JHP_OLLAMA_URL reach a local Ollama on Linux too (Docker Desktop resolves it already).
+    extra_hosts: ["host.docker.internal:host-gateway"]
     mem_limit: 512m
     cpus: 1.0
     restart: unless-stopped
@@ -159,13 +161,10 @@ services:
       start_period: 10s
 
 networks:
-  front:
-    driver: bridge
+  front: {}
   core:
-    driver: bridge
     internal: true
-  egress:
-    driver: bridge
+  egress: {}
 
 volumes:
   jhp_data:

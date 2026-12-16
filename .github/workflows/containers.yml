@@ -28,8 +28,10 @@ jobs:
           python-version: "3.x"
       - name: Install test tools
         run: python -m pip install -r requirements-dev.txt
-      - name: Compose and Dockerfile policy tests
-        run: python -m pytest tests/test_compose_policy.py
+      - name: Compose policy on the rendered project (docker compose config)
+        run: python scripts/check_compose.py .
+      - name: Compose and Dockerfile policy tests, including the rejected mutations
+        run: python -m pytest tests/test_compose_policy.py tests/test_compose_mutations.py
 
   compose-config:
     name: compose-config
