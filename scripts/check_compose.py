@@ -50,9 +50,13 @@ SERVICES: dict[str, dict[str, Any]] = {
         "networks": set(), "network_mode": "none", "restart": "no", "ports": [], "extra_hosts": [],
         "volumes": {("volume", "jhp_secrets", "/run/jhp-secrets", False, None)},
     },
+    "edge": {
+        "networks": {"front", "apinet"}, "network_mode": None, "restart": "unless-stopped", "extra_hosts": [],
+        "ports": [("127.0.0.1", "8765", 8765)], "volumes": set(),
+    },
     "api": {
-        "networks": {"front"}, "network_mode": None, "restart": "unless-stopped", "extra_hosts": [],
-        "ports": [("127.0.0.1", "8765", 8765)],
+        "networks": {"apinet"}, "network_mode": None, "restart": "unless-stopped", "extra_hosts": [],
+        "ports": [],
         "volumes": {
             ("volume", "jhp_data", "/var/lib/jhp", False, None),
             ("volume", "jhp_secrets", "/run/jhp-secrets/master.key", True, "master.key"),
@@ -79,7 +83,7 @@ SERVICES: dict[str, dict[str, Any]] = {
         "volumes": {("volume", "jhp_spool", "/var/spool/jhp", False, None)},
     },
 }
-NETWORKS: dict[str, bool] = {"front": False, "core": True, "egress": False}  # name -> internal
+NETWORKS: dict[str, bool] = {"front": False, "apinet": True, "core": True, "egress": False}  # name -> internal
 VOLUMES = {"jhp_data", "jhp_secrets", "jhp_spool"}
 
 

@@ -38,10 +38,9 @@ services:
   api:
     <<: [*hardening, *app-image]
     command: ["uvicorn", "jhp.api.app:app", "--host", "0.0.0.0", "--port", "8765", "--no-server-header"]
-    ports:
-      - "127.0.0.1:8765:8765"
-    # api talks to no other container: outbound work is queued to the worker through the database.
-    networks: [front]
+    # Internal-only network shared with edge alone: no route to the internet, the host or other
+    # containers. Outbound work is queued to the worker through the database.
+    networks: [apinet]
     mem_limit: 256m
     cpus: 1.0
     restart: unless-stopped
@@ -72,6 +71,30 @@ services:
       timeout: 5s
       retries: 3
       start_period: 20s
+
+  edge:
+    <<: *hardening
+    image: ghcr.io/404-dev-notfound/job-hunt-pipeline-edge:${JHP_VERSION:-latest}
+    build:
+      context: ./edge
+      dockerfile: Dockerfile
+    command: ["-listen", ":8765", "-upstream", "api:8765"]
+    # The only published port, loopback only. Raw TCP relay: no HTTP parsing, no files, no secrets.
+    ports:
+      - "127.0.0.1:8765:8765"
+    networks: [front, apinet]
+    mem_limit: 64m
+    cpus: 0.5
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/edge", "-healthcheck", "127.0.0.1:8765"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
   worker:
     <<: [*hardening, *app-image]
@@ -162,6 +185,8 @@ services:
 
 networks:
   front: {}
+  apinet:
+    internal: true
   core:
     internal: true
   egress: {}

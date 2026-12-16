@@ -16,9 +16,9 @@ import pytest
 import check_compose
 
 ROOT = Path(__file__).resolve().parent.parent
-DOCKERFILES = [ROOT / "Dockerfile", ROOT / "scanner" / "Dockerfile", ROOT / "render" / "Dockerfile"]
+DOCKERFILES = [ROOT / "Dockerfile", ROOT / "scanner" / "Dockerfile", ROOT / "render" / "Dockerfile", ROOT / "edge" / "Dockerfile"]
 LONG_RUNNING = set(check_compose.SERVICES) - {"init"}
-DIGEST_FROM = re.compile(r"^FROM\s+\S+@sha256:[0-9a-f]{64}(\s+AS\s+\S+)?\s*$", re.IGNORECASE)
+DIGEST_FROM = re.compile(r"^FROM\s+(\S+@sha256:[0-9a-f]{64}(\s+AS\s+\S+)?|scratch)\s*$", re.IGNORECASE)
 IMAGE_PREFIX = "ghcr.io/404-dev-notfound/job-hunt-pipeline-"
 # Contract A1 env names: paths, URLs and switches only (secret values never go in env vars).
 A1_ENV_NAMES = {
@@ -56,10 +56,10 @@ def test_compose_defines_exactly_the_planned_services(services):
 
 def test_only_loopback_port_published(services):
     for name, service in services.items():
-        if name != "api":
+        if name != "edge":
             assert not service.get("ports"), f"{name} must not publish ports"
             assert not service.get("expose"), f"{name} must not expose ports"
-    ports = services["api"]["ports"]
+    ports = services["edge"]["ports"]
     assert len(ports) == 1 and ports[0]["host_ip"] == "127.0.0.1" and str(ports[0]["published"]) == "8765"
 
 
@@ -81,6 +81,14 @@ def test_only_worker_and_scanner_on_egress(project, services):
     on_egress = {name for name, s in services.items() if "egress" in (s.get("networks") or {})}
     assert on_egress == {"worker", "scanner"}
     assert project["networks"]["core"].get("internal") is True
+
+
+def test_api_is_reachable_only_through_edge_on_an_internal_network(project, services):
+    assert set(services["api"]["networks"]) == {"apinet"}
+    assert project["networks"]["apinet"].get("internal") is True
+    sharing = {name for name, s in services.items() if "apinet" in (s.get("networks") or {})}
+    assert sharing == {"api", "edge"}
+    assert not services["edge"].get("volumes"), "edge holds no data or secrets"
 
 
 def test_scanner_and_api_share_no_network(services):
@@ -134,6 +142,7 @@ def test_images_use_ghcr_names_with_build_fallback(services):
 def test_dependencies_wait_for_init(services):
     for name in ("api", "worker", "scanner"):
         assert services[name]["depends_on"]["init"]["condition"] == "service_completed_successfully", name
+    assert services["edge"]["depends_on"]["api"]["condition"] == "service_healthy"
 
 
 def test_long_running_services_have_healthchecks(services):

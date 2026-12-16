@@ -7,6 +7,9 @@ guide for Windows (WSL2), macOS and Linux.
 ## Requirements
 
 - Docker Desktop (Windows via WSL2, macOS) or Docker Engine with the compose plugin (Linux).
+  Minimum Docker Engine 26.0 (API 1.45) and Docker Compose 2.26.0: the stack mounts single
+  secret files with `volume.subpath`, which older versions reject. Mounting a single *file* this
+  way is verified on Engine 29.9.3; on Engine 26-29.8 it is UNVERIFIED.
 - About 1.5 GB of free disk for the images.
 
 ## Start
@@ -30,10 +33,17 @@ The `Makefile` has the same commands (`make up`, `make down`, `make logs`).
 | Service | Image | Network | Holds |
 |---|---|---|---|
 | `init` | app | none | creates `master.key` and `scanner.token` once, then exits |
-| `api` | app | `front` + `core` (internal) | port `127.0.0.1:8765` only, makes no outbound calls |
-| `worker` | app | `core` + `egress` | scheduler and pipeline; the only Python service with internet |
-| `scanner` | scanner | `core` + `egress` | fetches public postings; sees only its own token |
+| `edge` | edge | `front` + `apinet` | the only published port, `127.0.0.1:8765`; relays raw TCP to the api, holds nothing |
+| `api` | app | `apinet` (internal) | the web app and API; no network route out (internal network), `master.key` only |
+| `worker` | app | `core` (internal) + `egress` | scheduler and pipeline; the only Python service with internet |
+| `scanner` | scanner | `core` (internal) + `egress` | fetches public postings; sees only its own token |
 | `render` | render | none | compiles LaTeX from the spool volume |
+
+The api's "no outbound calls" is enforced by the network (`apinet` is `internal: true`) and,
+as a second layer, by `scripts/check_egress.py` in CI. Caveat on Docker Desktop: containers that
+do have internet (worker, scanner) can also reach the published port through the host gateway
+(`host.docker.internal`), so the app must not trust a request just because it reached
+`127.0.0.1:8765`. See `docs/threat-model.md`.
 
 All services run as a non-root user with a read-only root filesystem, no Linux
 capabilities and `no-new-privileges`. Data lives in the named volumes `jhp_data`,

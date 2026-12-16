@@ -54,7 +54,7 @@ jobs:
           persist-credentials: false
       - name: hadolint (v2.16.1, pinned by image digest; fails on errors, prints warnings)
         run: |
-          for dockerfile in Dockerfile scanner/Dockerfile render/Dockerfile; do
+          for dockerfile in Dockerfile scanner/Dockerfile render/Dockerfile edge/Dockerfile; do
             echo "::group::${dockerfile}"
             docker run --rm -i \
               hadolint/hadolint@sha256:e34c5043282e5d76212d5aff8e0cf002fb9348d6ccf19bd487b4a4675a16ff6d \

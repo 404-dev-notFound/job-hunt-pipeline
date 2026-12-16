@@ -66,5 +66,12 @@ updates:
     cooldown:
       default-days: 7
 
+  - package-ecosystem: "docker"
+    directory: "/edge"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+
 # Every entry keeps a weekly schedule and cooldown default-days >= 7; adding an
 # ecosystem means extending test_dependabot_covers_ecosystems in tests/test_repo_files.py.

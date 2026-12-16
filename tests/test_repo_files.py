@@ -84,6 +84,7 @@ def test_dependabot_covers_ecosystems():
         ("docker", "/"),
         ("docker", "/scanner"),
         ("docker", "/render"),
+        ("docker", "/edge"),
     }
     assert set(found) == expected
     for update in found.values():
