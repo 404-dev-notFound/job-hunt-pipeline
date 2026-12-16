@@ -41,6 +41,14 @@ def test_trademark_allows_derived_header_but_not_body(tmp_path):
     assert check_trademark.find_hits(tmp_path) == ["backend/jhp/domain/x.py:15"]
 
 
+def test_trademark_allows_only_the_exact_import_format_token(tmp_path):
+    _write(tmp_path, "backend/contracts/schema.sql", "CHECK(scorer IN ('rules','import_career_ops'))\n")
+    assert check_trademark.find_hits(tmp_path) == []
+    _write(tmp_path, "backend/contracts/other.sql", f"-- {SEEDED} import\n")
+    _write(tmp_path, "backend/jhp/x.py", "IMPORTER = 'import_careerops'\n")
+    assert check_trademark.find_hits(tmp_path) == ["backend/contracts/other.sql:1", "backend/jhp/x.py:1"]
+
+
 def test_trademark_skips_binary_and_dependency_dirs(tmp_path):
     (tmp_path / "blob.bin").write_bytes(b"\xff\xfe\x00" + SEEDED.encode())
     _write(tmp_path, "frontend/node_modules/pkg/index.js", SEEDED)

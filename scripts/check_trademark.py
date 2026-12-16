@@ -44,6 +44,17 @@ LEGACY = (
 )
 
 
+# Exact identifiers that name the upstream data format being imported (nominative use, contract A2
+# job_scores.scorer). Only these tokens are exempt, in any file; the bare name still fails.
+ALLOWED_TOKENS = ("import_career_ops",)
+
+
+def _strip_allowed_tokens(line: str) -> str:
+    for token in ALLOWED_TOKENS:
+        line = line.replace(token, "")
+    return line
+
+
 def _allowed(rel: str) -> bool:
     return rel in LEGACY or any(fnmatch.fnmatch(rel, pattern) for pattern in ALLOWED)
 
@@ -67,7 +78,7 @@ def find_hits(root: Path) -> list[str]:
             continue
         derived = any(HEADER_MARKER in line for line in lines[:HEADER_LINES])
         for number, line in enumerate(lines, start=1):
-            if PATTERN.search(line) and not (derived and number <= HEADER_LINES):
+            if PATTERN.search(_strip_allowed_tokens(line)) and not (derived and number <= HEADER_LINES):
                 hits.append(f"{rel}:{number}")
     if PATTERN.search(Path(root).resolve().name):
         hits.append("<repository directory name>")
