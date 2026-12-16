@@ -75,7 +75,7 @@ def test_scanner_stream_fixture_parses_line_by_line():
 
 
 def test_scanner_line_over_cap_is_rejected():
-    line = json.dumps({"type": "summary", "sources_ok": 0, "sources_failed": [], "elapsed_s": 0, "pad": "x" * 300_000})
+    line = json.dumps({"type": "summary", "sources_ok": 0, "sources_failed": [], "elapsed_s": 0, "pad": "x" * 1_100_000})
     with pytest.raises(ValueError, match="line too long"):
         models.parse_scanner_line(line)
 
@@ -484,3 +484,52 @@ def test_render_spool_json_schema_states_the_name_rules_for_the_stdlib_watcher()
     assert request["then"]["properties"]["main"]["pattern"] == r"\.tex$"
     names = json.dumps(request["properties"]["inputs"])
     assert "request.json" in names and "result.json" in names and "^[a-z0-9][a-z0-9_.-]{0,63}$" in names
+
+
+def _maximal_job(char):
+    url = "https://jobs.example.com/" + "a" * (2048 - len("https://jobs.example.com/"))
+    return {
+        "title": char * 300, "url": url, "applyUrl": url, "company": char * 200, "location": char * 200,
+        "locations": [char * 200] * 20, "country": "AE", "workplaceType": "remote",
+        "remoteScope": ["EMEA", "MENA", "GCC", "EU", "APAC", "LATAM", "AMERICAS", "AE", "SA", "QA"],
+        "postedAt": "2026-12-07T08:00:00Z", "closesAt": "2026-12-31T08:00:00Z", "requisitionId": char * 100,
+        "language": char * 8,
+        "listingIdentity": {"ats_provider": char * 40, "board_slug": char * 200, "posting_id": char * 200},
+        "salary": {"min": 1e15, "max": 1e15, "currency": "AED", "period": "month", "text": char * 200},
+        "descriptionText": char * 12_000, "descriptionHtmlRaw": char * 120_000,
+        "trust": {"score": 0.5, "flags": [char * 40] * 20},
+    }
+
+
+@pytest.mark.parametrize("char", ["\u00e9", "\u0639", "\U0001f600", "\x01", '"', "\\"], ids=["latin", "arabic", "emoji", "ctrl", "quote", "backslash"])
+def test_maximal_schema_valid_job_line_fits_the_line_cap(char):
+    line = {"type": "job", "source_id": 2**31, "job": _maximal_job(char)}
+    models.ScannerJobLine.model_validate(line)
+    encoded = json.dumps(line, ensure_ascii=False).encode("utf-8")
+    assert len(encoded) <= models.MAX_NDJSON_LINE_BYTES, len(encoded)
+    assert isinstance(models.parse_scanner_line(encoded), models.ScannerJobLine)
+
+
+def test_review_example_arabic_and_accented_posting_parses():
+    raw = json.loads(fixture_path("scanner_stream.ndjson").read_text(encoding="utf-8").splitlines()[0])
+    raw["job"]["descriptionHtmlRaw"] = "\u00e9" * 120_000
+    raw["job"]["descriptionText"] = "\u0639" * 12_000
+    assert isinstance(models.parse_scanner_line(json.dumps(raw, ensure_ascii=False)), models.ScannerJobLine)
+
+
+def test_trust_flags_and_failed_sources_are_bounded():
+    with pytest.raises(pydantic.ValidationError):
+        models.Trust(score=0.5, flags=["x" * 41])
+    with pytest.raises(pydantic.ValidationError):
+        models.SummaryLine(type="summary", sources_ok=0, elapsed_s=0,
+                           sources_failed=[{"source_id": 1, "status": "network"}] * 1001)
+
+
+def test_maximal_ingest_body_fits_the_ingest_body_cap():
+    raw = load_fixture_json("ingest_posting.json")
+    char = "\U0001f600"
+    raw.update(title=char * 300, company=char * 200, location=char * 200, salary_text=char * 200,
+               description_text=char * 60_000, source_job_id=char * 200)
+    raw["capture"]["page_title"] = char * 300
+    models.IngestPosting.model_validate(raw)
+    assert len(json.dumps(raw, ensure_ascii=False).encode("utf-8")) <= models.MAX_INGEST_BODY_BYTES

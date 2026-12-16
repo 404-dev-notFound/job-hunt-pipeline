@@ -169,7 +169,7 @@ class Salary(Contract):
 
 class Trust(Contract):
     score: float = Field(ge=0, le=1)
-    flags: list[str] = Field(default_factory=list, max_length=20)
+    flags: list[Annotated[str, StringConstraints(max_length=40)]] = Field(default_factory=list, max_length=20)
 
 
 PostingOrigin = Literal["scanner", "alerts_rss", "gmail", "extension", "guest_cli", "helper", "paste", "url", "import"]
@@ -717,7 +717,12 @@ class UsageSummary(Contract):
 
 # --------------------------------------------------------------------------- A5 scanner <-> worker (camelCase on the wire)
 
-MAX_NDJSON_LINE_BYTES = 256 * 1024
+# Field caps are in Unicode code points (Python len). A schema-valid line at every cap, with each character
+# taking the most bytes JSON can spend on it (6 for an escaped control character, 4 for an astral one), stays
+# under this cap (tested), so no valid posting is dropped for size. The scanner truncates text fields to
+# the caps by code points (JS: by UTF-16 units, which is stricter) before serialising, and measures every
+# serialised line in UTF-8 bytes: a line over MAX_NDJSON_LINE_BYTES is never sent (truncate, then re-measure).
+MAX_NDJSON_LINE_BYTES = 1024 * 1024
 ScannerProvider = Annotated[str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9-]{0,39}$")]
 SourceStatus = Literal[
     "reachable", "empty", "slug_gone", "network", "auth", "server", "blocked", "robots_disallowed", "timeout",
@@ -801,7 +806,7 @@ class FailedSource(Contract):
 class SummaryLine(Contract):
     type: Literal["summary"]
     sources_ok: int = Field(ge=0)
-    sources_failed: list[FailedSource]
+    sources_failed: list[FailedSource] = Field(max_length=1000)
     elapsed_s: float = Field(ge=0)
 
 
