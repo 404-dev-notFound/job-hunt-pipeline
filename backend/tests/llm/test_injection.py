@@ -14,10 +14,9 @@ from jhp.llm.prompts import PromptLibrary
 from jhp.llm.providers.anthropic import AnthropicProvider
 from jhp.llm.providers.gemini import GeminiProvider
 from jhp.llm.providers.ollama import OllamaProvider
-from jhp.llm.router import Router
 from tests.llm.helpers import (
     CANARY_GEMINI, CANARY_KEY, GOOD_TRIAGE, FakeProvider, FakeSecrets, Recorder, anthropic_message, json_response,
-    make_request, no_sleep, usage_rows,
+    no_sleep, usage_rows,
 )
 from tests.llm.test_gemini_adapter import MODELS as GEMINI_MODELS
 from tests.llm.test_gemini_adapter import gen
