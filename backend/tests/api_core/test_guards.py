@@ -1,0 +1,171 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from jhp.api.app import create_app
+from jhp.api.guards import CSP
+from tests.api_core.conftest import BASE, EXTENSION_ID, make_env
+
+
+def test_healthz_needs_no_token_but_needs_the_right_host(env):
+    assert env.bare.get("/healthz").status_code == 200
+    for host in ("evil.example", "127.0.0.1:9999", "127.0.0.1", "localhost:8765.evil.example", ""):
+        response = env.bare.get("/healthz", headers={"Host": host})
+        assert response.status_code == 403, host
+
+
+def test_bad_host_403_on_data_routes_even_with_token(env):
+    response = env.client.get("/api/jobs", headers={"Host": "evil.example"})
+    assert response.status_code == 403
+
+
+def test_both_allowed_hosts_work(env):
+    for host in ("127.0.0.1:8765", "localhost:8765", "LOCALHOST:8765"):
+        assert env.bare.get("/healthz", headers={"Host": host}).status_code == 200
+
+
+def test_duplicate_host_header_refused(env):
+    response = env.bare.get("/healthz", headers=[("Host", "127.0.0.1:8765"), ("Host", "evil.example")])
+    assert response.status_code == 403
+
+
+def test_missing_token_401_on_every_data_route(env):
+    for path in ("/api/jobs", "/api/settings", "/api/secrets", "/api/network-log", "/api/time", "/api/version",
+                 "/api/jobs/J-0001", "/api/documents/1/download", "/api/anything-else"):
+        assert env.bare.get(path).status_code == 401, path
+
+
+def test_wrong_token_401_and_cookie_token_accepted(env):
+    assert env.bare.get("/api/jobs", headers={"X-Access-Token": "jhp_at_" + "x" * 43}).status_code == 401
+    assert env.bare.get("/api/jobs", headers={"Cookie": "jhp_access=nope"}).status_code == 401
+    assert env.bare.get("/api/jobs", headers={"Cookie": f"jhp_access={env.token}"}).status_code == 200
+    assert env.bare.get("/api/jobs", headers={"X-Access-Token": env.token}).status_code == 200
+
+
+def test_cross_site_post_403(env):
+    headers = {"X-App": "1", "X-Access-Token": env.token, "Content-Type": "application/json"}
+    for origin in ("https://evil.example", "http://127.0.0.1:9999", "null", "chrome-extension://" + EXTENSION_ID):
+        response = env.bare.put("/api/settings", json={}, headers={**headers, "Origin": origin})
+        assert response.status_code == 403, origin
+    assert env.bare.put("/api/settings", json={}, headers=headers).status_code == 403  # no Origin at all
+
+
+def test_missing_x_app_403(env):
+    headers = {"Origin": BASE, "X-Access-Token": env.token, "Content-Type": "application/json"}
+    assert env.bare.put("/api/settings", json={}, headers=headers).status_code == 403
+    assert env.bare.put("/api/settings", json={}, headers={**headers, "X-App": "0"}).status_code == 403
+
+
+def test_form_content_type_refused_when_body_present(env):
+    response = env.client.post("/api/delete-everything", content=b"confirm=DELETE", headers={"Content-Type": "text/plain"})
+    assert response.status_code == 415
+
+
+def test_unsafe_check_runs_before_token_check_and_both_fail_closed(env):
+    assert env.bare.delete("/api/secrets/apollo").status_code == 403
+    headers = {"X-App": "1", "Origin": BASE}
+    assert env.bare.delete("/api/secrets/apollo", headers=headers).status_code == 401
+
+
+def test_options_preflight_gets_no_cors_headers(env):
+    response = env.bare.options("/api/settings", headers={
+        "Origin": "https://evil.example", "Access-Control-Request-Method": "PUT"})
+    assert not any(k.lower().startswith("access-control-") for k in response.headers)
+    assert response.status_code in (401, 405)
+
+
+def test_no_cors_headers_and_security_headers_on_every_response(env):
+    for response in (env.client.get("/api/jobs"), env.bare.get("/api/jobs"), env.bare.get("/healthz"),
+                     env.bare.get("/healthz", headers={"Host": "evil.example"}), env.client.get("/api/jobs/J-0404")):
+        assert not any(k.lower().startswith("access-control-") for k in response.headers)
+        assert response.headers["content-security-policy"] == CSP
+        assert response.headers["x-content-type-options"] == "nosniff"
+        assert response.headers["x-frame-options"] == "DENY"
+        assert response.headers["referrer-policy"] == "no-referrer"
+    assert "frame-ancestors 'none'" in CSP and "connect-src 'self'" in CSP and "default-src 'self'" in CSP
+    assert env.client.get("/api/jobs").headers["cache-control"] == "no-store"
+
+
+def test_csp_header(env):
+    assert env.bare.get("/healthz").headers["content-security-policy"].startswith("default-src 'self'")
+
+
+def test_docs_and_openapi_not_served(env):
+    for path in ("/docs", "/redoc", "/openapi.json"):
+        assert env.client.get(path).status_code in (401, 404)
+        assert env.bare.get(path).status_code == 404
+
+
+def test_json_body_cap_413(env):
+    big = b'{"ui": {"x": "' + b"a" * (1024 * 1024 + 10) + b'"}}'
+    assert env.client.put("/api/settings", content=big).status_code == 413
+
+
+def test_streamed_body_cap_413_without_content_length(env):
+    def chunks():
+        for _ in range(20):
+            yield b"a" * 100_000
+    response = env.client.put("/api/settings", content=chunks(), headers={"Content-Type": "application/json"})
+    assert response.status_code == 413
+
+
+def test_websocket_refused(env):
+    from starlette.websockets import WebSocketDisconnect
+    with pytest.raises(WebSocketDisconnect):
+        with env.bare.websocket_connect("/api/events"):
+            pass
+
+
+# ---- ingest routes: own origin rules, no access token, no X-App
+
+@pytest.fixture
+def ingest_app(tmp_path):
+    from fastapi import APIRouter
+
+    def build(extension_id):
+        config, app = make_env(tmp_path / extension_id[:3] if extension_id else tmp_path / "none", extension_id)
+        probe = APIRouter()
+
+        @probe.post("/api/ingest/v1/postings")
+        def ingest(body: dict):
+            return {"ok": True}
+
+        app.include_router(probe)
+        return app
+    return build
+
+
+def test_ingest_origin_rules(ingest_app):
+    app = ingest_app(EXTENSION_ID)
+    with TestClient(app, base_url=BASE) as client:
+        json_headers = {"Content-Type": "application/json"}
+        ok = client.post("/api/ingest/v1/postings", json={"a": 1})  # no Origin: contrib CLI
+        assert ok.status_code == 200 and "access-control-allow-origin" not in ok.headers
+        ext = client.post("/api/ingest/v1/postings", json={"a": 1}, headers={"Origin": "chrome-extension://" + EXTENSION_ID})
+        assert ext.status_code == 200
+        assert ext.headers["access-control-allow-origin"] == "chrome-extension://" + EXTENSION_ID
+        for origin in ("https://evil.example", BASE, "chrome-extension://" + "q" * 32, "null"):
+            assert client.post("/api/ingest/v1/postings", json={}, headers={"Origin": origin}).status_code == 403, origin
+        assert client.post("/api/ingest/v1/postings", content=b"x=1", headers={"Content-Type": "text/plain"}).status_code == 415
+        pre = client.options("/api/ingest/v1/postings", headers={
+            "Origin": "chrome-extension://" + EXTENSION_ID, "Access-Control-Request-Method": "POST", **json_headers})
+        assert pre.status_code == 204 and pre.headers["access-control-allow-origin"] == "chrome-extension://" + EXTENSION_ID
+        bad_pre = client.options("/api/ingest/v1/postings", headers={"Origin": "https://evil.example"})
+        assert bad_pre.status_code == 403 and "access-control-allow-origin" not in bad_pre.headers
+        assert client.post("/api/ingest/v1/postings", content=b"{" + b"a" * (512 * 1024 + 1) + b"}",
+                           headers=json_headers).status_code == 413
+        assert client.post("/api/ingest/v1/postings", json={}, headers={"Host": "evil.example"}).status_code == 403
+
+
+def test_empty_extension_id_refuses_every_extension_origin(ingest_app):
+    app = ingest_app("")
+    with TestClient(app, base_url=BASE) as client:
+        assert client.post("/api/ingest/v1/postings", json={}).status_code == 200
+        for origin in ("chrome-extension://" + EXTENSION_ID, "chrome-extension://", "chrome-extension://undefined"):
+            assert client.post("/api/ingest/v1/postings", json={}, headers={"Origin": origin}).status_code == 403
+        assert client.options("/api/ingest/v1/postings", headers={"Origin": "chrome-extension://" + EXTENSION_ID}).status_code == 403
+
+
+def test_app_refuses_data_routes_before_lifespan_started(tmp_path):
+    config, app = make_env(tmp_path)
+    client = TestClient(create_app(config), base_url=BASE)  # lifespan not entered: no token exists
+    assert client.get("/api/jobs", headers={"X-Access-Token": "anything-at-all-123"}).status_code == 401

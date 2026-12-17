@@ -48,6 +48,17 @@ class TaskQueue:
             return int(result.inserted_primary_key[0])
 
 
+    def enqueue_unique(self, kind: TaskKind) -> int:
+        """Queue `kind` unless one is already queued or running; returns the new or the existing task id."""
+        with write_transaction(self._engine) as conn:
+            active = conn.execute(select(tables.tasks.c.id).where(
+                tables.tasks.c.kind == kind.value, tables.tasks.c.status.in_(("queued", "running"))).limit(1)).first()
+            if active:
+                return int(active.id)
+            result = conn.execute(insert(tables.tasks).values(kind=kind.value, payload="{}", created_at=to_text(self._now())))
+            return int(result.inserted_primary_key[0])
+
+
 class NetworkLog:
     def __init__(self, engine: Engine) -> None:
         self._engine = engine
