@@ -97,3 +97,24 @@ def test_integrity_check_rejects_corruption(tmp_path):
     with pytest.raises((migrate.MigrationError, DatabaseError)):
         migrate.integrity_check(broken)
     broken.dispose()
+
+
+def test_two_processes_starting_together_both_end_at_head(tmp_path):
+    import threading
+    results, errors = [], []
+
+    def start():
+        eng = create_db_engine(tmp_path / "app.sqlite")
+        try:
+            results.append(migrate.upgrade_database(eng, tmp_path / "backups"))
+        except Exception as exc:  # collected and asserted below
+            errors.append(exc)
+        finally:
+            eng.dispose()
+
+    threads = [threading.Thread(target=start) for _ in range(4)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert not errors and results == ["0001"] * 4

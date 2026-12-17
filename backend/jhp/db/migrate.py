@@ -14,6 +14,8 @@ from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
 from sqlalchemy import Engine, inspect, text
 
+from jhp.db.engine import write_transaction
+
 from alembic import command
 
 MIGRATIONS_DIR = Path(__file__).with_name("migrations")
@@ -88,9 +90,10 @@ def upgrade_database(engine: Engine, backups_dir: Path) -> str:
     if existing:
         backup_database(engine, backups_dir, f"{current or 'none'}-to-{head}")
     try:
-        with engine.connect() as conn:
-            command.upgrade(_alembic_config(conn), "head")
-            conn.commit()
+        # BEGIN IMMEDIATE serialises api and worker starting together: the loser waits, then sees head and does nothing.
+        with write_transaction(engine) as conn:
+            if MigrationContext.configure(conn).get_current_revision() != head:
+                command.upgrade(_alembic_config(conn), "head")
     except Exception as exc:
         raise MigrationError(f"migration failed: {type(exc).__name__}") from exc
     integrity_check(engine)

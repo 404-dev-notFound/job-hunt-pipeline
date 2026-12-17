@@ -95,7 +95,7 @@ class GuardMiddleware:
             refused = self._check_csrf(headers, path)
             if refused:
                 return refused
-        if path.startswith("/api/") and not (method == "POST" and path == SESSION_PATH):
+        if _is_api(path) and not (method == "POST" and path == SESSION_PATH):
             if not self._token_ok(scope, headers):
                 return _reply(401, "access token required")
         return None
@@ -169,12 +169,17 @@ class GuardMiddleware:
                         if not k.lower().startswith(b"access-control-") and k.lower() not in names]
                 kept.extend(SECURITY_HEADERS)
                 kept.extend(_cors_headers(cors))
-                if scope["path"].startswith("/api/") and not any(k.lower() == b"cache-control" for k, _ in kept):
+                if _is_api(scope["path"]) and not any(k.lower() == b"cache-control" for k, _ in kept):
                     kept.append((b"cache-control", b"no-store"))
                 message = {**message, "headers": kept}
             await send(message)
 
         await self.app(scope, replay_receive, guarded_send)
+
+
+def _is_api(path: str) -> bool:
+    """Case-insensitive and slash-tolerant, so no spelling of an API path can dodge the access token."""
+    return ("/" + path.lstrip("/")).lower().startswith("/api")
 
 
 def _body_limit(path: str) -> int:

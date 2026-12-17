@@ -169,3 +169,8 @@ def test_app_refuses_data_routes_before_lifespan_started(tmp_path):
     config, app = make_env(tmp_path)
     client = TestClient(create_app(config), base_url=BASE)  # lifespan not entered: no token exists
     assert client.get("/api/jobs", headers={"X-Access-Token": "anything-at-all-123"}).status_code == 401
+
+
+@pytest.mark.parametrize("path", ["/API/jobs", "/Api/settings", "/api", "///api/secrets"])
+def test_no_spelling_of_an_api_path_dodges_the_token(env, path):
+    assert env.bare.get(path).status_code == 401

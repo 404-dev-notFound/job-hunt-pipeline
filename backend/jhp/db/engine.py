@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import sqlite3
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -44,8 +45,9 @@ def create_db_engine(path: str | os.PathLike[str]) -> Engine:
     def _on_connect(dbapi_connection, _record):
         dbapi_connection.isolation_level = None
         cursor = dbapi_connection.cursor()
-        for pragma in PRAGMAS:
-            cursor.execute(pragma)
+        # busy_timeout first so the journal-mode switch of a brand-new file also waits for a concurrent starter.
+        for pragma in sorted(PRAGMAS, key=lambda p: not p.startswith("PRAGMA busy_timeout")):
+            _execute_with_retry(cursor, pragma)
         cursor.close()
 
     @event.listens_for(engine, "begin")
@@ -54,6 +56,18 @@ def create_db_engine(path: str | os.PathLike[str]) -> Engine:
         conn.exec_driver_sql("BEGIN IMMEDIATE" if immediate else "BEGIN")
 
     return engine
+
+
+def _execute_with_retry(cursor: sqlite3.Cursor, statement: str, attempts: int = 100) -> None:
+    """Switching a new file to WAL can report 'locked' while another process does the same; retry briefly."""
+    for attempt in range(attempts):
+        try:
+            cursor.execute(statement)
+            return
+        except sqlite3.OperationalError:
+            if attempt == attempts - 1:
+                raise
+            time.sleep(0.05)
 
 
 @contextmanager
