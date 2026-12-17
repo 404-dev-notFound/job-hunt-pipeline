@@ -1,7 +1,7 @@
 // The scanner's only outbound HTTP path.
 //
-// Derived in part from career-ops (c) Santiago Fernández de Valderrama, MIT
-// (providers/_http.mjs: body cap, retry-friendly error shape, TLS 1.3-only pool for Workday).
+// Adapted in part from the MIT-licensed HTTP helpers listed in vendor/VENDOR.md
+// (body cap, retry-friendly error shape, TLS 1.3-only pool for Workday).
 //
 // Guarantees, each covered by test/ssrf.test.mjs and test/caps.test.mjs:
 //  - https only, default port only, no credentials, no IP literals, no internal names;
@@ -15,10 +15,10 @@
 //  - every request is reported as a host-only `net` hit (never path, query or body).
 
 import { lookup as dnsLookup } from "node:dns/promises";
-import { AsyncLocalStorage } from "node:async_hooks";
 import { Agent, fetch as undiciFetch } from "undici";
 import { blockedHostnameReason, blockedError, isBlockedAddress } from "./ip-guard.mjs";
 import { USER_AGENT } from "./user-agent.mjs";
+import { scope } from "./scope.mjs";
 
 export const DEFAULT_MAX_BODY_BYTES = 2 * 1024 * 1024;
 export const HARD_MAX_BODY_BYTES = 16 * 1024 * 1024;
@@ -155,7 +155,6 @@ export function createTransport(options = {}) {
   const allowLoopback = unsafeForTests.allowLoopback === true;
   const allowHttp = unsafeForTests.allowHttp === true;
   const pace = makeHostPacer({ minMs: minIntervalMs, now, sleep });
-  const scope = new AsyncLocalStorage();
   /** @type {Map<string, Agent>} */
   const agents = new Map();
 
@@ -312,7 +311,7 @@ export function createTransport(options = {}) {
 
   const boardText = (text) => String(text).replace(/^﻿/, "");
 
-  /** Provider-facing context: the same method names career-ops providers call. */
+  /** Provider-facing context: the method names the vendored providers call. */
   function makeContext() {
     return {
       transport: "http",

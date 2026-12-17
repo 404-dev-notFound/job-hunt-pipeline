@@ -1,5 +1,5 @@
 // Honest, identifiable scanner User-Agent. No browser impersonation anywhere in this package.
-// Derived from career-ops (c) Santiago Fernández de Valderrama, MIT (user-agent.mjs), reduced to one identity.
+// Reduced from the MIT-licensed helper listed in vendor/VENDOR.md to one identity.
 
 export const PRODUCT_TOKEN = "JobHuntPipeline-Scanner";
 export const USER_AGENT = `${PRODUCT_TOKEN}/1.0 (+https://github.com/404-dev-notFound/job-hunt-pipeline)`;

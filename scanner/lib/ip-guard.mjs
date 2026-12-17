@@ -1,6 +1,6 @@
 // SSRF address and hostname policy for every outbound request the scanner makes.
 //
-// Derived from career-ops (c) Santiago Fernández de Valderrama, MIT (providers/_ip-guard.mjs).
+// Adapted from the MIT-licensed address guard listed in vendor/VENDOR.md.
 // Extended: LAN and special-use ranges (IPv4 and IPv6, including NAT64, 6to4 and Teredo
 // wrappers around private IPv4), `host.docker.internal`, single-label and internal-suffix
 // hostnames, and every IP literal host. No process-wide patching: the guard runs inside the
