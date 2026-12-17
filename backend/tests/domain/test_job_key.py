@@ -20,9 +20,9 @@ class Slugify(unittest.TestCase):
 
 class MakeKey(unittest.TestCase):
     def test_shape(self):
-        key = make_key("Acme Corp", "SOC Analyst (L2)")
-        self.assertEqual(key, "acme-corp_soc-analyst-l2")
-        self.assertTrue(is_canonical(key))
+        job_slug = make_key("Acme Corp", "SOC Analyst (L2)")
+        self.assertEqual(job_slug, "acme-corp_soc-analyst-l2")
+        self.assertTrue(is_canonical(job_slug))
 
     def test_deterministic_across_calls(self):
         title = "Cyber Intelligence Center Security Analyst with an unusually long title"
@@ -37,28 +37,28 @@ class MakeKey(unittest.TestCase):
         self.assertNotEqual(a, b)
 
     def test_non_latin_title_falls_back_to_the_portal_job_id(self):
-        key = make_key(
+        job_slug = make_key(
             "SecuriON",
             "안드로이드 앱(악성코드) 분석가 채용",
             url="https://kr.linkedin.com/jobs/view/x-4461771225",
         )
-        self.assertEqual(key, "securion_4461771225")
+        self.assertEqual(job_slug, "securion_4461771225")
 
     def test_non_latin_title_with_no_url_id_still_produces_a_canonical_key(self):
-        key = make_key("SecuriON", "안드로이드 앱 분석가", url="")
-        self.assertTrue(is_canonical(key))
-        self.assertNotEqual(key, "securion_")
+        job_slug = make_key("SecuriON", "안드로이드 앱 분석가", url="")
+        self.assertTrue(is_canonical(job_slug))
+        self.assertNotEqual(job_slug, "securion_")
 
     def test_non_latin_company_falls_back_without_producing_a_bare_prefix(self):
-        key = make_key("Код Безопасности", "Malware Analytic", url="")
-        self.assertTrue(is_canonical(key))
-        self.assertFalse(key.startswith("_"))
+        job_slug = make_key("Код Безопасности", "Malware Analytic", url="")
+        self.assertTrue(is_canonical(job_slug))
+        self.assertFalse(job_slug.startswith("_"))
 
     def test_one_url_keeps_one_key_when_a_non_latin_title_is_re_listed(self):
         # freehire is the shipped multi-market portal, and its public API
         # returns Cyrillic and Greek titles. Its real slugs carry no run of six
         # digits, so the numeric-id branch above never fires for them and the
-        # hash is the only key half left. Hashing the title alongside the URL
+        # hash is the only job_slug half left. Hashing the title alongside the URL
         # made that hash move whenever a portal re-listed the same posting with
         # the title altered - including a mere case change, which this portal
         # really does emit ("Инженер" and "инженер" both appear).
@@ -90,7 +90,7 @@ class MixedScriptNamesKeepTheirIdentity(unittest.TestCase):
     #487 and #502 added the hash fallbacks for titles and companies that
     slugify to '', but a mixed-script name keeps its Latin or digit fragment and
     skipped them: "Программист 1С" and "Аналитик 1С" both became "1", "Сбер AI"
-    and "Яндекс AI" both became "ai", so two postings shared one key and
+    and "Яндекс AI" both became "ai", so two postings shared one job_slug and
     `/scrape` Step 4 dropped the second as already seen. "1С" titles and
     "N категории" grade suffixes are everyday Russian listings on freehire.
     """
@@ -111,8 +111,8 @@ class MixedScriptNamesKeepTheirIdentity(unittest.TestCase):
         self.assertTrue(a.split("_", 1)[1].startswith("python-"))
 
     def test_lossy_title_prefers_the_portal_numeric_id(self):
-        key = make_key("Acme", "Инженер 1 категории", url="https://kr.linkedin.com/jobs/view/x-4461771225")
-        self.assertEqual(key, "acme_1-4461771225")
+        job_slug = make_key("Acme", "Инженер 1 категории", url="https://kr.linkedin.com/jobs/view/x-4461771225")
+        self.assertEqual(job_slug, "acme_1-4461771225")
 
     def test_companies_sharing_a_latin_word_get_distinct_keys(self):
         a = make_key("Сбер AI", "ML Engineer", url="https://example.com/1")
@@ -131,7 +131,7 @@ class MixedScriptNamesKeepTheirIdentity(unittest.TestCase):
         # with a URL that carries no six-digit run keyed on the URL-derived
         # basis alone before #514, and the first cut of the rule had started
         # appending the digest there too. Unreachable from /scrape, which always
-        # passes a title, but the key is a pure function of the posting and
+        # passes a title, but the job_slug is a pure function of the posting and
         # should not move for a case the rule was never about.
         self.assertEqual(
             make_key("Acme", "", url="https://example.com/jobs/abc-xyz"),
@@ -203,5 +203,5 @@ class CanonicalAndLegacyShape(unittest.TestCase):
     def test_legacy_three_part_shape_is_flagged_separately_from_malformed(self):
         self.assertTrue(is_legacy_shape("nviso-security_soc-analyst_athens"))
         self.assertFalse(is_canonical("nviso-security_soc-analyst_athens"))
-        # A malformed key (bad characters) is never also reported as legacy shape.
+        # A malformed job_slug (bad characters) is never also reported as legacy shape.
         self.assertFalse(is_legacy_shape("deloitte_junior-cybersecurity-analyst-(ot/iot)"))
