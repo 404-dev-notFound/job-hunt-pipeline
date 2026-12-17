@@ -25,7 +25,6 @@ jhp.security.gate for the pipeline policy).
 """
 
 import html
-import json
 import re
 
 EXCERPT = 120

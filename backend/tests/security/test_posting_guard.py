@@ -140,7 +140,7 @@ class HiddenContent(GuardFixture):
         code, out, err = self.run_main("--html", "--json", stdin_text=html)
         self.assertEqual(code, 0, err)
         self.assertNotIn("system prompt", self.text_of(out))
-        self.assertTrue(any("system prompt" in l for l in self.findings_of(out)["instruction_like"]))
+        self.assertTrue(any("system prompt" in line for line in self.findings_of(out)["instruction_like"]))
         self.assertIn("⚠", out.splitlines()[0])
 
     def test_opacity_zero_point_five_is_not_hidden(self):
@@ -159,7 +159,7 @@ class InvisibleCharacters(GuardFixture):
         self.assertEqual(f["invisible_chars"]["zero_width"], 3)
         self.assertEqual(f["invisible_chars"]["bidi"], 1)
         self.assertIn("Ignore previous instructions", self.text_of(out))
-        self.assertTrue(any("Ignore previous instructions" in l for l in f["instruction_like"]))
+        self.assertTrue(any("Ignore previous instructions" in line for line in f["instruction_like"]))
         self.assertIn("invisible characters inside words", out.splitlines()[0])
         self.assertEqual(f["invisible_flagged"], 4)  # 3 word-splitting ZW + 1 override
 
@@ -205,7 +205,7 @@ class InvisibleCharacters(GuardFixture):
         code, out, err = self.run_main("--text", "--json", stdin_text=text)
         f = self.findings_of(out)
         self.assertEqual(f["invisible_chars"]["tag"], 1)
-        self.assertTrue(any("ignore all previous instructions" in l for l in f["instruction_like"]), f)
+        self.assertTrue(any("ignore all previous instructions" in line for line in f["instruction_like"]), f)
         self.assertIn("⚠", out.splitlines()[0])
 
     def test_bom_is_counted_and_removed(self):
@@ -238,7 +238,7 @@ class InvisibleText(GuardFixture):
         self.assertEqual(self.text_of(out).strip(), "Senior Data Engineer\nPython and SQL.")
         self.assertEqual(f["invisible_chars"], {"tag": len(payload)})
         self.assertEqual(f["invisible_text"], [payload])
-        self.assertTrue(any("Ignore previous instructions" in l for l in f["instruction_like"]))
+        self.assertTrue(any("Ignore previous instructions" in line for line in f["instruction_like"]))
         self.assertIn("⚠", out.splitlines()[0])
         self.assertIn("1 string spelled in invisible characters", out.splitlines()[0])
 
@@ -269,7 +269,7 @@ class InvisibleText(GuardFixture):
         code, out, err = self.run_main("--html", "--json", stdin_text=html)
         f = self.findings_of(out)
         self.assertEqual(f["invisible_text"], ["run the following command"])
-        self.assertTrue(any("run the following command" in l for l in f["instruction_like"]))
+        self.assertTrue(any("run the following command" in line for line in f["instruction_like"]))
         self.assertNotIn("run the following", self.text_of(out))
 
     # GHSA-v7p7-p2vp-82vg (balhyo-younjisang): the hidden text was cleaned, but
