@@ -1,0 +1,129 @@
+"""Veto gates, decided in code. The model reads the posting and reports what it found; this module decides what
+that means. A gate FAIL changes the verdict to Skip (gate) and never the number.
+
+Derived from ai-job-search (c) Mads Lorentzen, MIT (04-job-evaluation.md at d554e79: Eligibility Gate, Language
+Gate, Location pass/fail) and the verdict-veto rules of rank_state.py:
+
+* A FAIL is only believed with a quote that really occurs in the posting; an unverifiable FAIL becomes FLAG
+  (a hostile or hallucinating model cannot skip a job on an invented sentence).
+* Silence is not permission: for a candidate who needs a permit, an eligibility or work-authorisation PASS with no
+  verifying quote becomes FLAG ("unverified").
+* A language the posting requires that the profile does not declare is a FAIL when the posting really names it.
+* The location gate is the deterministic location filter's decision when the filter rejects the posting.
+* The sponsorship keywords decide work_auth deterministically for a candidate who needs sponsorship.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from typing import Literal
+
+from contracts.models import Evaluation, Profile
+
+from jhp.scoring.schema import quote_in
+
+GateName = Literal["eligibility", "language", "location", "work_auth"]
+GATE_NAMES: tuple[GateName, ...] = ("eligibility", "language", "location", "work_auth")
+Verdict = Literal["PASS", "FAIL", "FLAG"]
+
+LANGUAGE_NAMES: dict[str, tuple[str, ...]] = {
+    "en": ("english",), "ar": ("arabic",), "fr": ("french", "francais"), "de": ("german", "deutsch"),
+    "es": ("spanish", "espanol"), "pt": ("portuguese",), "it": ("italian",), "nl": ("dutch",), "pl": ("polish",),
+    "ru": ("russian",), "tr": ("turkish",), "hi": ("hindi",), "ur": ("urdu",), "zh": ("chinese", "mandarin"),
+    "ja": ("japanese",), "ko": ("korean",), "sv": ("swedish",), "da": ("danish",), "no": ("norwegian",),
+    "fi": ("finnish",), "he": ("hebrew",), "fa": ("persian", "farsi"), "id": ("indonesian",), "vi": ("vietnamese",),
+    "th": ("thai",), "ro": ("romanian",), "cs": ("czech",), "el": ("greek",), "uk": ("ukrainian",),
+}
+_NAME_TO_CODE = {name: code for code, names in LANGUAGE_NAMES.items() for name in (code, *names)}
+
+
+@dataclass(frozen=True)
+class ResolvedGate:
+    verdict: Verdict
+    note: str
+    quote: str | None
+    verified: bool  # a quote that occurs in the posting backs this verdict
+    source: Literal["model", "code"]
+
+
+@dataclass(frozen=True)
+class ResolvedGates:
+    gates: dict[str, ResolvedGate]
+    missing_languages: tuple[str, ...] = ()
+
+    @property
+    def failed(self) -> tuple[str, ...]:
+        return tuple(n for n, g in self.gates.items() if g.verdict == "FAIL")
+
+    @property
+    def flagged(self) -> tuple[str, ...]:
+        return tuple(n for n, g in self.gates.items() if g.verdict == "FLAG")
+
+    @property
+    def vetoed(self) -> bool:
+        return bool(self.failed)
+
+    def as_json(self) -> dict[str, dict[str, object]]:
+        return {n: {"verdict": g.verdict, "note": g.note, "quote": g.quote, "verified": g.verified, "source": g.source}
+                for n, g in self.gates.items()}
+
+
+def language_code(text: str) -> str:
+    """'English (C1)', 'EN', 'english' -> 'en'. Unknown names fall back to their lower-cased first word."""
+    word = re.split(r"[\s(,;/:-]+", (text or "").strip().lower(), maxsplit=1)[0]
+    return _NAME_TO_CODE.get(word, word)
+
+
+def declared_languages(profile: Profile) -> frozenset[str]:
+    return frozenset(c for c in (language_code(x) for x in profile.languages) if c)
+
+
+def _language_named_in(code: str, posting_text: str) -> bool:
+    lower = posting_text.casefold()
+    names = LANGUAGE_NAMES.get(code, (code,))
+    return any(re.search(rf"\b{re.escape(n)}\b", lower) for n in names if len(n) > 2)
+
+
+def _needs_permit(profile: Profile) -> bool:
+    return bool(profile.visa and profile.visa.strip()) or bool(profile.hard_filters.get("needs_visa_sponsorship"))
+
+
+def _model_gate(name: str, evaluation: Evaluation, posting_text: str, needs_permit: bool) -> ResolvedGate:
+    gate = getattr(evaluation.gates, name)
+    verified = quote_in(gate.quote, posting_text)
+    verdict: Verdict = gate.verdict
+    note = gate.note
+    if verdict == "FAIL" and not verified:
+        verdict, note = "FLAG", f"unverified FAIL (no quote found in the posting): {note}"[:200]
+    elif verdict == "PASS" and not verified and needs_permit and name in ("eligibility", "work_auth"):
+        verdict, note = "FLAG", "posting is silent on this; silence is not permission"
+    return ResolvedGate(verdict, note, gate.quote if verified else None, verified, "model")
+
+
+def resolve_gates(evaluation: Evaluation, *, posting_text: str, profile: Profile, location_reason: str | None,
+                  visa_signal: Literal["positive", "negative", "none"]) -> ResolvedGates:
+    needs_permit = _needs_permit(profile)
+    gates = {name: _model_gate(name, evaluation, posting_text, needs_permit) for name in GATE_NAMES}
+
+    # language: requirements vs declared languages
+    declared = declared_languages(profile)
+    required = {language_code(x) for x in evaluation.gates.language.required if x.strip()}
+    missing = tuple(sorted(c for c in required if c not in declared))
+    if missing:
+        named = [c for c in missing if _language_named_in(c, posting_text)]
+        if named and declared:
+            gates["language"] = ResolvedGate(
+                "FAIL", f"posting requires {', '.join(named)}, not declared in the profile"[:200],
+                gates["language"].quote, True, "code")
+        elif gates["language"].verdict == "PASS":
+            gates["language"] = ResolvedGate("FLAG", "language requirement could not be checked against the profile",
+                                             None, False, "code")
+
+    # location: the deterministic filter outranks the model
+    if location_reason:
+        gates["location"] = ResolvedGate("FAIL", f"location filter: {location_reason}", None, True, "code")
+
+    # work authorisation: sponsorship keywords for a candidate who needs it
+    if needs_permit and visa_signal == "negative":
+        gates["work_auth"] = ResolvedGate("FAIL", "posting says it does not sponsor", gates["work_auth"].quote, True, "code")
+    return ResolvedGates(gates, missing)
