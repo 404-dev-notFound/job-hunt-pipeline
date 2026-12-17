@@ -32,7 +32,7 @@ test("v1 routes require the scanner token", async () => {
     const wrong = await fetch(`${base}/v1/scan`, { method: "POST", headers: { "x-scanner-token": "b".repeat(64) } });
     assert.equal(wrong.status, 401);
     const right = await fetch(`${base}/v1/scan`, { method: "POST", headers: { "x-scanner-token": TOKEN } });
-    assert.equal(right.status, 501);
+    assert.equal(right.status, 415, "authenticated but no JSON body");
   });
 });
 

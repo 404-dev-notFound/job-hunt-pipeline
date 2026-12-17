@@ -118,7 +118,7 @@ const lastHttp = (hits) => {
  *           concurrency?: number, sourceTimeLimitMs?: number, log?: (msg: string) => void }} deps
  */
 export async function runScan(request, deps) {
-  const { transport, providers, emit, now = Date.now, concurrency = CONCURRENCY, sourceTimeLimitMs = SOURCE_TIME_LIMIT_MS, log = () => {} } = deps;
+  const { transport, providers, emit, now = Date.now, concurrency = CONCURRENCY, sourceTimeLimitMs = SOURCE_TIME_LIMIT_MS, log = () => {}, signal: outerSignal } = deps;
   const started = now();
   const deadline = started + request.budget_s * 1000;
   const sinceCutoff = started - request.since_days * 86_400_000;
@@ -133,7 +133,9 @@ export async function runScan(request, deps) {
     const controller = new AbortController();
     const remaining = deadline - t0;
     const result = (status, count, http) => ({ source_id: src.source_id, status, count, elapsed_ms: Math.max(0, now() - t0), http_status: http ?? null });
-    if (remaining <= 0) return result("timeout", 0, null);
+    if (remaining <= 0 || outerSignal?.aborted) return result("timeout", 0, null);
+    const onOuterAbort = () => controller.abort();
+    outerSignal?.addEventListener("abort", onOuterAbort, { once: true });
     const timer = setTimeout(() => controller.abort(), Math.min(remaining, sourceTimeLimitMs));
     const pending = [];
     const onHit = (hit) => {
@@ -170,6 +172,7 @@ export async function runScan(request, deps) {
       outcome = result(c.status, count, c.http ?? lastHttp(hits));
     } finally {
       clearTimeout(timer);
+      outerSignal?.removeEventListener("abort", onOuterAbort);
       await Promise.all(pending);
     }
     return outcome;

@@ -9,7 +9,7 @@ import { decodeEntities } from './_html-entities.mjs';
 
 // Capped like greenhouse/alibaba full-text JDs: a 10 KB/posting body is
 // normal on these boards, and scan payloads must stay sane.
-export const DESCRIPTION_CAP = 4000;
+export const DESCRIPTION_CAP = 12000; // scanner patch: contract allows 12000 chars (upstream 4000)
 
 // A tag ends at an unquoted `>`. Attribute values may contain angle brackets,
 // so the common `<[^>]+>` shortcut can stop midway through a tag and expose

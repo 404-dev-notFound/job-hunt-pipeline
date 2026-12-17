@@ -51,11 +51,11 @@ export function httpsUrl(value) {
   return href.length >= 9 && href.length <= CAPS.url && HTTPS_URL.test(href) ? href : null;
 }
 
-function isoDate(ms) {
+function isoDate(ms, { future = 3 * 86_400_000 } = {}) {
   if (typeof ms !== "number" || !Number.isFinite(ms)) return null;
   const d = new Date(ms);
   const year = d.getUTCFullYear();
-  if (Number.isNaN(d.getTime()) || year < 2000 || d.getTime() > Date.now() + 3 * 86_400_000) return null;
+  if (Number.isNaN(d.getTime()) || year < 2000 || d.getTime() > Date.now() + future) return null;
   return d.toISOString();
 }
 
@@ -141,7 +141,7 @@ export function toScannerJob(raw, entry = {}) {
     country: countryOf(raw.country),
     workplaceType: workplace,
     postedAt: isoDate(raw.postedAt),
-    closesAt: isoDate(raw.closesAt),
+    closesAt: isoDate(raw.closesAt, { future: 3 * 365 * 86_400_000 }),
     requisitionId: cleanText(raw.requisitionId, CAPS.requisitionId) || null,
     language: typeof raw.language === "string" && /^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{2,4})?$/.test(raw.language.trim()) && raw.language.trim().length <= CAPS.language ? raw.language.trim() : null,
     listingIdentity: identityOf(raw.listingIdentity),
