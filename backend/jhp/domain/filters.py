@@ -1,7 +1,7 @@
 """Deterministic posting filters: title, location (UAE-first, YC/HN remote-region rule), age, expiry, workplace,
 salary, visa and cooldown. Code only, zero tokens; a failed filter records a reason and never deletes anything.
 
-Derived in part from career-ops (c) Santiago Fernandez de Valderrama, MIT (scan.mjs buildLocationFilter,
+Derived in part from the upstream scanner project (c) Santiago Fernandez de Valderrama, MIT (scan.mjs buildLocationFilter,
 buildPostingAgeFilter, buildVisaFilter, buildSalaryFilter, buildWorkplaceFilter, titleSignalsRemote and
 buildCooldownFilter at f71ce045), re-expressed over contracts.models.Profile and NormalizedPosting.
 

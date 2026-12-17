@@ -1,6 +1,6 @@
 """Score bands and verdicts. 80/100 equals the old 4.0/5 apply threshold; code decides, never the model.
 
-Derived from career-ops (c) Santiago Fernandez de Valderrama, MIT (lib/score-action.mjs at f71ce045): bands
+Derived from the upstream scanner project (c) Santiago Fernandez de Valderrama, MIT (lib/score-action.mjs at f71ce045): bands
 Strong apply >= 4.5, Apply >= 4.0, Consider >= 3.0, Skip below, expressed here on the 0-100 scale as 90/80/60.
 """
 from __future__ import annotations

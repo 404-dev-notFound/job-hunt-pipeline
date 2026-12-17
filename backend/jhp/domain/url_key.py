@@ -1,6 +1,6 @@
 """Canonical posting-URL keys for deterministic dedup, one key per posting however it is linked.
 
-Derived from career-ops (c) Santiago Fernandez de Valderrama, MIT (url-key.mjs and lib/linkedin-url.mjs at
+Derived from the upstream scanner project (c) Santiago Fernandez de Valderrama, MIT (url-key.mjs and lib/linkedin-url.mjs at
 f71ce045). Python port of normalizeUrl, canonicalJobKey, the aggregator rules and the language-parameter key.
 A 200-URL golden file generated from the Node original (tests/domain/fixtures/url_key_golden.json) pins both
 implementations to the same output.
@@ -25,7 +25,7 @@ SAME_JOB_TRACKING = tuple(re.compile(p, re.I) for p in (r"^ref$", r"^src$", r"^s
                                                          r"^lever-source$", r"^rltr$"))
 LANGUAGE_PARAMS = ("language", "lang", "locale")
 
-# Multi-employer boards that re-list requisitions hosted elsewhere (career-ops AGGREGATOR_SUPPLEMENT plus its
+# Multi-employer boards that re-list requisitions hosted elsewhere (upstream AGGREGATOR_SUPPLEMENT plus its
 # shared scraper list). Registrable domains; matched on a label boundary, never as a substring.
 AGGREGATOR_DOMAINS = frozenset({
     "indeed.com", "linkedin.com", "glassdoor.com", "ziprecruiter.com", "dice.com", "wellfound.com", "remoteok.com",
@@ -149,7 +149,7 @@ def _promote_fragment_identity(url: _Url) -> None:
     job_id = unquote(match.group(1))
     if not job_id:
         return
-    name = "mokahr_job_id" if url.host == "app.mokahr.com" else "_career_ops_fragment_job_id"
+    name = "mokahr_job_id" if url.host == "app.mokahr.com" else "_fragment_job_id"
     url.query.append((name, job_id))
 
 

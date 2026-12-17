@@ -1,6 +1,6 @@
 """Duplicate detection: which existing job (if any) is this posting, and is it a repost?
 
-Matching ladder (from the legacy Store._match, with career-ops' requisition rule on top):
+Matching ladder (from the legacy Store._match, with the upstream's requisition rule on top):
 
 1. url keys   any canonical/normalised URL key already recorded for a job -> the same job (exact)
 2. identity   same company_key and same city (or either city unknown), then
@@ -8,13 +8,13 @@ Matching ladder (from the legacy Store._match, with career-ops' requisition rule
                  - same role tokens, plural-insensitive  -> fuzzy (merge, flagged possible duplicate)
                  - same level words and title similarity >= FUZZY_TITLE_MIN -> near (new row, flagged)
    Two postings that carry different requisition ids are sibling openings, never one job: the candidate is
-   skipped (career-ops isDistinctRequisition).
+   skipped (upstream isDistinctRequisition).
 
-Repost detection (career-ops detect-reposts.mjs): the same company + title identity, same source host, on two
+Repost detection (upstream detect-reposts.mjs): the same company + title identity, same source host, on two
 or more different URLs, first seen on 2+ distinct dates within the window and spanning at least one day.
 Concurrent openings (everything first seen on one sweep date) are not reposts.
 
-Derived in part from career-ops (c) Santiago Fernandez de Valderrama, MIT (scan.mjs dedup functions and
+Derived in part from the upstream scanner project (c) Santiago Fernandez de Valderrama, MIT (scan.mjs dedup functions and
 detect-reposts.mjs at f71ce045).
 """
 from __future__ import annotations

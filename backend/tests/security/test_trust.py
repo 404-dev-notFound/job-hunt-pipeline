@@ -1,4 +1,4 @@
-"""Derived from career-ops (c) Santiago Fernandez de Valderrama, MIT (tests/trust-validator.test.mjs at f71ce045), reduced."""
+"""Derived from the upstream scanner project (c) Santiago Fernandez de Valderrama, MIT (tests/trust-validator.test.mjs at f71ce045), reduced."""
 import pytest
 
 from jhp.security.trust import company_matches_hostname, evaluate_trust, matches_domain_list

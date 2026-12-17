@@ -22,7 +22,7 @@ DEFAULT_WEIGHTS: dict[str, Fraction] = {
     "career_direction": Fraction(25),
     "compensation": Fraction(15),
 }
-SOFT_FLAG_PENALTY = 10  # fit points per soft red flag (= career-ops' -0.5 on the 5-point scale)
+SOFT_FLAG_PENALTY = 10  # fit points per soft red flag (= the upstream's -0.5 on the 5-point scale)
 MAX_PENALTY = 30
 UNKNOWN_EVIDENCE_CAP = 60  # a dimension the posting gives no evidence for earns no credit above this
 

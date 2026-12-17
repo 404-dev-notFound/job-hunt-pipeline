@@ -1,6 +1,6 @@
 """Triage maths: the LLM emits four 1-5 sub-scores and soft flags, code computes triage_5.
 
-Derived from career-ops (c) Santiago Fernandez de Valderrama, MIT (modes/triage.md at f71ce045): weights
+Derived from the upstream scanner project (c) Santiago Fernandez de Valderrama, MIT (modes/triage.md at f71ce045): weights
 0.35 archetype, 0.25 comp, 0.25 location, 0.15 CV match; an unknown term is left out and the others rescale;
 -0.5 per soft red flag; a hard disqualifier caps the score at 2.5; rounded to 0.1.
 """

@@ -1,6 +1,6 @@
 """Lightweight trust heuristics for a scraped posting: apply-link host checks, never a drop, only flags.
 
-Derived from career-ops (c) Santiago Fernandez de Valderrama, MIT (providers/_trust-validator.mjs at f71ce045).
+Derived from the upstream scanner project (c) Santiago Fernandez de Valderrama, MIT (providers/_trust-validator.mjs at f71ce045).
 Python port; the score is 0..1 here (the Node original used 0..100).
 """
 from __future__ import annotations

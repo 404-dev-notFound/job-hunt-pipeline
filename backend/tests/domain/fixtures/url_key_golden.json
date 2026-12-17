@@ -523,18 +523,18 @@
  },
  {
   "url": "https://careers.example.com/page#/job/777",
-  "normalize": "https://careers.example.com/page?_career_ops_fragment_job_id=777",
-  "canonical": "https://careers.example.com/page?_career_ops_fragment_job_id=777",
-  "language_key": "https://careers.example.com/page?_career_ops_fragment_job_id=777",
+  "normalize": "https://careers.example.com/page?_fragment_job_id=777",
+  "canonical": "https://careers.example.com/page?_fragment_job_id=777",
+  "language_key": "https://careers.example.com/page?_fragment_job_id=777",
   "language": "",
   "aggregator": false,
   "aggregator_id": null
  },
  {
   "url": "https://careers.example.com/page#/jobs/777?x=1",
-  "normalize": "https://careers.example.com/page?_career_ops_fragment_job_id=777",
-  "canonical": "https://careers.example.com/page?_career_ops_fragment_job_id=777",
-  "language_key": "https://careers.example.com/page?_career_ops_fragment_job_id=777",
+  "normalize": "https://careers.example.com/page?_fragment_job_id=777",
+  "canonical": "https://careers.example.com/page?_fragment_job_id=777",
+  "language_key": "https://careers.example.com/page?_fragment_job_id=777",
   "language": "",
   "aggregator": false,
   "aggregator_id": null
