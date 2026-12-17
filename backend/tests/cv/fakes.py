@@ -46,6 +46,11 @@ class FakeRender:
 
 
 class FakeJobs:
+    jobs: dict = {}
+
+    def get_job(self, job_id: str):
+        return self.jobs.get(job_id)
+
     def __init__(self, contexts: dict[str, JobContext]) -> None:
         self.contexts = contexts
         self.prepared: list[tuple[str, str | None, str, datetime]] = []

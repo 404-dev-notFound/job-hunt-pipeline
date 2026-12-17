@@ -4,6 +4,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Protocol, runtime_checkable
 
+from contracts.models import Job
+
 
 @dataclass(frozen=True)
 class JobContext:
@@ -34,3 +36,10 @@ class ContactContext:
 @runtime_checkable
 class ContactProvider(Protocol):
     def get(self, contact_id: int) -> ContactContext | None: ...
+
+
+@runtime_checkable
+class JobReader(Protocol):
+    def get_job(self, job_id: str) -> Job | None:
+        """The job as the API shows it (WP1 owns `jobs`); None when it does not exist."""
+        ...

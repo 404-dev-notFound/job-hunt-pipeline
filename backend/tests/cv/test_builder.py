@@ -7,7 +7,8 @@ from contracts.models import FactCard, RenderLimits
 from contracts.ports import CvBuilder, LLMError, RenderOutcome
 from contracts.tables import create_test_engine
 
-from jhp.cv.builder import CvPipeline, compute_diff
+from jhp.cv.builder import CvPipeline
+from jhp.cv.diff import compute_diff
 from jhp.cv.documents import BlobStore, DocumentStore
 from jhp.cv.facts import FactStore
 from jhp.cv.ports import JobContext
