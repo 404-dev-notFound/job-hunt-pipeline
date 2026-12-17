@@ -455,6 +455,12 @@ def verdict(findings: dict) -> str:
 
 def guard(raw: str, mode: str):
     """Run the whole gate. mode: "html", "text" or "auto". Returns (cleaned, findings)."""
+    text, findings, _hidden = guard_detailed(raw, mode)
+    return text, findings
+
+
+def guard_detailed(raw: str, mode: str):
+    """guard() plus the hidden text that was removed: (cleaned, findings, hidden_text)."""
     if mode == "auto":
         mode = "html" if HTML_HINT.search(raw) else "text"
     if mode == "html":
@@ -475,4 +481,4 @@ def guard(raw: str, mode: str):
     hidden_text = "\n".join([hidden_text, *tf["invisible_text"]])
     findings = {"hidden_blocks": hidden_blocks, **tf, **scan(text, hidden_text)}
     findings["verdict"] = verdict(findings)
-    return text, findings
+    return text, findings, hidden_text
