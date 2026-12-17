@@ -11,7 +11,6 @@ are kept in normalize_url (canonical_job_key drops them, for the boards where th
 """
 from __future__ import annotations
 
-import posixpath
 import re
 from urllib.parse import quote, unquote, urlsplit
 
@@ -68,11 +67,12 @@ class _Url:
         self.scheme, self.userinfo, self.host, self.port = scheme, userinfo, host, port
         self.path, self.query, self.fragment = path, query, fragment
 
-    def serialize(self) -> str:
+    def serialize(self, with_fragment: bool = False) -> str:
         auth = f"{self.userinfo}@" if self.userinfo else ""
         port = f":{self.port}" if self.port else ""
         query = "&".join(f"{_form_encode(k)}={_form_encode(v)}" for k, v in self.query)
-        return f"{self.scheme}://{auth}{self.host}{port}{self.path}" + (f"?{query}" if query else "")
+        frag = f"#{self.fragment}" if with_fragment and self.fragment else ""
+        return f"{self.scheme}://{auth}{self.host}{port}{self.path}" + (f"?{query}" if query else "") + frag
 
 
 def _form_encode(text: str) -> str:
@@ -95,22 +95,32 @@ def _fold_host(host: str) -> str:
 
 
 def _normalize_path(path: str) -> str:
+    """Resolve dot segments like WHATWG (empty segments are kept) and percent-encode the path."""
     if not path:
         return "/"
-    trailing = path.endswith("/") or path.endswith("/.") or path.endswith("/..")
-    resolved = posixpath.normpath(path)
-    if resolved.startswith("//"):
-        resolved = "/" + resolved.lstrip("/")
-    if trailing and not resolved.endswith("/"):
-        resolved += "/"
-    return quote(resolved, safe=_PATH_SAFE, encoding="utf-8", errors="replace")
+    out: list[str] = []
+    segments = path.split("/")[1:]
+    for i, seg in enumerate(segments):
+        last = i == len(segments) - 1
+        lowered = seg.lower()
+        if lowered in (".", "%2e"):
+            if last:
+                out.append("")
+        elif lowered in ("..", ".%2e", "%2e.", "%2e%2e"):
+            if out:
+                out.pop()
+            if last:
+                out.append("")
+        else:
+            out.append(seg)
+    return quote("/" + "/".join(out), safe=_PATH_SAFE, encoding="utf-8", errors="replace")
 
 
 def parse_url(raw: str) -> _Url | None:
     """Parse an absolute http(s) URL, or None (placeholder, non-http scheme, unparsable)."""
     if not isinstance(raw, str) or len(raw) > _MAX_URL_CHARS:
         return None
-    text = raw.strip()
+    text = re.sub(r"^(https?:)/{2,}", r"\1//", raw.strip(), flags=re.I)
     if not re.match(r"^https?://", text, re.I):
         return None
     try:
@@ -149,7 +159,6 @@ def normalize_url(raw: str) -> str:
     if url is None:
         return ""
     url.scheme = "https"
-    url.fragment = url.fragment
     _promote_fragment_identity(url)
     kept = sorted((k, v) for k, v in url.query if not any(p.search(k) for p in TRACKING_PARAMS))
     url.query = kept
@@ -236,7 +245,7 @@ def canonical_job_key(raw: str) -> str:
         (k, v) for k, v in url.query
         if k.lower() not in LANGUAGE_PARAMS and not any(p.search(k) for p in SAME_JOB_TRACKING)
     ]
-    normalized = normalize_url(url.serialize())
+    normalized = normalize_url(url.serialize(with_fragment=True))
     out = parse_url(normalized)
     if out is None:
         return ""
@@ -265,6 +274,19 @@ def is_aggregator_url(raw: str) -> bool:
     return url is not None and _aggregator_domain(url.host) is not None
 
 
+_HIMALAYAS_PATH = re.compile(r"^/companies/([a-z0-9][a-z0-9-]{0,255})/jobs/([a-z0-9][a-z0-9-]{0,255})/?$")
+_UTM_ONLY = re.compile(r"^utm_[a-z_]+$")
+
+
+def _himalayas_id(url: _Url) -> str | None:
+    if url.host != "himalayas.app" or url.port or url.userinfo or url.scheme != "https":
+        return None
+    match = _HIMALAYAS_PATH.match(url.path)
+    if not match or any(not _UTM_ONLY.match(k) for k, _ in url.query):
+        return None
+    return f"{match.group(1)}/{match.group(2)}"
+
+
 def aggregator_posting_id(raw: str) -> tuple[str, str] | None:
     """(domain, posting id) for the aggregators whose id shape is verified (LinkedIn, Indeed, Jobicy)."""
     url = parse_url(raw)
@@ -277,6 +299,8 @@ def aggregator_posting_id(raw: str) -> tuple[str, str] | None:
         jk = _first(url, "jk")
         jk = jk if jk is not None else _first(url, "vjk")
         job_id = jk if jk and _ID_PARAM.match(jk) else None
+    elif domain == "himalayas.app":
+        job_id = _himalayas_id(url)
     elif domain == "jobicy.com":
         match = re.match(r"^/jobs/(\d+)-[^/]+/?$", url.path)
         job_id = match.group(1) if match else None
@@ -303,4 +327,4 @@ def posting_language_key(raw: str) -> tuple[str, str]:
         else:
             remaining.append((name, value))
     url.query = remaining
-    return normalize_url(url.serialize()), language
+    return normalize_url(url.serialize(with_fragment=True)), language
