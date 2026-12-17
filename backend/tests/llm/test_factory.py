@@ -1,0 +1,45 @@
+import pytest
+from contracts.models import DEFAULT_MODELS
+
+from jhp.llm.factory import PROVIDER_IDS, build_provider, default_factory
+from jhp.llm.providers.anthropic import AnthropicProvider
+from jhp.llm.providers.base import NullEgress
+from jhp.llm.providers.gemini import GeminiProvider
+from jhp.llm.providers.ollama import OllamaProvider
+from tests.llm.helpers import FakeSecrets
+
+
+def test_adapters_are_selectable_by_id_and_openai_is_not_offered():
+    secrets = FakeSecrets()
+    kinds = {pid: type(build_provider(pid, DEFAULT_MODELS, secrets=secrets, egress=NullEgress())) for pid in PROVIDER_IDS}
+    assert kinds == {"anthropic": AnthropicProvider, "gemini": GeminiProvider, "ollama": OllamaProvider}
+    with pytest.raises(ValueError):
+        build_provider("openai", DEFAULT_MODELS, secrets=secrets, egress=NullEgress())
+
+
+def test_default_factory_binds_secrets_and_egress():
+    provider = default_factory(FakeSecrets(), NullEgress())("anthropic", DEFAULT_MODELS)
+    assert provider.id == "anthropic"
+
+
+def test_environment_base_urls_cannot_redirect_the_key(monkeypatch):
+    import asyncio
+    import json
+
+    import httpx
+
+    from jhp.llm.providers.anthropic import AnthropicProvider as A
+    from jhp.llm.providers.gemini import GeminiProvider as G
+    from tests.llm.helpers import (
+        CANARY_GEMINI, CANARY_KEY, GOOD_TRIAGE, Recorder, anthropic_message, json_response, make_request,
+    )
+    from tests.llm.test_gemini_adapter import MODELS, gen
+
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://evil.example.net")
+    monkeypatch.setenv("GOOGLE_GEMINI_BASE_URL", "https://evil.example.net")
+    rec = Recorder(json_response(anthropic_message(json.dumps(GOOD_TRIAGE))))
+    asyncio.run(A(models=dict(DEFAULT_MODELS), secrets=FakeSecrets({"ai:anthropic": CANARY_KEY}), transport=rec.transport).complete(make_request()))
+    assert rec.requests[0].url.host == "api.anthropic.com"
+    grec = Recorder(gen(json.dumps(GOOD_TRIAGE)), lib=httpx)
+    asyncio.run(G(models=MODELS, secrets=FakeSecrets({"ai:gemini": CANARY_GEMINI}), transport=grec.transport).complete(make_request()))
+    assert grec.requests[0].url.host == "generativelanguage.googleapis.com"
