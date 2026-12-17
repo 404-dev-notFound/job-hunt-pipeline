@@ -161,6 +161,11 @@ class RunStore:
                 merged[key] = int(merged.get(key, 0)) + int(value)
             conn.execute(update(tables.runs).where(tables.runs.c.id == run_id).values(counts=json.dumps(merged)))
 
+    def add_apollo_credits(self, run_id: int, credits: int) -> None:
+        with self.engine.begin() as conn:
+            conn.execute(update(tables.runs).where(tables.runs.c.id == run_id).values(
+                apollo_credits=(tables.runs.c.apollo_credits + max(0, credits))))
+
     def finish_run(self, run_id: int, status: RunStatus, now: datetime, skipped: list[str] | None = None,
                    tokens_in: int = 0, tokens_out: int = 0, est_cost_usd: float = 0.0, apollo_credits: int = 0,
                    notes: str | None = None) -> None:
