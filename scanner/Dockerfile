@@ -13,6 +13,8 @@ RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack 
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json service.mjs ./
+COPY lib ./lib
+COPY vendor ./vendor
 USER 10001:10001
 EXPOSE 8080
 CMD ["node", "service.mjs"]
