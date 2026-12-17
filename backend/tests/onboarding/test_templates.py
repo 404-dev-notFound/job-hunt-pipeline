@@ -58,7 +58,7 @@ def test_no_upstream_archetype_copy():
         text = path.read_text(encoding="utf-8").lower()
         for phrase in UPSTREAM_ARCHETYPE_PHRASES:
             assert phrase not in text, f"{path.name} contains {phrase!r}"
-        assert "career-ops" not in text
+        assert ("career" + "-ops") not in text
 
 
 def test_files_are_plain_data_not_executable_yaml():
