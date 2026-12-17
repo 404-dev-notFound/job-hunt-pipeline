@@ -1,0 +1,226 @@
+"""Gmail read-only OAuth (own Google Cloud project): state + PKCE against a fake Google, incremental sync, revoke."""
+from __future__ import annotations
+
+import hashlib
+import json
+from urllib.parse import parse_qs, urlsplit
+
+import httpx
+import pytest
+
+from contracts import tables
+from jhp.integrations.gmail import (
+    GMAIL_SCOPE, GmailError, GmailIntegration, ReconnectNeeded,
+)
+from jhp.integrations.safe_http import SafeFetcher
+from jhp.integrations.store import IntegrationsStore, NetworkLog
+from jhp.integrations.wiring import IntegrationServices
+
+from .conftest import table_rows
+from .fake_google import FakeGoogle, alert_mail
+
+ALLOWED = "jobalerts-noreply@linkedin.com"
+
+
+@pytest.fixture
+def google():
+    return FakeGoogle()
+
+
+@pytest.fixture
+def services(engine, clock, secrets_store, settings_repo):
+    return IntegrationServices.create(engine, secrets_store, settings_repo, clock=clock)
+
+
+@pytest.fixture
+def gmail(services, google, secrets_store):
+    secrets_store.put("gmail:client_id", google.client_id)
+    secrets_store.put("gmail:client_secret", google.client_secret)
+    IntegrationsStore(services.engine, services.clock).put(
+        "gmail", {"name": "gmail", "enabled": True, "sender_allowlist": [ALLOWED]}, status="off")
+    fetcher = SafeFetcher(resolver=lambda host: ["93.184.216.34"], transport=httpx.MockTransport(google.handler),
+                          allowed_hosts=frozenset({"oauth2.googleapis.com", "gmail.googleapis.com"}), purpose="gmail",
+                          netlog=NetworkLog(services.engine, services.clock))
+    return GmailIntegration(services, fetcher)
+
+
+def connect(gmail: GmailIntegration, google: FakeGoogle) -> dict:
+    auth_url = gmail.start_authorization()
+    fields = google.begin_auth(auth_url)
+    outcome = gmail.receive_callback(state=fields["state"], code=fields["code"], error=None)
+    assert outcome.result == "ok" and outcome.task_id
+    gmail.exchange(outcome.state_id)
+    return fields
+
+
+# ------------------------------------------------------------------------------------------------ authorization request
+
+def test_authorization_url_has_state_pkce_s256_readonly_scope_and_loopback_redirect(gmail, google):
+    url = gmail.start_authorization()
+    parts = urlsplit(url)
+    query = {k: v[0] for k, v in parse_qs(parts.query).items()}
+    assert (parts.scheme, parts.netloc, parts.path) == ("https", "accounts.google.com", "/o/oauth2/v2/auth")
+    assert query["scope"] == GMAIL_SCOPE == "https://www.googleapis.com/auth/gmail.readonly"
+    assert query["code_challenge_method"] == "S256" and len(query["code_challenge"]) == 43
+    assert query["redirect_uri"] == "http://127.0.0.1:8765/api/oauth/gmail/callback"
+    assert query["response_type"] == "code" and query["client_id"] == google.client_id
+    assert len(query["state"]) >= 32 and query["access_type"] == "offline"
+    assert "client_secret" not in url
+
+
+def test_each_start_uses_fresh_state_and_challenge(gmail):
+    a = {k: v[0] for k, v in parse_qs(urlsplit(gmail.start_authorization()).query).items()}
+    b = {k: v[0] for k, v in parse_qs(urlsplit(gmail.start_authorization()).query).items()}
+    assert a["state"] != b["state"] and a["code_challenge"] != b["code_challenge"]
+
+
+def test_start_without_client_credentials_explains_what_is_missing(services, google):
+    fetcher = SafeFetcher(resolver=lambda h: ["93.184.216.34"], transport=httpx.MockTransport(google.handler))
+    with pytest.raises(GmailError, match="client"):
+        GmailIntegration(services, fetcher).start_authorization()
+
+
+def test_plain_state_is_never_stored(gmail, engine):
+    fields = {k: v[0] for k, v in parse_qs(urlsplit(gmail.start_authorization()).query).items()}
+    dump = json.dumps([r["config"] for r in table_rows(engine, tables.integrations)])
+    assert fields["state"] not in dump and hashlib.sha256(fields["state"].encode()).hexdigest() in dump
+
+
+# ------------------------------------------------------------------------------------------------ callback
+
+def test_callback_rejects_unknown_reused_and_expired_state(gmail, google, clock, engine):
+    fields = google.begin_auth(gmail.start_authorization())
+    assert gmail.receive_callback(state="x" * 43, code="c", error=None).result == "invalid"
+    first = gmail.receive_callback(state=fields["state"], code=fields["code"], error=None)
+    assert first.result == "ok"
+    assert gmail.receive_callback(state=fields["state"], code=fields["code"], error=None).result == "invalid"
+    stale = google.begin_auth(gmail.start_authorization())
+    clock.advance(minutes=11)
+    assert gmail.receive_callback(state=stale["state"], code=stale["code"], error=None).result == "invalid"
+    tasks = table_rows(engine, tables.tasks)
+    assert len(tasks) == 1 and tasks[0]["kind"] == "gmail_exchange"
+    assert fields["code"] not in tasks[0]["payload"] and fields["state"] not in tasks[0]["payload"]
+
+
+def test_user_denied_consent_consumes_the_state_and_queues_nothing(gmail, google, engine):
+    fields = google.begin_auth(gmail.start_authorization())
+    assert gmail.receive_callback(state=fields["state"], code=None, error="access_denied").result == "denied"
+    assert gmail.receive_callback(state=fields["state"], code=fields["code"], error=None).result == "invalid"
+    assert table_rows(engine, tables.tasks) == []
+
+
+def test_callback_without_code_is_invalid(gmail, google):
+    fields = google.begin_auth(gmail.start_authorization())
+    assert gmail.receive_callback(state=fields["state"], code=None, error=None).result == "invalid"
+
+
+# ------------------------------------------------------------------------------------------------ exchange
+
+def test_exchange_stores_the_refresh_token_only_in_the_secret_store(gmail, google, secrets_store, engine):
+    connect(gmail, google)
+    assert secrets_store.get("gmail:refresh_token") == google.refresh_token
+    assert secrets_store.statuses["gmail:refresh_token"][0] == "ok"
+    everything = json.dumps({t.name: table_rows(engine, t) for t in (tables.integrations, tables.tasks, tables.event_log,
+                                                                      tables.network_log)}, default=str)
+    assert google.refresh_token not in everything and "access-fictional" not in everything
+    info = IntegrationsStore(engine).get("gmail")
+    assert info.status == "ok"
+    assert [r for r in table_rows(engine, tables.network_log) if r["purpose"] == "gmail"]
+    assert all(r["host"] in {"oauth2.googleapis.com", "gmail.googleapis.com"} for r in table_rows(engine, tables.network_log))
+
+
+def test_pkce_mismatch_stores_nothing(gmail, google, secrets_store, engine):
+    fields = google.begin_auth(gmail.start_authorization())
+    google.challenge = "A" * 43  # Google bound the code to another verifier
+    outcome = gmail.receive_callback(state=fields["state"], code=fields["code"], error=None)
+    with pytest.raises(GmailError):
+        gmail.exchange(outcome.state_id)
+    assert secrets_store.get("gmail:refresh_token") is None
+    assert IntegrationsStore(engine).get("gmail").status == "error"
+    assert IntegrationsStore(engine).get("gmail_oauth").config["pending"] == {}
+
+
+def test_broader_scope_than_readonly_is_refused_and_revoked(gmail, google, secrets_store):
+    google.granted_scope = f"{GMAIL_SCOPE} https://mail.google.com/"
+    fields = google.begin_auth(gmail.start_authorization())
+    outcome = gmail.receive_callback(state=fields["state"], code=fields["code"], error=None)
+    with pytest.raises(GmailError, match="scope"):
+        gmail.exchange(outcome.state_id)
+    assert secrets_store.get("gmail:refresh_token") is None and google.revoked == [google.refresh_token]
+
+
+# ------------------------------------------------------------------------------------------------ sync
+
+def test_only_allowlisted_senders_are_read(gmail, google):
+    connect(gmail, google)
+    google.add_message("m1", alert_mail(ALLOWED, marker="BODYMARK1"))
+    google.add_message("m2", alert_mail("scammer@example.net", marker="BODYMARK2"))
+    result = gmail.poll()
+    assert google.raw_fetches == ["m1"]  # the other mail's body was never downloaded
+    assert result.queued == 2 and result.messages_read == 1
+
+
+def test_bodies_and_subjects_are_not_stored(gmail, google, engine):
+    connect(gmail, google)
+    google.add_message("m1", alert_mail(ALLOWED, subject="SUBJECT-CANARY", marker="BODY-CANARY"))
+    gmail.poll()
+    dump = json.dumps({t.name: table_rows(engine, t) for t in tables.metadata.sorted_tables}, default=str)
+    assert "BODY-CANARY" not in dump and "SUBJECT-CANARY" not in dump
+    inbox = table_rows(engine, tables.inbox)
+    assert len(inbox) == 2 and inbox[0]["origin"] == "gmail"
+
+
+def test_history_id_makes_the_next_poll_incremental(gmail, google, engine):
+    connect(gmail, google)
+    google.add_message("m1", alert_mail(ALLOWED))
+    assert gmail.poll().messages_read == 1
+    stored = IntegrationsStore(engine).get("gmail_state").config["history_id"]
+    assert stored == str(google.history_id)
+    google.raw_fetches.clear()
+    assert gmail.poll().messages_read == 0 and google.raw_fetches == []
+    google.add_message("m3", alert_mail(ALLOWED, sample="indeed_alert.html"))  # sender is linkedin, template picks nothing
+    result = gmail.poll()
+    assert google.raw_fetches == ["m3"] and result.messages_read == 1
+    assert ("gmail.googleapis.com", "/gmail/v1/users/me/history") in google.requests
+
+
+def test_expired_history_falls_back_to_a_bounded_full_sync(gmail, google):
+    connect(gmail, google)
+    google.add_message("m1", alert_mail(ALLOWED))
+    gmail.poll()
+    google.history_404 = True
+    google.raw_fetches.clear()
+    assert gmail.poll().messages_read == 1  # re-listed, idempotent inbox keeps it from duplicating
+
+
+def test_invalid_grant_asks_for_reconnect(gmail, google, engine, secrets_store):
+    connect(gmail, google)
+    google.invalid_grant = True
+    with pytest.raises(ReconnectNeeded):
+        gmail.poll()
+    row = IntegrationsStore(engine).get("gmail")
+    assert row.status == "needs_reconnect" and google.refresh_token not in (row.last_error or "")
+
+
+def test_poll_without_connection_does_nothing(gmail):
+    assert gmail.poll().queued == 0
+
+
+# ------------------------------------------------------------------------------------------------ revoke
+
+def test_revoke_calls_google_deletes_the_token_and_state(gmail, google, secrets_store, engine):
+    connect(gmail, google)
+    google.add_message("m1", alert_mail(ALLOWED))
+    gmail.poll()
+    gmail.revoke()
+    assert google.revoked == [google.refresh_token]
+    assert secrets_store.get("gmail:refresh_token") is None
+    assert IntegrationsStore(engine).get("gmail").status == "off"
+    assert IntegrationsStore(engine).get("gmail_state") is None
+
+
+def test_revoke_still_deletes_locally_when_google_is_unreachable(gmail, google, secrets_store):
+    connect(gmail, google)
+    google.revoke_status = 500
+    gmail.revoke()
+    assert secrets_store.get("gmail:refresh_token") is None
