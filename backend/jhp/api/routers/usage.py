@@ -1,6 +1,8 @@
 """GET /api/usage (WP4). Read-only; the UsageService is bound by jhp/wiring.py (dependency override)."""
 from __future__ import annotations
 
+from typing import Annotated
+
 from contracts.models import UsageSummary
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -14,5 +16,5 @@ def get_usage_service() -> UsageService:
 
 
 @router.get("/api/usage", response_model=UsageSummary)
-def read_usage(service: UsageService = Depends(get_usage_service)) -> UsageSummary:
+def read_usage(service: Annotated[UsageService, Depends(get_usage_service)]) -> UsageSummary:
     return service.summary()
