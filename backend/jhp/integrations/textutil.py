@@ -47,6 +47,18 @@ def tidy(text: str, max_chars: int) -> str:
     return defang_markup(clean_text(kept))[:max_chars].strip()
 
 
+def is_hidden_element(tag: str, attrs: list[tuple[str, str | None]]) -> bool:
+    """True for elements whose content must never be read: script-like tags and anything marked hidden."""
+    if tag in _SKIP_CONTENT:
+        return True
+    for name, value in attrs:
+        if name == "hidden" or (name == "aria-hidden" and (value or "").strip().lower() == "true"):
+            return True
+        if name == "style" and value and _HIDDEN_STYLE.search(value):
+            return True
+    return False
+
+
 class _TextExtractor(HTMLParser):
     def __init__(self) -> None:
         super().__init__(convert_charrefs=True)
@@ -58,16 +70,6 @@ class _TextExtractor(HTMLParser):
     def _skipping(self) -> bool:
         return bool(self._skip_stack)
 
-    def _hidden(self, tag: str, attrs: list[tuple[str, str | None]]) -> bool:
-        if tag in _SKIP_CONTENT:
-            return True
-        for name, value in attrs:
-            if name == "hidden" or (name == "aria-hidden" and (value or "").strip().lower() == "true"):
-                return True
-            if name == "style" and value and _HIDDEN_STYLE.search(value):
-                return True
-        return False
-
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag in _VOID:
             if not self._skipping and tag in _BLOCK:
@@ -76,7 +78,7 @@ class _TextExtractor(HTMLParser):
         if self._skipping:
             self._skip_stack.append(tag)
             return
-        if self._hidden(tag, attrs):
+        if is_hidden_element(tag, attrs):
             self._skip_stack.append(tag)
             return
         if tag in _BLOCK:
