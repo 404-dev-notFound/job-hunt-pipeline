@@ -13,5 +13,11 @@
     "start": "node service.mjs",
     "test": "node --test \"test/*.test.mjs\"",
     "licenses": "node tools/check-licenses.mjs package-lock.json"
+  },
+  "dependencies": {
+    "undici": "7.30.5"
+  },
+  "devDependencies": {
+    "yaml": "2.9.0"
   }
 }
