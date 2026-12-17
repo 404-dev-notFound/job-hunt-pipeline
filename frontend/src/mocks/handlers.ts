@@ -1,0 +1,251 @@
+import { http, HttpResponse, type HttpHandler } from "msw";
+import type * as T from "@/api/generated/types";
+import { fixtures } from "./fixtures";
+import { getMockState } from "./state";
+
+const json = (body: unknown, status = 200) => HttpResponse.json(body as never, { status });
+const notFound = () => json({ detail: "not found" }, 404);
+const nowIso = () => new Date().toISOString();
+
+function addTask(kind: T.TaskKind, result: Record<string, unknown> | null = { ok: true }): T.Task {
+  const state = getMockState();
+  const task: T.Task = {
+    id: state.tasks.length + 100,
+    kind,
+    payload: {},
+    status: "succeeded",
+    result,
+    error_code: null,
+    created_at: nowIso(),
+    finished_at: nowIso(),
+  };
+  state.tasks.push(task);
+  return task;
+}
+
+function filterJobs(url: URL): T.Job[] {
+  const { jobs } = getMockState();
+  const status = url.searchParams.get("status");
+  const min = Number(url.searchParams.get("min_score") ?? "");
+  const q = (url.searchParams.get("q") ?? "").toLowerCase();
+  return jobs.filter((job) => {
+    if (status && job.status !== status) return false;
+    if (url.searchParams.get("min_score") && (job.score_5 ?? 0) < min) return false;
+    if (q && !`${job.company ?? ""} ${job.role ?? ""} ${job.location ?? ""}`.toLowerCase().includes(q)) return false;
+    return true;
+  });
+}
+
+const USER_STATUSES = ["Applied", "Skipped", "Interview", "Rejected", "Offer"];
+
+export const handlers: HttpHandler[] = [
+  // Record every request so tests can assert on headers.
+  http.all("/api/*", ({ request }) => {
+    const headers: Record<string, string> = {};
+    request.headers.forEach((value, key) => {
+      headers[key] = value;
+    });
+    getMockState().requests.push({ method: request.method, path: new URL(request.url).pathname, headers });
+  }),
+  http.get("/healthz", () => json(fixtures.health)),
+  http.get("/api/time", () => json(fixtures.time)),
+  http.get("/api/version", () => json(fixtures.version)),
+  http.get("/api/settings", () => json(getMockState().settings)),
+  http.put("/api/settings", async ({ request }) => {
+    const body = (await request.json()) as T.SettingsUpdate;
+    const state = getMockState();
+    state.settings = { ...state.settings, ...body, ai: { ...state.settings.ai, ...body.ai } } as T.Settings;
+    return json(state.settings);
+  }),
+  http.get("/api/secrets", () => json(getMockState().secrets)),
+  http.put("/api/secrets/:name", async ({ params, request }) => {
+    const state = getMockState();
+    const name = String(params.name);
+    const body = (await request.json()) as { value: string };
+    state.receivedSecrets[name] = body.value;
+    const info: T.SecretInfo = { name: name as T.SecretInfo["name"], last4: body.value.slice(-4), status: "untested" };
+    state.secrets = [...state.secrets.filter((s) => s.name !== name), info];
+    return json(info);
+  }),
+  http.delete("/api/secrets/:name", ({ params }) => {
+    const state = getMockState();
+    state.secrets = state.secrets.map((s) => (s.name === params.name ? { ...s, last4: null, status: "untested" } : s));
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.post("/api/export", () => json({ task_id: addTask("export", { document_id: 99 }).id }, 202)),
+  http.post("/api/delete-everything", async ({ request }) => {
+    const body = (await request.json()) as T.DeleteEverything;
+    if (body.confirm !== "DELETE EVERYTHING") return json({ detail: "confirmation text does not match" }, 422);
+    getMockState().deleted = true;
+    return json({ task_id: addTask("delete_everything").id }, 202);
+  }),
+  http.get("/api/network-log", () => json(getMockState().networkLog)),
+  http.get("/api/jobs", ({ request }) => {
+    const url = new URL(request.url);
+    const all = filterJobs(url);
+    const page = Number(url.searchParams.get("page") ?? 1);
+    const limit = Number(url.searchParams.get("limit") ?? 50);
+    return json({ items: all.slice((page - 1) * limit, page * limit), total: all.length, page, limit });
+  }),
+  http.get("/api/jobs/:id", ({ params }) => {
+    const job = getMockState().jobs.find((j) => j.job_id === params.id);
+    return job ? json(job) : notFound();
+  }),
+  http.patch("/api/jobs/:id", async ({ params, request }) => {
+    const state = getMockState();
+    const body = (await request.json()) as T.JobPatch;
+    if (body.status && !USER_STATUSES.includes(body.status)) return json({ detail: "status not allowed" }, 422);
+    const index = state.jobs.findIndex((j) => j.job_id === params.id);
+    if (index < 0) return notFound();
+    const updated = { ...state.jobs[index]!, ...body } as T.Job;
+    state.jobs = state.jobs.map((j, i) => (i === index ? updated : j));
+    return json(updated);
+  }),
+  http.get("/api/jobs/:id/events", ({ params }) =>
+    json([{ ...fixtures.statusEvent, job_id: params.id }]),
+  ),
+  http.get("/api/jobs/:id/documents", () => json(getMockState().documents)),
+  http.get("/api/documents/:id/download", ({ params }) => {
+    const text = getMockState().documentText[Number(params.id)];
+    return text === undefined
+      ? notFound()
+      : new HttpResponse(text, { headers: { "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff" } });
+  }),
+  http.get("/api/jobs/:id/contacts", ({ params }) => json(getMockState().contacts.filter((c) => c.job_id === params.id))),
+  http.post("/api/jobs/:id/contacts", async ({ params, request }) => {
+    const body = (await request.json()) as T.ContactCreate;
+    const state = getMockState();
+    const contact: T.Contact = { ...fixtures.contact, ...body, id: state.contacts.length + 20, job_id: String(params.id), source: "manual" } as T.Contact;
+    state.contacts = [...state.contacts, contact];
+    return json(contact, 201);
+  }),
+  http.delete("/api/contacts/:id", ({ params }) => {
+    const state = getMockState();
+    state.contacts = state.contacts.filter((c) => c.id !== Number(params.id));
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.get("/api/jobs/:id/scores", () => json([fixtures.score])),
+  http.get("/api/jobs/:id/evaluation", () => json(fixtures.evaluation)),
+  http.get("/api/profile", () => json(getMockState().profile)),
+  http.put("/api/profile", async ({ request }) => {
+    const state = getMockState();
+    state.profile = { ...state.profile, ...((await request.json()) as T.ProfileUpdate), version: (state.profile.version ?? 1) + 1 };
+    return json(state.profile);
+  }),
+  http.get("/api/templates", () => json([fixtures.template])),
+  http.get("/api/wizard", () => json(getMockState().wizard)),
+  http.put("/api/wizard", async ({ request }) => {
+    const state = getMockState();
+    state.wizard = (await request.json()) as T.WizardState;
+    return json(state.wizard);
+  }),
+  http.post("/api/wizard/test-ai", () => json({ task_id: addTask("test_ai_key").id }, 202)),
+  http.post("/api/wizard/test-apollo", () => json({ task_id: addTask("test_apollo").id }, 202)),
+  http.post("/api/cv/upload", () => json({ document_id: 2, task_id: addTask("parse_cv").id }, 202)),
+  http.get("/api/facts", () => json(getMockState().facts)),
+  http.patch("/api/facts/:id", async ({ params, request }) => {
+    const state = getMockState();
+    const body = (await request.json()) as T.FactPatch;
+    const fact = state.facts.find((f) => f.id === Number(params.id));
+    if (!fact) return notFound();
+    const updated = { ...fact, ...body, confirmed_at: body.status === "confirmed" ? nowIso() : fact.confirmed_at } as T.FactCard;
+    state.facts = state.facts.map((f) => (f.id === fact.id ? updated : f));
+    return json(updated);
+  }),
+  http.post("/api/facts/confirm-all", () => {
+    const state = getMockState();
+    const pending = state.facts.filter((f) => f.status === "unverified");
+    state.facts = state.facts.map((f) => (f.status === "unverified" ? { ...f, status: "confirmed" } : f));
+    return json({ confirmed: pending.length });
+  }),
+  http.get("/api/cv/base", () => json(fixtures.baseCv)),
+  http.get("/api/jobs/:id/cv/diff", ({ params }) =>
+    json({
+      ...fixtures.cvDiff,
+      job_id: params.id,
+      changes: [
+        ...(fixtures.cvDiff.changes ?? []),
+        { slot_id: "exp1-b1", kind: "bullet", before: "Built models.", after: "Built ranking models serving 2M daily requests.", fact_ids: [] },
+        { slot_id: "exp2-b1", kind: "bullet", before: "Led a team.", after: "Led a team of 5 engineers.", fact_ids: [4] },
+      ],
+    }),
+  ),
+  http.get("/api/jobs/:id/guard-report", () =>
+    json({
+      ...fixtures.guardReport,
+      ok: false,
+      checks: [
+        ...(fixtures.guardReport.checks ?? []),
+        { code: "unsupported_metric", severity: "block", message: "The number 2M is not in your confirmed facts.", slot_id: "exp1-b1" },
+      ],
+    }),
+  ),
+  http.post("/api/jobs/:id/reviewed", ({ params }) => {
+    const state = getMockState();
+    const job = state.jobs.find((j) => j.job_id === params.id);
+    if (!job) return notFound();
+    const updated = { ...job, reviewed_at: nowIso() };
+    state.jobs = state.jobs.map((j) => (j.job_id === job.job_id ? updated : j));
+    return json(updated);
+  }),
+  http.get("/api/schedule", () => json(getMockState().schedule)),
+  http.put("/api/schedule", async ({ request }) => {
+    const state = getMockState();
+    state.schedule = { ...state.schedule, ...((await request.json()) as T.ScheduleUpdate) };
+    return json(state.schedule);
+  }),
+  http.get("/api/runs", () => json(getMockState().runs)),
+  http.post("/api/runs", async ({ request }) => {
+    const state = getMockState();
+    const body = (await request.json()) as T.RunCreate;
+    const run: T.Run = { ...fixtures.run, id: state.runs.length + 20, trigger: "manual", dry_run: body.dry_run ?? false, status: "queued", started_at: null, finished_at: null };
+    state.runs = [run, ...state.runs];
+    return json(run, 202);
+  }),
+  http.get("/api/runs/:id", ({ params }) => {
+    const run = getMockState().runs.find((r) => r.id === Number(params.id));
+    return run ? json(run) : notFound();
+  }),
+  http.get("/api/tasks/:id", ({ params }) => {
+    const task = getMockState().tasks.find((t) => t.id === Number(params.id));
+    return task ? json(task) : notFound();
+  }),
+  http.get("/api/usage", () => json(fixtures.usage)),
+  http.get("/api/sources", () => json(getMockState().sources)),
+  http.patch("/api/sources", async ({ request }) => {
+    const state = getMockState();
+    const body = (await request.json()) as T.SourcePatch;
+    state.sources = state.sources.map((s) => (body.source_ids.includes(s.id) ? { ...s, enabled: body.enabled } : s));
+    return json({ updated: body.source_ids.length });
+  }),
+  http.get("/api/sources/health", () => json(getMockState().sourceHealth)),
+  http.get("/api/integrations/:name", ({ params }) => {
+    const info = getMockState().integrations[String(params.name)];
+    return info ? json(info) : notFound();
+  }),
+  http.put("/api/integrations/:name", async ({ params, request }) => {
+    const state = getMockState();
+    const config = (await request.json()) as T.IntegrationInfo["config"];
+    const info = { ...fixtures.integration, name: params.name, config, status: "ok" } as T.IntegrationInfo;
+    state.integrations = { ...state.integrations, [String(params.name)]: info };
+    if (params.name === "tiers") {
+      const { name: _name, ...tiers } = config as T.TiersConfig;
+      state.settings = { ...state.settings, sources_tiers: tiers };
+    }
+    return json(info);
+  }),
+  http.get("/api/ingest-tokens", () => json(getMockState().tokens)),
+  http.post("/api/ingest-tokens", async ({ request }) => {
+    const body = (await request.json()) as T.IngestTokenCreate;
+    const state = getMockState();
+    const info: T.IngestTokenInfo = { ...fixtures.ingestToken, id: state.tokens.length + 50, label: body.label, client: body.client };
+    state.tokens = [...state.tokens, info];
+    return json({ ...info, token: `jhp_${"a".repeat(43)}` }, 201);
+  }),
+  http.delete("/api/ingest-tokens/:id", ({ params }) => {
+    const state = getMockState();
+    state.tokens = state.tokens.filter((t) => t.id !== Number(params.id));
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.post("/api/paste", () => json({ status: "queued", inbox_id: 1 }, 202)),
+];
