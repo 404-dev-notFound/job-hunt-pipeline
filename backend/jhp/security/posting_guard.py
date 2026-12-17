@@ -72,7 +72,17 @@ HIDDEN_STYLE = re.compile(
 PRESTRIP = re.compile(r"<!DOCTYPE[^>]*>|<\?[^>]*\?>", re.I)
 COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.S)
 DROP_BLOCKS = re.compile(r"<(script|style|noscript|svg|template)\b[^>]*>.*?(?:</\1\s*>|\Z)", re.I | re.S)
-TAG = re.compile(r"<(/?)([a-zA-Z][\w:-]*)((?:[^>\"']|\"[^\"]*\"|'[^']*')*)>", re.S)
+# Bounded and possessive so hostile markup cannot make the scan quadratic: a tag longer than
+# MAX_TAG_ATTR_CHARS (or a quoted value longer than MAX_QUOTED_CHARS) falls back to _iter_tags' tolerant
+# parse (up to the first '>') instead of being shown: padding an attribute must not un-hide a hidden element.
+MAX_TAG_ATTR_CHARS = 2000
+MAX_QUOTED_CHARS = 1500
+MAX_DEPTH = 400  # open elements tracked; deeper nesting is treated as hidden (fail closed)
+TAG = re.compile(
+    r"<(/?)([a-zA-Z][\w:-]{0,64})"
+    r"((?:[^>\"']|\"[^\"]{0,%d}\"|'[^']{0,%d}'){0,%d}+)>" % (MAX_QUOTED_CHARS, MAX_QUOTED_CHARS, MAX_TAG_ATTR_CHARS),
+    re.S,
+)
 ATTR = re.compile(r"([^\s=/\"'>]+)(?:\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s>\"']+)))?")
 VOID = {"br", "img", "input", "meta", "link", "hr", "wbr", "source", "area", "base", "col", "embed", "param", "track"}
 BLOCK = {"p", "div", "li", "ul", "ol", "h1", "h2", "h3", "h4", "h5", "h6", "tr", "br", "section", "article",
@@ -223,6 +233,39 @@ def _is_hidden(raw_attrs: str) -> bool:
     return bool(COLLAPSED_BOX.search(style) and CLIPPED.search(style))
 
 
+TAG_OPEN = re.compile(r"<(?=/?[a-zA-Z])")
+TAG_LOOSE = re.compile(r"<(/?)([a-zA-Z][\w:-]*)(.*)>\Z", re.S)
+
+
+def _iter_tags(markup: str):
+    """Yield (start, end, closing, name, raw_attrs) for every tag, in linear-ish time.
+
+    A well-formed tag is read by TAG. One that TAG refuses (oversized attributes, an unterminated quote)
+    is still a tag to a browser, so it is read up to the first '>' with no quote handling; with no '>'
+    left in the input it is plain text, as before. Every fallback consumes its span, so the total work
+    stays bounded by MAX_TAG_ATTR_CHARS per start plus one pass over the input.
+    """
+    end = 0
+    last_gt = None  # index of the next '>' at or after the last search start; -1 = none left
+    for opener in TAG_OPEN.finditer(markup):
+        start = opener.start()
+        if start < end:
+            continue
+        if last_gt is None or (last_gt != -1 and last_gt < start):
+            last_gt = markup.find(">", start)
+        if last_gt == -1:
+            return  # no '>' anywhere after this point: nothing left that can be a tag
+        m = TAG.match(markup, start)
+        if m:
+            end = m.end()
+            yield start, end, m.group(1), m.group(2), m.group(3)
+            continue
+        loose = TAG_LOOSE.match(markup[start:last_gt + 1])
+        if loose:
+            end = last_gt + 1
+            yield start, end, loose.group(1), loose.group(2), loose.group(3)
+
+
 def clean_html(markup: str):
     """Visible text and the hidden content that was removed.
 
@@ -283,10 +326,10 @@ def clean_html(markup: str):
                 return i
         return None
 
-    for m in TAG.finditer(markup):
-        emit(markup[pos:m.start()])
-        pos = m.end()
-        closing, name, raw_attrs = m.group(1), m.group(2).lower(), m.group(3)
+    for start, end, closing, name, raw_attrs in _iter_tags(markup):
+        emit(markup[pos:start])
+        pos = end
+        name = name.lower()
         if name in BLOCK:
             emit("\n")
         if closing:
@@ -305,6 +348,11 @@ def clean_html(markup: str):
             pop_to(len(stack) - 1)  # sibling closes the open one
         elif name in CLOSES_P and stack and stack[-1] == "p":
             pop_to(len(stack) - 1)
+        if len(stack) >= MAX_DEPTH:
+            # Pathological nesting: stop tracking and drop the rest of this element as hidden.
+            if hidden_at is None:
+                hidden_at = len(stack) - 1
+            continue
         stack.append(name)
         idx = len(stack) - 1
         if is_nav:
