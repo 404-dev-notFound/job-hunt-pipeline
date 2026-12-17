@@ -1,6 +1,5 @@
 import base64
 import hashlib
-import re
 
 from jhp.pipeline.launch_pack import build_launch_html, safe_https_url
 from jhp.pipeline.ports import ContactView, JobView
@@ -49,7 +48,7 @@ def test_only_https_links_become_clickable():
 
 def test_csp_pins_the_inline_script_hash():
     html = build_launch_html(job(), [], None, None)
-    script = re.search(r"<script>(.*?)</script>", html, re.S).group(1)
+    script = html.split("<script>", 1)[1].split("</script", 1)[0]
     digest = base64.b64encode(hashlib.sha256(script.encode("utf-8")).digest()).decode("ascii")
     assert f"script-src 'sha256-{digest}'" in html
     assert "default-src 'none'" in html
