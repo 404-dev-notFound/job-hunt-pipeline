@@ -65,7 +65,17 @@ def cli_headers(token, **extra):
     return {"Authorization": f"Bearer {token}", "Content-Type": "application/json", **extra}
 
 
-def post(client, headers, body=None, path=POSTINGS, raw: bytes | None = None):
+_CLOCK: list = []
+
+
+@pytest.fixture(autouse=True)
+def _bind_clock(clock):
+    _CLOCK[:] = [clock]
+
+
+def post(client, headers, body=None, path=POSTINGS, raw: bytes | None = None, tick: bool = True):
+    if tick:  # every call is 3 s after the previous one unless the test is about timing
+        _CLOCK[0].advance(seconds=3)
     return client.post(path, headers=headers, content=raw if raw is not None else json.dumps(body if body is not None else base_body()))
 
 
@@ -231,29 +241,29 @@ def test_idempotent_on_client_id(client, ext_token, engine, clock):
 
 
 def test_min_spacing_of_two_seconds_is_429_with_retry_after(client, ext_token, clock):
-    assert post(client, ext_headers(ext_token)).status_code == 201
-    response = post(client, ext_headers(ext_token))
+    assert post(client, ext_headers(ext_token), tick=False).status_code == 201
+    response = post(client, ext_headers(ext_token), tick=False)
     assert response.status_code == 429 and response.json()["retry_after"] >= 1
     clock.advance(seconds=2)
-    assert post(client, ext_headers(ext_token)).status_code == 201
+    assert post(client, ext_headers(ext_token), tick=False).status_code == 201
 
 
 def test_thirty_requests_per_minute_per_token(client, ext_token, cli_token, clock):
     for _ in range(30):
-        assert post(client, ext_headers(ext_token)).status_code == 201
+        assert post(client, ext_headers(ext_token), tick=False).status_code == 201
         clock.advance(seconds=2)
     # 30 accepted in 60 s: the 31st inside the window is refused, a different token is unaffected
     clock.advance(seconds=-1)
-    limited = post(client, ext_headers(ext_token))
+    limited = post(client, ext_headers(ext_token), tick=False)
     assert limited.status_code == 429 and limited.json()["retry_after"] >= 1
     cap = base_body()["capture"]
-    assert post(client, cli_headers(cli_token), base_body(capture={**cap, "method": "guest_cli"})).status_code == 201
+    assert post(client, cli_headers(cli_token), base_body(capture={**cap, "method": "guest_cli"}), tick=False).status_code == 201
     clock.advance(seconds=61)
-    assert post(client, ext_headers(ext_token)).status_code == 201
+    assert post(client, ext_headers(ext_token), tick=False).status_code == 201
 
 
 def test_unauthenticated_flood_is_throttled(client, clock):
-    codes = [post(client, ext_headers("jhp_it_" + "A" * 43)).status_code for _ in range(200)]
+    codes = [post(client, ext_headers("jhp_it_" + "A" * 43), tick=False).status_code for _ in range(200)]
     assert codes[0] == 401 and 429 in codes
 
 
