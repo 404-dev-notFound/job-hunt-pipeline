@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 import httpx2
-from contracts.models import SecretInfo, SecretName, SecretStatus, Tier
-from contracts.ports import LLMRequest
+from contracts import tables
+from contracts.models import AiSettings, SecretInfo, SecretName, SecretStatus, Settings, Tier
+from contracts.ports import LLMError, LLMRequest, LLMResult
 
 FIXTURES = Path(__file__).parent / "fixtures"
 CANARY_KEY = "sk-ant-api03-CANARY0123456789ABCDEFGHIJKLMNOPQRSTUV"
@@ -100,3 +101,60 @@ def make_request(**over: Any) -> LLMRequest:
 
 async def no_sleep(_: float) -> None:
     return None
+
+
+# --------------------------------------------------------------------------- router-level doubles
+
+
+class FixedClock:
+    def __init__(self, now: datetime | None = None) -> None:
+        self.current = now or datetime(2026, 12, 17, 10, 0, tzinfo=timezone.utc)
+
+    def now(self) -> datetime:
+        return self.current
+
+
+class FakeSettings:
+    def __init__(self, ai: dict[str, Any] | None = None) -> None:
+        self.settings = Settings(ai=AiSettings(**(ai or {})))
+        self.updates: list[tuple[str, dict[str, Any]]] = []
+
+    def get(self) -> Settings:
+        return self.settings
+
+    def update_section(self, section: str, patch: dict[str, Any]) -> Settings:
+        self.updates.append((section, dict(patch)))
+        if section == "ai":
+            merged = self.settings.ai.model_dump() | patch
+            self.settings = self.settings.model_copy(update={"ai": AiSettings(**merged)})
+        return self.settings
+
+
+class FakeProvider:
+    """Scripted LLMProvider: yields queued LLMResult values or raises queued LLMErrors."""
+
+    id = "fake"
+
+    def __init__(self, *script: Any) -> None:
+        self.script = list(script)
+        self.requests: list[LLMRequest] = []
+
+    async def complete(self, req: LLMRequest) -> LLMResult:
+        self.requests.append(req)
+        item = self.script.pop(0) if len(self.script) > 1 else self.script[0]
+        if isinstance(item, LLMError):
+            raise item
+        return item
+
+    async def test_connection(self):
+        raise NotImplementedError
+
+
+def triage_result(cost: float = 0.001, tokens_in: int = 1000, tokens_out: int = 100, model: str = TRIAGE_MODEL) -> LLMResult:
+    return LLMResult(parsed=dict(GOOD_TRIAGE), model=model, tokens_in=tokens_in, tokens_out=tokens_out,
+                     tokens_cached=0, est_cost_usd=cost)
+
+
+def usage_rows(engine) -> list[dict[str, Any]]:
+    with engine.connect() as conn:
+        return [dict(r._mapping) for r in conn.execute(tables.ai_usage.select())]
