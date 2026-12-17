@@ -48,5 +48,11 @@ def test_discover_routers_includes_modules_exposing_router(app_module, tmp_path,
     assert TestClient(app_module.create_app()).get("/api/b").json() == {"b": 1}
 
 
-def test_shipped_routers_package_is_empty_so_far(app_module):
-    assert app_module.discover_routers() == []
+def test_shipped_routers_only_serve_contract_endpoints(app_module):
+    from contracts.endpoints import ENDPOINTS
+
+    declared = {(e.method, e.path) for e in ENDPOINTS}
+    for router in app_module.discover_routers():
+        for route in router.routes:
+            for method in route.methods:
+                assert (method, route.path) in declared
