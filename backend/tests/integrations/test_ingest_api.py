@@ -221,6 +221,7 @@ def test_body_over_512kb_is_413_by_content_length_and_when_streamed(client, ext_
         for _ in range(100):
             yield b" " * 10000
 
+    _CLOCK[0].advance(seconds=3)
     response = client.post(POSTINGS, headers=ext_headers(ext_token), content=chunks())
     assert response.status_code == 413
 
