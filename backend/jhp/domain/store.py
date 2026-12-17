@@ -1,0 +1,173 @@
+"""SQL access for the tables WP3 owns (inbox, postings) and read access to jobs for matching.
+
+Writes to jobs, job_url_keys, job_sources and status_events never happen here: they go through JobsRepo
+(contracts.ports). Everything is parameterised SQLAlchemy Core; values never reach SQL text.
+"""
+from __future__ import annotations
+
+import json
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime
+
+from contracts import tables
+from contracts.models import SourceConfig
+from pydantic import ValidationError
+from sqlalchemy import Engine, and_, bindparam, select, update
+
+from jhp.domain.dedup import KnownJob, Sighting, source_host, to_date
+
+
+@dataclass(frozen=True)
+class InboxRow:
+    id: int
+    origin: str
+    source_id: int | None
+    payload: str
+
+
+class InboxStore:
+    def __init__(self, engine: Engine) -> None:
+        self.engine = engine
+
+    def pending(self, limit: int) -> list[InboxRow]:
+        stmt = (select(tables.inbox.c.id, tables.inbox.c.origin, tables.inbox.c.source_id, tables.inbox.c.payload)
+                .where(tables.inbox.c.processed_at.is_(None)).order_by(tables.inbox.c.id).limit(max(0, limit)))
+        with self.engine.connect() as conn:
+            return [InboxRow(*row) for row in conn.execute(stmt)]
+
+    def mark_processed(self, row_id: int, result_json: str, at: datetime) -> None:
+        stmt = (update(tables.inbox).where(and_(tables.inbox.c.id == row_id, tables.inbox.c.processed_at.is_(None)))
+                .values(processed_at=at.isoformat(), result=result_json))
+        with self.engine.begin() as conn:
+            conn.execute(stmt)
+
+
+def _iso(value: datetime | None) -> str | None:
+    return value.isoformat() if value else None
+
+
+@dataclass(frozen=True)
+class PostingWrite:
+    source_id: int | None
+    url_key: str
+    url: str
+    apply_url: str | None
+    company: str
+    company_key: str
+    role: str
+    role_key: str
+    location: str | None
+    city_key: str
+    work_mode: str | None
+    remote_scope: list[str] | None
+    requisition_id: str | None
+    listing_identity: dict[str, str] | None
+    country: str | None
+    salary: dict[str, object] | None
+    posted_at: datetime | None
+    closes_at: datetime | None
+    lang: str | None
+    description_text: str
+    description_hash: str
+    trust_score: float
+    trust_flags: list[str]
+    guard_report: dict[str, object]
+    is_agency: bool
+    seen_at: datetime
+
+
+class PostingStore:
+    def __init__(self, engine: Engine) -> None:
+        self.engine = engine
+
+    def upsert(self, p: PostingWrite) -> tuple[int, bool]:
+        """Insert the posting, or refresh last_seen_at / trust when its url_key is known. (posting_id, created)"""
+        t = tables.postings
+        with self.engine.begin() as conn:
+            existing = conn.execute(select(t.c.id).where(t.c.url_key == p.url_key)).scalar_one_or_none()
+            if existing is not None:
+                conn.execute(update(t).where(t.c.id == existing).values(
+                    last_seen_at=p.seen_at.isoformat(), closed_at=None, trust_score=p.trust_score,
+                    trust_flags=json.dumps(p.trust_flags), guard_report=json.dumps(p.guard_report)))
+                return existing, False
+            result = conn.execute(t.insert().values(
+                source_id=p.source_id, url_key=p.url_key, url=p.url, apply_url=p.apply_url, company=p.company,
+                company_key=p.company_key, role=p.role, role_key=p.role_key, location=p.location, city_key=p.city_key,
+                work_mode=p.work_mode, remote_scope=json.dumps(p.remote_scope) if p.remote_scope else None,
+                requisition_id=p.requisition_id,
+                listing_identity=json.dumps(p.listing_identity) if p.listing_identity else None, country=p.country,
+                salary=json.dumps(p.salary) if p.salary else None, posted_at=_iso(p.posted_at),
+                closes_at=_iso(p.closes_at), first_seen_at=p.seen_at.isoformat(), last_seen_at=p.seen_at.isoformat(),
+                lang=p.lang, description_text=p.description_text, description_hash=p.description_hash,
+                trust_score=p.trust_score, trust_flags=json.dumps(p.trust_flags),
+                guard_report=json.dumps(p.guard_report), is_agency=int(p.is_agency), liveness=None))
+            return int(result.inserted_primary_key[0]), True
+
+    def get(self, posting_id: int) -> dict[str, object] | None:
+        with self.engine.connect() as conn:
+            row = conn.execute(select(tables.postings).where(tables.postings.c.id == posting_id)).mappings().first()
+        return dict(row) if row else None
+
+    def history(self, company_key: str) -> list[Sighting]:
+        t = tables.postings
+        stmt = select(t.c.company_key, t.c.role_key, t.c.url, t.c.first_seen_at).where(t.c.company_key == company_key)
+        out: list[Sighting] = []
+        with self.engine.connect() as conn:
+            for ckey, rkey, url, first in conn.execute(stmt):
+                seen = to_date(first)
+                if seen is not None and url:
+                    out.append(Sighting(ckey, rkey, url, seen, source_host(url)))
+        return out
+
+    def set_liveness(self, posting_id: int, liveness_json: str, closed_at: datetime | None) -> None:
+        with self.engine.begin() as conn:
+            conn.execute(update(tables.postings).where(tables.postings.c.id == posting_id)
+                         .values(liveness=liveness_json, closed_at=_iso(closed_at)))
+
+    def source_location_policy(self, source_id: int | None) -> str:
+        """SourceConfig.location_policy of the posting's source; 'standard' when unknown or unreadable."""
+        if source_id is None:
+            return "standard"
+        with self.engine.connect() as conn:
+            raw = conn.execute(select(tables.sources.c.config).where(tables.sources.c.id == source_id)).scalar_one_or_none()
+        try:
+            return SourceConfig.model_validate(json.loads(raw or "{}")).location_policy
+        except (ValueError, ValidationError):
+            return "standard"
+
+
+class SqlJobIndex:
+    """JobIndex over jobs, job_url_keys and the job's posting (read-only)."""
+
+    def __init__(self, engine: Engine) -> None:
+        self.engine = engine
+
+    @staticmethod
+    def _known(row: tuple) -> KnownJob:
+        job_id, status, ckey, rkey, role, city, req = row
+        return KnownJob(job_id, status, ckey or "", rkey or "", role or "", city or "",
+                        frozenset({req.upper()}) if req else frozenset())
+
+    def _columns(self):
+        j, p = tables.jobs, tables.postings
+        return [j.c.job_id, j.c.status, j.c.company_key, j.c.role_key, j.c.role, j.c.city_key, p.c.requisition_id]
+
+    def find_by_url_keys(self, keys: Sequence[str]) -> KnownJob | None:
+        if not keys:
+            return None
+        j, p, k = tables.jobs, tables.postings, tables.job_url_keys
+        stmt = (select(*self._columns()).select_from(k.join(j, j.c.job_id == k.c.job_id).outerjoin(p, p.c.id == j.c.posting_id))
+                .where(k.c.url_key.in_(bindparam("keys", expanding=True))).order_by(j.c.job_id).limit(1))
+        with self.engine.connect() as conn:
+            row = conn.execute(stmt, {"keys": list(keys)}).first()
+        return self._known(tuple(row)) if row else None
+
+    def jobs_for_company(self, company_key: str) -> list[KnownJob]:
+        j, p = tables.jobs, tables.postings
+        stmt = (select(*self._columns()).select_from(j.outerjoin(p, p.c.id == j.c.posting_id))
+                .where(j.c.company_key == company_key).order_by(j.c.job_id))
+        with self.engine.connect() as conn:
+            return [self._known(tuple(r)) for r in conn.execute(stmt)]
+
+

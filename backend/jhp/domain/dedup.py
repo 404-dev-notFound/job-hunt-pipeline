@@ -77,6 +77,7 @@ class Candidate:
 class Match:
     job: KnownJob | None
     mode: MatchMode
+    by_url: bool = False  # matched through a recorded URL key (the same link seen again)
 
 
 class JobIndex(Protocol):
@@ -122,7 +123,7 @@ def _same_city(job: KnownJob, city_key: str) -> bool:
 def find_match(candidate: Candidate, index: JobIndex) -> Match:
     by_url = index.find_by_url_keys(list(candidate.url_keys))
     if by_url is not None:
-        return Match(by_url, "exact")
+        return Match(by_url, "exact", by_url=True)
     jobs = [
         j for j in index.jobs_for_company(candidate.company_key)
         if _same_city(j, candidate.city_key) and not is_distinct_requisition(j.requisition_ids, candidate.requisition_ids)
