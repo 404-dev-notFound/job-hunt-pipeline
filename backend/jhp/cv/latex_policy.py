@@ -22,7 +22,7 @@ FORBIDDEN_MACROS = frozenset({
     "string", "detokenize", "scantokens", "lccode", "uccode", "lowercase", "uppercase", "directlua", "luaexec",
     "latelua", "luadirect", "pdfshellescape", "ShellEscape", "shellescape", "special", "pdfliteral", "pdfprimitive",
     "primitive", "verb", "Verb", "lstinline", "path", "lstinputlisting", "verbatiminput", "VerbatimInput",
-    "inputminted", "includegraphics", "includepdf", "endlinechar", "everyjob", "errhelp", "pdfsavepos", "openin",
+    "inputminted", "includegraphics", "includepdf", "endlinechar", "everyjob", "errhelp", "pdfsavepos",
     "usetikzlibrary", "tikzexternalize", "externaldocument", "bibliography", "addbibresource", "lstset", "attachfile",
     "embedfile", "textattachfile",
 })

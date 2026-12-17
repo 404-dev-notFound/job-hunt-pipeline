@@ -331,7 +331,7 @@ def _entry_block(smap: SlotMap, entry: Entry, edits: EntryEdits) -> tuple[int, i
     template = bullets[-1]
     if not entry.contiguous:
         pieces, cursor = [], block_start
-        for b, (sid, text) in zip(bullets, order, strict=True):
+        for b, (_sid, text) in zip(bullets, order, strict=True):
             pieces.append(tex[cursor:b.outer[0]])
             pieces.append(_bullet_text(tex, b, text))
             cursor = b.outer[1]
