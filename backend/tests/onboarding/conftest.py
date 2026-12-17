@@ -4,7 +4,7 @@ import pytest
 from sqlalchemy import Engine
 
 from contracts import tables
-from contracts.models import AiSettings, Settings
+from contracts.models import AiSettings
 from jhp.onboarding.privacy import PRIVACY_VERSION
 from jhp.onboarding.store import SqlProfileRepo
 from jhp.onboarding.wizard import WizardService
@@ -54,3 +54,8 @@ def engine(tmp_path):
 @pytest.fixture
 def h(engine) -> Harness:
     return Harness(engine)
+
+
+@pytest.fixture
+def anyio_backend():
+    return "asyncio"
