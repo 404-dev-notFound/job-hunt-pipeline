@@ -20,6 +20,7 @@ WALLS_BEFORE_PAUSE = 3
 WINDOW_HOURS = 24
 MAX_STORED_EVENTS = 500
 STATE_ROW = "wall_state"
+SOURCES = ("linkedin", "indeed", "wellfound", "hiringcafe")
 
 
 def _origin_and_path(url: str) -> str:

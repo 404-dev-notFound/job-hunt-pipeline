@@ -72,10 +72,20 @@ def _challenge(verifier: str) -> str:
     return base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest()).decode().rstrip("=")
 
 
+class _OfflineFetcher:
+    """Used in the API process, which must never make outbound calls (start/callback need none)."""
+
+    def get(self, *_args, **_kwargs):
+        raise FetchError("network", "the API process makes no outbound calls")
+
+    post = get
+
+
 class GmailIntegration:
-    def __init__(self, services: IntegrationServices, fetcher: SafeFetcher, templates: AlertTemplates | None = None) -> None:
+    def __init__(self, services: IntegrationServices, fetcher: SafeFetcher | None = None,
+                 templates: AlertTemplates | None = None) -> None:
         self._svc = services
-        self._fetcher = fetcher
+        self._fetcher = fetcher or _OfflineFetcher()
         self._templates = templates
         self._store = IntegrationsStore(services.engine, services.clock)
         self._inbox = InboxWriter(services.engine, services.clock)
