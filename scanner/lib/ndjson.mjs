@@ -11,7 +11,7 @@
 
 export const MAX_LINE_BYTES = 1024 * 1024;
 
-const SPLITTER_CHARS = /[\u0085  \u000b\u000c\u001c\u001d\u001e]/g;
+const SPLITTER_CHARS = /[\u0085\u2028\u2029\u000b\u000c\u001c\u001d\u001e]/g;
 const SPLITTER_ESCAPE = (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`;
 
 /** Remove unpaired surrogates (String.prototype.toWellFormed would substitute U+FFFD; we drop). */
