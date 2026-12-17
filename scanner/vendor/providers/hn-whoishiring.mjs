@@ -214,6 +214,9 @@ export function parseHnPost(comment, opts = {}) {
     locationPolicy: REMOTE_REGION_POLICY,
   };
   if (!job.title || !job.location) return null;
+  // Scanner patch: carry the post text as the description (emails and phone numbers removed: they are
+  // personal data of whoever posted, and the app never needs them).
+  job.description = lines.join('\n').replace(EMAIL_RE, ' ').replace(PHONE_RE, ' ').replace(/[ \t]+/g, ' ').slice(0, 12000).trim();
   const posted = Date.parse(comment.created_at);
   if (Number.isFinite(posted) && posted > 0 && posted <= Date.now() + 86_400_000) job.postedAt = posted;
   if (!jobUrl) {
@@ -237,7 +240,9 @@ export function createHnProvider({ robotsGate = robotsAllows, pacer = sharedHost
 
     async fetch(entry, rawCtx) {
       const cfg = resolveHnConfig(entry);
-      const probing = Number.isInteger(rawCtx?.maxPages) && rawCtx.maxPages > 0;
+      // Scanner patch: ctx.maxPages is the source's page cap (contract max_pages), not a health-probe flag.
+      const probing = false;
+      const pageCap = Number.isInteger(rawCtx?.maxPages) && rawCtx.maxPages > 0 ? rawCtx.maxPages : Infinity;
       const ctx = pacedCtx(rawCtx, cfg.intervalMs, pacer);
       const budget = createBudget(cfg.budgetMs, now);
       const get = async (url) => {
@@ -245,7 +250,7 @@ export function createHnProvider({ robotsGate = robotsAllows, pacer = sharedHost
         return probing ? ctx.fetchJson(url, requestOpts()) : fetchJsonWithRetry(ctx, url, requestOpts(), RETRY_POLICY);
       };
 
-      const threads = pickThreads(await get(SEARCH_URL), probing ? 1 : cfg.threads);
+      const threads = pickThreads(await get(SEARCH_URL), Math.min(pageCap, cfg.threads));
       if (!threads.length) throw new Error(`${ID}: could not find an "Ask HN: Who is hiring?" thread in the search results`);
 
       /** @type {any[]} */

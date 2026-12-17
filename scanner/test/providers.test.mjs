@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { runProvider, providers } from "./helpers/provider-harness.mjs";
 import * as fx from "./fixtures/providers.mjs";
 
-for (const [id, c] of Object.entries(fx.SIMPLE)) {
+for (const [id, c] of Object.entries({ ...fx.SIMPLE, ...fx.CONFIG_DRIVEN })) {
   test(`provider ${id}: saved fixture maps to contract-valid jobs`, async () => {
     const { jobs, calls } = await runProvider(id, c.entry, c.routes);
     assert.equal(jobs.length, c.expect.count, JSON.stringify(calls));

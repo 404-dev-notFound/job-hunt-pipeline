@@ -190,7 +190,9 @@ export function createHtmlListProvider({ robotsGate = robotsAllows, pacer = shar
 
     async fetch(entry, rawCtx) {
       const cfg = resolveHtmlListConfig(entry);
-      const probing = Number.isInteger(rawCtx?.maxPages) && rawCtx.maxPages > 0;
+      // Scanner patch: ctx.maxPages is the source's page cap (contract max_pages), not a health-probe flag.
+      const probing = false;
+      const pageCap = Number.isInteger(rawCtx?.maxPages) && rawCtx.maxPages > 0 ? rawCtx.maxPages : Infinity;
       const ctx = pacedCtx(rawCtx, cfg.intervalMs, pacer);
       const budget = createBudget(cfg.budgetMs, now);
       const seen = new Set();
@@ -201,7 +203,7 @@ export function createHtmlListProvider({ robotsGate = robotsAllows, pacer = shar
 
       outer:
       for (const base of cfg.urls) {
-        const maxPages = probing ? 1 : (cfg.paging ? cfg.paging.max : 1);
+        const maxPages = Math.min(pageCap, cfg.paging ? cfg.paging.max : 1);
         for (let n = 0; n < maxPages; n++) {
           if (n > 0 || jobs.length > 0 || base !== cfg.urls[0]) {
             if (budget.exceeded()) { stop = 'budget'; break outer; }

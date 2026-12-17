@@ -175,10 +175,12 @@ export function createYcProvider({ robotsGate = robotsAllows, pacer = sharedHost
 
     async fetch(entry, rawCtx) {
       const cfg = resolveYcConfig(entry);
-      const probing = Number.isInteger(rawCtx?.maxPages) && rawCtx.maxPages > 0;
+      // Scanner patch: ctx.maxPages is the source's page cap (contract max_pages), not a health-probe flag.
+      const probing = false;
+      const pageCap = Number.isInteger(rawCtx?.maxPages) && rawCtx.maxPages > 0 ? rawCtx.maxPages : Infinity;
       const ctx = pacedCtx(rawCtx, cfg.intervalMs, pacer);
       const budget = createBudget(cfg.budgetMs, now);
-      const pages = probing ? cfg.pages.slice(0, 1) : cfg.pages;
+      const pages = cfg.pages.slice(0, pageCap);
       const seen = new Set();
       /** @type {any[]} */
       const jobs = [];

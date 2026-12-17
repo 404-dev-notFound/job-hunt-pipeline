@@ -78,3 +78,53 @@ export const AMAZON = {
 };
 
 export const SIMPLE = { greenhouse: GREENHOUSE, lever: LEVER, ashby: ASHBY, workable: WORKABLE, smartrecruiters: SMARTRECRUITERS, teamtailor: TEAMTAILOR, recruitee: RECRUITEE, pinpoint: PINPOINT, amazon: AMAZON };
+
+// --- config-driven sources (explicit provider id; everything below is a made-up example.* site) ---
+
+export const RSS = {
+  entry: { name: "Example Recruiters", careers_url: "https://www.example.com/careers/", rss: { url: "https://www.example.com/careers/feed/" } },
+  routes: [[/www\.example\.com\/careers\/feed\//, `<?xml version="1.0"?><rss version="2.0" xmlns:job_listing="https://example.com/jl"><channel><title>Jobs</title>
+<item><title>Data Analyst &amp; Reporting</title><link>https://www.example.com/jobs/data-analyst/</link><pubDate>Mon, 07 Dec 2026 08:00:00 +0000</pubDate><job_listing:location>Dubai, UAE</job_listing:location><description>Dashboards.</description></item>
+<item><title>Offsite</title><link>https://evil.example.org/jobs/1</link><pubDate>Mon, 07 Dec 2026 08:00:00 +0000</pubDate></item>
+</channel></rss>`]],
+  expect: { count: 1, first: { title: "Data Analyst & Reporting", url: "https://www.example.com/jobs/data-analyst/", location: "Dubai, UAE" } },
+};
+
+export const JSON_API = {
+  entry: { name: "Example Staffing", careers_url: "https://www.example.com/en-ae/jobs", json_api: { url: "https://www.example.com/api/jobs/search", list: "results", title: "{title}", link: "https://www.example.com/job/{slug}", location: "{city}, {country}", date: "{published_at}", company: "{client}" } },
+  routes: [[/www\.example\.com\/api\/jobs\/search/, { results: [{ title: "ML Platform Engineer", slug: "ml-platform-engineer-77", city: "Dubai", country: "UAE", published_at: "2026-12-06T09:00:00Z", client: "Example Client" }, { title: "No link", slug: "" }] }]],
+  expect: { count: 1, first: { title: "ML Platform Engineer", url: "https://www.example.com/job/ml-platform-engineer-77", company: "Example Client", location: "Dubai, UAE" } },
+};
+
+export const HTML_LIST = {
+  entry: { name: "Example Careers", careers_url: "https://www.example.org/jobs", html_list: { item: "li.job", title: ".t a", link: ".t a", location: ".loc", link_pattern: "/jobs/" } },
+  routes: [[/www\.example\.org\/jobs/, `<html><body><ul><li class="job"><span class="t"><a href="/jobs/ai-engineer-12">AI Engineer</a></span><span class="loc">Abu Dhabi</span></li><li class="job"><span class="t"><a href="/jobs/analyst-13">Analyst</a></span><span class="loc">Dubai</span></li></ul></body></html>`]],
+  expect: { count: 2, first: { title: "AI Engineer", url: "https://www.example.org/jobs/ai-engineer-12", location: "Abu Dhabi" } },
+};
+
+const hnComment = (id, text) => ({ id, created_at: "2026-12-01T16:00:00Z", text });
+export const HN = {
+  entry: { name: "HN Who is hiring", provider: "hn-whoishiring" },
+  routes: [
+    [/hn\.algolia\.com\/api\/v1\/search_by_date/, { hits: [{ objectID: "40000000", title: "Ask HN: Who is hiring? (December 2026)", created_at: "2026-12-01T15:00:00Z" }] }],
+    [/hn\.algolia\.com\/api\/v1\/items\/40000000/, { id: 40000000, children: [
+      hnComment(40000001, "Example Robotics | ML Engineer | REMOTE (worldwide) | Full-time<p>We train perception models. Apply at <a href=\"https://example-robotics.example.org/careers/ml-engineer\">careers</a> or mail jobs@example-robotics.example.org"),
+      hnComment(40000002, "Acme US | Data Scientist | Remote (US only) | Full-time<p>Apply at https://acme-us.example.net/jobs/ds"),
+      hnComment(40000003, "Onsite Co | Platform Engineer | New York | Full-time<p>https://onsite.example.com/careers/platform"),
+    ] }],
+  ],
+  expect: { count: 2, first: { title: "ML Engineer", url: "https://example-robotics.example.org/careers/ml-engineer", company: "Example Robotics" } },
+};
+
+const ycPage = (postings) => `<html><body><div id="app" data-page="${JSON.stringify({ component: "WaasJobsPage", props: { jobPostings: postings } }).replaceAll("&", "&amp;").replaceAll('"', "&quot;")}"></div></body></html>`;
+export const YC = {
+  entry: { name: "YC Jobs", provider: "yc-jobs", careers_url: "https://www.ycombinator.com/jobs", yc_jobs: { pages: ["/jobs/location/remote"] } },
+  routes: [[/www\.ycombinator\.com\/jobs\/location\/remote/, ycPage([
+    { url: "/companies/example-labs/jobs/a1b2c3", title: "Founding AI Engineer", companyName: "Example Labs", location: "Remote (US or Canada)", visa: "US citizen/visa only" },
+    { url: "/companies/example-health/jobs/z9y8x7", title: "Data Scientist", companyName: "Example Health", location: "Remote", visa: "Will sponsor" },
+    { url: "https://evil.example.org/x", title: "Offsite", companyName: "Evil", location: "Remote" },
+  ])]],
+  expect: { count: 2, first: { title: "Founding AI Engineer", url: "https://www.ycombinator.com/companies/example-labs/jobs/a1b2c3", company: "Example Labs" } },
+};
+
+export const CONFIG_DRIVEN = { rss: RSS, "json-api": JSON_API, "html-list": HTML_LIST, "hn-whoishiring": HN, "yc-jobs": YC };
