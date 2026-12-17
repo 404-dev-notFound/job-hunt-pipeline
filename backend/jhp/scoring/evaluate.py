@@ -15,7 +15,7 @@ The model supplies per-dimension 0-100 scores, evidence quotes, gate verdicts, r
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Literal
 
 from contracts.models import Evaluation, Profile, RiskFlag, ScoreRecord
