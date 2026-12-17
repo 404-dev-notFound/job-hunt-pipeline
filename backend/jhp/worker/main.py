@@ -1,15 +1,37 @@
-"""Worker entry point (WP0 stub: idle loop with a heartbeat; WP6 owns this file from Wave 1).
+"""Worker entry point: schedule loop, run supervisor and task queue in one process (WP6).
 
-The heartbeat file lets the compose healthcheck tell a live worker from a hung one
-without opening any port.
+The heartbeat file lets the compose healthcheck tell a live worker from a hung one without opening any port.
+Real service implementations are bound by `jhp.wiring.build_services(engine)` (WP11, Wave 2). Until that module
+exists the worker still serves the schedule, tasks that need no services and the heartbeat; queued runs wait.
 """
 from __future__ import annotations
 
+import asyncio
+import importlib
+import logging
 import os
 import signal
 import sys
 import time
 from pathlib import Path
+
+from sqlalchemy import Engine, create_engine, event
+
+from contracts.tables import SQLITE_PRAGMAS
+from jhp.db.engine import database_path
+from jhp.pipeline.clock import SystemClock
+from jhp.pipeline.events import DbEventSink
+from jhp.pipeline.runner import PipelineRunner
+from jhp.pipeline.services import Services
+from jhp.pipeline.store import RunStore
+from jhp.worker.logsetup import configure_logging
+from jhp.worker.loop import TaskQueue
+from jhp.worker.maintenance import Maintenance
+from jhp.worker.registry import load_handlers
+from jhp.worker.scheduler import Scheduler
+from jhp.worker.service import WorkerService
+
+log = logging.getLogger("jhp.worker")
 
 TICK_SECONDS = 30
 HEARTBEAT = Path(os.environ.get("JHP_HEARTBEAT_FILE", "/tmp/worker.heartbeat"))
@@ -46,14 +68,82 @@ def heartbeat_is_fresh(heartbeat: Path = HEARTBEAT, max_age_s: float = MAX_HEART
         return False
 
 
+def make_engine(path: Path) -> Engine:
+    engine = create_engine(f"sqlite:///{path.as_posix()}")
+
+    @event.listens_for(engine, "connect")
+    def _pragmas(dbapi_connection, _record):
+        cursor = dbapi_connection.cursor()
+        for pragma in SQLITE_PRAGMAS:
+            cursor.execute(pragma)
+        cursor.close()
+
+    return engine
+
+
+def load_services(engine: Engine) -> Services | None:
+    try:
+        wiring = importlib.import_module("jhp.wiring")
+    except ModuleNotFoundError as exc:
+        if exc.name != "jhp.wiring":
+            raise
+        log.warning("jhp.wiring is not available; pipeline runs are disabled")
+        return None
+    return wiring.build_services(engine)
+
+
+def build_service(engine: Engine, data_dir: Path, services: Services | None = None) -> WorkerService:
+    clock = SystemClock()
+    store = RunStore(engine)
+    events = services.events if services is not None else DbEventSink(engine, clock.now)
+    queue = TaskQueue(engine, clock.now, load_handlers(), services=services, events=events)
+    settings = services.settings if services is not None else _SettingsUnavailable()
+    return WorkerService(
+        store=store, clock=clock, scheduler=Scheduler(store, clock, settings), queue=queue,
+        runner=PipelineRunner(services, store) if services is not None else None,
+        maintenance=Maintenance(engine, clock.now, data_dir))
+
+
+class _SettingsUnavailable:
+    """Stand-in SettingsRepo before wiring: reads the defaults (AI status untested = not blocking)."""
+
+    def get(self):
+        from contracts.models import Settings
+
+        return Settings()
+
+
+async def serve(worker: Worker, service: WorkerService, max_ticks: int | None = None) -> int:
+    ticks = 0
+    while worker.running and (max_ticks is None or ticks < max_ticks):
+        worker.beat()
+        try:
+            await service.tick()
+        except Exception as exc:  # e.g. the database is not migrated yet: keep the heartbeat, try again next tick
+            log.error("worker tick failed", extra={"error": type(exc).__name__})
+        ticks += 1
+        waited = 0.0
+        while worker.running and waited < worker.tick and (max_ticks is None or ticks < max_ticks):
+            await asyncio.sleep(min(1.0, worker.tick))
+            waited += 1.0
+            worker.beat()
+    await service.shutdown()
+    return ticks
+
+
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if args == ["--healthcheck"]:
         return 0 if heartbeat_is_fresh(HEARTBEAT) else 1
+    configure_logging()
     worker = Worker()
     signal.signal(signal.SIGTERM, worker.stop)
     signal.signal(signal.SIGINT, worker.stop)
-    worker.run()
+    path = database_path()
+    engine = make_engine(path)
+    service = build_service(engine, path.parent, load_services(engine))
+    asyncio.run(serve(worker, service))
+    engine.dispose()
     return 0
 
 
