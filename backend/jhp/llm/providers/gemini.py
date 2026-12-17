@@ -19,6 +19,7 @@ from jhp.llm.providers.base import REPAIR_PROMPT, BaseProvider, Prepared, Reply,
 from jhp.llm.redact import redact
 
 HOST = "generativelanguage.googleapis.com"
+BASE_URL = f"https://{HOST}/"  # fixed: GOOGLE_GEMINI_BASE_URL in the environment must not redirect the key
 PROBE_TOKENS = 16
 PROBE_PROMPT = "Reply with the single word OK."
 THINKING_LEVEL = {Tier.TRIAGE: "LOW", Tier.SCORE: "MEDIUM", Tier.TAILOR: "MEDIUM"}
@@ -73,7 +74,7 @@ class GeminiProvider(BaseProvider):
     def _client(self, secret: str | None, timeout_s: float) -> genai.Client:
         http_client = httpx.AsyncClient(transport=self._transport, timeout=timeout_s) if self._transport else None
         options = types.HttpOptions(
-            httpx_async_client=http_client, timeout=int(timeout_s * 1000),
+            httpx_async_client=http_client, base_url=BASE_URL, timeout=int(timeout_s * 1000),
             retry_options=types.HttpRetryOptions(attempts=1),  # retries and backoff are ours
         )
         return genai.Client(api_key=secret, http_options=options)

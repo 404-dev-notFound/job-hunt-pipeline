@@ -20,6 +20,7 @@ from jhp.llm.providers.base import REPAIR_PROMPT, BaseProvider, Prepared, Reply,
 from jhp.llm.redact import redact
 
 HOST = "api.anthropic.com"
+BASE_URL = f"https://{HOST}"  # fixed: ANTHROPIC_BASE_URL in the environment must not redirect the key
 PROBE_MAX_TOKENS = 16
 PROBE_PROMPT = "Reply with the single word OK."
 CREDIT_MARKERS = ("credit balance", "usage limit", "spend limit")
@@ -72,8 +73,9 @@ class AnthropicProvider(BaseProvider):
 
     def _client(self, secret: str | None, timeout_s: float) -> anthropic.AsyncAnthropic:
         http_client = httpx2.AsyncClient(transport=self._transport, timeout=timeout_s) if self._transport else None
-        # max_retries=0: retries, backoff and the circuit breaker are ours; base_url is fixed (never user-set).
-        return anthropic.AsyncAnthropic(api_key=secret, max_retries=0, timeout=timeout_s, http_client=http_client)
+        # max_retries=0: retries, backoff and the circuit breaker are ours; the base URL is a constant.
+        return anthropic.AsyncAnthropic(api_key=secret, base_url=BASE_URL, max_retries=0, timeout=timeout_s,
+                                        http_client=http_client)
 
     def build_request(self, model: str, req: LLMRequest, prepared: Prepared, schema: dict[str, Any],
                       repair: Repair | None) -> dict[str, Any]:

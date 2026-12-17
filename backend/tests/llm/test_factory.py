@@ -22,10 +22,24 @@ def test_default_factory_binds_secrets_and_egress():
     assert provider.id == "anthropic"
 
 
-def test_no_user_supplied_base_url_anywhere():
-    import inspect
+def test_environment_base_urls_cannot_redirect_the_key(monkeypatch):
+    import asyncio
+    import json
 
-    from jhp.llm.providers import anthropic, gemini
+    import httpx
 
-    for module in (anthropic, gemini):
-        assert "base_url=" not in inspect.getsource(module)
+    from jhp.llm.providers.anthropic import AnthropicProvider as A
+    from jhp.llm.providers.gemini import GeminiProvider as G
+    from tests.llm.helpers import (
+        CANARY_GEMINI, CANARY_KEY, GOOD_TRIAGE, Recorder, anthropic_message, json_response, make_request,
+    )
+    from tests.llm.test_gemini_adapter import MODELS, gen
+
+    monkeypatch.setenv("ANTHROPIC_BASE_URL", "https://evil.example.net")
+    monkeypatch.setenv("GOOGLE_GEMINI_BASE_URL", "https://evil.example.net")
+    rec = Recorder(json_response(anthropic_message(json.dumps(GOOD_TRIAGE))))
+    asyncio.run(A(models=dict(DEFAULT_MODELS), secrets=FakeSecrets({"ai:anthropic": CANARY_KEY}), transport=rec.transport).complete(make_request()))
+    assert rec.requests[0].url.host == "api.anthropic.com"
+    grec = Recorder(gen(json.dumps(GOOD_TRIAGE)), lib=httpx)
+    asyncio.run(G(models=MODELS, secrets=FakeSecrets({"ai:gemini": CANARY_GEMINI}), transport=grec.transport).complete(make_request()))
+    assert grec.requests[0].url.host == "generativelanguage.googleapis.com"
