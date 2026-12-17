@@ -25,6 +25,7 @@ from jhp.security import posting_guard
 from jhp.security.trust import evaluate_trust
 
 DESCRIPTION_MAX_CHARS = 12000  # postings.description_text CHECK and LLMRequest.untrusted_text max_length
+UNTRUSTED_TEXT_MAX_CHARS = 12000
 RAW_HTML_MAX_CHARS = 120000  # NormalizedPosting.description_html_raw cap, enforced again here
 RAW_TEXT_MAX_CHARS = 60000
 MAX_EXCERPTS = 5
