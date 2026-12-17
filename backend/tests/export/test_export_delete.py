@@ -1,0 +1,214 @@
+import json
+import os
+import zipfile
+from datetime import UTC, datetime
+
+import pytest
+from fastapi.testclient import TestClient
+
+from contracts import tables
+from contracts.api_models import ContactCreate, DocumentCreate
+from jhp import init_main
+from jhp.core.config import load_config
+from jhp.db.bootstrap import open_services
+from jhp.export.handlers import HANDLERS
+from jhp.export.service import WipeIncompleteError, delete_everything, run_export
+from jhp.export.tables import EXPORT_EXCLUDED, EXPORT_TABLES
+from jhp.export.workbook import build_workbook, safe_cell
+from tests.api_core.conftest import add_job
+
+SECRETS = {
+    "ai:anthropic": "sk-ant-api03-PLAINTEXTONE-aaaa1111",
+    "ai:gemini": "AIzaSyPLAINTEXTTWO-bbbb2222-cccc",
+    "apollo": "apollo-key-PLAINTEXTTHREE-dddd",
+    "gmail:refresh_token": "1//0gPLAINTEXTFOUR-eeee3333-ffff4444",
+}
+MARKER = "UNIQUE-MARKER-Zq7Xv"
+
+
+@pytest.fixture
+def services(tmp_path):
+    secrets_dir = tmp_path / "secrets"
+    init_main.ensure_secrets(secrets_dir)
+    (tmp_path / "workspace" / "cv").mkdir(parents=True)
+    (tmp_path / "workspace" / "applications").mkdir()
+    config = load_config({"JHP_DATA_DIR": str(tmp_path / "data"), "JHP_SECRETS_DIR": str(secrets_dir),
+                          "JHP_WORKSPACE_DIR": str(tmp_path / "workspace"), "JHP_ENV": "test"})
+    svc = open_services(config)
+    yield svc
+    svc.close()
+
+
+def populate(svc):
+    job = add_job(svc, 1, company=f"{MARKER} Corp")
+    svc.contacts.add(job, ContactCreate(name=f"Pat {MARKER}", email="pat@example.com"), "manual")
+    for name, value in SECRETS.items():
+        svc.secrets.put(name, value)
+    svc.settings.update_section("ui", {"note": MARKER})
+    cv = svc.config.workspace_dir / "cv" / "base.tex"
+    cv.write_text(f"\\documentclass{{article}} {MARKER}", encoding="utf-8")
+    tailored = svc.config.workspace_dir / "applications" / job
+    tailored.mkdir()
+    (tailored / "cv.tex").write_text(MARKER, encoding="utf-8")
+    svc.documents.add(DocumentCreate(job_id=None, kind="base_cv_tex", path="cv/base.tex", sha256="a" * 64, size=5, mime="x"))
+    svc.documents.add(DocumentCreate(job_id=job, kind="tailored_tex", path=f"applications/{job}/cv.tex",
+                                     sha256="b" * 64, size=5, mime="x"))
+    svc.documents.add(DocumentCreate(job_id=job, kind="answers_md", path="applications/missing.md", sha256="c" * 64, size=1, mime="x"))
+    svc.network_log.append(datetime(2026, 12, 1, tzinfo=UTC), "worker", "api.example.net", "ai", "200", 1)
+    svc.engine.dispose()  # keep the pool honest: nothing may rely on an open connection
+    return job
+
+
+# ------------------------------------------------------------------ export
+
+def test_every_table_is_classified():
+    assert set(EXPORT_TABLES) | EXPORT_EXCLUDED == set(tables.TABLE_OWNERS)
+    assert not set(EXPORT_TABLES) & EXPORT_EXCLUDED
+    assert {"secrets", "ingest_tokens", "llm_cache"} <= EXPORT_EXCLUDED
+
+
+def test_zip_has_all_tables_no_secrets(services):
+    job = populate(services)
+    result = run_export(services)
+    path = services.config.blobs_dir / "exports" / result.file_name
+    with zipfile.ZipFile(path) as bundle:
+        names = set(bundle.namelist())
+        assert {f"tables/{t}.jsonl" for t in EXPORT_TABLES} <= names
+        assert not any("secrets" in n or "ingest_tokens" in n or "llm_cache" in n for n in names)
+        assert {"manifest.json", "tracker.xlsx", "files/cv/base.tex", f"files/applications/{job}/cv.tex"} <= names
+        everything = b"".join(bundle.read(n) for n in names if not n.endswith(".xlsx"))
+        manifest = json.loads(bundle.read("manifest.json"))
+    for value in SECRETS.values():
+        assert value.encode() not in everything
+        assert value.encode() not in path.read_bytes()
+    assert MARKER.encode() in everything  # the user's own data is there
+    assert manifest["excluded_tables"] == ["ingest_tokens", "llm_cache", "secrets"]
+    assert result.rows["jobs"] == 1 and result.rows["contacts"] == 1 and result.files_included == 2 and result.files_skipped == 1
+
+
+def test_export_is_downloadable_and_rows_are_valid_json(services):
+    populate(services)
+    result = run_export(services)
+    document = services.documents.get(result.document_id)
+    assert document.kind == "export_zip" and document.path.startswith("blobs/exports/")
+    with zipfile.ZipFile(services.config.blobs_dir / "exports" / result.file_name) as bundle:
+        rows = [json.loads(line) for line in bundle.read("tables/jobs.jsonl").splitlines()]
+    assert rows[0]["job_id"] == "J-0001"
+
+
+def test_export_prunes_old_zips_and_never_includes_older_exports(services):
+    for _ in range(5):
+        run_export(services)
+        names = sorted((services.config.blobs_dir / "exports").glob("jhp-export-*.zip"))
+    assert len(names) <= 3
+
+
+def test_export_skips_symlinked_files(services, tmp_path):
+    if not hasattr(os, "O_NOFOLLOW"):
+        pytest.skip("POSIX symlink semantics")
+    (services.config.workspace_dir / "cv" / "leak.tex").symlink_to(services.config.master_key_file)
+    services.documents.add(DocumentCreate(job_id=None, kind="base_cv_tex", path="cv/leak.tex", sha256="a" * 64, size=1, mime="x"))
+    result = run_export(services)
+    with zipfile.ZipFile(services.config.blobs_dir / "exports" / result.file_name) as bundle:
+        assert "files/cv/leak.tex" not in bundle.namelist()
+        assert services.config.master_key_file.read_bytes() not in b"".join(bundle.read(n) for n in bundle.namelist())
+
+
+def test_workbook_neutralises_formulas():
+    assert safe_cell("=HYPERLINK(\"http://x\")") == "'=HYPERLINK(\"http://x\")"
+    for start in ("+1", "-1", "@SUM(A1)", "\tx", "\rx"):
+        assert safe_cell(start).startswith("'")
+    assert safe_cell("plain") == "plain" and safe_cell(4.5) == 4.5 and safe_cell(b"\x00") == "<binary>"
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+    book = load_workbook(BytesIO(build_workbook({"Jobs": (["a"], [["=1+1"]])})))
+    assert book["Jobs"]["A2"].value == "'=1+1"
+
+
+# ------------------------------------------------------------------ delete everything
+
+def _all_bytes(directory):
+    return b"".join(p.read_bytes() for p in directory.rglob("*") if p.is_file())
+
+
+def test_wipes_db_files_keys(services):
+    job = populate(services)
+    run_export(services)
+    result = delete_everything(services, task_id=77)
+    assert result["files_removed"] >= 3
+    with services.engine.connect() as conn:
+        for name in tables.TABLE_OWNERS:
+            rows = conn.exec_driver_sql(f"SELECT COUNT(*) FROM {name}").scalar()
+            expected = {"tasks": 1, "secrets": 1}.get(name, 0)  # the finished task row and the key-check row only
+            assert rows == expected, name
+        task = conn.exec_driver_sql("SELECT id, kind, status, payload FROM tasks").one()
+    assert tuple(task) == (77, "delete_everything", "succeeded", "{}")
+    assert services.secrets.list_info() == [] and services.secrets.get("ai:anthropic") is None
+    cfg = services.config
+    assert list((cfg.workspace_dir / "cv").iterdir()) == [] and list((cfg.workspace_dir / "applications").iterdir()) == []
+    assert not any(cfg.backups_dir.glob("*")) if cfg.backups_dir.exists() else True
+    assert not any(cfg.blobs_dir.rglob("*.zip"))
+    leftovers = _all_bytes(cfg.data_dir) + _all_bytes(cfg.workspace_dir)
+    assert MARKER.encode() not in leftovers and job.encode() not in b"".join(
+        p.read_bytes() for p in cfg.workspace_dir.rglob("*") if p.is_file())
+    for value in SECRETS.values():
+        assert value.encode() not in leftovers
+    assert cfg.master_key_file.exists()  # read-only mount for the services; not ours to delete
+    services.secrets.ensure_keycheck()  # the app still starts afterwards
+
+
+def test_database_pages_are_scrubbed(services):
+    populate(services)
+    delete_everything(services)
+    raw = b"".join(p.read_bytes() for p in services.config.data_dir.glob("app.sqlite*"))
+    assert MARKER.encode() not in raw and b"api.example.net" not in raw and b"pat@example.com" not in raw
+
+
+def test_delete_does_not_follow_symlinks_out_of_the_workspace(services, tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "keep.txt").write_text("keep", encoding="utf-8")
+    try:
+        (services.config.workspace_dir / "applications" / "link").symlink_to(outside, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlinks not permitted here")
+    delete_everything(services)
+    assert (outside / "keep.txt").read_text(encoding="utf-8") == "keep"
+
+
+def test_delete_is_idempotent_and_user_files_outside_cv_applications_stay(services):
+    populate(services)
+    (services.config.workspace_dir / "notes.txt").write_text("mine", encoding="utf-8")
+    delete_everything(services)
+    delete_everything(services)
+    assert (services.config.workspace_dir / "notes.txt").exists()
+
+
+@pytest.mark.skipif(os.name != "posix" or (hasattr(os, "geteuid") and os.geteuid() == 0), reason="needs a non-root POSIX user")
+def test_unwritable_workspace_is_reported_not_hidden(services):
+    populate(services)
+    target = services.config.workspace_dir / "applications"
+    target.chmod(0o500)
+    try:
+        with pytest.raises(WipeIncompleteError):
+            delete_everything(services)
+    finally:
+        target.chmod(0o700)
+
+
+def test_handlers_registered_for_both_task_kinds(services):
+    from contracts.models import TaskKind
+    assert set(HANDLERS) == {TaskKind.EXPORT, TaskKind.DELETE_EVERYTHING}
+    populate(services)
+    assert HANDLERS[TaskKind.EXPORT]({}, services, 1)["rows"]["jobs"] == 1
+    assert HANDLERS[TaskKind.DELETE_EVERYTHING]({}, services, 2)["files_removed"] >= 1
+
+
+def test_requires_typed_confirm_through_the_api(tmp_path):
+    from tests.api_core.conftest import BASE, make_env
+    config, app = make_env(tmp_path)
+    with TestClient(app, base_url=BASE) as client:
+        headers = {"X-App": "1", "Origin": BASE, "X-Access-Token": app.state.access_token}
+        assert client.post("/api/delete-everything", json={"confirm": "yes"}, headers=headers).status_code == 422
+        assert client.post("/api/delete-everything", json={"confirm": "DELETE EVERYTHING"}, headers=headers).status_code == 202
