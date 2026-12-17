@@ -121,7 +121,7 @@ class SafeFetcher:
     def _request(self, method: str, url: str, headers: dict[str, str], json: object | None,
                  form: dict[str, str] | None) -> FetchResult:
         current = url
-        for hop in range(MAX_REDIRECTS + 1):
+        for _ in range(MAX_REDIRECTS + 1):
             host, pinned_url, clean = self._validated_target(current)
             request_headers = {"Host": host, "User-Agent": USER_AGENT, "Accept-Encoding": "identity", **headers}
             try:
