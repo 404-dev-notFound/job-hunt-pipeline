@@ -11,7 +11,7 @@
   "scripts": {
     "dev": "vite",
     "dev:mock": "vite --mode mock",
-    "build": "vite build",
+    "build": "vite build && node scripts/check-bundle-budget.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "generate": "node scripts/generate-api.mjs",
