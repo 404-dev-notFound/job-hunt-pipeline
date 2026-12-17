@@ -27,8 +27,9 @@ import { pacedCtx, hostIntervalMs, sharedHostPacer } from './_generic-source.mjs
 const TLS_MIN_VERSIONS = new Set(['TLSv1.2', 'TLSv1.3']);
 /** @param {any} entry @returns {{ tlsMinVersion?: string }} */
 function tlsOpts(entry) {
+  // Scanner patch: TLS 1.3-only is the default for every Workday request (entry may still pin TLSv1.2).
   const v = entry?.tls_min_version;
-  return typeof v === 'string' && TLS_MIN_VERSIONS.has(v) ? { tlsMinVersion: v } : {};
+  return { tlsMinVersion: typeof v === 'string' && TLS_MIN_VERSIONS.has(v) ? v : 'TLSv1.3' };
 }
 
 /**
