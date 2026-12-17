@@ -338,7 +338,7 @@ def _junk(rng: random.Random):
 
 def test_fuzzed_bodies_never_cause_a_5xx_or_a_stored_row_that_violates_the_contract(client, ext_token, engine, clock):
     rng = random.Random(1234)
-    for i in range(250):
+    for _ in range(250):
         clock.advance(seconds=3)
         mode = rng.choice(["mutate", "bytes", "truncate", "types"])
         if mode == "mutate":

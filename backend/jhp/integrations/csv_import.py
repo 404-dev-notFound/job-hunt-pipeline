@@ -86,7 +86,7 @@ def parse_csv(data: bytes) -> tuple[list[NormalizedPosting], list[str]]:
             errors.append(_error(row_number, f"row limit of {MAX_ROWS} reached; remaining rows skipped"))
             break
 
-        def cell(field: str) -> str:
+        def cell(field: str, row: list[str] = row) -> str:
             index = columns.get(field)
             return row[index] if index is not None and index < len(row) else ""
 
