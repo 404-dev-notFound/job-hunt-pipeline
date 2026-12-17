@@ -54,6 +54,9 @@ class BlobStore:
         os.replace(tmp, target)
         return hashlib.sha256(data).hexdigest(), len(data)
 
+    def path_of(self, rel: str) -> Path:
+        return self._resolve(rel)
+
     def read(self, rel: str) -> bytes:
         target = self._resolve(rel)
         if not target.is_file():
