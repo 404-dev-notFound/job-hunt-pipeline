@@ -4,6 +4,7 @@ import logging
 from sqlalchemy import insert, select
 
 from contracts import tables
+from jhp.pipeline.engine import make_engine
 from jhp.worker import main as worker_main
 from tests.pipeline.harness import make_harness
 
@@ -45,7 +46,7 @@ def test_build_service_with_services_wires_the_runner(tmp_path, engine, clock):
 
 
 def test_make_engine_applies_the_contract_pragmas(tmp_path):
-    engine = worker_main.make_engine(tmp_path / "x.sqlite")
+    engine = make_engine(tmp_path / "x.sqlite")
     with engine.connect() as conn:
         assert conn.exec_driver_sql("PRAGMA foreign_keys").scalar() == 1
         assert conn.exec_driver_sql("PRAGMA busy_timeout").scalar() == 5000

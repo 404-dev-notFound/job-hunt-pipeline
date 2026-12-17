@@ -15,10 +15,10 @@ import sys
 import time
 from pathlib import Path
 
-from sqlalchemy import Engine, create_engine, event
+from sqlalchemy import Engine
 
-from contracts.tables import SQLITE_PRAGMAS
 from jhp.db.engine import database_path
+from jhp.pipeline.engine import make_engine
 from jhp.pipeline.clock import SystemClock
 from jhp.pipeline.events import DbEventSink
 from jhp.pipeline.runner import PipelineRunner
@@ -66,19 +66,6 @@ def heartbeat_is_fresh(heartbeat: Path = HEARTBEAT, max_age_s: float = MAX_HEART
         return time.time() - int(heartbeat.read_text(encoding="ascii")) <= max_age_s
     except (OSError, ValueError):
         return False
-
-
-def make_engine(path: Path) -> Engine:
-    engine = create_engine(f"sqlite:///{path.as_posix()}")
-
-    @event.listens_for(engine, "connect")
-    def _pragmas(dbapi_connection, _record):
-        cursor = dbapi_connection.cursor()
-        for pragma in SQLITE_PRAGMAS:
-            cursor.execute(pragma)
-        cursor.close()
-
-    return engine
 
 
 def load_services(engine: Engine) -> Services | None:
