@@ -181,3 +181,20 @@ def test_hard_dq_never_raises_a_low_score():
 @pytest.mark.parametrize(("score", "verdict"), [(5.0, "PASS"), (3.5, "PASS"), (3.4, "MARGINAL"), (3.0, "MARGINAL"), (2.9, "FAIL"), (None, "FAIL")])
 def test_triage_verdict_edges(score, verdict):
     assert triage_verdict(score) == verdict
+
+
+def test_fit_properties_over_random_scores():
+    import random
+
+    from jhp.scoring.weights import DIMENSIONS
+    rng = random.Random(7)
+    for _ in range(300):
+        scores = {d: (rng.randint(0, 100), rng.choice(["supported", "partial", "unknown"])) for d in DIMENSIONS}
+        drop = frozenset(rng.sample(list(DIMENSIONS)[:4], rng.randint(0, 3)))
+        flags = rng.randint(0, 6)
+        result = compute_fit(scores, DEFAULT_WEIGHTS, drop=drop, soft_flags=flags)
+        assert 0 <= result.fit_100 <= 100 and 0 <= result.penalties <= 30
+        assert sum(result.weights_used.values()) == pytest.approx(100)
+        assert band_for_fit(result.fit_100) in {"strong_apply", "apply", "consider", "skip"}
+        better = {d: (min(100, s + 5), lvl) for d, (s, lvl) in scores.items()}
+        assert compute_fit(better, DEFAULT_WEIGHTS, drop=drop, soft_flags=flags).fit_100 >= result.fit_100

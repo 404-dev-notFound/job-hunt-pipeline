@@ -40,3 +40,12 @@ def test_same_job_from_linkedin_and_indeed_has_distinct_but_stable_keys():
 def test_non_urls_have_no_key():
     for raw in ("", "N/A", "ftp://x.example/a", "mailto:a@b.example", None, 5):
         assert normalize_url(raw) == ""
+
+
+def test_normalisation_is_idempotent_over_the_golden_urls():
+    for row in GOLDEN:
+        once = normalize_url(row["url"])
+        assert normalize_url(once) == once
+        canonical = canonical_job_key(row["url"])
+        if canonical.startswith("https://"):
+            assert canonical_job_key(canonical) == canonical, row["url"]
