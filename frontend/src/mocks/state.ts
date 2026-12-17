@@ -43,7 +43,7 @@ function makeJobs(): Job[] {
       job_id: `J-${String(42 + i).padStart(4, "0")}`,
       status,
       company: COMPANIES[i % COMPANIES.length],
-      role: ROLES[i % ROLES.length],
+      role: ROLES[(i + Math.floor(i / 6)) % ROLES.length],
       location: i % 3 === 0 ? "Remote" : "Dubai",
       work_mode: i % 3 === 0 ? "remote" : "hybrid",
       url: `https://jobs.example.com/${i}`,

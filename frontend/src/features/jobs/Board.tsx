@@ -83,10 +83,10 @@ function Column({ status, jobs, active, grab, onGrabKey, onGrabEnd, onMove, mobi
       data-status={status}
       className={cn("w-72 shrink-0 flex-col gap-2 rounded-card bg-surface-2 p-2 md:flex", mobileVisible ? "flex w-full md:w-72" : "hidden", (isOver || active) && "outline-2 outline-accent")}
     >
-      <h3 id={`col-${status.replace(/\s/g, "-")}`} className="flex items-center justify-between px-1 text-sm font-medium">
+      <h2 id={`col-${status.replace(/\s/g, "-")}`} className="flex items-center justify-between px-1 text-sm font-medium">
         <span>{status}</span>
         <span className="tabular text-text-muted">{jobs.length}</span>
-      </h3>
+      </h2>
       {!droppable ? (
         <p className="flex items-center gap-1 px-1 text-meta text-text-muted"><Lock className="size-3" aria-hidden />Managed by the pipeline</p>
       ) : null}

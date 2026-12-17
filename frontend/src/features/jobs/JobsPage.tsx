@@ -8,7 +8,6 @@ import { Checkbox } from "@/components/ui/switch";
 import { Input, Label } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/misc";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAnnouncer } from "@/lib/announcer";
 import { BOARD_STATUSES, jobTitle, type JobStatus } from "@/lib/jobs";
 import { Board } from "./Board";
@@ -50,12 +49,19 @@ export default function JobsPage() {
       <PageHeader
         title="Jobs"
         actions={
-          <Tabs value={view} onValueChange={(v) => setParams((prev) => { const next = new URLSearchParams(prev); next.set("view", v); return next; })}>
-            <TabsList aria-label="View">
-              <TabsTrigger value="board">Board</TabsTrigger>
-              <TabsTrigger value="table">Table</TabsTrigger>
-            </TabsList>
-          </Tabs>
+          <div role="group" aria-label="View" className="inline-flex h-9 items-center gap-1 rounded-control bg-surface-2 p-1">
+            {(["board", "table"] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={view === v}
+                onClick={() => setParams((prev) => { const next = new URLSearchParams(prev); next.set("view", v); return next; })}
+                className="inline-flex h-7 items-center rounded-chip px-3 text-sm font-medium text-text-secondary aria-pressed:bg-surface aria-pressed:text-text"
+              >
+                {v === "board" ? "Board" : "Table"}
+              </button>
+            ))}
+          </div>
         }
       />
       <div role="search" className="mb-4 flex flex-wrap items-end gap-4">
