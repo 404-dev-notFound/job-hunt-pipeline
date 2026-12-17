@@ -40,7 +40,7 @@ test("yc-jobs and hn-whoishiring: remote postings carry the region policy and a 
   assert.deepEqual(byTitle["Data Scientist"].remoteScope, ["worldwide"]);
   assert.equal(yc.jobs.every((j) => j.workplaceType === "remote"), true);
   const hn = await runProvider("hn-whoishiring", fx.HN.entry, fx.HN.routes);
-  assert.deepEqual(hn.jobs.map((j) => j.remoteScope), [["worldwide"]]);
+  assert.deepEqual(hn.jobs.map((j) => j.remoteScope), [["worldwide"], ["US"]]);
   assert.doesNotMatch(hn.jobs[0].descriptionText, /@/, "emails in a post are never carried");
   assert.ok(hn.jobs[0].trust.flags.includes("community_source"));
 });
