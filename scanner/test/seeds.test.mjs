@@ -22,7 +22,7 @@ test("seed: import is idempotent and the committed sources.json is current", asy
   const b = await buildFolder(DIR);
   assert.equal(serialize(a), serialize(b));
   assert.equal(readFileSync(DIR + "sources.json", "utf8"), serialize(a), "run: node tools/seeds.mjs build ../seeds/uae/2026-12-08 > ../seeds/uae/2026-12-08/sources.json");
-  assert.equal(a.sources.length, 242);
+  assert.equal(a.sources.length, 241);
   assert.equal(a.version, "2026-12-08");
   assert.equal(a.region, "uae");
 });
@@ -106,6 +106,6 @@ test("seed: the folder loader reports validation errors instead of importing bad
   const { loadSeedFolder: load } = await import("../tools/seeds.mjs");
   const { companies, errors } = await load(DIR);
   assert.deepEqual(errors, []);
-  assert.equal(companies.length, 242);
+  assert.equal(companies.length, 241);
   assert.ok(typeof loadSeedFolder === "function");
 });

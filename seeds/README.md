@@ -3,7 +3,7 @@
 Versioned source lists that the app imports into its `sources` table.
 
 ```
-seeds/uae/2026-12-08/uae-employers.yml   UAE employers and careers pages (242 entries, 17 recruiters)
+seeds/uae/2026-12-08/uae-employers.yml   UAE employers and careers pages (241 entries, 17 recruiters)
 seeds/uae/2026-12-08/recruiters.yml      UAE recruitment agencies (research companion, merged by seed id)
 seeds/uae/2026-12-08/sources.json        generated rows for the `sources` table (do not edit)
 ```

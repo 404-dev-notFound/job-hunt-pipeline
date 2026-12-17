@@ -2418,34 +2418,6 @@
    "job_family": null
   },
   {
-   "seed_id": "deriv",
-   "seed_version": "2026-12-08",
-   "scope": "seed",
-   "region": "uae",
-   "name": "Deriv",
-   "sector": "finance",
-   "tier": 2,
-   "is_agency": false,
-   "kind": "careers_page",
-   "provider": null,
-   "config": {
-    "entry": {
-     "name": "Deriv",
-     "careers_url": "https://join.deriv.careers/"
-    },
-    "location_policy": "standard"
-   },
-   "evidence": "https://deriv.com/careers — 'Product-minded AI engineers' hiring page (location not stated); Deriv has a Dubai office",
-   "scrape_status": null,
-   "verified_on": "2026-12-08",
-   "enabled": false,
-   "user_modified": false,
-   "retired": false,
-   "last_ok_at": null,
-   "fail_count": 0,
-   "job_family": null
-  },
-  {
    "seed_id": "discovered-discovered-mena",
    "seed_version": "2026-12-08",
    "scope": "seed",

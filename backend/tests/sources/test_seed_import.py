@@ -31,16 +31,16 @@ def _all(db: Any) -> dict[str, dict[str, Any]]:
     return {r["seed_id"]: dict(r) for r in db.execute("SELECT * FROM sources")}
 
 
-def test_shipped_seed_imports_all_242_idempotently(sqlite_db: Any) -> None:
+def test_shipped_seed_imports_all_241_idempotently(sqlite_db: Any) -> None:
     doc = load_seed_file(SEEDS)
     first = import_seed(sqlite_db, doc)
-    assert first == ImportResult(inserted=242, updated=0, unchanged=0, retired=0, reactivated=0)
-    assert sqlite_db.execute("SELECT COUNT(*) FROM sources").fetchone()[0] == 242
+    assert first == ImportResult(inserted=241, updated=0, unchanged=0, retired=0, reactivated=0)
+    assert sqlite_db.execute("SELECT COUNT(*) FROM sources").fetchone()[0] == 241
     second = import_seed(sqlite_db, doc)
-    assert second == ImportResult(inserted=0, updated=0, unchanged=242, retired=0, reactivated=0)
+    assert second == ImportResult(inserted=0, updated=0, unchanged=241, retired=0, reactivated=0)
     rows = _all(sqlite_db)
     enabled = sum(1 for r in rows.values() if r["enabled"])
-    assert 100 < enabled < 242
+    assert 100 < enabled < 241
     entry = json.loads(rows["abu-dhabi-investment-council-adic"]["config"])["entry"]
     assert entry["slug"] == "abu-dhabi-investment-council" and entry["name"]
 

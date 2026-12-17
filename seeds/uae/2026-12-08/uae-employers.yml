@@ -1601,21 +1601,6 @@ companies:
       disabled_reason: >-
         needs_config: readable through the avature provider (apply.deloitte.com SearchJobs, 304+ postings) but the board is global and one read took over 120 s
         (2026-12-09); scope it before enabling
-  - name: Deriv
-    sector: finance
-    tier: 2
-    uae_presence:
-      - Dubai
-    careers_url: https://join.deriv.careers/
-    ats: unknown
-    ats_ref: null
-    evidence: https://deriv.com/careers — 'Product-minded AI engineers' hiring page (location not stated); Deriv has a Dubai office
-    evidence_confirmed: true
-    scrape_status: js_only
-    notes: join.deriv.careers returns a 480-byte JS shell; ATS not identifiable from HTML
-    verified_on: '2026-12-08'
-    source_names:
-      - Deriv
   - name: Discovered (Discovered MENA)
     type: agency
     specialism: AI, data and machine learning, software engineering, cloud/DevOps, cyber, product (Dubai tech recruiter)
