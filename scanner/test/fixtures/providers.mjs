@@ -128,3 +128,62 @@ export const YC = {
 };
 
 export const CONFIG_DRIVEN = { rss: RSS, "json-api": JSON_API, "html-list": HTML_LIST, "hn-whoishiring": HN, "yc-jobs": YC };
+
+// --- heavier boards: multi-step, HTML or opaque JSON shapes ---
+
+export const WORKDAY = {
+  entry: { name: "Acme Example Ltd", careers_url: "https://acme.wd3.myworkdayjobs.com/en-US/External", workday_locations: [] },
+  routes: [["POST https://acme.wd3.myworkdayjobs.com/wday/cxs/acme/External/jobs", {
+    total: 1, facets: [],
+    jobPostings: [{ title: "Senior Data Scientist", externalPath: "/job/Dubai-UAE/Senior-Data-Scientist_R-1001", locationsText: "Dubai, United Arab Emirates", postedOn: "Posted Today", bulletFields: ["R-1001"] }],
+  }]],
+  expect: { count: 1, first: { title: "Senior Data Scientist", url: "https://acme.wd3.myworkdayjobs.com/External/job/Dubai-UAE/Senior-Data-Scientist_R-1001", requisitionId: "R-1001" } },
+};
+
+export const ORACLECLOUD = {
+  entry: { name: "Acme Example Ltd", careers_url: "https://acme.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1" },
+  routes: [[/acme\.fa\.us2\.oraclecloud\.com\/hcmRestApi\/resources\/latest\/recruitingCEJobRequisitions/, {
+    items: [{ TotalJobsCount: 1, requisitionList: [{ Id: "300001", Title: "Cloud Data Engineer", PrimaryLocation: "Abu Dhabi, United Arab Emirates", WorkplaceTypeCode: "ORA_HYBRID", PostedDate: "2026-12-03", ShortDescriptionStr: "Pipelines &amp; platforms." }] }],
+  }]],
+  expect: { count: 1, first: { title: "Cloud Data Engineer", url: "https://acme.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/300001" } },
+};
+
+export const PHENOM = {
+  entry: { name: "Acme Example Ltd", careers_url: "https://careers.example.com/global/en/search-results", phenom: { urlPrefix: "global/en" } },
+  routes: [["POST https://careers.example.com/widgets", { refineSearch: { totalHits: 1, data: { jobs: [{ jobId: "R2026-77", title: "AI Solutions Architect", city: "Dubai", country: "United Arab Emirates", postedDate: "2026-12-02T00:00:00.000+0000" }] } } }]],
+  expect: { count: 1, first: { title: "AI Solutions Architect", url: "https://careers.example.com/global/en/job/R2026-77/AI-Solutions-Architect" } },
+};
+
+export const GOOGLE = {
+  entry: { name: "Example Search Co", google: { location: "United Arab Emirates", queries: ["machine learning"] }, max_pages: 1 },
+  routes: [[/www\.google\.com\/about\/careers\/applications\/jobs\/results\//, `<html><body><ul>
+<li><a href="jobs/results/123456789-machine-learning-engineer?q=ml" aria-label="Learn more about Machine Learning Engineer"></a><h3>Machine Learning Engineer</h3><p class="l103df">Example Search Co</p><span>Dubai, United Arab Emirates</span></li>
+</ul></body></html>`]],
+  expect: { count: 1, first: { title: "Machine Learning Engineer", url: "https://www.google.com/about/careers/applications/jobs/results/123456789-machine-learning-engineer" } },
+};
+
+export const AVATURE = {
+  entry: { name: "Acme Example Ltd", careers_url: "https://acme.avature.net/careers/SearchJobs", max_pages: 1 },
+  routes: [[/acme\.avature\.net\/careers\/SearchJobs/, `<html><body><article class="article article--result"><h3 class="article__header__text__title"><a href="https://acme.avature.net/careers/JobDetail/ML-Engineer/5001">ML Engineer</a></h3><span class="list-item-location">Dubai</span><span>Posted 02-Dec-2026</span></article></body></html>`]],
+  expect: { count: 1, first: { title: "ML Engineer", url: "https://acme.avature.net/careers/JobDetail/ML-Engineer/5001", location: "Dubai" } },
+};
+
+export const EIGHTFOLD = {
+  entry: { name: "Acme Example Ltd", careers_url: "https://acme.eightfold.ai/careers", domain: "acme.example.com", max_pages: 1 },
+  routes: [[/acme\.eightfold\.ai\/api\/apply\/v2\/jobs/, { count: 1, positions: [{ id: 9001, name: "Research Engineer", canonicalPositionUrl: "https://acme.eightfold.ai/careers/job/9001", location: "Abu Dhabi, United Arab Emirates", t_create: 1764720000, display_job_id: "R-9001" }] }]],
+  expect: { count: 1, first: { title: "Research Engineer", url: "https://acme.eightfold.ai/careers/job/9001" } },
+};
+
+export const RADANCY = {
+  entry: { name: "Acme Example Ltd", careers_url: "https://jobs.example.net/en/search-jobs", max_pages: 1 },
+  routes: [[/jobs\.example\.net\/en\/search-jobs/, { results: `<section data-total-results="1" data-total-pages="1"><ul><li class="search-results-list__item"><a class="search-results-list__job-link" data-job-id="7001" href="/en/job/dubai/data-analyst/123/7001"><h2>Data Analyst</h2></a><span class="search-results-list__job-info--location"><span>Dubai, United Arab Emirates</span></span></li></ul></section>` }]],
+  expect: { count: 1, first: { title: "Data Analyst", url: "https://jobs.example.net/en/job/dubai/data-analyst/123/7001" } },
+};
+
+export const SUCCESSFACTORS = {
+  entry: { name: "Acme Example Ltd", careers_url: "https://careers.example.org/search/", max_pages: 1 },
+  routes: [[/careers\.example\.org\/tile-search-results\//, `<ul><li class="job-tile job-id-5551 x" data-url="/job/Dubai-Analyst-Dubai/5551-en_US/"><a class="jobTitle-link" href="/job/x">Business Analyst</a><div id="job-5551-section-city-value">Dubai</div></li></ul>`]],
+  expect: { count: 1, first: { title: "Business Analyst" } },
+};
+
+export const HEAVY = { workday: WORKDAY, oraclecloud: ORACLECLOUD, phenom: PHENOM, google: GOOGLE, avature: AVATURE, eightfold: EIGHTFOLD, radancy: RADANCY, successfactors: SUCCESSFACTORS };

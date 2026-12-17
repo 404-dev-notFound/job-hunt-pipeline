@@ -16,6 +16,9 @@ export const SOURCE_TIME_LIMIT_MS = 120_000;
 export const CONCURRENCY = 6;
 export const MAX_ENTRY_BYTES = 16 * 1024;
 
+/** Providers that read HTML pages (not a vendor's published JSON API): robots.txt is checked before every page fetch. */
+export const HTML_PROVIDERS = new Set(["google", "avature", "successfactors", "radancy", "phenom", "teamtailor"]);
+
 const PROVIDER_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const SLUG = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -86,6 +89,18 @@ export function prepareEntry(provider, entry) {
   return out;
 }
 
+/** Wrap the HTML-returning fetchers so a robots.txt refusal stops the source (error code robots_disallow). */
+export function gateHtmlFetches(ctx, gate) {
+  for (const name of ["fetchText", "fetchResponse"]) {
+    const original = ctx[name];
+    ctx[name] = async (url, opts) => {
+      const verdict = await gate(url);
+      if (!verdict.allowed) throw Object.assign(new Error(`robots.txt ${verdict.reason}`), { code: "robots_disallow" });
+      return original(url, opts);
+    };
+  }
+}
+
 /** Map a thrown error to a contract SourceStatus and optional HTTP status. */
 export function classifyError(err) {
   const status = Number.isInteger(err?.status) ? err.status : null;
@@ -149,6 +164,7 @@ export async function runScan(request, deps) {
       if (!provider) throw Object.assign(new Error("unknown provider"), { code: "unknown_provider" });
       const entry = prepareEntry(src.provider, src.entry);
       const ctx = { ...ctxBase, maxPages: src.max_pages };
+      if (HTML_PROVIDERS.has(src.provider)) gateHtmlFetches(ctx, gate);
       const jobs = await transport.withScope({ signal: controller.signal, onHit, robots: gate }, () => provider.fetch(entry, ctx));
       if (!Array.isArray(jobs)) throw new TypeError("provider returned a non-array");
       const seen = new Set();

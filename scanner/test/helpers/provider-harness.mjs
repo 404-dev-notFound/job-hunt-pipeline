@@ -23,7 +23,7 @@ export function routedContext(routes, calls = []) {
     throw new Error(`no fixture for ${method} ${url}`);
   };
   const respond = (url, opts = {}) => {
-    calls.push({ url, method: opts.method ?? "GET", body: opts.body ?? null, redirect: opts.redirect });
+    calls.push({ url, method: opts.method ?? "GET", body: opts.body ?? null, redirect: opts.redirect, tlsMinVersion: opts.tlsMinVersion });
     const payload = find(url, opts.method ?? "GET");
     if (payload instanceof Error) throw payload;
     return typeof payload === "function" ? payload(url, opts) : payload;

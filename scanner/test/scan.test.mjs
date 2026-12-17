@@ -125,3 +125,25 @@ test("scan output for a ScannerJob validates against the ScannerJob definition",
   const { lines } = await collect([{ source_id: 1, provider: "a", entry: {} }], { a: ok([job(1, { company: "Acme" })]) });
   assert.deepEqual(validateDef("ScannerJob", lines.find((l) => l.type === "job").job), []);
 });
+
+test("scan: HTML-scraping providers are gated by robots.txt before every page fetch", async () => {
+  const { fakeTransport } = await import("./helpers/fake-transport.mjs");
+  const calls = [];
+  const transport = fakeTransport({ "https://careers.example.org/robots.txt": { status: 200, text: "User-agent: *\nDisallow: /search/\n" } }, calls);
+  const provider = { id: "successfactors", async fetch(entry, ctx) { await ctx.fetchText("https://careers.example.org/search/?startrow=0"); return [job(1)]; } };
+  const lines = [];
+  await runScan(REQ([{ source_id: 3, provider: "successfactors", entry: { name: "Acme" } }]), { transport, providers: new Map([["successfactors", provider]]), emit: (l) => { lines.push(JSON.parse(l)); } });
+  assert.equal(lines.find((l) => l.type === "source_result").status, "robots_disallowed");
+  assert.ok(!calls.includes("https://careers.example.org/search/?startrow=0"), "the disallowed page was never requested");
+  assert.ok(lines.some((l) => l.type === "net" && l.host === "careers.example.org"), "robots.txt fetch is reported as a net line");
+});
+
+test("scan: JSON API providers are not robots gated (vendor APIs are published for consumption)", async () => {
+  const { fakeTransport } = await import("./helpers/fake-transport.mjs");
+  const calls = [];
+  const transport = fakeTransport({ "https://boards-api.greenhouse.io/robots.txt": { status: 200, text: "User-agent: *\nDisallow: /\n" } }, calls);
+  const provider = { id: "greenhouse", async fetch() { return [job(1)]; } };
+  const lines = [];
+  await runScan(REQ([{ source_id: 3, provider: "greenhouse", entry: { name: "Acme" } }]), { transport, providers: new Map([["greenhouse", provider]]), emit: (l) => { lines.push(JSON.parse(l)); } });
+  assert.equal(lines.find((l) => l.type === "source_result").status, "reachable");
+});
