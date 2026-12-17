@@ -46,7 +46,6 @@ export const MAX_DEPTH = 256;
  * @typedef {Element | TextNode} Node
  */
 
-// eslint-disable-next-line no-control-regex
 const INVISIBLE_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f­​-‏‪-‮⁠-⁤⁦-⁩﻿]/g;
 
 /** Collapse whitespace and drop invisible characters. */

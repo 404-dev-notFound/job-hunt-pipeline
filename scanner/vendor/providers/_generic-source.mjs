@@ -43,7 +43,6 @@ export const LOCATION_MAX = 160;
 export const COMPANY_MAX = 120;
 export const MAX_JOBS_PER_SOURCE = 2_000;
 
-// eslint-disable-next-line no-control-regex
 const INVISIBLE_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f­​-‏‪-‮⁠-⁤⁦-⁩﻿]/g;
 
 /**
@@ -270,7 +269,6 @@ export async function assertRobotsAllowed(url, gate) {
   const verdict = await gate(url);
   if (verdict?.allowed) return;
   const err = new Error(`robots_disallow: robots.txt ${verdict?.reason || 'does not permit'} (${verdict?.code || 'unknown'}); not fetching ${url}`);
-  // @ts-ignore
   err.code = 'robots_disallow';
   throw err;
 }

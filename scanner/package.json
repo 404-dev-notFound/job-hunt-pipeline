@@ -11,8 +11,9 @@
   "main": "service.mjs",
   "scripts": {
     "start": "node service.mjs",
-    "test": "node --test \"test/*.test.mjs\"",
-    "licenses": "node tools/check-licenses.mjs package-lock.json"
+    "test": "node tools/lint.mjs && node --test --test-timeout=60000 \"test/*.test.mjs\"",
+    "licenses": "node tools/check-licenses.mjs package-lock.json",
+    "lint": "node tools/lint.mjs"
   },
   "dependencies": {
     "undici": "7.30.5"
