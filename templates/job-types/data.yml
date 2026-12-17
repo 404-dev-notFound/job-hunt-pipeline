@@ -1,0 +1,16 @@
+id: data
+name: Data and analytics
+description: Data analysis, analytics engineering, business intelligence and data engineering roles.
+role_families: [Data analytics, Data engineering, Business intelligence]
+target_titles:
+  - Data Analyst
+  - Analytics Engineer
+  - Data Engineer
+  - Business Intelligence Analyst
+  - Product Analyst
+include_keywords: [sql, dbt, python, dashboards, etl, experimentation, tableau, airflow]
+exclude_keywords: [intern, unpaid, commission only, data entry]
+gates:
+  max_years_required: 8
+  exclude_internships: true
+source_families: [data, software]
