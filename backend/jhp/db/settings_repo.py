@@ -84,7 +84,7 @@ class SqlSettingsRepo:
             ai["status"] = current.ai.status if body.ai.provider == current.ai.provider else "untested"
             ack_version = body.privacy_ack_version
             ack_at = current.ack_at if ack_version == current.privacy_ack_version else (
-                self._now() if ack_version else None)
+                self._now().replace(microsecond=0) if ack_version else None)
             updated = self._validate({
                 "privacy_ack_version": ack_version,
                 "ack_at": ack_at.isoformat() if isinstance(ack_at, datetime) else None,
