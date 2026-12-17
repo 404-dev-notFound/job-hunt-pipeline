@@ -43,7 +43,7 @@ export function TokensSettings() {
         {(tokens.data ?? []).map((t) => (
           <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
             <span>{t.label} <span className="text-text-muted">({t.client}, created {formatDateTime(t.created_at)})</span></span>
-            <Button size="sm" variant="secondary" onClick={() => void revoke(t.id)}>Revoke<span className="sr-only"> {t.label}</span></Button>
+            <Button size="sm" variant="secondary" onClick={() => void revoke(t.id)} aria-label={`Revoke ${t.label}`}>Revoke</Button>
           </li>
         ))}
       </ul>

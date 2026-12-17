@@ -170,15 +170,17 @@ export const handlers: HttpHandler[] = [
       ],
     }),
   ),
-  http.get("/api/jobs/:id/guard-report", () =>
-    json({
-      ...fixtures.guardReport,
-      ok: false,
-      checks: [
-        ...(fixtures.guardReport.checks ?? []),
-        { code: "unsupported_metric", severity: "block", message: "The number 2M is not in your confirmed facts.", slot_id: "exp1-b1" },
-      ],
-    }),
+  http.get("/api/jobs/:id/guard-report", ({ params }) =>
+    params.id === "J-0042"
+      ? json({
+          ...fixtures.guardReport,
+          ok: false,
+          checks: [
+            ...(fixtures.guardReport.checks ?? []),
+            { code: "unsupported_metric", severity: "block", message: "The number 2M is not in your confirmed facts.", slot_id: "exp1-b1" },
+          ],
+        })
+      : json({ ...fixtures.guardReport, checks: [] }),
   ),
   http.post("/api/jobs/:id/reviewed", ({ params }) => {
     const state = getMockState();

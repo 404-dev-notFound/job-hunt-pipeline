@@ -66,8 +66,8 @@ function Hunk({ change, state, decision, onDecide }: { change: CvChange; state: 
         </div>
       ) : null}
       <div className="flex gap-2">
-        <Button size="sm" disabled={!canAccept || decision === "accepted"} onClick={() => onDecide("accepted")}>Accept<span className="sr-only"> {change.slot_id}</span></Button>
-        <Button size="sm" variant="ghost" disabled={decision === "dismissed"} onClick={() => onDecide("dismissed")}>Dismiss<span className="sr-only"> {change.slot_id}</span></Button>
+        <Button size="sm" disabled={!canAccept || decision === "accepted"} onClick={() => onDecide("accepted")} aria-label={`Accept ${change.slot_id}`}>Accept</Button>
+        <Button size="sm" variant="ghost" disabled={decision === "dismissed"} onClick={() => onDecide("dismissed")} aria-label={`Dismiss ${change.slot_id}`}>Dismiss</Button>
       </div>
     </li>
   );

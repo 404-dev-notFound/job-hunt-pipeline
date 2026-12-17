@@ -47,12 +47,12 @@ export function DocumentsPanel({ jobId }: { jobId: string }) {
               </span>
               <span className="flex gap-1">
                 {TEXT_KINDS.includes(doc.kind) ? (
-                  <Button variant="ghost" size="sm" aria-expanded={open === doc.id} onClick={() => setOpen(open === doc.id ? null : doc.id)}>
-                    <Eye aria-hidden />{open === doc.id ? "Hide" : "Preview"}<span className="sr-only"> {KIND_LABEL[doc.kind]}</span>
+                  <Button variant="ghost" size="sm" aria-label={`${open === doc.id ? "Hide" : "Preview"} ${KIND_LABEL[doc.kind]}`} aria-expanded={open === doc.id} onClick={() => setOpen(open === doc.id ? null : doc.id)}>
+                    <Eye aria-hidden />{open === doc.id ? "Hide" : "Preview"}
                   </Button>
                 ) : null}
-                <a className={buttonVariants({ variant: "ghost", size: "sm" })} href={urlFor("get_api_documents_id_download", { path: { id: doc.id } })} download>
-                  <Download aria-hidden />Download<span className="sr-only"> {KIND_LABEL[doc.kind]}</span>
+                <a aria-label={`Download ${KIND_LABEL[doc.kind]}`} className={buttonVariants({ variant: "ghost", size: "sm" })} href={urlFor("get_api_documents_id_download", { path: { id: doc.id } })} download>
+                  <Download aria-hidden />Download
                 </a>
               </span>
             </div>

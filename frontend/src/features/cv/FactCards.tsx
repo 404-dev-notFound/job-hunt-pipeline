@@ -68,9 +68,9 @@ export function FactCards() {
             </div>
             {fact.source_quote ? <EvidenceLine>From your CV: &ldquo;{fact.source_quote}&rdquo;</EvidenceLine> : <EvidenceLine>Typed by you, no CV quote.</EvidenceLine>}
             <div className="flex gap-2">
-              <Button size="sm" variant="secondary" disabled={fact.status === "confirmed"} onClick={() => setStatus(fact, "confirmed")}>Confirm<span className="sr-only"> {factLabel(fact)}</span></Button>
-              <Button size="sm" variant="ghost" onClick={() => setEditing(fact)}>Edit<span className="sr-only"> {factLabel(fact)}</span></Button>
-              <Button size="sm" variant="ghost" disabled={fact.status === "rejected"} onClick={() => setStatus(fact, "rejected")}>Reject<span className="sr-only"> {factLabel(fact)}</span></Button>
+              <Button size="sm" variant="secondary" disabled={fact.status === "confirmed"} onClick={() => setStatus(fact, "confirmed")} aria-label={`Confirm ${factLabel(fact)}`}>Confirm</Button>
+              <Button size="sm" variant="ghost" onClick={() => setEditing(fact)} aria-label={`Edit ${factLabel(fact)}`}>Edit</Button>
+              <Button size="sm" variant="ghost" disabled={fact.status === "rejected"} onClick={() => setStatus(fact, "rejected")} aria-label={`Reject ${factLabel(fact)}`}>Reject</Button>
             </div>
           </li>
         ))}
