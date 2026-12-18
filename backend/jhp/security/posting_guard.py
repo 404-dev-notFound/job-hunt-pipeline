@@ -69,7 +69,7 @@ HIDDEN_STYLE = re.compile(
     re.I,
 )
 PRESTRIP = re.compile(r"<!DOCTYPE[^>]*>|<\?[^>]*\?>", re.I)
-COMMENT = re.compile(r"<!--.*?(?:-->|\Z)", re.S)
+COMMENT = re.compile(r"<!--.*?(?:--!?>|\Z)", re.S)  # browsers also end a comment at "--!>"
 DROP_BLOCKS = re.compile(r"<(script|style|noscript|svg|template)\b[^>]*>.*?(?:</\1\s*>|\Z)", re.I | re.S)
 # Bounded and possessive so hostile markup cannot make the scan quadratic: a tag longer than
 # MAX_TAG_ATTR_CHARS (or a quoted value longer than MAX_QUOTED_CHARS) falls back to _iter_tags' tolerant
@@ -280,7 +280,7 @@ def clean_html(markup: str):
     hidden_blocks = []
 
     def collect(match):
-        inner = re.sub(r"<!--|-->", " ", match.group(0))
+        inner = re.sub(r"<!--|--!?>", " ", match.group(0))
         inner = re.sub(r"<[^>]+>", " ", inner)
         hidden_parts.append(html.unescape(inner))
         return " "
