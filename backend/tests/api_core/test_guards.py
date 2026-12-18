@@ -174,3 +174,79 @@ def test_app_refuses_data_routes_before_lifespan_started(tmp_path):
 @pytest.mark.parametrize("path", ["/API/jobs", "/Api/settings", "/api", "///api/secrets"])
 def test_no_spelling_of_an_api_path_dodges_the_token(env, path):
     assert env.bare.get(path).status_code == 401
+
+
+# ---- every registered route, including non-/api and SPA-style fallbacks
+
+def _all_routes(extra_routers=()):
+    from jhp.api.app import discover_routers
+    seen = []
+    for router in [*discover_routers(), *extra_routers]:
+        for route in router.routes:
+            for method in sorted(route.methods - {"HEAD"}):
+                seen.append((method, route.path))
+    return seen
+
+
+def _concrete(path):
+    import re
+    path = path.replace("{name}", "apollo").replace("{id}", "J-0001")
+    return re.sub(r"\{[^}]*:path\}", "some/deep/file.js", re.sub(r"\{[^}:]*\}", "1", path))
+
+
+@pytest.fixture
+def spa_env(tmp_path):
+    """The real app plus a static-UI style shell and catch-all, as WP11 will mount them."""
+    from fastapi import APIRouter
+    config, app = make_env(tmp_path)
+    shell = APIRouter()
+
+    @shell.get("/")
+    def index():
+        return {"shell": True}
+
+    @shell.get("/assets/{rest:path}")
+    def assets(rest: str):
+        return {"asset": rest}
+
+    @shell.get("/{spa:path}")
+    def spa(spa: str):
+        return {"spa": spa}
+
+    app.include_router(shell)
+    with TestClient(app, base_url=BASE, raise_server_exceptions=False) as client:
+        yield app, client, [shell]
+
+
+def test_every_registered_route_enforces_the_host_guard(spa_env):
+    app, client, extra = spa_env
+    routes = _all_routes(extra)
+    assert len(routes) >= 20 and ("GET", "/{spa:path}") in routes
+    headers = {"X-App": "1", "Origin": BASE, "X-Access-Token": app.state.access_token, "Content-Type": "application/json"}
+    for method, path in routes:
+        for host in ("evil.example", "127.0.0.1:1", "localhost"):
+            response = client.request(method, _concrete(path), headers={**headers, "Host": host}, content=b"{}")
+            assert response.status_code == 403, (method, path, host, response.status_code)
+
+
+def test_every_api_route_demands_the_access_token_and_every_unsafe_route_the_csrf_headers(spa_env):
+    app, client, extra = spa_env
+    for method, path in _all_routes(extra):
+        url = _concrete(path)
+        if not url.startswith("/api/") or url.startswith("/api/ingest/v1/") or (method, path) == ("POST", "/api/session"):
+            continue
+        no_token = client.request(method, url, headers={"X-App": "1", "Origin": BASE, "Content-Type": "application/json"},
+                                  content=b"{}" if method != "GET" else None)
+        assert no_token.status_code == 401, (method, path)
+        if method not in ("GET", "HEAD", "OPTIONS"):
+            no_csrf = client.request(method, url, headers={"X-Access-Token": app.state.access_token,
+                                                           "Content-Type": "application/json"}, content=b"{}")
+            assert no_csrf.status_code == 403, (method, path)
+
+
+def test_shell_routes_outside_api_stay_public_but_get_security_headers(spa_env):
+    _, client, _ = spa_env
+    for path in ("/", "/assets/app.js", "/some/spa/route"):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert response.headers["content-security-policy"].startswith("default-src 'self'")
