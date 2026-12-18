@@ -1,0 +1,99 @@
+"""Runbook steps 1-5: read user edits, scan, alerts, ingest, liveness. Every stage is non-fatal."""
+from __future__ import annotations
+
+import logging
+from collections import Counter
+
+from contracts.models import IngestResult
+from jhp.pipeline.steps import Skip, StepRunner
+
+log = logging.getLogger("jhp.pipeline")
+MAX_ALERT_POSTINGS = 200
+INGEST_BATCH = 100
+MAX_INGEST_PER_RUN = 2000
+
+
+def _count(results: list[IngestResult]) -> dict[str, int]:
+    tally = Counter(r.status for r in results)
+    return {"new": tally["new"], "merged": tally["merged"], "duplicate": tally["duplicate"], "rejected": tally["rejected"]}
+
+
+async def read_user_edits(ctx: StepRunner) -> None:
+    # The database is the single source of truth (the old workbook sync is gone): user-owned statuses are
+    # never touched by any later step because every status write goes through JobsRepo.set_status.
+    await ctx.step("read_user_edits", lambda: Skip("db_is_source_of_truth"))
+
+
+async def scan(ctx: StepRunner) -> None:
+    stage = ctx.svc.scan
+    if stage is None:
+        await ctx.step("scan", lambda: Skip("not_configured"))
+        return
+
+    def body():
+        summary = stage.run(ctx.run.id)
+        ctx.store.add_counts(ctx.run.id, {"scanned": summary.postings, "scan_skipped_lines": summary.skipped_lines})
+        if summary.sources_failed:
+            ctx.notes.append(f"scan: {summary.sources_failed} source(s) failed")
+        ctx.notes.extend(summary.notes[:5])
+        return summary
+
+    await ctx.step("scan", body)
+
+
+async def alerts(ctx: StepRunner) -> None:
+    source = ctx.svc.alerts
+    if source is None:
+        await ctx.step("alerts", lambda: Skip("not_configured"))
+        return
+
+    def body():
+        postings = source.poll()[:MAX_ALERT_POSTINGS]
+        results: list[IngestResult] = []
+        errors = 0
+        for posting in postings:
+            try:
+                results.append(ctx.svc.ingest.ingest(posting))
+            except Exception:
+                errors += 1
+                log.exception("alert posting ingest failed")
+        ctx.store.add_counts(ctx.run.id, {"alerts": len(postings), "alert_errors": errors, **_count(results)})
+        if errors:
+            ctx.notes.append(f"alerts: {errors} posting(s) could not be ingested")
+
+    await ctx.step("alerts", body)
+
+
+async def ingest(ctx: StepRunner) -> None:
+    def body():
+        results: list[IngestResult] = []
+        while len(results) < MAX_INGEST_PER_RUN:
+            batch = ctx.svc.ingest.process_inbox(INGEST_BATCH)
+            if not batch:
+                break
+            results.extend(batch)
+        ctx.store.add_counts(ctx.run.id, _count(results))
+
+    await ctx.step("ingest", body)
+
+
+async def liveness(ctx: StepRunner) -> None:
+    stage = ctx.svc.liveness
+    if stage is None:
+        await ctx.step("liveness_sweep", lambda: Skip("not_configured"))
+        return
+
+    def body():
+        ctx.store.add_counts(ctx.run.id, {"liveness_checked": stage.sweep(ctx.run.id)})
+
+    await ctx.step("liveness_sweep", body)
+
+
+async def discover(ctx: StepRunner) -> None:
+    await read_user_edits(ctx)
+    await scan(ctx)
+    await alerts(ctx)
+    await ingest(ctx)
+    await liveness(ctx)
+
+
