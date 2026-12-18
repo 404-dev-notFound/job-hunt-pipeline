@@ -275,3 +275,93 @@ def test_symlinked_backups_dir_refuses_the_pre_migration_backup(services, tmp_pa
     _link(tmp_path, services.config.backups_dir)
     with pytest.raises(MigrationError):
         backup_database(services.engine, services.config.backups_dir, "x")
+
+
+# ------------------------------------------------------------------ active runs and the rollback nit
+
+def _start_run(engine, status="running"):
+    with engine.begin() as conn:
+        conn.exec_driver_sql("INSERT INTO runs(trigger, status) VALUES ('manual', ?)", (status,))
+
+
+@pytest.mark.parametrize("status", ["queued", "running"])
+def test_delete_is_refused_while_a_run_is_active_and_nothing_is_touched(services, status):
+    from jhp.export.service import RunActiveError
+    populate(services)
+    _start_run(services.engine, status)
+    with pytest.raises(RunActiveError):
+        delete_everything(services)
+    assert services.secrets.get("ai:anthropic") == SECRETS["ai:anthropic"]
+    assert (services.config.workspace_dir / "cv" / "base.tex").exists()
+
+
+def test_finished_runs_do_not_block_the_wipe(services):
+    populate(services)
+    _start_run(services.engine, "succeeded")
+    delete_everything(services)
+
+
+def test_delete_api_returns_409_while_a_run_is_active(tmp_path):
+    from tests.api_core.conftest import BASE, make_env
+    config, app = make_env(tmp_path)
+    with TestClient(app, base_url=BASE) as client:
+        headers = {"X-App": "1", "Origin": BASE, "X-Access-Token": app.state.access_token}
+        _start_run(app.state.services.engine)
+        response = client.post("/api/delete-everything", json={"confirm": "DELETE EVERYTHING"}, headers=headers)
+        assert response.status_code == 409 and "run is active" in response.json()["detail"]
+        assert client.post("/api/export", headers=headers).status_code == 202  # export is still allowed
+
+
+def test_result_tells_the_user_how_to_remove_master_key(services):
+    note = delete_everything(services)["note"]
+    assert "docker compose down -v" in note and "master.key" in note
+
+
+def test_failed_begin_does_not_raise_a_second_error(services, monkeypatch):
+    import sqlite3
+
+    from jhp.export import service
+
+    class Locked:
+        def execute(self, sql, *args):
+            if sql.startswith("BEGIN"):
+                raise sqlite3.OperationalError("database is locked")
+
+    class FakeRaw:
+        driver_connection = Locked()
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(services.engine, "raw_connection", lambda: FakeRaw())
+    with pytest.raises(sqlite3.OperationalError, match="locked"):
+        service._wipe_database(services)
+
+
+def test_a_failing_delete_reports_the_original_error_not_the_rollback(services, monkeypatch):
+    import sqlite3
+
+    from jhp.export import service
+
+    class Broken:
+        def __init__(self):
+            self.began = False
+
+        def execute(self, sql, *args):
+            if sql.startswith("BEGIN"):
+                self.began = True
+            elif sql.startswith("DELETE"):
+                raise sqlite3.IntegrityError("original failure")
+            elif sql == "ROLLBACK":
+                raise sqlite3.OperationalError("cannot rollback - no transaction is active")
+            return type("R", (), {"fetchone": lambda self: None})()
+
+    class FakeRaw:
+        driver_connection = Broken()
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(services.engine, "raw_connection", lambda: FakeRaw())
+    with pytest.raises(sqlite3.IntegrityError, match="original failure"):
+        service._wipe_database(services)

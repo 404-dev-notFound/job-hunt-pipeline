@@ -16,6 +16,7 @@ import hashlib
 import json
 import os
 import shutil
+import sqlite3
 import zipfile
 from base64 import b64encode
 from dataclasses import dataclass
@@ -32,6 +33,7 @@ from jhp.db._time import to_text, utc_now
 from jhp.db.bootstrap import Services
 from jhp.db.documents_repo import locate
 from jhp.db.engine import read_connection, write_transaction
+from jhp.export.runs import active_run_count
 from jhp.export.tables import EXPORT_EXCLUDED, EXPORT_TABLES
 from jhp.export.workbook import build_workbook
 
@@ -42,6 +44,14 @@ WORKSPACE_SUBDIRS = ("cv", "applications")
 JOB_SHEET = ("job_id", "status", "company", "role", "location", "work_mode", "score_5", "url", "apply_url", "notes",
              "created_at")
 CONTACT_SHEET = ("job_id", "name", "title", "email", "linkedin_url", "source")
+
+
+WIPE_NOTE = ("All app data, stored keys and tokens were deleted. master.key itself lives in the jhp_secrets volume: "
+             "run `docker compose down -v` to remove that volume as well.")
+
+
+class RunActiveError(RuntimeError):
+    """A pipeline run is queued or running; wiping underneath it would corrupt the run."""
 
 
 class UnsafeDirectoryError(RuntimeError):
@@ -158,8 +168,10 @@ def _prune_exports(out_dir: Path) -> None:
 
 # ---------------------------------------------------------------------------- wipe everything
 
-def delete_everything(services: Services, task_id: int | None = None) -> dict[str, int]:
+def delete_everything(services: Services, task_id: int | None = None) -> dict[str, Any]:
     """Wipe the database, the data-dir files and the workspace contents. Idempotent; safe to rerun after a crash."""
+    if active_run_count(services.engine):
+        raise RunActiveError("a pipeline run is active: wait for it to finish or stop it, then delete everything again")
     generation = services.secrets.access_generation()  # a wipe must not bring a revoked access token back
     _wipe_database(services)
     removed = failures = 0
@@ -178,7 +190,7 @@ def delete_everything(services: Services, task_id: int | None = None) -> dict[st
                 created_at=now, finished_at=now))
     if failures:
         raise WipeIncompleteError(f"{failures} file(s) could not be removed; check that the workspace is writable")
-    return {"files_removed": removed}
+    return {"files_removed": removed, "note": WIPE_NOTE}
 
 
 def _wipe_database(services: Services) -> None:
@@ -187,7 +199,7 @@ def _wipe_database(services: Services) -> None:
         driver = raw.driver_connection
         driver.execute("PRAGMA secure_delete=ON")
         driver.execute("PRAGMA foreign_keys=OFF")  # every table is emptied: the delete order is irrelevant
-        driver.execute("BEGIN IMMEDIATE")
+        driver.execute("BEGIN IMMEDIATE")  # if this raises there is nothing to roll back
         try:
             for name in tables.TABLE_OWNERS:
                 driver.execute(f"DELETE FROM {name}")
@@ -195,7 +207,10 @@ def _wipe_database(services: Services) -> None:
                 driver.execute("DELETE FROM sqlite_sequence")
             driver.execute("COMMIT")
         except BaseException:
-            driver.execute("ROLLBACK")
+            try:
+                driver.execute("ROLLBACK")
+            except sqlite3.Error:
+                pass  # no transaction left to roll back (the failure was COMMIT itself): keep the original error
             raise
         driver.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         driver.execute("VACUUM")
