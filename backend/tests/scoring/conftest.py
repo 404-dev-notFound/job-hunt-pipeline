@@ -1,0 +1,157 @@
+import copy
+import json
+from pathlib import Path
+
+import pytest
+from contracts import tables
+from contracts.models import Evaluation, NormalizedPosting, Profile
+
+FIXTURES = Path(__file__).resolve().parents[2] / "contracts" / "fixtures"
+
+POSTING_TEXT = (
+    "Build and ship ranking models. Python, PyTorch, SQL. 3+ years of experience. "
+    "Office in Dubai, hybrid. Salary AED 25,000 - 32,000 per month."
+)
+
+
+def _fixture(name):
+    return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
+
+
+@pytest.fixture
+def make_eval():
+    """An Evaluation built from the contract fixture; `patch` is applied as nested overrides (dicts merge)."""
+    base = _fixture("evaluation.json")
+
+    def merge(dst, src):
+        for key, value in src.items():
+            if isinstance(value, dict) and isinstance(dst.get(key), dict):
+                merge(dst[key], value)
+            else:
+                dst[key] = value
+
+    def _make(**patch):
+        data = copy.deepcopy(base)
+        merge(data, patch)
+        return Evaluation.model_validate(data)
+
+    return _make
+
+
+@pytest.fixture
+def make_profile():
+    def _make(**fields):
+        return Profile.model_validate({"target_locations": ["Dubai"], "languages": ["English (C1)"], **fields})
+
+    return _make
+
+
+@pytest.fixture
+def make_posting():
+    base = _fixture("normalized_posting.json")
+
+    def _make(**overrides):
+        return NormalizedPosting.model_validate({**base, **overrides})
+
+    return _make
+
+
+# --------------------------------------------------------------------------- service fixtures (real SQLite, fakes for ports)
+from datetime import datetime, timezone  # noqa: E402
+
+from contracts.ports import LLMRequest, LLMResult  # noqa: E402
+from contracts.tables import create_test_engine  # noqa: E402
+from jhp.domain.ingest import SqlIngestService  # noqa: E402
+from jhp.scoring.service import SqlScorer  # noqa: E402
+
+from tests.domain.fakes import FakeJobsRepo  # noqa: E402
+
+NOW = datetime(2026, 12, 10, 9, 0, tzinfo=timezone.utc)
+
+
+class FixedClock:
+    def now(self):
+        return NOW
+
+
+class FakeRouter:
+    """Deterministic fake LLM: answers per output model, records every request, never touches a network."""
+
+    def __init__(self):
+        self.requests: list[LLMRequest] = []
+        self.answers = {
+            "contracts.models.TriageOutput": {
+                "archetype_fit": 5, "comp_fit": 4, "location_fit": 5, "cv_match": 4, "soft_flags": [], "hard_dq": None,
+                "reason": "Direct archetype hit.",
+            },
+            "contracts.models.Evaluation": _fixture("evaluation.json"),
+        }
+        self.error = None
+
+    async def complete(self, req: LLMRequest) -> LLMResult:
+        self.requests.append(req)
+        if self.error:
+            raise self.error
+        answer = self.answers[req.output_model]
+        parsed = answer(req) if callable(answer) else answer
+        return LLMResult(parsed=parsed, model="fake-model", tokens_in=1000, tokens_out=200, tokens_cached=0, est_cost_usd=0.0)
+
+
+@pytest.fixture
+def engine(tmp_path):
+    eng = create_test_engine(tmp_path / "app.sqlite")
+    yield eng
+    eng.dispose()
+
+
+@pytest.fixture
+def profile():
+    return Profile(target_titles=["machine learning engineer", "ai engineer"], target_locations=["Dubai"], languages=["English (C1)"],
+                   headline="ML engineer", summary="Ships ranking models.")
+
+
+@pytest.fixture
+def repo(engine):
+    return FakeJobsRepo(engine)
+
+
+@pytest.fixture
+def router():
+    return FakeRouter()
+
+
+@pytest.fixture
+def scorer(engine, router, repo, profile):
+    return SqlScorer(engine, router, repo, lambda: profile, FixedClock())
+
+
+@pytest.fixture
+def ingest_job(engine, repo, profile, make_posting):
+    service = SqlIngestService(engine, repo, lambda: profile, FixedClock())
+    counter = {"n": 0}
+
+    def _ingest(**overrides):
+        counter["n"] += 1
+        fields = {"url": f"https://jobs.example.com/{counter['n']}", "apply_url": None, "listing_identity": None,
+                  "company": f"Company {counter['n']}", **overrides}
+        result = service.ingest(make_posting(**fields))
+        assert result.job_id, result
+        return result.job_id
+
+    return _ingest
+
+
+@pytest.fixture
+def set_status_job(engine):
+    from sqlalchemy import update
+
+    def _set(job_id, status):
+        with engine.begin() as conn:
+            conn.execute(update(tables.jobs).where(tables.jobs.c.job_id == job_id).values(status=status))
+
+    return _set
+
+
+@pytest.fixture
+def anyio_backend():
+    return "asyncio"
