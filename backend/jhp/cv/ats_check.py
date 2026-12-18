@@ -1,6 +1,6 @@
 """ATS checks on a compiled CV's text layer: ASCII date ranges, page count, contact present, readable text.
 
-Portions derived from ai-job-search (c) Mads Lorentzen, MIT licence: the text-layer folding and the
+Derived from ai-job-search (c) Mads Lorentzen, MIT licence: the text-layer folding and the
 non-ASCII date range detection of tools/verify_pdf.py (05-cv-templates.md, "Date fields must be ASCII ranges").
 The checks take extracted text, so the same code runs on pypdf output and on the render sidecar's pdftotext output.
 """

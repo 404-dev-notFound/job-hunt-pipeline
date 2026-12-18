@@ -1,6 +1,6 @@
 """Fact gate: every claim in model wording must trace to a confirmed fact (or the slot's own base text).
 
-Portions derived from career-ops (c) Santiago Fernandez de Valderrama, MIT licence. Behaviours ported from its
+Derived from the verify-cv-facts gate of the upstream job-search agent project (c) Santiago Fernández de Valderrama, MIT licence. Behaviours ported from its
 verify-cv-facts.mjs: no new numbers, no invented employer/title/date/skill, scope-verb inflation, verb drift,
 reach claims, delegated authorship, forbidden/warn phrases, verdicts block|warn|pass. The payload contract
 (fact ids and wording only, no field for header or dates) is from its cv-payload-schema.

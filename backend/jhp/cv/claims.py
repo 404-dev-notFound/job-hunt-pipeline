@@ -1,6 +1,6 @@
 """Claim extraction for the fact gate: numbers, tool names, named entities, scope verbs, reach phrases.
 
-Portions derived from career-ops (c) Santiago Fernandez de Valderrama, MIT licence. Python port of the
+Derived from the verify-cv-facts gate of the upstream job-search agent project (c) Santiago Fernández de Valderrama, MIT licence. Python port of the
 behaviours of its verify-cv-facts.mjs (count/metric claims with magnitude folding, spelled numbers, tool-shaped
 tokens, scope-verb tiers, adoption/reach phrases, delegated authorship), not of its code.
 
