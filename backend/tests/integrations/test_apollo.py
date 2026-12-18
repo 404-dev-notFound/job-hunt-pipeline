@@ -16,7 +16,7 @@ from jhp.integrations.wiring import IntegrationServices
 
 from .conftest import FakeContactsRepo, table_rows
 
-KEY = "apollo-key-fictional-123456"
+KEY = "example-apollo-key"
 
 
 class FakeApollo:

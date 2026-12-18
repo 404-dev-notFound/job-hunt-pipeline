@@ -28,7 +28,7 @@ class FakeGoogle:
         self.challenge: str | None = None
         self.redirect_uri: str | None = None
         self.codes: dict[str, str] = {}
-        self.refresh_token = "1//refresh-token-fictional"
+        self.refresh_token = "example-refresh-token"
         self.granted_scope = READONLY
         self.messages: dict[str, bytes] = {}
         self.history_id = 1000
