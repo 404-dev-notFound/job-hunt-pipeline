@@ -1,0 +1,358 @@
+# UAE recruiters, staffing and executive-search firms with public UAE tech/data/AI listings. Agency postings often hide the client and duplicate direct postings.
+sector: recruiters
+generated: '2026-12-08'
+companies:
+- name: Michael Page (UAE)
+  type: agency
+  tier: 2
+  uae_presence:
+  - Dubai
+  - Abu Dhabi
+  specialism: technology, data, digital, finance, executive search (also Page Personnel roles)
+  careers_url: https://www.michaelpage.ae/jobs/technology/dubai
+  ats: custom
+  ats_ref: 'server-rendered HTML; filters by URL path: /jobs/technology, /jobs/digital, /jobs/data, /jobs/dubai, /jobs/abu-dhabi, /jobs/united-arab-emirates; keyword search /jobs/<keyword> e.g. /jobs/data-engineer;
+    job links /job-detail/<slug>/ref/jn-<id>'
+  evidence: https://www.michaelpage.ae/jobs/technology - AI Engineer; Generative AI Engineer; Head of Agentic AI; Head of Data & AI; Data Architect (Snowflake)
+  scrape_status: ok
+  notes: Zero-JS fetch works with a plain user agent (no login, no CAPTCHA). Clients mostly anonymised. michaelpage.ae also lists Saudi/Qatar/Kuwait/Bahrain roles, so filter by Dubai/Abu Dhabi/UAE path.
+    pagepersonnel.ae does not resolve.
+  verified_on: '2026-12-08'
+- name: Hays (Middle East)
+  type: agency
+  tier: 2
+  uae_presence:
+  - Dubai
+  - Abu Dhabi
+  specialism: technology, data, AI, engineering, finance
+  careers_url: https://www.hays.ae/job-search?q=data&location=Dubai
+  ats: custom
+  ats_ref: hays.ae server-rendered; search page embeds Google Cloud Talent Solution job JSON in the HTML; job links /job-detail/<slug>_<id>
+  evidence: https://www.hays.ae/job-detail/head-of-ml-abu-dhabi_1027819 - Head of ML (Abu Dhabi)
+  scrape_status: ok
+  notes: 'Keyword search via ?q=. Results can include non-UAE regional roles (Qatar, UK), so filter on location. Page HTML contains consultant contact details: never copy them.'
+  verified_on: '2026-12-08'
+- name: Adecco (UAE / Middle East)
+  type: agency
+  tier: 2
+  uae_presence:
+  - Dubai
+  - Abu Dhabi
+  specialism: IT, AI, engineering, cyber, construction
+  careers_url: https://www.adecco.com/en-ae/middle-east-jobs
+  ats: json_api
+  ats_ref: POST https://www.adecco.com/api/data/jobs/summarized  body {"queryString":"&sort=PostedDate desc&q=data engineer","range":0,"siteName":"adecco","brand":"adecco","countryCode":"AE","languageCode":"en-AE"}
+    (page size 10, range=offset; total in pagination.total)
+  evidence: https://www.adecco.com/en-ae/middle-east-jobs - AI Agentic Engineer (Abu Dhabi); AI Automation Engineer (Abu Dhabi); Senior Manager AI (Dubai); 109 UAE jobs listed 2026-12-09
+  scrape_status: js_only
+  notes: Page is JS-only but the public JSON API above works without login (verified with a direct call). Job URL pattern /en-ae/middle-east-jobs/<slug>/<jn-id>. Includes a few Doha roles. q= matches loosely
+    (OR), so apply title filter after.
+  verified_on: '2026-12-08'
+- name: Manpower UAE (ManpowerGroup / Experis)
+  type: staffing
+  tier: 2
+  uae_presence:
+  - Dubai
+  - Abu Dhabi
+  specialism: IT, engineering, workforce solutions (Experis tech brand)
+  careers_url: https://www.manpower.co.ae/en/search
+  ats: json_api
+  ats_ref: POST https://www.manpower.co.ae/api/services/SLJobs/searchjobs  body {"filter":{"offset":0,"totalCount":0,"limit":10,"searchkeyword":null,"haslocation":false,"language":"en"}}
+  evidence: 'unconfirmed: search page and API both opened and returned 0 jobs (Zero Results) at check time'
+  scrape_status: empty
+  notes: 'JS-only page; JSON API is public and returned no jobs. manpowergroup.ae/jobs and experis.ae both redirect here. Keep for re-checks: listings appear when vacancies are published.'
+  verified_on: '2026-12-08'
+- name: Antal International (UAE)
+  type: agency
+  tier: 2
+  uae_presence:
+  - Dubai
+  - Abu Dhabi
+  specialism: engineering, IT infrastructure/cyber, finance, procurement (few pure data/AI roles)
+  careers_url: https://www.antal.com/job-search
+  ats: json_api
+  ats_ref: POST https://www.antal.com/_sf/api/v1/jobs/search.json  body {"job_search":{"query":"data","location":{"address":"Dubai","radius":50,"radius_units":"kilometres","region":"AE"},"filters":{},"commute_filter":{},"offset":0,"jobs_per_page":12,"salary_range":{"min":null,"max":null}}}
+    (public, no login; Dubai query returned 77 jobs, Abu Dhabi 29)
+  evidence: 'unconfirmed: Dubai/Abu Dhabi queries return 77/29 jobs but none are AI/ML/data-engineering roles at check time (closest: Senior Specialist - Data Centres, Technology Risk & Operations Manager)'
+  scrape_status: js_only
+  notes: Global site, JS search page; the JSON endpoint above is the zero-token path. Results are location-radius based and keyword search is loose, so apply the title filter. Employer description text
+    is anonymised.
+  verified_on: '2026-12-08'
+- name: Kingston Stanley (Dubai)
+  type: agency
+  tier: 2
+  uae_presence:
+  - Dubai
+  - Abu Dhabi
+  specialism: digital, tech, data & analytics, cyber, finance, marketing, UAE-national roles
+  careers_url: https://kingstonstanley.com/job-search/
+  ats: custom
+  ats_ref: WordPress + Search & Filter Pro (server-rendered); pagination ?sf_paged=N; filters _sfm_location_country[] and _sft_job_category[] (Data & Analytics & BI, Cyber Security, Technology & Development);
+    wp-json also exposed
+  evidence: https://kingstonstanley.com/job-search/ - Azure Machine Learning Engineer, Financial Services (Dubai, AED 28,000)
+  scrape_status: ok
+  notes: ' Board mixes UAE with Oman, Qatar, Saudi and Poland roles (about 7 pages of 12), so apply the location filter. Clients often named in titles (e.g. Grant Thornton UAE) or
+    anonymised. Page text includes recruiter contact details: do not copy.'
+  verified_on: '2026-12-08'
+- name: Salt (Salt Recruitment)
+  type: agency
+  tier: 2
+  uae_presence:
+  - Dubai
+  - Abu Dhabi
+  specialism: tech, marketing, digital, cyber, product, creative (also data)
+  careers_url: https://welovesalt.com/jobs?c=796
+  ats: custom
+  ats_ref: welovesalt.com server-rendered job board; country filter c=796 (United Arab Emirates), keyword filter k=data (c=796&k=data returned 17 matches); job URLs /jobs/<slug>-<id>; pagination /jobs/page/N
+  evidence: https://welovesalt.com/jobs?c=796&k=data - Junior Data Analyst (PMO support); Data Privacy Governance Manager; SAP Business Data Cloud (BDC) Architect; 43 UAE jobs listed in total
+  scrape_status: ok
+  notes: The keyword filter matches loosely (non-data roles appear), so apply the title filter. Salt is a global agency; only UAE-filtered results are relevant.
+  verified_on: '2026-12-08'
+- name: Airswift (UAE)
+  type: staffing
+  tier: 2
+  uae_presence:
+  - Abu Dhabi
+  - Dubai
+  specialism: energy and engineering STEM contract staffing, some data/AI
+  careers_url: https://www.airswift.com/jobs?search=data&location=United+Arab+Emirates
+  ats: custom
+  ats_ref: airswift.com server-rendered search; query params search=<keyword>, location=<place>; job URLs /jobs/<slug>-<id>; 11 UAE jobs with location=United Arab Emirates
+  evidence: https://www.airswift.com/jobs?search=data&location=United+Arab+Emirates - Data Scientist (Abu Dhabi, contract until March 2027)
+  scrape_status: ok
+  notes: Mostly oil, gas and infrastructure contract roles with the client anonymised; the global board also lists roles such as AI FDE Engineer and Java Flowable Engineer
+    with AI, check the location per posting.
+  verified_on: '2026-12-08'
+- name: Forsyth Barnes
+  type: agency
+  tier: 2
+  uae_presence:
+  - Dubai
+  - Abu Dhabi
+  specialism: global tech, data, AI, e-commerce and digital leadership roles (many Dubai-based)
+  careers_url: https://www.forsythbarnes.com/jobs
+  ats: custom
+  ats_ref: 'forsythbarnes.com server-rendered job board with JobPosting JSON-LD on each /job/<slug>-ref-<id> page; filters keywords, sector[], location[] (Middle East: Abu Dhabi, United Arab Emirates, Doha,
+    Qatar, Saudi Arabia)'
+  evidence: https://www.forsythbarnes.com/job/agentic-ai-developer-ref-198623--2962 - Agentic AI Developer (Dubai); also QA Engineer - Mobile & AI Assisted Testing (Abu Dhabi), SAP IAM/IAG Consultant (Dubai)
+  scrape_status: ok
+  notes: ' Global board (London, US, Dubai): read addressLocality in each posting''s JSON-LD to keep Dubai/Abu Dhabi only. Clients anonymised.'
+  verified_on: '2026-12-08'
+- name: Mindfield Resources
+  type: agency
+  tier: 2
+  uae_presence:
+  - Dubai
+  specialism: GCC and Africa management, finance, operations (limited IT)
+  careers_url: https://www.mindfieldresources.com/career-opportunities/
+  ats: rss
+  ats_ref: https://www.mindfieldresources.com/career-opportunities/feed/ (WordPress job feed); filter facet Dubai, United Arab Emirates (8 of 21 jobs); job URLs /job/<slug>/
+  evidence: 'unconfirmed: 21 roles listed, 8 in Dubai (General Manager, Accountant, Finance Manager) but no AI/ML/data role at check time; IT Manager role is in Salalah, Oman'
+  scrape_status: ok
+  notes: Low-yield for AI/data; keep for occasional IT/analytics openings. Clients usually named in the posting.
+  verified_on: '2026-12-08'
+- name: UMATR (Software, Data & AI recruiters)
+  type: agency
+  tier: 2
+  uae_presence:
+  - Dubai
+  specialism: software engineering, data and AI recruitment across US, EU and GCC
+  careers_url: https://www.umatr.io/jobs/
+  ats: custom
+  ats_ref: umatr.io server-rendered job list; job pages /jobs/<id>-<slug>/ with Location line; 'Latest jobs' block on the homepage
+  evidence: https://www.umatr.io/jobs/19-deployment-strategist-enterprise-ai/ - Deployment Strategist | Enterprise AI (Dubai, United Arab Emirates, permanent)
+  scrape_status: ok
+  notes: Small board (about 10 roles), mostly US-based AI/Rust/DevOps roles with one Dubai role at check time; filter on location 'Dubai - United Arab Emirates'. Client anonymised. High AI relevance, low
+    volume.
+  verified_on: '2026-12-08'
+- name: Axiom Recruit
+  type: agency
+  tier: 2
+  uae_presence:
+  - Dubai
+  specialism: digital assets, fintech, AI and AI-security engineering (founded in Dubai)
+  careers_url: https://www.axiomrecruit.com/job-search/
+  ats: custom
+  ats_ref: 'Vennture platform: page calls POST https://gateway.wearevennture.co.uk/job-search?local=uk with a short-lived Bearer token issued to the page (not usable zero-token); results also render in
+    the browser'
+  evidence: https://www.axiomrecruit.com/job-search/ - Staff AI Security Engineer, Architecture & Application Security (UAE, hybrid, ref 829625); Staff Offensive AI Security Engineer (UAE, hybrid); 8 roles
+    total
+  scrape_status: js_only
+  notes: Needs a rendered browser (JS). Small board (8 jobs); several roles are UAE-based AI/security at financial-services clients, client anonymised. Filter on location text 'UAE'.
+  verified_on: '2026-12-08'
+- name: NADIA Global (NADIA Middle East)
+  type: agency
+  tier: 2
+  uae_presence:
+  - Dubai
+  - Abu Dhabi
+  specialism: broad GCC recruitment (sales, finance, engineering, some IT/software)
+  careers_url: https://nadia-me.com/public/search-jobs
+  ats: custom
+  ats_ref: 'nadia-me.com/public/search-jobs: single server-rendered page with the full open list (about 500 UAE rows); detail /public/job/details/<id>; category filter ?category_id=N'
+  evidence: https://nadia-me.com/public/search-jobs - Senior Software Development Engineer 3 (SDE 3) - Delivery, Dubai (AED 25,000-30,000); ABAP/FIORI Developers, Abu Dhabi
+  scrape_status: ok
+  notes: The www.nadiaglobal.com marketing site links here. Huge mixed board where tech is a small share, so apply the title filter; also lists KSA, Oman and other GCC roles (row prefix 'UAE /' vs 'GCC
+    /'). Dev-relevant volume is low but the page is zero-JS.
+  verified_on: '2026-12-08'
+- name: TASC Outsourcing (UAE)
+  type: staffing
+  tier: 2
+  uae_presence:
+  - Dubai
+  - Abu Dhabi
+  specialism: contract and permanent staffing, Emiratisation, engineering, finance, IT support
+  careers_url: https://www.tascoutsourcing.com/en-ae/vacancies/
+  ats: json_api
+  ats_ref: GET https://wp.tascoutsourcing.com/wp-json/tasc-jobs/v1/jobs?page=1&per_page=50&board=tasc_uae  (returns jobs[], total=200, total_pages; fields job_title, city, country, industry, experience)
+  evidence: https://www.tascoutsourcing.com/en-ae/vacancies/JP-002115 - Arabic AI Annotator (UAE); 200 UAE jobs listed, no data-engineering or ML-engineer role seen at check time
+  scrape_status: ok
+  notes: Next.js page, but the WordPress JSON endpoint above is public and needs no login (verified directly). Clients anonymised. Mostly Emirati-national, accounting, engineering and support roles; tech/data
+    share is low.
+  verified_on: '2026-12-08'
+- name: ConnectedStaf
+  type: staffing
+  tier: 2
+  uae_presence:
+  - Dubai
+  specialism: contract, permanent and offshore staffing (HQ Dubai), some AI and software roles
+  careers_url: https://www.connectedstaf.com/vacancies/
+  ats: rss
+  ats_ref: https://www.connectedstaf.com/?feed=job_feed&job_types&search_location&job_categories&search_keywords (WP Job Manager RSS); listing loads via POST /jm-ajax/get_listings/
+  evidence: 'unconfirmed: 16 jobs listed (AI Gen Engineer, AI Data Tester, Software Engineer) but all posted March 2026 (9 months old) and no location stated on the job pages'
+  scrape_status: ok
+  notes: Listings look stale and the feed carries no location field, so treat hits as low confidence. Page headline reads 'Remote Jobs Worldwide'.
+  verified_on: '2026-12-08'
+- name: Discovered (Discovered MENA)
+  type: agency
+  tier: 2
+  uae_presence:
+  - Dubai
+  - Abu Dhabi
+  specialism: AI, data and machine learning, software engineering, cloud/DevOps, cyber, product (Dubai tech recruiter)
+  careers_url: https://www.discovered.ae/jobs
+  ats: custom
+  ats_ref: 'discovered.ae (Volcanic/Mercury recruitment platform on Bullhorn): server-rendered list; job pages /job/<slug>-<id>; discipline pages e.g. /disciplines/ai-and-data'
+  evidence: https://www.discovered.ae/job/applied-ai-engineer-6021413 - Applied AI Engineer (Abu Dhabi, government entity client); also Data Architect (Databricks), VP Data Transformation, Lead AKS Platform
+    Engineer for enterprise AI
+  scrape_status: ok
+  notes: The earlier slice marked discoveredmena.com unresolvable, the live domain is discovered.ae. About 10 live jobs, 3 in AI/Data/ML, all Dubai or Abu Dhabi. Page
+    shows 'Sign in/Register' but listings are public. Clients anonymised.
+  verified_on: '2026-12-08'
+- name: Charterhouse (Middle East)
+  type: agency
+  tier: 2
+  uae_presence:
+  - Dubai
+  - Abu Dhabi
+  specialism: finance, HR, IT, legal, sales and marketing, Emiratisation (IT discipline exists)
+  careers_url: https://www.charterhouseme.ae/jobs
+  ats: custom
+  ats_ref: 'charterhouseme.ae on the Volcanic/Mercury recruitment platform (Bullhorn): server-rendered /jobs, discipline pages /jobs/information-technology, job pages /job/<slug>-<id>'
+  evidence: 'unconfirmed: /jobs and /jobs/information-technology both opened and show ''Found 0 jobs'' at check time'
+  scrape_status: empty
+  notes: Same platform as Discovered and Phaidon, so the scraper pattern is shared. Public feed empty now; keep for re-checks. charterhouse.ae (old domain) refuses connections.
+  verified_on: '2026-12-08'
+unreachable:
+- name: Robert Walters (UAE)
+  reason: 403 Access denied (bot protection) on robertwalters.ae/jobs.html for both plain HTTP and a headless browser; not retried to avoid evading the block
+- name: Randstad (UAE)
+  reason: randstad.ae and randstad.ae/jobs time out from both HTTP and browser; global randstad.com has no UAE listing page
+- name: Cooper Fitch
+  reason: cooperfitch.ae is an executive-search/advisory site with no public job listings (jobs and job-search paths redirect to the homepage; WordPress REST has no job type)
+- name: Hunter Fraser
+  reason: hunterfraser.com now redirects to a domain-for-sale page (hugedomains); firm appears defunct
+- name: BAC Middle East
+  reason: bacme.com notice says the firm has officially closed; certificate also invalid
+- name: Talent Point
+  reason: talentpoint.ae fails TLS (certificate common name invalid) in HTTP and in the browser; no listing page opened
+- name: Clarendon Parker
+  reason: clarendonparker.com redirects to manpowergroup.ae (domain no longer operates as a standalone firm); covered by the Manpower UAE entry
+- name: Phaidon International
+  reason: phaidoninternational.com/jobs lists 21 internal recruiter vacancies (London, US, Amsterdam, Berlin); no UAE roles and no client job board
+- name: Morgan McKinley
+  reason: jobs pages cover Ireland, UK, Singapore, Hong Kong, Tokyo only; no UAE listings or office
+- name: Harvey Nash
+  reason: harveynash.com is a 17KB marketing page linking to nashsquared careers; no UAE job listings
+- name: SThree (Computer Futures, Progressive)
+  reason: computerfutures.com/en-ae/jobs 404; computerfutures.com and progressive.com show no UAE roles or office
+- name: Oliver James
+  reason: oliverjames.com job search opened but lists finance/risk disciplines with no UAE location
+- name: La Fosse
+  reason: lafosse.com/jobs opened (Bullhorn/WordPress) but no UAE roles seen; Dubai appears only as an office contact in the footer
+- name: Halian
+  reason: halian.com/careers is internal hiring only; no client job board
+- name: Acveti
+  reason: 're-verified: acveti.com/careers is a talent-network sign-up (engineer onboarding) with no UAE job listings'
+- name: Talentmate
+  reason: talentmate.com is a general job board (UAE and Gulf), out of scope like Bayt
+- name: Quantum Talent Group
+  reason: quantumtalentgroup.com/jobs returns 404; no job listing page found
+- name: Crewlia
+  reason: crewlia.com returns a 114-byte shell page; no listings
+- name: Workster Jobs
+  reason: workster.jobs/vacancies lists European BPO roles (Dutch, German, Portuguese speakers), no UAE tech roles
+- name: Cobalt Recruitment
+  reason: cobaltrecruitment.com/cm/jobs lists New York construction and engineering roles only
+- name: Taylor Hopkinson
+  reason: taylorhopkinson.com opened; no UAE listing page or Dubai roles found (jobs path 404)
+- name: Michael Bailey Associates
+  reason: michaelbailey.co.uk/jobs returns 404; UK-focused with no UAE listing page
+- name: Cpl / Cpl Resources
+  reason: cpl.com/jobs opened but Ireland/UK focused with no UAE listings
+- name: Reed Specialist
+  reason: reedspecialist.com returns an empty page (114 bytes); UK-focused
+- name: Mace Group
+  reason: construction and consultancy firm, not a recruiter; careers page is a direct employer page
+- name: Harnham
+  reason: data and AI specialist, but jobs-by-location facet on harnham.com/job-search lists only Netherlands (19) and Poland (1); no UAE roles at check time
+- name: SVA Recruitment (Silicon Valley Associates)
+  reason: svarecruitment.com/jobs lists Asia-Pacific tech roles (Hong Kong, China, Japan, Korea) through a Ceipal widget; no UAE listings; plain HTTP returns 403
+- name: Alliance Recruitment Agency
+  reason: IT-recruitment marketing site; no UAE-filtered public listing page found (only a generic jobs path)
+- name: Executive-search firms (Korn Ferry, Spencer Stuart, Heidrick & Struggles, Egon Zehnder, Russell Reynolds, Odgers Berndtson)
+  reason: 'homepages and careers/opportunities pages opened: only internal careers or a CV-submit page, no public client-role job boards listing UAE tech roles (Odgers /opportunities says email your CV);
+    not usable as sources'
+- name: NES Fircroft
+  reason: opened (511 jobs, energy/engineering, only 11 IT jobs globally, Vennture gateway needs a page-issued token); low UAE tech/data relevance, excluded for quality
+- name: Cielo / Alexander Mann Solutions / Hudson
+  reason: RPO and talent-acquisition outsourcers acting for employers; cielotalent.com/jobs 404, alexmann.com 403, hudson.com redirects to the Australia site; no public UAE job listings
+- name: Fusion Talent
+  reason: fusiontalent.com is a one-page executive-search site (5KB) with no job listings
+- name: Kelly Services (UAE)
+  reason: kellyservices.com find-a-job is US-centric and JS-only; no UAE listing page found
+- name: Bespoke Careers / Cavendish Professionals / Hanson
+  reason: UK-focused boards or sites with no UAE roles or office mentioned (hanson.com is an unrelated building-materials group)
+- name: goose&chase / Crank Recruitment / Jex Digital / Pink Camel Recruitment
+  reason: Dubai-area tech recruiters whose sites opened but expose no public job board (gooseandchase.com has only about/shop pages; crankrecruitment.com has service pages and /jobs 404; jexdigital.com
+    3KB marketing page; pinkcamelrecruitment.com site-builder stub)
+- name: CODA Talent / Coda Search & Staffing
+  reason: CODA Talent (Dubai) has no resolvable site (codatalent.com fails TLS); codarecruitment.com is an unrelated US firm
+- name: Frazer Jones (Middle East)
+  reason: frazerjones.com/middleeast returns 403 Forbidden; HR-focused anyway
+- name: Robert Half (UAE)
+  reason: roberthalf.com/ae/en opens but every jobs path (/jobs, /jobs/dubai/technology) renders the same landing page with trending role names only; no public listing feed found
+- name: Page Personnel (Michael Page)
+  reason: pagepersonnel.ae does not resolve and pagepersonnel.com redirects to Michael Page investor site; UAE roles appear under the Michael Page UAE entry
+- name: Glocomms
+  reason: glocomms.com/jobs geo-redirects to the en-us site with USA and Canada filters only; no UAE listings; part of Phaidon International
+- name: Pearson Frank
+  reason: pearsonfrank.com connection timed out from both HTTP and browser
+- name: Gulf Recruitment
+  reason: gulfrecruitment.com connection timed out
+- name: Jobs Quest
+  reason: jobsquest.com returns 403 and in a browser a Cloudflare 'Attention Required' page, redirecting to an unrelated domain; not retried
+- name: Talent Hub
+  reason: talenthub.ae returns HTTP 500 / a WordPress error page
+- name: Hire Hub
+  reason: hirehub.ae does not resolve (DNS)
+- name: LanceSoft Middle East
+  reason: lancesoft.com/jobs 404; careers.lancesoft.com serves an empty legacy page (22 bytes); no UAE listings
+- name: Set2Recruit
+  reason: set2recruit.com closes the connection without a response
+- name: Jobgether
+  reason: jobgether.com returns 403 to HTTP and is a remote-job aggregator, not a UAE agency
+- name: 6 Degrees Recruitment, EMP GoWIN Global
+  reason: Dubai-based firms from a directory, but no resolvable official site found (6degrees.com redirects to an unrelated games site)
+- name: Spencer Ogden, Hamilton Barnes, Orion, Opus Recruitment Solutions
+  reason: sites refuse connection, fail TLS or return 403; not retried
