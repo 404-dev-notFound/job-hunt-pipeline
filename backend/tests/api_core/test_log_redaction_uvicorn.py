@@ -55,38 +55,45 @@ def _probe_router(app):
 
 
 @pytest.fixture
-def live_server(tmp_path, capfd):
-    port = _free_port()
-    secrets_dir = tmp_path / "secrets"
-    init_main.ensure_secrets(secrets_dir)
-    (tmp_path / "ws").mkdir()
-    config = load_config({"JHP_DATA_DIR": str(tmp_path / "data"), "JHP_SECRETS_DIR": str(secrets_dir),
-                          "JHP_WORKSPACE_DIR": str(tmp_path / "ws"), "JHP_ENV": "test",
-                          "JHP_PUBLIC_ORIGIN": f"http://127.0.0.1:{port}"})
-    app = create_app(config)
-    _probe_router(app)
-    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="info"))
-    thread = threading.Thread(target=lambda: asyncio.run(server.serve()), daemon=True)
-    thread.start()
-    deadline = time.time() + 20
-    while not server.started and time.time() < deadline:
-        time.sleep(0.05)
-    assert server.started
-    yield port, app
-    server.should_exit = True
-    thread.join(timeout=10)
+def live_server(tmp_path):
+    """Returns start(): the server must be created inside the test so uvicorn's handlers bind to the live capture."""
+    stops = []
+
+    def start():
+        port = _free_port()
+        secrets_dir = tmp_path / "secrets"
+        init_main.ensure_secrets(secrets_dir)
+        (tmp_path / "ws").mkdir()
+        config = load_config({"JHP_DATA_DIR": str(tmp_path / "data"), "JHP_SECRETS_DIR": str(secrets_dir),
+                              "JHP_WORKSPACE_DIR": str(tmp_path / "ws"), "JHP_ENV": "test",
+                              "JHP_PUBLIC_ORIGIN": f"http://127.0.0.1:{port}"})
+        app = create_app(config)
+        _probe_router(app)
+        server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="info"))
+        thread = threading.Thread(target=lambda: asyncio.run(server.serve()), daemon=True)
+        thread.start()
+        deadline = time.time() + 20
+        while not server.started and time.time() < deadline:
+            time.sleep(0.05)
+        assert server.started
+
+        def stop():
+            server.should_exit = True
+            thread.join(timeout=10)
+
+        stops.append(stop)
+        return port, app, stop
+
+    yield start
+    for stop in stops:
+        stop()
 
 
 def test_unhandled_errors_never_leak_secrets_into_output_or_logs(live_server, capfd, caplog):
-    port, app = live_server
+    port, app, stop = live_server()
     caplog.set_level(logging.DEBUG)
     app.state.services.secrets.put("apollo", PLAIN)
-    headers = {"X-Access-Token": app.state.access_token}
     token = app.state.access_token
-    with httpx.Client(base_url=f"http://127.0.0.1:{port}", headers=headers, timeout=10) as client:
-        for path in ("provider-error", "sql-error", "repr"):
-            response = client.get(f"/probe/{path}") if False else client.get(f"/api/../probe/{path}")
-            assert response.status_code in (404, 500)
     # the probe routes live outside /api, so they need no token; call them directly as well
     with httpx.Client(base_url=f"http://127.0.0.1:{port}", timeout=10) as client:
         for path in ("provider-error", "sql-error", "repr"):
@@ -100,8 +107,9 @@ def test_unhandled_errors_never_leak_secrets_into_output_or_logs(live_server, ca
         except httpx.HTTPError:
             pass  # the connection is cut after the first chunk; the server must still log redacted
     time.sleep(0.3)
+    stop()  # no log line may be written to a closed capture stream afterwards
     out, err = capfd.readouterr()
-    everything = out + err + caplog.text + "".join(str(r.__dict__) for r in caplog.records)
+    everything = out + err + caplog.text
     assert "Traceback" in everything or "unhandled error" in everything  # the failures were logged at all
     for canary in ("CANARYAPIKEY", "CANARY_CV_TEXT", token, "jhp_at_"):
-        assert canary not in everything, canary
+        assert canary not in everything, (canary, everything[max(0, everything.find(canary) - 600): everything.find(canary) + 200])

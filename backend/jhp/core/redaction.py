@@ -48,50 +48,34 @@ class RedactingFilter(logging.Filter):
 
 
 _INSTALLED = False
-_UVICORN_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access")
 
 
 def install_global_redaction() -> None:
-    """Redact every log record of every logger, whatever handlers a framework (uvicorn) installs later.
+    """Redact everything any log formatter renders, whatever handlers a framework (uvicorn) installs later.
 
-    Message and arguments are redacted when the record is created (record factory); tracebacks are redacted
-    when any formatter renders them (Formatter.formatException/formatStack). Idempotent.
+    `logging.Formatter.format` (the base of every stdlib and uvicorn formatter) is wrapped once, so the final
+    line, including arguments, tracebacks and stack info, is masked before any handler writes it. Record
+    attributes are left alone: uvicorn re-formats `color_message` from `args`. Idempotent.
     """
     global _INSTALLED
     if _INSTALLED:
         return
     _INSTALLED = True
-    factory = logging.getLogRecordFactory()
+    original_format = logging.Formatter.format
 
-    def redacting_factory(*args, **kwargs) -> logging.LogRecord:
-        record = factory(*args, **kwargs)
-        record.msg = redact(record.getMessage())
-        record.args = None
-        return record
+    def format_redacted(self, record: logging.LogRecord) -> str:
+        return redact(original_format(self, record))
 
-    logging.setLogRecordFactory(redacting_factory)
-    original_exception, original_stack = logging.Formatter.formatException, logging.Formatter.formatStack
-
-    def format_exception(self, ei) -> str:
-        return redact(original_exception(self, ei))
-
-    def format_stack(self, stack_info) -> str:
-        return redact(original_stack(self, stack_info))
-
-    logging.Formatter.formatException = format_exception
-    logging.Formatter.formatStack = format_stack
+    logging.Formatter.format = format_redacted
 
 
 def configure_logging(level: str = "info") -> None:
-    """Root logging with redaction everywhere: global hooks plus the filter on root and uvicorn handlers. Idempotent."""
+    """Root logging with redaction: the global formatter hook plus the filter on the root handlers. Idempotent."""
     install_global_redaction()
     root = logging.getLogger()
     root.setLevel(level.upper())
     if not root.handlers:
         root.addHandler(logging.StreamHandler())
-    for logger in (root, *(logging.getLogger(name) for name in _UVICORN_LOGGERS)):
-        if not any(isinstance(f, RedactingFilter) for f in logger.filters):
-            logger.addFilter(RedactingFilter())
-        for handler in logger.handlers:
-            if not any(isinstance(f, RedactingFilter) for f in handler.filters):
-                handler.addFilter(RedactingFilter())
+    for handler in root.handlers:
+        if not any(isinstance(f, RedactingFilter) for f in handler.filters):
+            handler.addFilter(RedactingFilter())
