@@ -92,6 +92,17 @@ class DbSecretStore:
                 "Restore the original jhp_secrets volume, or start fresh with `docker compose down -v`."
             ) from exc
 
+    def keycheck_matches(self) -> bool:
+        """True when the stored key-check value opens with this store's key (read-only; False when absent or wrong)."""
+        row = self._row(crypto.KEYCHECK_NAME)
+        if row is None:
+            return False
+        sealed = crypto.Sealed(bytes(row.ciphertext), bytes(row.nonce), row.key_version)
+        try:
+            return crypto.decrypt(self._master_key, crypto.KEYCHECK_NAME, sealed) == crypto.KEYCHECK_PLAINTEXT
+        except crypto.DecryptError:
+            return False
+
     def rotate_master_key(self, new_master_key: bytes) -> int:
         """Re-wrap every secret (and the key-check value) under `new_master_key`; returns the new key_version."""
         with write_transaction(self._engine) as conn:
