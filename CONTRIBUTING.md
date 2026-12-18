@@ -39,6 +39,8 @@ A pull request can merge only when all of these pass:
 
 If a check fails, fix the cause. Do not ask for the check to be skipped.
 
+The `frontend` bundle check allows only URL strings listed one by one in `scripts/bundle_url_allowlist.json` (vendored libraries' error-message links and similar text the browser never fetches). To propose an entry, add the exact string, its regex context, the npm library and a one-line reason in your pull request; the owner reviews every change, and entries that stop matching must be removed. Policy details are in the header of `scripts/check_bundle_urls.py`.
+
 ## Never commit secrets or personal data
 
 This repository is public, and git history is permanent. Never commit:
