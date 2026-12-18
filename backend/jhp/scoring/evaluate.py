@@ -1,0 +1,147 @@
+"""Turn a model Evaluation into a stored score: verify quotes, apply gates, compute the number in code.
+
+The model supplies per-dimension 0-100 scores, evidence quotes, gate verdicts, requirements and flags. Here:
+
+* every evidence quote must occur in the posting (source "jd") or in the profile brief (source "profile");
+  a quote that does not is dropped, and a dimension left without evidence becomes `unknown` (capped, not rewarded);
+* an `inferred` requirement can never be critical or high, and a hard risk flag without a verifying quote is
+  only soft (nothing inferred can produce a hard stop);
+* fit_100 / score_5 / band come from weights.compute_fit and bands, never from the model;
+* gates resolve through gates.resolve_gates; a failed gate, hard flag, suspicious legitimacy or a high-severity
+  guard result changes the verdict, never the number;
+* model prose that will be shown (fit summary, gaps) is stripped of links, e-mail addresses and invisible
+  characters, so a posting cannot plant a clickable lure in the UI through the model.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+from typing import Literal
+
+from contracts.models import Evaluation, Profile, RiskFlag, ScoreRecord
+
+from jhp.scoring.bands import band_for_fit, score_5, verdict_for
+from jhp.scoring.gates import ResolvedGates, resolve_gates
+from jhp.scoring.schema import quote_in
+from jhp.scoring.weights import RUBRIC_VERSION, compute_fit, comp_is_known, resolve_weights
+from jhp.security import posting_guard
+
+# Gate FLAGs that hold a job back for the user's review. work_auth is excluded on purpose: sponsorship is
+# routinely unstated, so flagging it would stop almost everything; it stays visible in the stored gates.
+REVIEW_GATES = ("eligibility", "language", "location")
+SUMMARY_MAX = 600
+_URL = re.compile(r"(?:https?://|www\.)\S+", re.I)
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+
+
+@dataclass(frozen=True)
+class EvalContext:
+    posting_text: str  # the guarded description the model saw
+    profile: Profile
+    profile_brief: str  # the trusted profile text the model saw (quote source "profile")
+    location_reason: str | None = None
+    visa_signal: Literal["positive", "negative", "none"] = "none"
+    guard_severity: Literal["none", "low", "medium", "high"] = "none"
+
+
+@dataclass(frozen=True)
+class EvaluationResult:
+    record: ScoreRecord
+    gates: ResolvedGates
+    risk_flags: tuple[RiskFlag, ...]
+    legitimacy_tier: str
+    review_required: bool
+    dropped_quotes: int
+    dimensions: dict[str, tuple[int, str]]
+    fit_summary: str
+    gaps: str
+
+
+def sanitize_model_text(text: str, limit: int = SUMMARY_MAX) -> str:
+    cleaned, _ = posting_guard.clean_text(text or "")
+    cleaned = _EMAIL.sub("[address removed]", _URL.sub("[link removed]", cleaned))
+    return re.sub(r"\s+", " ", cleaned).strip()[:limit]
+
+
+def verify_dimensions(evaluation: Evaluation, posting_text: str, profile_brief: str) -> tuple[dict[str, tuple[int, str]], int]:
+    """dimension -> (score, evidence_level) after dropping quotes that do not occur in their stated source."""
+    dropped_total = 0
+    out: dict[str, tuple[int, str]] = {}
+    for dim in evaluation.dimensions:
+        kept = [e for e in dim.evidence if quote_in(e.quote, posting_text if e.source == "jd" else profile_brief)]
+        dropped = len(dim.evidence) - len(kept)
+        dropped_total += dropped
+        level = dim.evidence_level
+        if dropped and not kept:
+            level = "unknown"
+        elif dropped and level == "supported":
+            level = "partial"
+        out[dim.id] = (dim.score_0_100, level)
+    return out, dropped_total
+
+
+def verify_flags(evaluation: Evaluation, posting_text: str) -> tuple[RiskFlag, ...]:
+    """A hard flag needs a quote that occurs in the posting; otherwise it is downgraded to soft."""
+    flags: list[RiskFlag] = []
+    for flag in evaluation.risk_flags:
+        if flag.severity == "hard" and not quote_in(flag.quote, posting_text):
+            flag = replace_flag(flag, "soft")
+        flags.append(flag)
+    return tuple(flags)
+
+
+def replace_flag(flag: RiskFlag, severity: Literal["hard", "soft"]) -> RiskFlag:
+    return RiskFlag(code=flag.code, severity=severity, quote=flag.quote)
+
+
+def cap_requirements(evaluation: Evaluation) -> list[dict[str, object]]:
+    """Requirements as stored: an `inferred` one is never critical or high."""
+    out = []
+    for req in evaluation.requirements:
+        importance = req.importance
+        if req.evidence_tier == "inferred" and importance in ("critical", "high"):
+            importance = "meaningful"
+        out.append({**req.model_dump(), "importance": importance})
+    return out
+
+
+def _confidence(dimensions: dict[str, tuple[int, str]], dropped: int, guard: str) -> Literal["high", "medium", "low"]:
+    supported = sum(1 for _, level in dimensions.values() if level == "supported")
+    rank = 2 if supported >= 4 else 1 if supported >= 2 else 0
+    if dropped:
+        rank -= 1
+    if guard in ("medium", "high"):
+        rank = min(rank, 1)
+    return ("low", "medium", "high")[max(0, rank)]
+
+
+def score_evaluation(evaluation: Evaluation, ctx: EvalContext) -> EvaluationResult:
+    dimensions, dropped = verify_dimensions(evaluation, ctx.posting_text, ctx.profile_brief)
+    flags = verify_flags(evaluation, ctx.posting_text)
+    soft = len({f.code for f in flags if f.severity == "soft"})
+    weights = resolve_weights(ctx.profile.rubric_weights)
+    drop = frozenset() if comp_is_known(evaluation) else frozenset({"compensation"})
+    fit = compute_fit(dimensions, weights, drop=drop, soft_flags=soft)
+    gates = resolve_gates(evaluation, posting_text=ctx.posting_text, profile=ctx.profile,
+                          location_reason=ctx.location_reason, visa_signal=ctx.visa_signal)
+    confidence = _confidence(dimensions, dropped, ctx.guard_severity)
+    review = ctx.guard_severity == "high" or any(g in REVIEW_GATES for g in gates.flagged)
+    band, verdict = verdict_for(
+        band_for_fit(fit.fit_100),
+        gate_failed=gates.vetoed,
+        hard_flag=any(f.severity == "hard" for f in flags),
+        suspicious=evaluation.legitimacy.tier == "suspicious",
+        review=review,
+        low_confidence=confidence == "low",
+    )
+    record = ScoreRecord(fit_100=fit.fit_100, score_5=score_5(fit.fit_100), band=band, verdict=verdict,
+                         confidence=confidence, penalties=fit.penalties, weights_used=fit.weights_used)
+    return EvaluationResult(
+        record=record, gates=gates, risk_flags=flags, legitimacy_tier=evaluation.legitimacy.tier,
+        review_required=review, dropped_quotes=dropped, dimensions=dimensions,
+        fit_summary=sanitize_model_text("; ".join(s.text for s in evaluation.strengths)),
+        gaps=sanitize_model_text("; ".join(g.text for g in evaluation.gaps)),
+    )
+
+
+__all__ = ["RUBRIC_VERSION", "EvalContext", "EvaluationResult", "cap_requirements", "sanitize_model_text", "score_evaluation"]
