@@ -1,0 +1,16 @@
+id: software
+name: Software engineering
+description: Backend, frontend, full-stack, platform and mobile engineering roles.
+role_families: [Software engineering, Platform, Mobile]
+target_titles:
+  - Software Engineer
+  - Backend Engineer
+  - Full Stack Engineer
+  - Frontend Engineer
+  - Platform Engineer
+include_keywords: [python, typescript, java, golang, api, microservices, cloud, kubernetes, postgres]
+exclude_keywords: [intern, unpaid, commission only, help desk]
+gates:
+  max_years_required: 10
+  exclude_internships: true
+source_families: [software]
