@@ -28,6 +28,7 @@ class FakeGoogle:
         self.challenge: str | None = None
         self.redirect_uri: str | None = None
         self.codes: dict[str, str] = {}
+        self.last_verifier = ""
         self.refresh_token = "example-refresh-token"
         self.granted_scope = READONLY
         self.messages: dict[str, bytes] = {}
@@ -88,6 +89,7 @@ class FakeGoogle:
             return httpx.Response(401, json={"error": "invalid_client"})
         if grant == "authorization_code":
             verifier = form["code_verifier"][0]
+            self.last_verifier = verifier
             digest = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
             if digest != self.challenge or form["redirect_uri"][0] != self.redirect_uri or form["code"][0] not in self.codes:
                 return httpx.Response(400, json={"error": "invalid_grant"})

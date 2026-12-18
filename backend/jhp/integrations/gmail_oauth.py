@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import hmac
 import secrets as token_source
 from dataclasses import dataclass
 from datetime import timedelta
@@ -35,6 +36,16 @@ class CallbackOutcome:
 
 def _state_id(state: str) -> str:
     return hashlib.sha256(state.encode("utf-8")).hexdigest()
+
+
+def pkce_verifier(client_secret: str, state_id: str) -> str:
+    """PKCE code_verifier for one authorisation: HMAC-SHA256 keyed by the OAuth client secret over the state hash.
+
+    Nothing secret is stored in `integrations` (which the export lists by an allowlist): the verifier is
+    re-derived in the worker from the client secret held by the SecretStore. 43 base64url characters (RFC 7636).
+    """
+    digest = hmac.new(client_secret.encode("utf-8"), b"jhp-gmail-pkce|" + state_id.encode("ascii"), hashlib.sha256).digest()
+    return base64.urlsafe_b64encode(digest).decode().rstrip("=")
 
 
 def _challenge(verifier: str) -> str:
@@ -71,18 +82,18 @@ class GmailAuthorization:
     # ----------------------------------------------------------------- authorization (API process, no network)
     # ----------------------------------------------------------------- authorization (API process, no network)
     def start_authorization(self) -> str:
-        client_id, _ = self._client_credentials()
+        client_id, client_secret = self._client_credentials()
         now = self._svc.clock.now()
         pending = {k: v for k, v in self._pending().items() if parse_iso(v["expires_at"]) > now}
         while len(pending) >= MAX_PENDING:
             pending.pop(min(pending, key=lambda k: pending[k]["expires_at"]))
         state = token_source.token_urlsafe(32)
-        verifier = token_source.token_urlsafe(64)
-        pending[_state_id(state)] = {"verifier": verifier, "expires_at": iso(now + STATE_TTL), "code": None}
+        state_id = _state_id(state)
+        pending[state_id] = {"expires_at": iso(now + STATE_TTL), "code": None}
         self._save_pending(pending)
         query = urlencode({
             "client_id": client_id, "redirect_uri": self._svc.public_origin + CALLBACK_PATH, "response_type": "code",
-            "scope": GMAIL_SCOPE, "state": state, "code_challenge": _challenge(verifier), "code_challenge_method": "S256",
+            "scope": GMAIL_SCOPE, "state": state, "code_challenge": _challenge(pkce_verifier(client_secret, state_id)), "code_challenge_method": "S256",
             "access_type": "offline", "prompt": "consent", "include_granted_scopes": "false",
         })
         return f"{AUTH_URL}?{query}"

@@ -117,8 +117,10 @@ def test_callback_without_code_is_invalid(gmail, google):
 # ------------------------------------------------------------------------------------------------ exchange
 
 def test_exchange_stores_the_refresh_token_only_in_the_secret_store(gmail, google, secrets_store, engine):
-    connect(gmail, google)
+    fields = connect(gmail, google)
     assert secrets_store.get("gmail:refresh_token") == google.refresh_token
+    stored = json.dumps([r["config"] for r in table_rows(engine, tables.integrations)])
+    assert google.last_verifier and google.last_verifier not in stored and fields["code"] not in stored  # nothing pending
     assert secrets_store.statuses["gmail:refresh_token"][0] == "ok"
     everything = json.dumps({t.name: table_rows(engine, t) for t in (tables.integrations, tables.tasks, tables.event_log,
                                                                       tables.network_log)}, default=str)
@@ -224,3 +226,12 @@ def test_revoke_still_deletes_locally_when_google_is_unreachable(gmail, google, 
     google.revoke_status = 500
     gmail.revoke()
     assert secrets_store.get("gmail:refresh_token") is None
+
+
+def test_pkce_verifier_is_rfc7636_shaped_and_bound_to_secret_and_state():
+    from jhp.integrations.gmail_oauth import pkce_verifier
+
+    a = pkce_verifier("client-secret-a", "1" * 64)
+    assert len(a) == 43 and set(a) <= set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
+    assert a != pkce_verifier("client-secret-b", "1" * 64) and a != pkce_verifier("client-secret-a", "2" * 64)
+    assert a == pkce_verifier("client-secret-a", "1" * 64)

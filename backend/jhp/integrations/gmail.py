@@ -7,7 +7,9 @@ senders' messages with the minimum scope (gmail.readonly), incrementally by hist
 into postings in memory and discarded. `revoke` revokes at Google and deletes everything local.
 
 Internal `integrations` rows: `gmail` (public config + status), `gmail_state` ({history_id}),
-`gmail_oauth` ({pending: {sha256(state): {verifier, expires_at, code}}}, entries live 10 minutes, single use).
+`gmail_oauth` ({pending: {sha256(state): {expires_at, code}}}, entries live 10 minutes, single use). The PKCE verifier is
+never stored: it is re-derived from the client secret (see pkce_verifier). The one-time authorisation code waits in
+that row only until the worker exchanges it (contract request: a SecretStore name for it).
 """
 from __future__ import annotations
 
@@ -17,11 +19,14 @@ from dataclasses import dataclass
 from email.utils import parseaddr
 from urllib.parse import urlencode
 
+from contracts.models import NormalizedPosting
 from jhp.integrations.email_alerts import AlertTemplates, parse_alert_mail
 from jhp.integrations.eml import EmlRejected, parse_eml
 from jhp.integrations.postings import client_id_for
 from jhp.integrations.safe_http import FetchError, SafeFetcher
-from jhp.integrations.gmail_oauth import CALLBACK_PATH, GMAIL_SCOPE, CallbackOutcome, GmailAuthorization, GmailError
+from jhp.integrations.gmail_oauth import (
+    CALLBACK_PATH, GMAIL_SCOPE, CallbackOutcome, GmailAuthorization, GmailError, pkce_verifier,
+)
 from jhp.integrations.store import InboxWriter
 from jhp.integrations.wiring import IntegrationServices
 
@@ -68,7 +73,7 @@ class GmailIntegration(GmailAuthorization):
         if entry is None or not entry.get("code"):
             raise GmailError("The Gmail sign-in expired; start again.")
         client_id, client_secret = self._client_credentials()
-        form = {"grant_type": "authorization_code", "code": entry["code"], "code_verifier": entry["verifier"],
+        form = {"grant_type": "authorization_code", "code": entry["code"], "code_verifier": pkce_verifier(client_secret, state_id),
                 "client_id": client_id, "client_secret": client_secret,
                 "redirect_uri": self._svc.public_origin + CALLBACK_PATH}
         try:
@@ -173,11 +178,19 @@ class GmailIntegration(GmailAuthorization):
         return ids, latest
 
     def poll(self) -> GmailPollResult:
+        """Read new alert mails and queue their postings in `inbox` (idempotent)."""
+        postings, result = self.read_new_postings()
+        result.queued = sum(1 for p in postings if self._inbox.add(p, client_id_for("gmail", p.url)))
+        return result
+
+    def read_new_postings(self) -> tuple[list[NormalizedPosting], GmailPollResult]:
+        """Download and parse the allow-listed senders' new mails; returns the postings (nothing is queued here)."""
         result = GmailPollResult()
+        postings: list[NormalizedPosting] = []
         config = self._config()
         allow = self._allowlist()
         if not config.get("enabled") or not allow or not self._svc.secrets.get("gmail:refresh_token"):
-            return result
+            return postings, result
         access = self._access_token()
         state_row = self._store.get("gmail_state")
         history_id = state_row.config.get("history_id") if state_row else None
@@ -192,30 +205,29 @@ class GmailIntegration(GmailAuthorization):
             new_history = str(self._api(access, "/profile").get("historyId", ""))
             ids = self._message_ids_initial(access, allow)
         for message_id in list(dict.fromkeys(ids))[:MAX_MESSAGES_PER_POLL]:
-            result.queued += self._read_message(access, message_id, allow, result)
+            postings.extend(self._read_message(access, message_id, allow, result))
         if new_history:
             self._store.put("gmail_state", {"history_id": new_history}, status="internal")
         self._set_status("ok", ok=True)
-        return result
+        return postings, result
 
-    def _read_message(self, access: str, message_id: str, allow: list[str], result: GmailPollResult) -> int:
+    def _read_message(self, access: str, message_id: str, allow: list[str], result: GmailPollResult) -> list[NormalizedPosting]:
         if not re.fullmatch(r"[A-Za-z0-9]{1,64}", message_id):
-            return 0
+            return []
         try:
             meta = self._api(access, f"/messages/{message_id}", format="metadata", metadataHeaders="From")
             headers = {h.get("name", "").lower(): h.get("value", "") for h in meta.get("payload", {}).get("headers", [])}
             if parseaddr(headers.get("from", ""))[1].lower() not in allow:
-                return 0
+                return []
             raw = self._api(access, f"/messages/{message_id}", format="raw").get("raw", "")
             data = base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4))
             mail = parse_eml(data)
         except (LookupError, EmlRejected, ValueError):
-            return 0
+            return []
         if mail.sender not in allow:
-            return 0
+            return []
         result.messages_read += 1
-        postings = parse_alert_mail(mail, origin="gmail", templates=self._templates)
-        return sum(1 for p in postings if self._inbox.add(p, client_id_for("gmail", p.url)))
+        return parse_alert_mail(mail, origin="gmail", templates=self._templates)
 
     def revoke(self) -> None:
         token = self._svc.secrets.get("gmail:refresh_token")

@@ -1,8 +1,9 @@
-"""Worker handlers for WP9 task kinds and the alerts poll used by the pipeline's `alerts` step (WP6 calls them).
+"""Worker handlers for WP9 task kinds and the AlertsSource used by the pipeline's `alerts` step.
 
-`HANDLERS[kind](payload, ctx)` returns a JSON-serialisable result (no secrets) or raises IntegrationTaskError
-(`code` is stored as tasks.error_code, `str(error)` is safe to show). All network access goes through the
-SafeFetcher the context builds per purpose (worker egress only) or through the ScannerClient (fetch_url).
+`HANDLERS` follows the WP6 registry (`(ctx: TaskContext, payload)`); a handler returns a small JSON-able dict (no
+secrets) or raises TaskFailed (IntegrationTaskError is one; `code` is stored as tasks.error_code). The wiring
+(WP11) provides a HandlerContext as `Services.integrations`. All network access goes through the SafeFetcher the
+context builds per purpose (worker egress only) or through the ScannerClient (fetch_url).
 """
 from __future__ import annotations
 
@@ -20,15 +21,16 @@ from jhp.integrations.safe_http import FetchError, SafeFetcher
 from jhp.integrations.store import InboxWriter, IntegrationsStore, NetworkLog
 from jhp.integrations.urls import clean_https_url
 from jhp.integrations.wiring import IntegrationServices
+from jhp.worker.registry import TaskContext, TaskFailed
 
 GOOGLE_HOSTS = frozenset({"oauth2.googleapis.com", "gmail.googleapis.com"})
 APOLLO_HOSTS = frozenset({"api.apollo.io"})
 
 
-class IntegrationTaskError(Exception):
+class IntegrationTaskError(TaskFailed):
     def __init__(self, code: str, message: str) -> None:
-        super().__init__(message)
-        self.code = code
+        super().__init__(code)
+        self.args = (message,)
 
 
 @dataclass
@@ -106,11 +108,34 @@ def handle_test_apollo(_payload: dict[str, Any], ctx: HandlerContext) -> dict[st
     return {"status": outcome.status, "http_status": outcome.http_status, "detail": outcome.detail}
 
 
-HANDLERS: dict[str, Callable[[dict[str, Any], HandlerContext], dict[str, Any]]] = {
-    TaskKind.FETCH_URL.value: handle_fetch_url,
-    TaskKind.GMAIL_EXCHANGE.value: handle_gmail_exchange,
-    TaskKind.GMAIL_REVOKE.value: handle_gmail_revoke,
-    TaskKind.TEST_APOLLO.value: handle_test_apollo,
+def _handler_context(ctx: TaskContext) -> HandlerContext:
+    found = getattr(ctx.services, "integrations", None)
+    if not isinstance(found, HandlerContext):
+        raise TaskFailed("integrations_unavailable")
+    return found
+
+
+def fetch_url(ctx: TaskContext, payload: dict[str, Any]) -> dict[str, Any]:
+    return handle_fetch_url(payload, _handler_context(ctx))
+
+
+def gmail_exchange(ctx: TaskContext, payload: dict[str, Any]) -> dict[str, Any]:
+    return handle_gmail_exchange(payload, _handler_context(ctx))
+
+
+def gmail_revoke(ctx: TaskContext, payload: dict[str, Any]) -> dict[str, Any]:
+    return handle_gmail_revoke(payload, _handler_context(ctx))
+
+
+def check_apollo_key(ctx: TaskContext, payload: dict[str, Any]) -> dict[str, Any]:
+    return handle_test_apollo(payload, _handler_context(ctx))
+
+
+HANDLERS = {
+    TaskKind.FETCH_URL: fetch_url,
+    TaskKind.GMAIL_EXCHANGE: gmail_exchange,
+    TaskKind.GMAIL_REVOKE: gmail_revoke,
+    TaskKind.TEST_APOLLO: check_apollo_key,
 }
 
 
@@ -140,4 +165,28 @@ def poll_alerts(ctx: HandlerContext) -> AlertsPollResult:
     return result
 
 
-__all__ = ["HANDLERS", "HandlerContext", "IntegrationTaskError", "poll_alerts", "default_fetcher_factory"]
+class AlertsSourceImpl:
+    """contracts.ports.AlertsSource: Google Alerts feeds plus Gmail alert mails, as postings for the pipeline.
+
+    The pipeline ingests what `poll` returns, so nothing is written to `inbox` here. One failing source never
+    stops the other; failures are visible in the integration status and the network log.
+    """
+
+    def __init__(self, ctx: HandlerContext) -> None:
+        self._ctx = ctx
+
+    def poll(self) -> list[NormalizedPosting]:
+        ctx = self._ctx
+        postings: list[NormalizedPosting] = []
+        alerts = IntegrationsStore(ctx.services.engine, ctx.services.clock).get("alerts")
+        if alerts and alerts.config.get("enabled") and alerts.config.get("feeds"):
+            source = AlertsRssSource(ctx.fetcher_for("rss"), InboxWriter(ctx.services.engine, ctx.services.clock))
+            postings.extend(source.poll(list(alerts.config["feeds"])))
+        try:
+            postings.extend(_gmail(ctx).read_new_postings()[0])
+        except (GmailError, FetchError):
+            pass
+        return postings
+
+
+__all__ = ["HANDLERS", "HandlerContext", "IntegrationTaskError", "AlertsSourceImpl", "poll_alerts", "default_fetcher_factory"]
