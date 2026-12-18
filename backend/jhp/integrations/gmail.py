@@ -12,30 +12,22 @@ Internal `integrations` rows: `gmail` (public config + status), `gmail_state` ({
 from __future__ import annotations
 
 import base64
-import hashlib
 import re
-import secrets as token_source
 from dataclasses import dataclass
-from datetime import timedelta
 from email.utils import parseaddr
 from urllib.parse import urlencode
 
-from contracts.models import TaskKind
 from jhp.integrations.email_alerts import AlertTemplates, parse_alert_mail
 from jhp.integrations.eml import EmlRejected, parse_eml
 from jhp.integrations.postings import client_id_for
 from jhp.integrations.safe_http import FetchError, SafeFetcher
-from jhp.integrations.store import EventLog, InboxWriter, IntegrationsStore, TaskQueue, iso, parse_iso
+from jhp.integrations.gmail_oauth import CALLBACK_PATH, GMAIL_SCOPE, CallbackOutcome, GmailAuthorization, GmailError
+from jhp.integrations.store import InboxWriter
 from jhp.integrations.wiring import IntegrationServices
 
-GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
-AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 API = "https://gmail.googleapis.com/gmail/v1/users/me"
-CALLBACK_PATH = "/api/oauth/gmail/callback"
-STATE_TTL = timedelta(minutes=10)
-MAX_PENDING = 5
 MAX_MESSAGES_PER_POLL = 100
 MAX_HISTORY_PAGES = 5
 INITIAL_WINDOW = "newer_than:7d"
@@ -43,33 +35,14 @@ _ADDRESS = re.compile(r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,189}$")
 RECONNECT_MESSAGE = "Google rejected the stored authorisation; reconnect Gmail."
 
 
-class GmailError(Exception):
-    """A Gmail step failed; the message is safe to show (never contains tokens or response bodies)."""
-
-
 class ReconnectNeeded(GmailError):
     """The refresh token is no longer valid (revoked or expired): the user must connect again."""
-
-
-@dataclass(frozen=True)
-class CallbackOutcome:
-    result: str  # "ok" | "denied" | "invalid"
-    task_id: int | None = None
-    state_id: str | None = None
 
 
 @dataclass
 class GmailPollResult:
     queued: int = 0
     messages_read: int = 0
-
-
-def _state_id(state: str) -> str:
-    return hashlib.sha256(state.encode("utf-8")).hexdigest()
-
-
-def _challenge(verifier: str) -> str:
-    return base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest()).decode().rstrip("=")
 
 
 class _OfflineFetcher:
@@ -81,80 +54,15 @@ class _OfflineFetcher:
     post = get
 
 
-class GmailIntegration:
+class GmailIntegration(GmailAuthorization):
     def __init__(self, services: IntegrationServices, fetcher: SafeFetcher | None = None,
                  templates: AlertTemplates | None = None) -> None:
-        self._svc = services
+        super().__init__(services)
         self._fetcher = fetcher or _OfflineFetcher()
         self._templates = templates
-        self._store = IntegrationsStore(services.engine, services.clock)
         self._inbox = InboxWriter(services.engine, services.clock)
-        self._tasks = TaskQueue(services.engine, services.clock)
-        self._events = EventLog(services.engine, services.clock)
-
-    # ----------------------------------------------------------------- configuration helpers
-    def _config(self) -> dict:
-        row = self._store.get("gmail")
-        return row.config if row else {"name": "gmail", "enabled": False, "sender_allowlist": []}
-
-    def _set_status(self, status: str, error: str | None = None, ok: bool = False) -> None:
-        self._store.put("gmail", self._config(), status=status, ok=ok, error=error)
-
-    def _pending(self) -> dict[str, dict]:
-        row = self._store.get("gmail_oauth")
-        return dict(row.config.get("pending", {})) if row else {}
-
-    def _save_pending(self, pending: dict[str, dict]) -> None:
-        self._store.put("gmail_oauth", {"pending": pending}, status="internal")
-
-    def _client_credentials(self) -> tuple[str, str]:
-        client_id, client_secret = self._svc.secrets.get("gmail:client_id"), self._svc.secrets.get("gmail:client_secret")
-        if not client_id or not client_secret:
-            raise GmailError("Add your Google OAuth client id and client secret first (Settings, Gmail).")
-        return client_id, client_secret
-
-    # ----------------------------------------------------------------- authorization (API process, no network)
-    def start_authorization(self) -> str:
-        client_id, _ = self._client_credentials()
-        now = self._svc.clock.now()
-        pending = {k: v for k, v in self._pending().items() if parse_iso(v["expires_at"]) > now}
-        while len(pending) >= MAX_PENDING:
-            pending.pop(min(pending, key=lambda k: pending[k]["expires_at"]))
-        state = token_source.token_urlsafe(32)
-        verifier = token_source.token_urlsafe(64)
-        pending[_state_id(state)] = {"verifier": verifier, "expires_at": iso(now + STATE_TTL), "code": None}
-        self._save_pending(pending)
-        query = urlencode({
-            "client_id": client_id, "redirect_uri": self._svc.public_origin + CALLBACK_PATH, "response_type": "code",
-            "scope": GMAIL_SCOPE, "state": state, "code_challenge": _challenge(verifier), "code_challenge_method": "S256",
-            "access_type": "offline", "prompt": "consent", "include_granted_scopes": "false",
-        })
-        return f"{AUTH_URL}?{query}"
-
-    def receive_callback(self, state: str, code: str | None, error: str | None) -> CallbackOutcome:
-        state_id = _state_id(state)
-        pending = self._pending()
-        entry = pending.get(state_id)
-        if entry is None or parse_iso(entry["expires_at"]) <= self._svc.clock.now() or entry.get("code"):
-            if entry is not None and not entry.get("code"):
-                pending.pop(state_id, None)
-                self._save_pending(pending)
-            return CallbackOutcome("invalid")
-        if error or not code:
-            pending.pop(state_id, None)
-            self._save_pending(pending)
-            return CallbackOutcome("denied" if error else "invalid")
-        pending[state_id] = {**entry, "code": code}
-        self._save_pending(pending)
-        task_id = self._tasks.enqueue(TaskKind.GMAIL_EXCHANGE.value, {"state_id": state_id})
-        return CallbackOutcome("ok", task_id=task_id, state_id=state_id)
 
     # ----------------------------------------------------------------- worker: exchange, poll, revoke
-    def _drop_pending(self, state_id: str) -> None:
-        pending = self._pending()
-        pending.pop(state_id, None)
-        self._save_pending(pending)
-
     def exchange(self, state_id: str) -> None:
         entry = self._pending().get(state_id)
         if entry is None or not entry.get("code"):
@@ -317,3 +225,6 @@ class GmailIntegration:
         self._store.delete("gmail_oauth")
         self._set_status("off")
         self._events.add("gmail_disconnected", "integration", "gmail", None)
+
+
+__all__ = ["CallbackOutcome", "GMAIL_SCOPE", "GmailError", "GmailIntegration", "GmailPollResult", "ReconnectNeeded"]

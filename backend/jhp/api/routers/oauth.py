@@ -7,7 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import RedirectResponse
 
-from jhp.integrations.gmail import GmailError, GmailIntegration
+from jhp.integrations.gmail_oauth import GmailAuthorization, GmailError
 from jhp.integrations.wiring import IntegrationServices, get_services
 
 router = APIRouter(tags=["oauth"])
@@ -18,7 +18,7 @@ _RESULT_PAGE = {"ok": "connecting", "denied": "denied", "invalid": "invalid"}
 @router.get("/api/oauth/gmail/start", status_code=307)
 def gmail_start(services: Annotated[IntegrationServices, Depends(get_services)]) -> RedirectResponse:
     try:
-        url = GmailIntegration(services).start_authorization()
+        url = GmailAuthorization(services).start_authorization()
     except GmailError as error:
         raise HTTPException(status_code=409, detail=str(error)) from error
     return RedirectResponse(url, status_code=307, headers=NO_STORE)
@@ -31,5 +31,5 @@ def gmail_callback(
     code: Annotated[str | None, Query(max_length=2000)] = None,
     error: Annotated[str | None, Query(max_length=200)] = None,
 ) -> RedirectResponse:
-    outcome = GmailIntegration(services).receive_callback(state=state, code=code, error=error)
+    outcome = GmailAuthorization(services).receive_callback(state=state, code=code, error=error)
     return RedirectResponse(f"/settings?gmail={_RESULT_PAGE[outcome.result]}", status_code=303, headers=NO_STORE)

@@ -15,7 +15,7 @@ from contracts.ports import ScannerClient
 from jhp.integrations.alerts_rss import AlertsRssSource
 from jhp.integrations.apollo import ApolloError, ApolloLimits, ApolloService
 from jhp.integrations.gmail import GmailError, GmailIntegration
-from jhp.integrations.postings import PostingError, build_posting, client_id_for
+from jhp.integrations.postings import client_id_for
 from jhp.integrations.safe_http import FetchError, SafeFetcher
 from jhp.integrations.store import InboxWriter, IntegrationsStore, NetworkLog
 from jhp.integrations.urls import clean_https_url
@@ -140,4 +140,4 @@ def poll_alerts(ctx: HandlerContext) -> AlertsPollResult:
     return result
 
 
-__all__ = ["HANDLERS", "HandlerContext", "IntegrationTaskError", "poll_alerts", "default_fetcher_factory", "PostingError", "build_posting"]
+__all__ = ["HANDLERS", "HandlerContext", "IntegrationTaskError", "poll_alerts", "default_fetcher_factory"]
