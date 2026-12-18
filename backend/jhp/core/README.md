@@ -29,7 +29,19 @@ docker compose exec api python -m jhp.access_main    # prints http://127.0.0.1:8
 ```
 
 The UI reads `#access=` from the URL fragment and calls `POST /api/session {"token": ...}` to get an
-HttpOnly cookie (needed for downloads and the SSE stream); scripts may send `X-Access-Token` instead.
+HttpOnly **SameSite=Strict** cookie (needed for downloads and the SSE stream); scripts may send
+`X-Access-Token` instead.
+
+For WP9: because the cookie is Strict, the browser does not send it on the cross-site redirect back from
+Google. The Gmail OAuth callback must therefore authenticate by its single-use, short-TTL, server-stored
+`state` (+ PKCE verifier), not by the cookie, and then redirect into the app.
+
+The token is deterministic (HKDF of `master.key` and a generation counter), so logging out only clears the
+cookie. To revoke every issued token and cookie:
+
+```
+docker compose exec api python -m jhp.access_main --rotate && docker compose restart api
+```
 
 ## Secrets at rest
 

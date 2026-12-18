@@ -61,18 +61,22 @@ def version() -> VersionInfo:
 
 @router.post("/api/session", status_code=204)
 def login(body: SessionLogin, request: Request) -> Response:
-    """Exchange the access token for an HttpOnly cookie (needed for downloads and the SSE stream)."""
+    """Exchange the access token for an HttpOnly SameSite=Strict cookie (needed for downloads and the SSE stream).
+
+    Strict, so the Gmail OAuth return (a cross-site navigation) does not carry it: WP9's callback must authenticate by
+    the single-use, short-lived, server-stored `state` (+PKCE) and then redirect into the app.
+    """
     expected = getattr(request.app.state, "access_token", None)
     if not expected or not hmac.compare_digest(body.token.encode("utf-8"), expected.encode("utf-8")):
         return Response(status_code=401, content='{"detail":"invalid access token"}', media_type="application/json")
     out = Response(status_code=204)
     # SameSite=Lax (not Strict) so the Gmail OAuth redirect back from Google still carries the cookie.
-    out.set_cookie(ACCESS_COOKIE, expected, max_age=COOKIE_MAX_AGE_S, path="/", httponly=True, samesite="lax")
+    out.set_cookie(ACCESS_COOKIE, expected, max_age=COOKIE_MAX_AGE_S, path="/", httponly=True, samesite="strict")
     return out
 
 
 @router.delete("/api/session", status_code=204)
 def logout() -> Response:
     out = Response(status_code=204)
-    out.delete_cookie(ACCESS_COOKIE, path="/", httponly=True, samesite="lax")
+    out.delete_cookie(ACCESS_COOKIE, path="/", httponly=True, samesite="strict")
     return out

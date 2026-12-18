@@ -111,6 +111,27 @@ class DbSecretStore:
         self._master_key = new_master_key
         return version
 
+    def access_generation(self) -> int:
+        row = self._row(crypto.ACCESS_GEN_NAME)
+        if row is None:
+            return 1
+        sealed = crypto.Sealed(bytes(row.ciphertext), bytes(row.nonce), row.key_version)
+        return int(crypto.decrypt(self._master_key, crypto.ACCESS_GEN_NAME, sealed).decode("ascii"))
+
+    def set_access_generation(self, generation: int) -> None:
+        sealed = crypto.encrypt(self._master_key, crypto.ACCESS_GEN_NAME, str(generation).encode("ascii"), self._current_version())
+        with write_transaction(self._engine) as conn:
+            conn.execute(delete(tables.secrets).where(tables.secrets.c.name == crypto.ACCESS_GEN_NAME))
+            conn.execute(insert(tables.secrets).values(
+                name=crypto.ACCESS_GEN_NAME, ciphertext=sealed.ciphertext, nonce=sealed.nonce,
+                key_version=sealed.key_version, status="untested", created_at=to_text(utc_now())))
+
+    def rotate_access_token(self) -> int:
+        """Revoke every issued access token and cookie: the next token is derived from generation + 1."""
+        generation = self.access_generation() + 1
+        self.set_access_generation(generation)
+        return generation
+
     def reset_keycheck(self) -> None:
         """Re-create the key-check row (used after delete-everything emptied the table)."""
         self._write_keycheck(self._current_version())

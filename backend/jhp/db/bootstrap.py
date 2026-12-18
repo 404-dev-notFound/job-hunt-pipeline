@@ -61,4 +61,4 @@ def open_services(config: AppConfig, *, migrate: bool = True) -> Services:
     return Services(
         config=config, engine=engine, secrets=secrets, settings=SqlSettingsRepo(engine), jobs=SqlJobsRepo(engine),
         contacts=SqlContactsRepo(engine), documents=SqlDocumentsRepo(engine), events=EventLog(engine),
-        tasks=TaskQueue(engine), network_log=NetworkLog(engine), access_token=crypto.access_token(master_key))
+        tasks=TaskQueue(engine), network_log=NetworkLog(engine), access_token=crypto.access_token(master_key, secrets.access_generation()))

@@ -58,7 +58,7 @@ def test_session_login_sets_httponly_cookie_and_logout_clears(env):
     ok = env.bare.post("/api/session", json={"token": env.token}, headers={"X-App": "1", "Origin": "http://127.0.0.1:8765"})
     assert ok.status_code == 204
     cookie = ok.headers["set-cookie"]
-    assert "HttpOnly" in cookie and "SameSite=lax" in cookie and "Path=/" in cookie
+    assert "HttpOnly" in cookie and "SameSite=strict" in cookie and "Path=/" in cookie
     assert env.bare.get("/api/jobs").status_code == 200  # the cookie jar now authorises
     assert env.bare.post("/api/session", json={"token": env.token}).status_code == 403  # still CSRF guarded
     out = env.client.delete("/api/session")

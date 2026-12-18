@@ -145,3 +145,13 @@ def test_reset_keycheck_after_wipe(store, engine):
         conn.exec_driver_sql("DELETE FROM secrets")
     store.reset_keycheck()
     store.ensure_keycheck()
+
+
+def test_access_generation_rotates_and_is_rewrapped_with_the_master_key(store, engine):
+    assert store.access_generation() == 1
+    assert store.rotate_access_token() == 2 and store.access_generation() == 2
+    assert store.list_info() == []  # internal rows are never listed
+    new_key = pysecrets.token_bytes(32)
+    store.rotate_master_key(new_key)
+    assert DbSecretStore(engine, new_key).access_generation() == 2
+    assert crypto.access_token(MASTER, 1) != crypto.access_token(MASTER, 2)

@@ -160,6 +160,7 @@ def _prune_exports(out_dir: Path) -> None:
 
 def delete_everything(services: Services, task_id: int | None = None) -> dict[str, int]:
     """Wipe the database, the data-dir files and the workspace contents. Idempotent; safe to rerun after a crash."""
+    generation = services.secrets.access_generation()  # a wipe must not bring a revoked access token back
     _wipe_database(services)
     removed = failures = 0
     for directory in (services.config.backups_dir, services.config.blobs_dir,
@@ -167,6 +168,8 @@ def delete_everything(services: Services, task_id: int | None = None) -> dict[st
         done, failed = _wipe_directory(directory)
         removed, failures = removed + done, failures + failed
     services.secrets.reset_keycheck()
+    if generation > 1:
+        services.secrets.set_access_generation(generation)
     if task_id is not None:
         now = to_text(utc_now())
         with write_transaction(services.engine) as conn:  # task row = metadata, kept so the UI sees it finish

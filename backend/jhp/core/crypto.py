@@ -25,6 +25,8 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from contracts.env import MASTER_KEY_BYTES, SECRETS_HKDF_INFO, SECRETS_NONCE_BYTES, secrets_aad
 
 KEYCHECK_NAME = "_keycheck"
+ACCESS_GEN_NAME = "_access_gen"  # internal rows in `secrets`; never listed, never exported
+INTERNAL_NAMES = frozenset({KEYCHECK_NAME, ACCESS_GEN_NAME})
 KEYCHECK_PLAINTEXT = b"jhp-key-check-v1"
 ACCESS_INFO = b"jhp/access-token/v1"
 
@@ -84,13 +86,13 @@ def derive_key(master_key: bytes, info: bytes = SECRETS_HKDF_INFO) -> bytes:
 
 def encrypt(master_key: bytes, name: str, plaintext: bytes, key_version: int = 1) -> Sealed:
     nonce = _secrets.token_bytes(SECRETS_NONCE_BYTES)
-    aad = secrets_aad(name, key_version) if name != KEYCHECK_NAME else _keycheck_aad(key_version)
+    aad = _aad(name, key_version)
     ciphertext = AESGCM(derive_key(master_key)).encrypt(nonce, plaintext, aad)
     return Sealed(ciphertext, nonce, key_version)
 
 
 def decrypt(master_key: bytes, name: str, sealed: Sealed) -> bytes:
-    aad = secrets_aad(name, sealed.key_version) if name != KEYCHECK_NAME else _keycheck_aad(sealed.key_version)
+    aad = _aad(name, sealed.key_version)
     try:
         return AESGCM(derive_key(master_key)).decrypt(sealed.nonce, sealed.ciphertext, aad)
     except InvalidTag as exc:
@@ -99,11 +101,17 @@ def decrypt(master_key: bytes, name: str, sealed: Sealed) -> bytes:
         raise DecryptError("secret is malformed") from exc
 
 
-def _keycheck_aad(key_version: int) -> bytes:
-    return f"keycheck|v{key_version}".encode("ascii")
+def _aad(name: str, key_version: int) -> bytes:
+    if name in INTERNAL_NAMES:
+        return f"internal|{name}|v{key_version}".encode("ascii")
+    return secrets_aad(name, key_version)
 
 
-def access_token(master_key: bytes) -> str:
-    """The app access token: deterministic from master.key so no storage is needed; scanner never holds the key."""
-    raw = derive_key(master_key, ACCESS_INFO)
+def access_token(master_key: bytes, generation: int = 1) -> str:
+    """The app access token: derived from master.key (the scanner never holds the key) and a generation counter.
+
+    Deterministic, so a logout cannot revoke it; `python -m jhp.access_main --rotate` bumps the generation, which
+    changes the token and invalidates every cookie issued before.
+    """
+    raw = derive_key(master_key, ACCESS_INFO if generation == 1 else ACCESS_INFO + b"/" + str(generation).encode("ascii"))
     return "jhp_at_" + base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
