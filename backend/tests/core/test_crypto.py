@@ -104,3 +104,54 @@ def test_refuses_symlinked_key(tmp_path):
     link.symlink_to(real)
     with pytest.raises(crypto.MasterKeyError, match="regular"):
         crypto.load_master_key(link)
+
+
+def _write_key(tmp_path):
+    path = tmp_path / "master.key"
+    path.write_bytes(MASTER)
+    return path
+
+
+def test_descriptor_is_rechecked_after_open(tmp_path, monkeypatch):
+    """The file swapped between lstat and open (TOCTOU) is caught by the fstat on the opened descriptor."""
+    path = _write_key(tmp_path)
+    real_fstat = os.fstat
+
+    class Swapped:
+        def __init__(self, info):
+            self.st_mode = 0o100644
+            self.st_size = info.st_size
+            self.st_uid = info.st_uid
+
+    monkeypatch.setattr(crypto, "_IS_POSIX", True)
+    monkeypatch.setattr(crypto, "_GETEUID", lambda: 0)
+    first = path.lstat()
+    monkeypatch.setattr(os, "fstat", lambda fd: Swapped(real_fstat(fd)))
+    monkeypatch.setattr(crypto, "_check_key_stat", _only_second_call(crypto._check_key_stat))
+    with pytest.raises(crypto.MasterKeyError, match="group or others"):
+        crypto.load_master_key(path)
+    assert first.st_size == 32
+
+
+def _only_second_call(real):
+    calls = []
+
+    def check(info):
+        calls.append(info)
+        if len(calls) == 1:
+            return  # the lstat of the path looked fine
+        real(info)
+    return check
+
+
+def test_foreign_owner_refused(tmp_path, monkeypatch):
+    path = _write_key(tmp_path)
+    monkeypatch.setattr(crypto, "_IS_POSIX", True)
+    monkeypatch.setattr(crypto, "_GETEUID", lambda: 4242)
+    info = path.lstat()
+    fake = type("S", (), {"st_mode": 0o100400, "st_size": 32, "st_uid": 1001})()
+    assert info.st_size == 32
+    with pytest.raises(crypto.MasterKeyError, match="owned by another user"):
+        crypto._check_key_stat(fake)
+    root_owned = type("S", (), {"st_mode": 0o100400, "st_size": 32, "st_uid": 0})()
+    crypto._check_key_stat(root_owned)  # root-owned is accepted (a root init writing for uid 10001 services)

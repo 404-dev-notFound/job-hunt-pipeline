@@ -50,21 +50,39 @@ class Sealed:
     key_version: int
 
 
-def load_master_key(path: Path) -> bytes:
-    """Read master.key; refuse symlinks, non-regular files, wrong size, group/world access (POSIX)."""
-    try:
-        info = path.lstat()
-    except FileNotFoundError as exc:
-        raise MasterKeyError("master.key is missing: run the init service first") from exc
+_IS_POSIX = os.name == "posix"
+_GETEUID = getattr(os, "geteuid", None)
+
+
+def _check_key_stat(info: os.stat_result) -> None:
     if not stat.S_ISREG(info.st_mode):
         raise MasterKeyError("master.key is not a regular file")
     if info.st_size != MASTER_KEY_BYTES:
         raise MasterKeyError("master.key has an unexpected size")
-    if os.name == "posix" and info.st_mode & 0o077:
+    if _IS_POSIX and info.st_mode & 0o077:
         raise MasterKeyError("master.key is readable by group or others")
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
-    fd = os.open(path, flags)
+    if _IS_POSIX and _GETEUID is not None and info.st_uid not in (_GETEUID(), 0):
+        raise MasterKeyError("master.key is owned by another user")
+
+
+def load_master_key(path: Path) -> bytes:
+    """Read master.key; refuse symlinks, non-regular files, wrong size, group/world access, foreign owner (POSIX).
+
+    The checks run on the path (lstat) and again on the opened descriptor (fstat), so the file cannot be swapped
+    between the check and the read.
+    """
     try:
+        info = path.lstat()
+    except FileNotFoundError as exc:
+        raise MasterKeyError("master.key is missing: run the init service first") from exc
+    _check_key_stat(info)
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
+    try:
+        fd = os.open(path, flags)
+    except OSError as exc:
+        raise MasterKeyError("master.key could not be opened") from exc
+    try:
+        _check_key_stat(os.fstat(fd))
         data = b""
         while len(data) < MASTER_KEY_BYTES + 1:
             chunk = os.read(fd, MASTER_KEY_BYTES + 1 - len(data))
