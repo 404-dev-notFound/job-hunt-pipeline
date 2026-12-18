@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 from contracts import api_models as api
-from contracts.models import FactCard, GuardReport, Job, RenderLimits
+from contracts.models import GuardReport, Job, RenderLimits
 from contracts.ports import RenderOutcome
 from contracts.tables import create_test_engine
 from fastapi import FastAPI

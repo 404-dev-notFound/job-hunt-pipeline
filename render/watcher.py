@@ -26,7 +26,6 @@ import zipfile
 from pathlib import Path
 from xml.etree import ElementTree
 
-import texpolicy
 
 POLL_SECONDS = 0.5
 SPOOL = Path(os.environ.get("JHP_SPOOL_DIR", "/var/spool/jhp"))
@@ -209,7 +208,17 @@ def _make_scratch_dirs(scratch: Path) -> None:
 
 # --------------------------------------------------------------------------- compile
 
+def _policy():
+    """texpolicy sits next to this file; imported lazily so the module also loads from a path not on sys.path."""
+    here = str(Path(__file__).resolve().parent)
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    import texpolicy
+    return texpolicy
+
+
 def do_compile(work: Path, req: dict, scratch: Path) -> dict:
+    texpolicy = _policy()
     for name in req["inputs"]:
         violations = texpolicy.scan_tex((work / name).read_bytes())
         if violations:
