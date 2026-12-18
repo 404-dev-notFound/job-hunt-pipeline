@@ -1,7 +1,6 @@
 // Emits a contract NDJSON scan stream from in-memory fake providers (no network). Used by the Python
 // conformance test (backend/tests/sources/test_node_stream_conformance.py), which parses every line
 // with the pydantic models in backend/contracts.
-import { createTransport } from "../lib/transport.mjs";
 import { scope } from "../lib/scope.mjs";
 import { runScan, validateScanRequest } from "../lib/scan.mjs";
 
@@ -33,6 +32,9 @@ const request = validateScanRequest({
     { source_id: 11, provider: "missing", entry: {} },
   ],
 });
-const transport = createTransport({ minIntervalMs: 0 });
+// A transport stand-in with no network and no dependencies (the Python CI job does not run `npm ci`).
+const transport = {
+  makeContext: () => ({ fetchRaw: async () => ({ status: 404, headers: new Headers(), text: "", bytes: 0 }) }),
+  withScope: (store, fn) => scope.run(store, fn),
+};
 await runScan(request, { transport, providers, emit: (line) => { process.stdout.write(line); } });
-await transport.close();

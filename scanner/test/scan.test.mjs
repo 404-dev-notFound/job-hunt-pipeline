@@ -134,7 +134,7 @@ test("scan: HTML-scraping providers are gated by robots.txt before every page fe
   const lines = [];
   await runScan(REQ([{ source_id: 3, provider: "successfactors", entry: { name: "Acme" } }]), { transport, providers: new Map([["successfactors", provider]]), emit: (l) => { lines.push(JSON.parse(l)); } });
   assert.equal(lines.find((l) => l.type === "source_result").status, "robots_disallowed");
-  assert.ok(!calls.includes("https://careers.example.org/search/?startrow=0"), "the disallowed page was never requested");
+  assert.equal(calls.filter((u) => u === "https://careers.example.org/search/?startrow=0").length, 0, "the disallowed page was never requested");
   assert.ok(lines.some((l) => l.type === "net" && l.host === "careers.example.org"), "robots.txt fetch is reported as a net line");
 });
 

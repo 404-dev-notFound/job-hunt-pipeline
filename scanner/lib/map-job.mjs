@@ -93,12 +93,14 @@ function identityOf(raw) {
 export function stripActiveHtml(html, max = CAPS.descriptionHtmlRaw) {
   if (typeof html !== "string" || !html) return null;
   let s = dropLoneSurrogates(html).replace(CONTROL, " ");
-  for (let i = 0; i < 3; i++) {
-    s = s
+  for (let i = 0; i < 10; i++) {
+    const next = s
       .replace(/<(script|style|iframe|object|embed|noscript|template)\b[\s\S]*?<\/\1\s*>/gi, " ")
-      .replace(/<(?:script|style|iframe|object|embed|noscript|template)\b[^>]*>/gi, " ");
+      .replace(/<(?:script|style|iframe|object|embed|noscript|template)\b[^>]*>/gi, " ")
+      .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+    if (next === s) break;
+    s = next;
   }
-  s = s.replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "");
   s = truncateUnits(s.trim(), max);
   return s || null;
 }

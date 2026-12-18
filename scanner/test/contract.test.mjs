@@ -108,7 +108,7 @@ test("contract: fetch-posting honours robots, refuses private targets, and falls
     const b1 = await r1.json();
     assert.equal(b1.error, "robots_disallowed");
     assert.equal(b1.fetch_meta.robots, "disallowed");
-    assert.ok(!transport.calls.includes(blocked), "a disallowed page is never fetched");
+    assert.equal(transport.calls.filter((u) => u === blocked).length, 0, "a disallowed page is never fetched");
     for (const u of ["https://127.0.0.1/x", "https://localhost/x", "https://host.docker.internal/x", "http://jobs.example.com/x", "https://api/x"]) {
       assert.equal((await post(base, "/v1/fetch-posting", { url: u })).status, 400, u);
     }

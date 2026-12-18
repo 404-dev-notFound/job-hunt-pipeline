@@ -4,6 +4,17 @@
 import { htmlToText } from "../vendor/providers/_html-to-text.mjs";
 import { decodeEntities } from "../vendor/providers/_html-entities.mjs";
 
+/** Remove tag-like sequences until none are left (a single pass can re-form a tag from what remains). */
+export function stripTags(text) {
+  let s = String(text);
+  for (let i = 0; i < 10; i++) {
+    const next = s.replace(/<[^>]*>/g, " ");
+    if (next === s) break;
+    s = next;
+  }
+  return s.replace(/[<>]/g, " ");
+}
+
 const MAX_LD_BLOCKS = 20;
 const MAX_LD_BYTES = 512 * 1024;
 const LD_BLOCK = /<script\b[^>]*\btype\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script\s*>/gi;
@@ -93,7 +104,7 @@ const meta = (html, key) => {
 
 /** Fallback when a page has no JobPosting JSON-LD: title and visible text only. */
 export function jobFromPage(html, pageUrl) {
-  const title = meta(html, "og:title") || decodeEntities(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? "").trim() || decodeEntities(/<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(html)?.[1] ?? "").replace(/<[^>]*>/g, "").trim();
+  const title = meta(html, "og:title") || decodeEntities(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? "").trim() || stripTags(decodeEntities(/<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(html)?.[1] ?? "")).trim();
   const company = meta(html, "og:site_name") || new URL(pageUrl).hostname.replace(/^www\./, "");
   const body = /<main\b[\s\S]*?<\/main>/i.exec(html)?.[0] ?? /<body\b[\s\S]*<\/body>/i.exec(html)?.[0] ?? html;
   return { title, url: pageUrl, company, description: htmlToText(body, { cap: 12000 }), location: "" };
@@ -103,7 +114,7 @@ export function jobFromPage(html, pageUrl) {
 export function applyControls(html, max = 100) {
   const out = [];
   for (const m of String(html).matchAll(/<(a|button)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi)) {
-    const t = decodeEntities(m[2].replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
+    const t = stripTags(decodeEntities(stripTags(m[2]))).replace(/\s+/g, " ").trim();
     if (t && t.length <= 80) out.push(t);
     if (out.length >= max) break;
   }

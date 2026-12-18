@@ -127,13 +127,24 @@ function domainLabel(href) {
   } catch { return ''; }
 }
 
+/** Remove tag-like sequences until none are left. */
+function stripTagsToFixpoint(text) {
+  let s = text;
+  for (let i = 0; i < 10; i++) {
+    const next = s.replace(/<[^>]*>/g, '');
+    if (next === s) break;
+    s = next;
+  }
+  return s.replace(/[<>]/g, ' ');
+}
+
 /** Comment HTML to plain lines: anchors become their href, block tags become line breaks. */
 function toLines(html) {
   const s = String(html).slice(0, MAX_COMMENT_CHARS)
     .replace(/<a\s[^>]*?href\s*=\s*(["'])(.*?)\1[^>]*>[\s\S]*?<\/a>/gi, (_, _q, href) => ` ${href} `)
     .replace(/<\/?(?:p|br|div|li|ul|ol|pre|code|h[1-6])\b[^>]*>/gi, '\n')
-    .replace(/<[^>]*>/g, '');
-  return decodeEntities(s).split('\n').map((l) => sanitizeField(l, 2000)).filter(Boolean);
+    ;
+  return decodeEntities(stripTagsToFixpoint(s)).split('\n').map((l) => sanitizeField(l, 2000)).filter(Boolean);
 }
 
 function scrub(text) {

@@ -137,7 +137,7 @@ function setPath(obj, path, value) {
   let cur = obj;
   for (let k = 0; k < keys.length; k++) {
     const key = keys[k];
-    if (FORBIDDEN_KEYS.has(key)) throw new Error(`${ID}: unsafe pages.path "${path}"`);
+    if (key === '__proto__' || key === 'constructor' || key === 'prototype') throw new Error(`${ID}: unsafe pages.path "${path}"`);
     if (k === keys.length - 1) { cur[key] = value; return; }
     if (!cur[key] || typeof cur[key] !== 'object') cur[key] = {};
     cur = cur[key];
