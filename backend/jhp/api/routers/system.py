@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Request, Response
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SecretStr
 from sqlalchemy import select
 
 from contracts import CONTRACT_VERSION, tables
@@ -28,7 +28,7 @@ class SessionLogin(BaseModel):
     """Body of POST /api/session: the access token from the login link (`#access=...`)."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
-    token: str = Field(min_length=10, max_length=200)
+    token: SecretStr = Field(min_length=10, max_length=200)
 
 
 @router.get("/healthz", response_model=Health)
@@ -67,7 +67,7 @@ def login(body: SessionLogin, request: Request) -> Response:
     the single-use, short-lived, server-stored `state` (+PKCE) and then redirect into the app.
     """
     expected = getattr(request.app.state, "access_token", None)
-    if not expected or not hmac.compare_digest(body.token.encode("utf-8"), expected.encode("utf-8")):
+    if not expected or not hmac.compare_digest(body.token.get_secret_value().encode("utf-8"), expected.encode("utf-8")):
         return Response(status_code=401, content='{"detail":"invalid access token"}', media_type="application/json")
     out = Response(status_code=204)
     # SameSite=Lax (not Strict) so the Gmail OAuth redirect back from Google still carries the cookie.

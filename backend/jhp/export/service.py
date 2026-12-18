@@ -28,6 +28,7 @@ from sqlalchemy import insert, select
 from contracts import CONTRACT_VERSION, tables
 from contracts.api_models import DocumentCreate
 from jhp import __version__
+from jhp.core.redaction import forget_all_secrets, register_secret
 from jhp.core.sandbox import SandboxError, open_contained
 from jhp.db._time import to_text, utc_now
 from jhp.db.bootstrap import Services
@@ -179,9 +180,11 @@ def delete_everything(services: Services, task_id: int | None = None) -> dict[st
                       *(services.config.workspace_dir / sub for sub in WORKSPACE_SUBDIRS)):
         done, failed = _wipe_directory(directory)
         removed, failures = removed + done, failures + failed
+    forget_all_secrets()
     services.secrets.reset_keycheck()
     if generation > 1:
         services.secrets.set_access_generation(generation)
+    register_secret(services.access_token)
     if task_id is not None:
         now = to_text(utc_now())
         with write_transaction(services.engine) as conn:  # task row = metadata, kept so the UI sees it finish

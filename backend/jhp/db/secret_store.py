@@ -13,6 +13,7 @@ from sqlalchemy import Engine, delete, insert, select, update
 from contracts import tables
 from contracts.models import SECRET_NAMES, SecretInfo
 from jhp.core import crypto
+from jhp.core.redaction import register_secret
 from jhp.db._time import to_text, utc_now
 from jhp.db.engine import read_connection, write_transaction
 
@@ -37,6 +38,7 @@ class DbSecretStore:
         self._require_name(name)
         if not plaintext:
             raise ValueError("secret value must not be empty")
+        register_secret(plaintext)
         sealed = crypto.encrypt(self._master_key, name, plaintext.encode("utf-8"), self._current_version())
         values = {
             "ciphertext": sealed.ciphertext, "nonce": sealed.nonce, "key_version": sealed.key_version,
@@ -55,7 +57,9 @@ class DbSecretStore:
         if row is None:
             return None
         sealed = crypto.Sealed(bytes(row.ciphertext), bytes(row.nonce), row.key_version)
-        return crypto.decrypt(self._master_key, name, sealed).decode("utf-8")
+        plaintext = crypto.decrypt(self._master_key, name, sealed).decode("utf-8")
+        register_secret(plaintext)
+        return plaintext
 
     def delete(self, name: str) -> None:
         self._require_name(name)

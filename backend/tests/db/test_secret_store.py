@@ -155,3 +155,14 @@ def test_access_generation_rotates_and_is_rewrapped_with_the_master_key(store, e
     store.rotate_master_key(new_key)
     assert DbSecretStore(engine, new_key).access_generation() == 2
     assert crypto.access_token(MASTER, 1) != crypto.access_token(MASTER, 2)
+
+
+def test_stored_plaintext_is_registered_for_redaction_and_wipe_clears_it(store):
+    from jhp.core.redaction import redact
+    value = "prefixless-apollo-key-77aa88bb"
+    store.put("apollo", value)
+    assert value not in redact(f"provider rejected {value}")
+    from jhp.core.redaction import forget_all_secrets
+    forget_all_secrets()
+    store.get("apollo")  # reading re-registers it
+    assert value not in redact(f"provider rejected {value}")

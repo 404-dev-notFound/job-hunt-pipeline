@@ -23,12 +23,39 @@ _PATTERNS: tuple[re.Pattern[str], ...] = (
 _HEADER_LINE = re.compile(r"(?i)\b(authorization|proxy-authorization|cookie|set-cookie|x-api-key|x-access-token|x-scanner-token)\s*[:=]\s*[^\r\n]+")
 _KEY_VALUE = re.compile(
     r"(?i)\b([\w.-]*(?:api[_-]?key|secret|password|passphrase|refresh[_-]?token|access[_-]?token|client[_-]?secret|token)[\w.-]*)"
-    r"([\"']?\s*[:=]\s*)(\"[^\"]*\"|'[^']*'|[^\s,;&}\]]+)"
+    r"([\"']?\s*[:=]\s*)(\[REDACTED\]|\"[^\"]*\"|'[^']*'|[^\s,;&}\]]+)"
 )
 
 
+# Plaintext values the process has handled (API keys without a recognisable prefix, OAuth secrets, the access
+# token). Memory only, bounded, cleared by a wipe. Values shorter than MIN_SECRET_LENGTH are not tracked: masking
+# every occurrence of a short string would shred ordinary log text.
+MIN_SECRET_LENGTH = 8
+MAX_KNOWN_SECRETS = 256
+_known_secrets: dict[str, None] = {}
+_known_pattern: re.Pattern[str] | None = None
+
+
+def register_secret(value: str) -> None:
+    global _known_pattern
+    if len(value) < MIN_SECRET_LENGTH or value in _known_secrets:
+        return
+    if len(_known_secrets) >= MAX_KNOWN_SECRETS:
+        _known_secrets.pop(next(iter(_known_secrets)))
+    _known_secrets[value] = None
+    _known_pattern = re.compile("|".join(re.escape(v) for v in sorted(_known_secrets, key=len, reverse=True)))
+
+
+def forget_all_secrets() -> None:
+    global _known_pattern
+    _known_secrets.clear()
+    _known_pattern = None
+
+
 def redact(text: str) -> str:
-    """Return `text` with credential shapes and secret-looking key=value pairs masked."""
+    """Return `text` with credential shapes, registered plaintext secrets and secret-looking key=value pairs masked."""
+    if _known_pattern is not None:
+        text = _known_pattern.sub(MASK, text)
     result = _HEADER_LINE.sub(lambda m: f"{m.group(1)}: {MASK}", text)
     for pattern in _PATTERNS:
         result = pattern.sub(lambda m: f"{m.group(1)} {MASK}" if m.lastindex else MASK, result)

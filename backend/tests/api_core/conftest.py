@@ -64,3 +64,11 @@ def add_job(services, n=1, **overrides):
 
 
 NOW = datetime(2026, 12, 1, 8, 0, tzinfo=UTC)
+
+
+@pytest.fixture(autouse=True)
+def _clean_redaction_registry():
+    from jhp.core.redaction import forget_all_secrets
+    forget_all_secrets()
+    yield
+    forget_all_secrets()

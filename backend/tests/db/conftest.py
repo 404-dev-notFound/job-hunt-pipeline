@@ -11,3 +11,11 @@ def engine(tmp_path):
     upgrade_database(eng, tmp_path / "backups")
     yield eng
     eng.dispose()
+
+
+@pytest.fixture(autouse=True)
+def _clean_redaction_registry():
+    from jhp.core.redaction import forget_all_secrets
+    forget_all_secrets()
+    yield
+    forget_all_secrets()

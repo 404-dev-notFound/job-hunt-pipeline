@@ -337,3 +337,21 @@ def test_symlinked_blobs_dir_does_not_serve_the_key_file(env):
         job_id=None, kind="export_zip", path="blobs/master.key", sha256="e" * 64, size=32, mime="x"))
     response = env.client.get(f"/api/documents/{doc_id}/download")
     assert response.status_code == 404 and len(response.content) < 100
+
+
+def test_session_login_token_is_a_secret_and_never_in_repr_or_error_bodies(env):
+    from jhp.api.routers.system import SessionLogin
+    login = SessionLogin(token="jhp_at_" + "q" * 43)
+    assert "qqqq" not in repr(login) and "qqqq" not in str(login.model_dump())
+    response = env.bare.post("/api/session", json={"token": "abc12345"}, headers={"X-App": "1", "Origin": "http://127.0.0.1:8765"})
+    assert response.status_code == 422 and "abc12345" not in response.text
+
+
+def test_prefixless_secret_never_reaches_logs_after_use(env, caplog):
+    import logging
+    value = "prefixless-key-ABCDEF-123456"
+    env.client.put("/api/secrets/apollo", json={"value": value})
+    caplog.set_level(logging.DEBUG)
+    logging.getLogger("jhp.test").error("provider said: invalid key %s", value)
+    from jhp.core.redaction import redact
+    assert value not in redact(caplog.text)
