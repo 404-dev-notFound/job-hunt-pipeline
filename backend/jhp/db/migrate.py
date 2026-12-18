@@ -56,6 +56,8 @@ def integrity_check(engine: Engine) -> None:
 
 def backup_database(engine: Engine, backups_dir: Path, label: str) -> Path:
     """Copy the live database with the SQLite backup API (consistent even in WAL mode)."""
+    if backups_dir.is_symlink():
+        raise MigrationError("backups directory is a symlink; refusing to write the backup there")
     backups_dir.mkdir(parents=True, exist_ok=True)
     target = backups_dir / f"{BACKUP_PREFIX}{label}-{time.strftime('%Y%m%dT%H%M%S', time.gmtime())}.sqlite"
     destination = sqlite3.connect(target)

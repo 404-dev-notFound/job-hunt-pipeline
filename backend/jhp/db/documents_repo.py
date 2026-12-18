@@ -19,6 +19,19 @@ from jhp.db.errors import NotFoundError
 D = tables.documents
 
 
+BLOBS_PREFIX = "blobs/"
+
+
+def locate(config, path: str) -> tuple:
+    """(sandbox root, relative path) of a stored document path.
+
+    `blobs/...` resolves below JHP_DATA_DIR and keeps the `blobs` component in the relative path, so the sandbox walks
+    it with O_NOFOLLOW like every other component (a worker-planted `blobs` symlink cannot redirect reads). Any other
+    path is relative to JHP_WORKSPACE_DIR. The roots themselves are the container's mount points.
+    """
+    return (config.data_dir, path) if path.startswith(BLOBS_PREFIX) else (config.workspace_dir, path)
+
+
 @dataclass(frozen=True)
 class StoredDocument:
     id: int

@@ -212,3 +212,66 @@ def test_requires_typed_confirm_through_the_api(tmp_path):
         headers = {"X-App": "1", "Origin": BASE, "X-Access-Token": app.state.access_token}
         assert client.post("/api/delete-everything", json={"confirm": "yes"}, headers=headers).status_code == 422
         assert client.post("/api/delete-everything", json={"confirm": "DELETE EVERYTHING"}, headers=headers).status_code == 202
+
+
+# ------------------------------------------------------------------ planted symlinks in the worker-writable data dir
+
+def _link(target, link):
+    try:
+        link.symlink_to(target, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlinks not permitted here")
+
+
+def test_symlinked_blobs_dir_cannot_expose_master_key_through_download_or_export(services):
+    from contracts.api_models import DocumentCreate as Doc
+    from jhp.core.sandbox import SandboxError, open_contained
+    from jhp.db.documents_repo import locate
+    blobs = services.config.blobs_dir
+    _link(services.config.secrets_dir, blobs)
+    root, rel = locate(services.config, "blobs/master.key")
+    with pytest.raises(SandboxError):
+        open_contained(root, rel)
+    services.documents.add(Doc(job_id=None, kind="export_zip", path="blobs/master.key", sha256="a" * 64, size=32, mime="x"))
+    from jhp.export.service import UnsafeDirectoryError
+    with pytest.raises(UnsafeDirectoryError):
+        run_export(services)
+    assert services.config.master_key_file.exists()
+
+
+def test_export_skips_a_document_reached_through_a_symlinked_blobs_dir(services):
+    from contracts.api_models import DocumentCreate as Doc
+    from jhp.export import service
+    (services.config.blobs_dir / "exports").mkdir(parents=True)
+    run_export(services)  # a real blobs dir works
+    services.documents.add(Doc(job_id=None, kind="base_cv_tex", path="blobs/master.key", sha256="a" * 64, size=32, mime="x"))
+    with zipfile.ZipFile(services.config.blobs_dir / "exports" / next(
+            p.name for p in (services.config.blobs_dir / "exports").glob("*.zip"))) as bundle:
+        assert services.config.master_key_file.read_bytes() not in b"".join(bundle.read(n) for n in bundle.namelist())
+    assert service.EXPORT_DIR == "exports"
+
+
+@pytest.mark.parametrize("name", ["blobs", "backups"])
+def test_wipe_counts_a_symlinked_data_subdir_as_a_failure_and_leaves_the_target(services, tmp_path, name):
+    target = tmp_path / "elsewhere"
+    target.mkdir()
+    (target / "keep.txt").write_text("keep", encoding="utf-8")
+    directory = services.config.data_dir / name
+    if directory.exists():
+        import shutil
+        shutil.rmtree(directory)
+    _link(target, directory)
+    with pytest.raises(WipeIncompleteError):
+        delete_everything(services)
+    assert (target / "keep.txt").read_text(encoding="utf-8") == "keep"
+    assert directory.is_symlink()
+
+
+def test_symlinked_backups_dir_refuses_the_pre_migration_backup(services, tmp_path):
+    from jhp.db.migrate import MigrationError, backup_database
+    import shutil
+    if services.config.backups_dir.exists():
+        shutil.rmtree(services.config.backups_dir)
+    _link(tmp_path, services.config.backups_dir)
+    with pytest.raises(MigrationError):
+        backup_database(services.engine, services.config.backups_dir, "x")

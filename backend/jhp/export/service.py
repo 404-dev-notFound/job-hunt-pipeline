@@ -30,6 +30,7 @@ from jhp import __version__
 from jhp.core.sandbox import SandboxError, open_contained
 from jhp.db._time import to_text, utc_now
 from jhp.db.bootstrap import Services
+from jhp.db.documents_repo import locate
 from jhp.db.engine import read_connection, write_transaction
 from jhp.export.tables import EXPORT_EXCLUDED, EXPORT_TABLES
 from jhp.export.workbook import build_workbook
@@ -41,6 +42,10 @@ WORKSPACE_SUBDIRS = ("cv", "applications")
 JOB_SHEET = ("job_id", "status", "company", "role", "location", "work_mode", "score_5", "url", "apply_url", "notes",
              "created_at")
 CONTACT_SHEET = ("job_id", "name", "title", "email", "linkedin_url", "source")
+
+
+class UnsafeDirectoryError(RuntimeError):
+    """A directory the worker can write was replaced by a symlink."""
 
 
 class WipeIncompleteError(RuntimeError):
@@ -69,8 +74,10 @@ class ExportResult:
 def run_export(services: Services) -> ExportResult:
     config = services.config
     now = utc_now()
+    _require_real_directory(config.blobs_dir)
     out_dir = config.blobs_dir / EXPORT_DIR
     out_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    _require_real_directory(out_dir)
     name = f"jhp-export-{now.strftime('%Y%m%dT%H%M%S')}.zip"
     partial = out_dir / f".{name}.part"
     rows: dict[str, int] = {}
@@ -102,6 +109,12 @@ def run_export(services: Services) -> ExportResult:
     return ExportResult(document_id, name, rows, included, skipped)
 
 
+def _require_real_directory(path: Path) -> None:
+    """The data dir is writable by the worker only; a symlink planted as blobs/ must not redirect the export."""
+    if path.is_symlink():
+        raise UnsafeDirectoryError(f"{path.name} is a symlink; refusing to use it")
+
+
 def _write_table(bundle: zipfile.ZipFile, services: Services, table_name: str) -> int:
     table = tables.metadata.tables[table_name]
     count = 0
@@ -123,9 +136,7 @@ def _tracker_workbook(services: Services) -> bytes:
 
 
 def _add_file(bundle: zipfile.ZipFile, config, rel: str) -> bool:
-    root, relative = config.workspace_dir, rel
-    if rel.startswith("blobs/"):
-        root, relative = config.blobs_dir, rel[len("blobs/"):]
+    root, relative = locate(config, rel)
     try:
         opened = open_contained(root, relative)
     except SandboxError:
@@ -195,7 +206,9 @@ def _wipe_database(services: Services) -> None:
 def _wipe_directory(directory: Path) -> tuple[int, int]:
     """Remove everything inside `directory` without following symlinks. Returns (removed, failed)."""
     removed = failed = 0
-    if not directory.is_dir() or directory.is_symlink():
+    if directory.is_symlink():
+        return 0, 1  # never follow it, never silently skip it: the user must look at what was planted there
+    if not directory.is_dir():
         return 0, 0
     for entry in os.scandir(directory):
         try:

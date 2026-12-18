@@ -325,3 +325,15 @@ def test_unexpected_errors_are_generic_500(env):
     response = env.client.get("/api/jobs/J-0001")
     assert response.status_code == 500 and "boom" not in response.text
     assert json.loads(response.text) == {"detail": "internal error"}
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert "default-src 'self'" in response.headers["content-security-policy"]
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX symlinks")
+def test_symlinked_blobs_dir_does_not_serve_the_key_file(env):
+    env.config.data_dir.mkdir(parents=True, exist_ok=True)
+    env.config.blobs_dir.symlink_to(env.config.secrets_dir, target_is_directory=True)
+    doc_id = env.services.documents.add(DocumentCreate(
+        job_id=None, kind="export_zip", path="blobs/master.key", sha256="e" * 64, size=32, mime="x"))
+    response = env.client.get(f"/api/documents/{doc_id}/download")
+    assert response.status_code == 404 and len(response.content) < 100
