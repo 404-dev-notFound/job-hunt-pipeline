@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from sqlalchemy import Engine
 
@@ -34,7 +34,7 @@ class Services:
     events: EventLog
     tasks: TaskQueue
     network_log: NetworkLog
-    access_token: str
+    access_token: str = field(repr=False)
 
     def close(self) -> None:
         self.engine.dispose()

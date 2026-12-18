@@ -39,7 +39,10 @@ def connect(path: str | os.PathLike[str] | None = None) -> sqlite3.Connection:
 
 def create_db_engine(path: str | os.PathLike[str]) -> Engine:
     """An engine on `path` with the A2 pragmas on every connection and explicit BEGIN control."""
-    engine = create_engine(f"sqlite:///{Path(path).as_posix()}", connect_args={"timeout": 5.0})
+    engine = create_engine(
+        f"sqlite:///{Path(path).as_posix()}", connect_args={"timeout": 5.0},
+        hide_parameters=True,  # bound values hold CV text and secrets: never in exception text
+    )
 
     @event.listens_for(engine, "connect")
     def _on_connect(dbapi_connection, _record):

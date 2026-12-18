@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hmac
 import json
+import logging
 from collections.abc import Awaitable, Callable, MutableMapping
 from http.cookies import CookieError, SimpleCookie
 from typing import Any
@@ -23,6 +24,7 @@ from typing import Any
 from contracts.models import MAX_INGEST_BODY_BYTES
 from jhp.core.config import AppConfig
 
+log = logging.getLogger("jhp.api")
 Scope = MutableMapping[str, Any]
 Receive = Callable[[], Awaitable[MutableMapping[str, Any]]]
 Send = Callable[[MutableMapping[str, Any]], Awaitable[None]]
@@ -174,7 +176,22 @@ class GuardMiddleware:
                 message = {**message, "headers": kept}
             await send(message)
 
-        await self.app(scope, replay_receive, guarded_send)
+        started = False
+
+        async def tracking_send(message: MutableMapping[str, Any]) -> None:
+            nonlocal started
+            started = started or message["type"] == "http.response.start"
+            await guarded_send(message)
+
+        try:
+            await self.app(scope, replay_receive, tracking_send)
+        except Exception as exc:
+            # Answered from inside the guard so the 500 carries the security headers, and logged once through
+            # the redacting logger instead of letting the server print an unredacted traceback.
+            log.error("unhandled error in %s %s: %s", scope["method"], scope["path"], type(exc).__name__, exc_info=exc)
+            if started:
+                raise
+            await self._send_reply(send, *_reply(500, "internal error"), cors)
 
 
 def _is_api(path: str) -> bool:

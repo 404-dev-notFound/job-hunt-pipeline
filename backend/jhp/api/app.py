@@ -9,7 +9,6 @@ match the stored data. No outbound network code is reachable from this package (
 from __future__ import annotations
 
 import importlib
-import logging
 import pkgutil
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -27,9 +26,6 @@ from jhp.core.redaction import configure_logging
 from jhp.db.bootstrap import open_services
 from jhp.db.errors import ConflictError, NotFoundError
 from jhp.db.settings_repo import SettingsError
-
-log = logging.getLogger("jhp.api")
-
 
 def discover_routers(package: ModuleType = routers_package) -> list[APIRouter]:
     """Import every module of `package` and return the APIRouter each exposes as `router`, in name order."""
@@ -64,11 +60,6 @@ async def _bad_settings(_: Request, exc: SettingsError) -> JSONResponse:
     return _json(422, str(exc))
 
 
-async def _unexpected(_: Request, exc: Exception) -> JSONResponse:
-    log.error("unhandled error: %s", type(exc).__name__, exc_info=exc)
-    return _json(500, "internal error")
-
-
 def create_app(config: AppConfig | None = None) -> FastAPI:
     config = config or load_config()
     configure_logging(config.log_level)
@@ -94,7 +85,6 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     app.add_exception_handler(NotFoundError, _not_found)
     app.add_exception_handler(ConflictError, _conflict)
     app.add_exception_handler(SettingsError, _bad_settings)
-    app.add_exception_handler(Exception, _unexpected)
     for router in discover_routers():
         app.include_router(router)
     return app
