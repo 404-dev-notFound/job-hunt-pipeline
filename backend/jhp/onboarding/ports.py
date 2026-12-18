@@ -27,7 +27,7 @@ class SeedEntry(Contract):
 
 @runtime_checkable
 class SeedLoader(Protocol):
-    """WP2 fills this from seeds/uae (versioned yml); the wizard only reads it."""
+    """WP2 fills this from seeds/uae (versioned yml files); the wizard only reads it."""
 
     def load(self) -> list[SeedEntry]: ...
 
