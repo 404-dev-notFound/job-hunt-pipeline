@@ -34,6 +34,7 @@ from jhp.db._time import to_text, utc_now
 from jhp.db.bootstrap import Services
 from jhp.db.documents_repo import locate
 from jhp.db.engine import read_connection, write_transaction
+from jhp.db.integration_secrets import safe_config, safe_error
 from jhp.export.runs import active_run_count
 from jhp.export.tables import EXPORT_EXCLUDED, EXPORT_TABLES
 from jhp.export.workbook import build_workbook
@@ -131,7 +132,11 @@ def _write_table(bundle: zipfile.ZipFile, services: Services, table_name: str) -
     count = 0
     with read_connection(services.engine) as conn, bundle.open(f"tables/{table_name}.jsonl", "w") as handle:
         for row in conn.execute(select(table)):
-            line = json.dumps(dict(row._mapping), default=_json_default, ensure_ascii=False, sort_keys=True)
+            record = dict(row._mapping)
+            if table_name == "integrations":
+                record["config"] = json.dumps(safe_config(record.get("config")), sort_keys=True)
+                record["last_error"] = safe_error(record.get("last_error"))
+            line = json.dumps(record, default=_json_default, ensure_ascii=False, sort_keys=True)
             handle.write(line.encode("utf-8") + b"\n")
             count += 1
     return count

@@ -14,6 +14,7 @@ from jhp.core.workspace import inspect_workspace
 from jhp.db.contacts_repo import SqlContactsRepo
 from jhp.db.documents_repo import SqlDocumentsRepo
 from jhp.db.engine import create_db_engine
+from jhp.db.integration_secrets import register_integration_secrets
 from jhp.db.jobs_repo import SqlJobsRepo
 from jhp.db.logs import EventLog, NetworkLog, TaskQueue
 from jhp.db.migrate import upgrade_database
@@ -56,6 +57,7 @@ def open_services(config: AppConfig, *, migrate: bool = True) -> Services:
         raise
     access_token = crypto.access_token(master_key, secrets.access_generation())
     register_secret(access_token)
+    register_integration_secrets(engine)
     status = inspect_workspace(config.workspace_dir)
     if status.hint:
         log.warning("workspace: %s", status.hint)

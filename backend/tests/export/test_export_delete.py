@@ -365,3 +365,53 @@ def test_a_failing_delete_reports_the_original_error_not_the_rollback(services, 
     monkeypatch.setattr(services.engine, "raw_connection", lambda: FakeRaw())
     with pytest.raises(sqlite3.IntegrityError, match="original failure"):
         service._wipe_database(services)
+
+
+# ------------------------------------------------------------------ integrations.config allowlist
+
+CANARIES = {"refresh_token": "1//CANARY-refresh-token-value-0001", "pkce_verifier": "CANARY-verifier-abcdefghijklmnop",
+            "client_secret": "GOCSPX-CANARY-client-secret", "state": "CANARY-oauth-state-1234567890", "history_id": "98765"}
+
+
+def _put_integration(svc, name, config, last_error=None):
+    with svc.engine.begin() as conn:
+        conn.exec_driver_sql("INSERT INTO integrations(name, config, status, last_error) VALUES (?, ?, 'ok', ?)",
+                             (name, json.dumps(config), last_error))
+
+
+def test_export_keeps_only_allowlisted_integration_keys(services):
+    _put_integration(services, "gmail", {
+        "enabled": True, "sender_allowlist": ["alerts@example.com"], "history_id": CANARIES["history_id"],
+        "refresh_token": CANARIES["refresh_token"], "pkce_verifier": CANARIES["pkce_verifier"],
+        "nested": {"client_secret": CANARIES["client_secret"]}, "state": CANARIES["state"],
+        "feeds": ["https://example.com/private-feed-id-CANARY"]},
+        last_error=f"invalid_grant for {CANARIES['refresh_token']}")
+    result = run_export(services)
+    with zipfile.ZipFile(services.config.blobs_dir / "exports" / result.file_name) as bundle:
+        text = bundle.read("tables/integrations.jsonl").decode("utf-8")
+        everything = b"".join(bundle.read(n) for n in bundle.namelist() if not n.endswith(".xlsx")).decode("utf-8", "ignore")
+    row = json.loads(text.splitlines()[0])
+    config = json.loads(row["config"])
+    assert config == {"enabled": True, "history_id": "98765", "sender_allowlist": ["alerts@example.com"]}
+    for value in CANARIES.values():
+        if value != CANARIES["history_id"]:
+            assert value not in everything
+    assert "private-feed-id-CANARY" not in everything
+    assert "REDACTED" in row["last_error"]
+
+
+def test_safe_config_handles_garbage_and_nested_values():
+    from jhp.db.integration_secrets import safe_config
+    assert safe_config("not json") == {} and safe_config("[1,2]") == {} and safe_config(None) == {}
+    assert safe_config(json.dumps({"enabled": True, "history_id": {"a": 1}, "t2": [{"x": 1}]})) == {"enabled": True}
+
+
+def test_secretish_integration_values_join_the_redaction_registry(services):
+    from jhp.core.redaction import redact
+    from jhp.db.integration_secrets import register_integration_secrets
+    _put_integration(services, "gmail", {"refresh_token": "CANARY-registry-token-0002", "enabled": True,
+                                         "nested": {"oauth_state": "CANARY-state-value-0003"}, "label": "harmless-label-text"})
+    assert register_integration_secrets(services.engine) == 1
+    assert "CANARY-registry-token-0002" not in redact("log: CANARY-registry-token-0002")
+    assert "CANARY-state-value-0003" not in redact("CANARY-state-value-0003")
+    assert "harmless-label-text" in redact("harmless-label-text")
