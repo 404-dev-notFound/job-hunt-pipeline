@@ -1,3 +1,4 @@
+import { markUnauthorized } from "./access";
 import { operations, type OperationId, type OperationTypes } from "./generated/operations";
 
 /** Every request carries this header; the API refuses unsafe requests without it (contract A8 guards). */
@@ -46,6 +47,7 @@ export function urlFor<K extends OperationId>(op: K, args: Pick<CallArgs<K>, "pa
 }
 
 async function errorFrom(response: Response): Promise<ApiError> {
+  if (response.status === 401) markUnauthorized();
   let detail: unknown;
   try {
     detail = await response.json();

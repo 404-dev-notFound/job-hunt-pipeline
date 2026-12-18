@@ -3,6 +3,7 @@
 //   GET /api/jobs/{id}/evaluation  -> Evaluation (the stored evaluate-step output: gates, dimensions, evidence)
 //   GET /api/jobs/{id}/contacts    -> Contact[]   (the contract only has POST and DELETE for contacts)
 import type { Contact } from "./generated/types";
+import { markUnauthorized } from "./access";
 import { APP_HEADER, ApiError } from "./client";
 
 export type GateVerdict = "PASS" | "FAIL" | "FLAG";
@@ -48,6 +49,7 @@ export interface Evaluation {
 
 async function getJson<R>(path: string): Promise<R | null> {
   const response = await fetch(path, { headers: { ...APP_HEADER, Accept: "application/json" }, credentials: "same-origin" });
+  if (response.status === 401) markUnauthorized();
   if (response.status === 404 || response.status === 501) return null;
   if (!response.ok) throw new ApiError(response.status, `Request failed with status ${response.status}`);
   return (await response.json()) as R;

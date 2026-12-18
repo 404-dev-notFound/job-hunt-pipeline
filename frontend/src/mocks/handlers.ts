@@ -3,6 +3,8 @@ import type * as T from "@/api/generated/types";
 import { fixtures } from "./fixtures";
 import { getMockState } from "./state";
 
+/** Synthetic login token the mock API accepts at POST /api/session. */
+export const MOCK_ACCESS_TOKEN = "mock-access-token-0123456789";
 const json = (body: unknown, status = 200) => HttpResponse.json(body as never, { status });
 const notFound = () => json({ detail: "not found" }, 404);
 const nowIso = () => new Date().toISOString();
@@ -46,6 +48,16 @@ export const handlers: HttpHandler[] = [
       headers[key] = value;
     });
     getMockState().requests.push({ method: request.method, path: new URL(request.url).pathname, headers });
+  }),
+  http.post("/api/session", async ({ request }) => {
+    const body = (await request.json()) as { token?: string };
+    if (body.token !== MOCK_ACCESS_TOKEN) return json({ detail: "invalid access token" }, 401);
+    getMockState().sessionOpen = true;
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.delete("/api/session", () => {
+    getMockState().sessionOpen = false;
+    return new HttpResponse(null, { status: 204 });
   }),
   http.get("/healthz", () => json(fixtures.health)),
   http.get("/api/time", () => json(fixtures.time)),

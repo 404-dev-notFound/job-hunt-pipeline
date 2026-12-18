@@ -61,7 +61,7 @@ describe("Shell", () => {
   it("shows an error with a retry when the API fails", async () => {
     server.use(http.get("/api/jobs", () => HttpResponse.json({ detail: "database is locked" }, { status: 500 })));
     renderApp("/");
-    expect(await screen.findByRole("alert")).toHaveTextContent(/database is locked/, { timeout: 15000 });
+    expect(await screen.findByRole("alert", {}, { timeout: 15000 })).toHaveTextContent(/database is locked/);
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   }, 20000);
 });

@@ -24,6 +24,7 @@ export interface MockState {
   /** Secret values accepted by PUT /api/secrets; never returned, kept so tests can prove they are not echoed. */
   receivedSecrets: Record<string, string>;
   deleted: boolean;
+  sessionOpen: boolean;
   requests: Array<{ method: string; path: string; headers: Record<string, string> }>;
 }
 
@@ -102,6 +103,7 @@ export function freshState(): MockState {
     ],
     receivedSecrets: {},
     deleted: false,
+    sessionOpen: false,
     requests: [],
   };
 }

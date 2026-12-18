@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { lazy, Suspense, useState } from "react";
 import { createHashRouter, Navigate, RouterProvider, type RouteObject } from "react-router";
+import { AccessGate } from "@/components/app/AccessGate";
 import { AppShell } from "@/components/app/AppShell";
 import { Skeleton } from "@/components/ui/misc";
 import { AnnouncerProvider } from "@/lib/announcer";
@@ -62,7 +63,9 @@ export function App({ router }: { router?: ReturnType<typeof createHashRouter> }
     <PreferencesProvider>
       <QueryClientProvider client={client}>
         <AnnouncerProvider>
-          <RouterProvider router={router ?? defaultRouter} />
+          <AccessGate>
+            <RouterProvider router={router ?? defaultRouter} />
+          </AccessGate>
         </AnnouncerProvider>
       </QueryClientProvider>
     </PreferencesProvider>
