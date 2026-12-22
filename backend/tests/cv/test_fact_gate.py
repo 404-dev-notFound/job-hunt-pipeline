@@ -165,3 +165,50 @@ def test_drafts_may_mention_company_and_role_but_not_as_a_past_title():
     assert not blocked(check_text("I would love to join Acme Robotics as a team member.", ground))
     assert not blocked(check_text("I am applying for the Staff Platform Architect role.", ground))
     assert "invented_title" in {c.code for c in check_text("I worked as Staff Platform Architect.", ground)}
+
+
+# Review item 8: heuristic gaps that are mechanical to close.
+ALLOWED_8 = "Led the migration of 12 store managers dashboards. Built a Kafka service for shipment tracking at Contoso. Not proficient in Rust."
+GAPS = [
+    ("Built dashboards. Globex adopted the design.", "invented_employer", "sentence-initial employer"),
+    ("Led a team of five on shipment tracking.", "invented_metric", "spelled number without noun"),
+    ("Handled hundreds of shipments with Kafka.", "invented_metric", "hundreds"),
+    ("Handled a dozen shipments with Kafka.", "invented_metric", "a dozen"),
+    ("Tripled throughput of the Kafka service.", "invented_metric", "tripled"),
+    ("Cut latency by \u00bd on the Kafka service.", "invented_metric", "fraction glyph"),
+    ("Scaled Kafka to 40\u00b2 partitions.", "invented_metric", "superscript"),
+    ("Brought over 12 years of Kafka work to shipment tracking.", "invented_metric", "12 bound to the wrong noun"),
+]
+
+
+@pytest.mark.parametrize(("text", "code", "label"), GAPS, ids=[g[2] for g in GAPS])
+def test_heuristic_gaps_now_block(text, code, label):
+    checks = check_text(text, Grounding(ALLOWED_8), slot_id="x")
+    assert code in {c.code for c in checks if c.severity == "block"}, checks
+
+
+def test_number_bound_to_its_noun_still_allows_the_real_pairing():
+    assert not blocked(check_text("Led the migration of 12 store managers dashboards.", Grounding(ALLOWED_8)))
+    assert not blocked(check_text("Handled 12 managers dashboards with Kafka.", Grounding(ALLOWED_8)))
+
+
+def test_skills_are_checked_for_negation():
+    from jhp.cv.fact_gate import _skill_supported
+    assert not _skill_supported("proficient in Rust", ALLOWED_8)
+    assert not _skill_supported("Rust", "Not proficient in Rust")
+    assert _skill_supported("Kafka", ALLOWED_8) and not _skill_supported("Kaf", ALLOWED_8)
+
+
+def test_a_bullet_fact_cannot_be_cited_under_another_employers_entry():
+    from jhp.cv.slots import parse_slots
+    smap = parse_slots(sample_cv())
+    contoso = card(7, "bullet", {"text": "Built a Kafka ingestion service handling 2,000 events per second.", "entry": "Junior Analyst | Contoso Retail Group"})
+    own = card(8, "bullet", {"text": "Built a Kafka ingestion service handling 2,000 events per second.", "entry": "Data Engineer | Northwind Freight Ltd"})
+    payload = TailoredCV(summary=None, skills=[], entries=[EntryEdit(entry_id="exp-0", dropped_slot_ids=[], bullets=[
+        SlotText(slot_id="exp-0-b1", text="Built a Kafka ingestion service for shipment tracking at 2,000 events per second.", fact_ids=[7])])])
+    bad = gate_payload(payload, smap, [*FACTS, contoso, own])
+    assert "fact_wrong_entry" in {c.code for c in bad.checks} and bad.fallbacks == 1
+    good = gate_payload(payload.model_copy(update={"entries": [EntryEdit(entry_id="exp-0", dropped_slot_ids=[], bullets=[
+        SlotText(slot_id="exp-0-b1", text="Built a Kafka ingestion service for shipment tracking at 2,000 events per second.", fact_ids=[8])])]}),
+        smap, [*FACTS, contoso, own])
+    assert good.fallbacks == 0

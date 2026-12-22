@@ -67,8 +67,8 @@ def numeric_claims(text: str) -> set[str]:
         claims.add(_fmt(value) + ("%" if m.group("pct") else ""))
     for m in _SPELLED.finditer(folded):
         after = re.findall(r"[A-Za-z]+", folded[m.end():m.end() + 60])[:4]
-        if not any(w.lower() in METRIC_NOUNS for w in after):
-            continue
+        if (m.group("single") or "").lower() == "one" and not any(w.lower() in METRIC_NOUNS for w in after):
+            continue  # "one" is mostly a pronoun; every other spelled number is a quantity claim
         if m.group("tens"):
             value = _TENS[m.group("tens").lower()] + (_UNITS[m.group("unit").lower()] if m.group("unit") else 0)
         elif m.group("single"):
@@ -77,6 +77,44 @@ def numeric_claims(text: str) -> set[str]:
             value = 100 if m.group("hundred") else 1000
         claims.add(str(value))
     return claims
+
+
+_QUANT_WORDS = re.compile(
+    r"\b(?:double[sd]?|doubling|triple[sd]?|tripling|quadruple[sd]?|halved|halving|half|dozens?|hundreds|thousands|millions|billions|"
+    r"(?:two|three|four|five|ten)fold|tenfold)\b", re.IGNORECASE)
+_SYMBOL_QUANT = re.compile(r"[\u00bc-\u00be\u2150-\u215e\u00b2\u00b3\u00b9\u2070-\u2079\u2080-\u2089]")
+
+
+def quantity_words(text: str) -> set[str]:
+    """Number-like words that carry a size claim without a digit ('tripled', 'a dozen', 'hundreds', fractions, superscripts)."""
+    folded = unicodedata.normalize("NFC", text)
+    words = {re.sub(r"(?:d|s|ed)$", "", m.group(0).lower()) for m in _QUANT_WORDS.finditer(folded)}
+    return words | set(_SYMBOL_QUANT.findall(folded))
+
+
+def _noun_stem(noun: str) -> str:
+    noun = noun.lower()
+    return noun[:-1] if noun.endswith("s") and not noun.endswith("ss") else noun
+
+
+def number_noun_pairs(text: str) -> set[tuple[str, str]]:
+    """(number, counted noun) pairs: '12 years' binds 12 to years, so '12 store managers' cannot vouch for '12 years'."""
+    folded = unicodedata.normalize("NFC", text).translate(_FOLDS)
+    pairs: set[tuple[str, str]] = set()
+    for m in NUMBER_RE.finditer(folded):
+        if m.group("pct"):
+            continue
+        after = re.findall(r"[A-Za-z]+", folded[m.end():m.end() + 80])[:5]
+        noun = next((w for w in after if w.lower() in METRIC_NOUNS), None)
+        if noun is None:
+            continue
+        try:
+            value = Decimal(m.group("num").replace(",", ""))
+        except InvalidOperation:
+            continue
+        mag = (m.group("word") or m.group("suf") or "").lower()
+        pairs.add((_fmt(value * _MAGNITUDE[mag] if mag else value), _noun_stem(noun)))
+    return pairs
 
 
 def is_year(claim: str) -> bool:
@@ -92,7 +130,8 @@ KNOWN_TECH = frozenset((
     "redis elasticsearch kibana grafana prometheus jenkins github gitlab linux bash fastapi django flask spring graphql "
     "grpc rabbitmq celery nginx openai langchain llm rag gpt xgboost lightgbm tableau looker powerbi excel salesforce "
     "jira confluence figma sap oracle cassandra dynamodb lambda s3 ec2 mlflow kubeflow sagemaker vertex hugging "
-    "huggingface opencv nlp etl elt ci/cd cicd devops mlops dataops microservices serverless"
+    "huggingface opencv nlp etl elt ci/cd cicd devops mlops dataops microservices serverless microsoft google amazon meta apple stripe shopify netflix uber airbnb oracle sap ibm intel nvidia openai anthropic databricks cloudflare datadog splunk "
+    "bash zsh powershell cuda spark flink beam kafka nifi trino presto dagster prefect argo helm istio envoy vault consul nomad"
 ).split())
 COMMON_ACRONYMS = frozenset((
     "api ui ux kpi kpis ci cd qa okr okrs sla slas roi pr hr it ai ml us uk uae eu usd eur gbp aed b2b b2c saas faq cv "
@@ -148,15 +187,34 @@ def tool_claims(text: str) -> set[str]:
     return found
 
 
+_IRREGULAR_PAST = frozenset("built led ran wrote won grew drove cut set spent took made got gave kept held brought began sold taught "
+                            "became chose found saw told thought understood met sent paid left lost".split())
+_SENTENCE_OPENERS = frozenset("the this that these those a an my our we i it its he she they their also then after before during "
+                              "with without for from to in on at by as and but so while since using across over under into".split())
+
+
+def _verb_like(word: str) -> bool:
+    low = word.casefold()
+    return low.endswith(("ed", "ing")) or low in _IRREGULAR_PAST or low in SCOPE_TIERS or low in _SENTENCE_OPENERS
+
+
+def _past_verb(word: str) -> bool:
+    low = word.casefold()
+    return low.endswith("ed") or low in _IRREGULAR_PAST or low in {"is", "was", "has", "had", "uses", "builds", "owns", "runs", "powers"}
+
+
 def entity_claims(text: str) -> set[str]:
     """Capitalised word runs that are not at the start of a sentence and not tool-shaped (employers, products, places)."""
     found: set[str] = set()
-    for sentence in _SENTENCE.split(unicodedata.normalize("NFC", text)):
+    for number, sentence in enumerate(s for s in _SENTENCE.split(unicodedata.normalize("NFC", text)) if s.strip()):
         words = re.findall(r"[A-Za-z][A-Za-z0-9&'.-]*", sentence)
         run: list[str] = []
         for index, word in enumerate(words + [""]):
             clean = _clean_token(word)
-            cap = bool(clean) and clean[0].isupper() and index > 0 and clean.casefold() not in COMMON_CAPITALISED
+            # The opening word of the first sentence is the bullet's verb. Later sentences may open with a name
+            # ("... Microsoft adopted the design"): those count unless the word looks like a verb or a common opener.
+            initial_ok = index == 0 and number > 0 and not _verb_like(clean) and _past_verb(words[1] if len(words) > 1 else "")
+            cap = bool(clean) and clean[0].isupper() and (index > 0 or initial_ok) and clean.casefold() not in COMMON_CAPITALISED
             cap = cap and not (clean.isupper() and len(clean) > 1) and not _tool_shaped(clean)
             if cap:
                 run.append(clean)
@@ -284,6 +342,10 @@ def delegated_authorship(new_text: str, source_texts: list[str]) -> list[str]:
 
 REQUIREMENT_CITATION = re.compile(
     r"\b(?:role|posting|position|job|listing|advert)\b[^.,;:!?\n]{0,30}\b(?:calls?\s+for|requires?|asks?\s+for|wants?|mentions?|lists?)\b", re.I)
+
+
+def requirement_cited_text(text: str) -> str:
+    return " ".join(c for c in clauses(text) if REQUIREMENT_CITATION.search(c))
 
 
 def requirement_cited_numbers(text: str) -> set[str]:

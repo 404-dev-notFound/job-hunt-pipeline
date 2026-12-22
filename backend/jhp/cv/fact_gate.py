@@ -104,6 +104,14 @@ def check_text(text: str, grounding: Grounding, cfg: GateConfig = GateConfig(), 
     for claim in sorted(cl.numeric_claims(text) - allowed_nums):
         code = "invented_date" if cl.is_year(claim) else "invented_metric"
         out.append(hit(code, "block", f"number {claim} is not in the cited facts"))
+    allowed_pairs = cl.number_noun_pairs(grounding.allowed_text)
+    if grounding.allow_posting_numbers:
+        allowed_pairs |= cl.number_noun_pairs(cl.requirement_cited_text(text)) & cl.number_noun_pairs(grounding.posting_text)
+    for number, noun in sorted(cl.number_noun_pairs(text) - allowed_pairs):
+        if number in allowed_nums:  # the number exists, but it counts something else in the cited facts
+            out.append(hit("invented_metric", "block", f"'{number} {noun}' is not what the cited facts count"))
+    for word in sorted(cl.quantity_words(text) - cl.quantity_words(grounding.allowed_text)):
+        out.append(hit("invented_metric", "block", f"size claim '{word}' is not in the cited facts"))
     vocab = grounding.vocab
     waived = {w.casefold() for w in cfg.allow_facts}
     scan = _mask_entities(text, grounding.entity_phrases)
@@ -128,6 +136,18 @@ def check_text(text: str, grounding: Grounding, cfg: GateConfig = GateConfig(), 
     out.extend(hit("forbidden_phrase", "block", f"forbidden phrase '{p}'") for p in cfg.forbidden_phrases if p and p.casefold() in low)
     out.extend(hit("warn_phrase", "warn", f"cliche phrase '{p}'") for p in cfg.warn_phrases if p and p.casefold() in low)
     return out
+
+
+def _wrong_entry(card: FactCard, header: str) -> bool:
+    """A bullet/experience fact that names its entry or employer must match the entry it is cited under."""
+    head = set(re.findall(r"[a-z0-9]+", cl.fold(header)))
+    for key in ("entry", "employer", "company"):
+        value = card.data.get(key)
+        if isinstance(value, str) and value.strip():
+            owner = set(re.findall(r"[a-z0-9]+", cl.fold(value)))
+            if owner and not owner <= head and not head <= owner:
+                return True
+    return False
 
 
 def _after_as(text: str, entity: str) -> bool:
@@ -187,12 +207,20 @@ class _Run:
             cards.append(card)
         return cards
 
-    def verdict(self, text: str, fact_ids: Sequence[int], slot_id: str | None, base: Slot | None, extra: str = "") -> bool:
+    def verdict(self, text: str, fact_ids: Sequence[int], slot_id: str | None, base: Slot | None, extra: str = "",
+                entry_header: str | None = None) -> bool:
         """True when the wording passes; findings are recorded either way."""
         self.edits += 1
         cards = self.cited(fact_ids, slot_id)
         if cards is None:
             self.fallbacks += 1
+            return False
+        misplaced = [c for c in cards if entry_header and _wrong_entry(c, entry_header)]
+        if misplaced:
+            self.fallbacks += 1
+            self.checks.append(GuardCheck(code="fact_wrong_entry", severity="block", slot_id=slot_id,
+                                          message=f"fact {misplaced[0].id} belongs to a different employer or entry"))
+            self.checks.append(GuardCheck(code="bullet_fallback", severity="warn", message="kept the base text for this slot", slot_id=slot_id))
             return False
         allowed = "\n".join([fact_text(c) for c in cards] + ([base.text] if base else []) + ([extra] if extra else []))
         grounding = Grounding(allowed)  # nothing from the posting counts as grounding for a CV slot
@@ -248,7 +276,7 @@ def _gate_entry(run: _Run, edit: EntryEdit) -> EntryEdit | None:
         base = ids.get(b.slot_id) if b.slot_id else None
         if base is not None and b.text == base.text:
             kept.append(SlotText(slot_id=base.id, text=b.text, fact_ids=b.fact_ids))
-        elif run.verdict(b.text, b.fact_ids, b.slot_id, base, extra="" if base else entry.header):
+        elif run.verdict(b.text, b.fact_ids, b.slot_id, base, extra="" if base else entry.header, entry_header=entry.header):
             kept.append(SlotText(slot_id=b.slot_id, text=b.text, fact_ids=b.fact_ids))
         elif base is not None and len(base.text) <= MAX_SLOT_TEXT:
             kept.append(SlotText(slot_id=base.id, text=base.text, fact_ids=b.fact_ids))  # base text stays in place
@@ -283,6 +311,16 @@ def _gate_skills(run: _Run, edit: SkillsEdit) -> SkillsEdit | None:
     return edit
 
 
+_NEGATORS = frozenset({"not", "no", "never", "without", "lack", "lacks", "lacking", "non", "unfamiliar", "cannot", "can't", "don't", "limited"})
+
+
 def _skill_supported(item: str, allowed: str) -> bool:
+    """The item appears as whole tokens in the facts, and not right after a negation ('not proficient in Rust')."""
     folded, haystack = cl.fold(item), cl.fold(allowed)
-    return bool(folded) and re.search(rf"(?<![a-z0-9+#]){re.escape(folded)}(?![a-z0-9+#])", haystack) is not None
+    if not folded:
+        return False
+    for match in re.finditer(rf"(?<![a-z0-9+#]){re.escape(folded)}(?![a-z0-9+#])", haystack):
+        before = re.findall(r"[a-z']+", haystack[max(0, match.start() - 40):match.start()])[-4:]
+        if not _NEGATORS & set(before):
+            return True
+    return False
