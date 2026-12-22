@@ -1,0 +1,8 @@
+{
+  "type": "wall",
+  "source": "linkedin",
+  "wall": "login",
+  "url": "https://www.linkedin.com/authwall",
+  "at": "2026-12-09T10:21:00.000Z",
+  "evidence": "url: www.linkedin.com/authwall"
+}
