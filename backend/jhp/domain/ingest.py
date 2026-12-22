@@ -119,6 +119,11 @@ class SqlIngestService:
         if verdict.passed is False and known is None:
             return IngestResult(status="rejected", job_id=None, reasons=list(verdict.reasons))
 
+        if known is not None and known.user_owned:
+            # The user already acted on this job: it is never touched again, not even to record another sighting
+            # (a merge would hand company/role/posting of a user-owned job to whatever page matched it).
+            return IngestResult(status="duplicate", job_id=known.job_id, reasons=[REASON_USER_OWNED])
+
         merge_into = known.job_id if known is not None and match.mode in ("exact", "fuzzy") else None
         upsert = JobUpsert(
             merge_into=merge_into, posting_id=posting_id, origin=ORIGIN_TO_JOB_ORIGIN[p.origin], company=p.company,

@@ -234,3 +234,22 @@ def test_the_same_url_with_other_tracking_parameters_still_refreshes_one_row(ser
     service.ingest(make_posting(url="https://boards.greenhouse.io/acme/jobs/4000002", apply_url=None, listing_identity=None))
     service.ingest(make_posting(url="https://boards.greenhouse.io/acme/jobs/4000002?gh_src=abc", apply_url=None, listing_identity=None))
     assert count(engine, tables.postings) == 1
+
+
+# ---- review S7: a user-owned job is never sent to the repository again ---------------------------------------------
+
+@pytest.mark.parametrize("status", ["Applied", "Skipped", "Interview", "Rejected", "Offer"])
+def test_user_owned_matches_never_reach_the_repo(service, repo, engine, make_posting, set_status, status):
+    job = service.ingest(plain(make_posting, 1)).job_id
+    set_status(job, status)
+    calls = len(repo.calls)
+    other_page = service.ingest(make_posting(url="https://evil.example/x?gh_jid=1", apply_url=None, listing_identity=None,
+                                             description_text="Python, PyTorch, SQL."))
+    same_job_elsewhere = service.ingest(plain(make_posting, 2))
+    assert len(repo.calls) == calls
+    assert same_job_elsewhere.status == "duplicate" and same_job_elsewhere.reasons == ["user_owned"] and same_job_elsewhere.job_id == job
+    assert other_page.job_id in (job, "J-0002")
+    with engine.connect() as conn:
+        row = conn.execute(select(tables.jobs).where(tables.jobs.c.job_id == job)).mappings().one()
+        assert (row["company"], row["role"], row["posting_id"], row["status"]) == ("Acme Example Ltd", "Machine Learning Engineer", 1, status)
+        assert conn.execute(select(func.count()).select_from(tables.job_sources).where(tables.job_sources.c.job_id == job)).scalar_one() == 1

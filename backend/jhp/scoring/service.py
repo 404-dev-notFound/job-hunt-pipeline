@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 from typing import Any, Protocol
 
 from contracts import tables
-from contracts.models import RESCORABLE, Evaluation, Profile, ScoreRecord, Tier, TriageOutput
+from contracts.models import RESCORABLE, USER_OWNED, Evaluation, Profile, ScoreRecord, Tier, TriageOutput
 from contracts.ports import Clock, JobsRepo, LLMError, LLMRequest, LLMResult, LLMRouter
 from pydantic import ValidationError
 from sqlalchemy import Engine, func, insert, select
@@ -124,6 +124,8 @@ class SqlScorer:
             posting = conn.execute(select(p).where(p.c.id == job["posting_id"])).mappings().first() if job["posting_id"] else None
         if posting is None:
             raise ScoringError(f"job {job_id} has no posting")
+        if job["status"] in USER_OWNED:  # the user acted on it: no tokens, no score rows, no summary overwrite
+            raise ScoringError(f"job {job_id} is user-owned and is not scored")
         return dict(job), dict(posting)
 
     @staticmethod

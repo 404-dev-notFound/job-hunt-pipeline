@@ -75,10 +75,13 @@ async def test_below_threshold_evaluation_is_parked(scorer, engine, ingest_job):
     assert record.fit_100 == 69 and job_status(engine, job) == "Below threshold"
 
 
-async def test_user_owned_status_is_never_rescored_into_another_status(scorer, engine, ingest_job, set_status_job):
+@pytest.mark.parametrize("method", ["triage", "evaluate"])
+async def test_user_owned_jobs_are_not_scored_at_all(scorer, engine, ingest_job, set_status_job, router, repo, method):
     job = ingest_job()
     set_status_job(job, "Applied")
-    await scorer.evaluate(job)
+    with pytest.raises(ScoringError, match="user-owned"):
+        await getattr(scorer, method)(job)
+    assert router.requests == [] and score_rows(engine, job) == [] and job not in repo.scores
     assert job_status(engine, job) == "Applied"
 
 
