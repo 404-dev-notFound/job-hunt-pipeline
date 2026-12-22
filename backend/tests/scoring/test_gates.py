@@ -105,7 +105,7 @@ def test_an_irrelevant_quote_does_not_verify_a_permit_pass(make_eval, make_profi
     assert result.gates["eligibility"].verdict == "FLAG" and result.gates["work_auth"].verdict == "FLAG"
 
 
-@pytest.mark.parametrize("quote", ["We sponsor visas for engineers", "must have the right to work in the UAE",
+@pytest.mark.parametrize("quote", ["We sponsor visas for engineers", "work permit sponsorship available",
                                    "\u0646\u0642\u062f\u0645 \u0643\u0641\u0627\u0644\u0629 \u0627\u0644\u062a\u0623\u0634\u064a\u0631\u0629 \u0644\u0644\u0645\u0647\u0646\u062f\u0633\u064a\u0646"])
 def test_a_real_work_authorisation_quote_keeps_the_pass(make_eval, make_profile, quote):
     patch = {"gates": {"work_auth": {"verdict": "PASS", "quote": quote}}}
@@ -124,3 +124,24 @@ def test_minimum_quote_length_is_pinned():
     assert not quote_in("role", "This role is great")
     assert not quote_in("Dubai", "Office in Dubai")
     assert quote_in("Dubai office", "Hybrid in the Dubai office")
+
+
+# ---- re-review S-b: lexical permit words are not permission ----------------------------------------------------------
+
+@pytest.mark.parametrize("quote", [
+    "No visa needed to apply online", "We accept Visa card payments", "We do not sponsor visas", "Visa sponsorship is not available",
+    "Candidates must be a citizen of the UAE", "Applicants cannot require a visa from us", "Citizens and permanent residents only",
+])
+def test_refusals_and_misleading_visa_words_do_not_make_a_pass(make_eval, make_profile, quote):
+    patch = {"gates": {"eligibility": {"verdict": "PASS", "quote": quote}, "work_auth": {"verdict": "PASS", "quote": quote}}}
+    result = resolve(make_eval, make_profile, patch, text=f"Role. {quote}. More.", visa="needs employer visa")
+    assert result.gates["eligibility"].verdict == "FLAG" and result.gates["work_auth"].verdict == "FLAG"
+
+
+@pytest.mark.parametrize(("quote", "verdict"), [("visa support", "PASS"), ("visa suppor", "FLAG"), ("sponsored.", "FLAG")])
+def test_the_permit_quote_length_is_pinned_at_12(make_eval, make_profile, quote, verdict):
+    from jhp.scoring.gates import PERMIT_QUOTE_MIN_CHARS
+    assert PERMIT_QUOTE_MIN_CHARS == 12
+    patch = {"gates": {"work_auth": {"verdict": "PASS", "quote": quote}}}
+    gate = resolve(make_eval, make_profile, patch, text=f"We offer {quote} to hires.", visa="needs employer visa").gates["work_auth"]
+    assert gate.verdict == verdict

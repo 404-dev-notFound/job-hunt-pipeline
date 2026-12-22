@@ -20,6 +20,7 @@ from typing import Literal
 
 from contracts.models import Evaluation, Profile
 
+from jhp.domain.filters import DEFAULT_VISA_NEGATIVE
 from jhp.scoring.schema import quote_in
 
 GateName = Literal["eligibility", "language", "location", "work_auth"]
@@ -98,9 +99,21 @@ def _needs_permit(profile: Profile) -> bool:
     return bool(profile.visa and profile.visa.strip()) or bool(profile.hard_filters.get("needs_visa_sponsorship"))
 
 
+# Wording that contains a permit word but is not permission: refusals, payment cards, "no visa needed to apply".
+NOT_PERMISSION = re.compile(
+    r"visa\s+(?:card|debit|credit|payments?|mastercard)|\b(?:no|without)\s+visa\b|visa\b[^.\n]{0,30}\bto apply\b|"
+    r"not\s+(?:required|needed|necessary)|cannot|can[\u2019']t|unable|do(?:es)? not|don[\u2019']t|doesn[\u2019']t|"
+    r"citizens? (?:and|or) (?:permanent )?residents? only|must be a citizen|only (?:citizens|residents)",
+    re.I,
+)
+
+
 def _permit_quote_ok(quote: str | None, verified: bool) -> bool:
-    """A verified quote of real length that actually talks about work authorisation."""
-    return bool(verified and quote and len(quote.strip()) >= PERMIT_QUOTE_MIN_CHARS and PERMIT_WORDS.search(quote))
+    """A verified quote of real length that talks about work authorisation and does not refuse or misuse the words."""
+    if not (verified and quote and len(quote.strip()) >= PERMIT_QUOTE_MIN_CHARS and PERMIT_WORDS.search(quote)):
+        return False
+    lowered = quote.lower()
+    return not (NOT_PERMISSION.search(quote) or any(k in lowered for k in DEFAULT_VISA_NEGATIVE))
 
 
 def _model_gate(name: str, evaluation: Evaluation, posting_text: str, needs_permit: bool) -> ResolvedGate:
