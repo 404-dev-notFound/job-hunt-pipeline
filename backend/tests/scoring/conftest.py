@@ -3,6 +3,14 @@ import json
 from pathlib import Path
 
 import pytest
+from datetime import datetime, timezone
+
+from contracts.ports import LLMRequest, LLMResult
+from contracts.tables import create_test_engine
+from jhp.domain.ingest import SqlIngestService
+from jhp.scoring.service import SqlScorer
+
+from tests.domain.fakes import FakeJobsRepo
 from contracts import tables
 from contracts.models import Evaluation, NormalizedPosting, Profile
 
@@ -70,14 +78,8 @@ def make_posting():
 
 
 # --------------------------------------------------------------------------- service fixtures (real SQLite, fakes for ports)
-from datetime import datetime, timezone  # noqa: E402
 
-from contracts.ports import LLMRequest, LLMResult  # noqa: E402
-from contracts.tables import create_test_engine  # noqa: E402
-from jhp.domain.ingest import SqlIngestService  # noqa: E402
-from jhp.scoring.service import SqlScorer  # noqa: E402
 
-from tests.domain.fakes import FakeJobsRepo  # noqa: E402
 
 NOW = datetime(2026, 12, 10, 9, 0, tzinfo=timezone.utc)
 

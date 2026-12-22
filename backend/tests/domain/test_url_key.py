@@ -49,3 +49,29 @@ def test_normalisation_is_idempotent_over_the_golden_urls():
         canonical = canonical_job_key(row["url"])
         if canonical.startswith("https://"):
             assert canonical_job_key(canonical) == canonical, row["url"]
+
+
+# ---- review S9 and nits: credentials never enter a key, IPv6 literals keep their brackets ------------------------------
+
+def test_userinfo_is_stripped_from_every_key():
+    for url in ("https://user:pw@careers.example.com/jobs/1", "https://user@careers.example.com/jobs/1"):
+        assert normalize_url(url) == "https://careers.example.com/jobs/1"
+        assert canonical_job_key(url) == "https://careers.example.com/jobs/1"
+        assert "pw" not in posting_language_key(url)[0] and "user" not in normalize_url(url)
+
+
+def test_the_contract_already_refuses_userinfo_in_posting_urls():
+    import pytest
+    from contracts.models import NormalizedPosting
+    from pydantic import ValidationError
+    import json
+    from pathlib import Path
+    base = json.loads((Path(__file__).resolve().parents[2] / "contracts" / "fixtures" / "normalized_posting.json").read_text(encoding="utf-8"))
+    with pytest.raises(ValidationError):
+        NormalizedPosting.model_validate({**base, "url": "https://user:pw@jobs.example.com/1"})
+
+
+def test_ipv6_literal_keeps_its_brackets_like_the_node_original():
+    assert normalize_url("https://[::1]:8080/p") == "https://[::1]:8080/p"
+    assert canonical_job_key("https://[::1]:8080/p") == "https://[::1]:8080/p"
+    assert normalize_url("https://[2001:DB8::1]/p?b=2&a=1") == "https://[2001:db8::1]/p?a=1&b=2"

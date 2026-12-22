@@ -132,11 +132,11 @@ def parse_url(raw: str) -> _Url | None:
     if not hostname:
         return None
     try:
-        host = _fold_host(hostname.encode("idna").decode("ascii"))
+        host = f"[{hostname.lower()}]" if ":" in hostname else _fold_host(hostname.encode("idna").decode("ascii"))
     except UnicodeError:
         return None
     scheme = parts.scheme.lower()
-    userinfo = parts.netloc.rpartition("@")[0] if "@" in parts.netloc else ""
+    userinfo = ""  # credentials in a URL never become part of a key or a stored source
     default = "443" if scheme == "https" else "80"
     return _Url(scheme, userinfo, host, "" if port is None or str(port) == default else str(port),
                 _normalize_path(parts.path), _parse_query(parts.query), parts.fragment)
