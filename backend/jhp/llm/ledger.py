@@ -67,7 +67,8 @@ class UsageLedger:
 def cache_key(provider: str, model: str, req: LLMRequest, schema_json: str) -> str:
     """Input hash + prompt version + model: any change to either misses the cache."""
     material: dict[str, Any] = {
-        "provider": provider, "model": model, "prompt": req.prompt_name, "prompt_version": req.prompt_version,
+        "provider": provider, "model": model, "tier": req.tier.value, "max_output_tokens": req.max_output_tokens,
+        "prompt": req.prompt_name, "prompt_version": req.prompt_version,
         "output_model": req.output_model, "schema": hashlib.sha256(schema_json.encode()).hexdigest(),
         "system": req.system, "prefix_blocks": req.prefix_blocks, "untrusted_text": req.untrusted_text,
     }

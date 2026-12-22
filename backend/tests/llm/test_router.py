@@ -87,6 +87,14 @@ def test_cache_misses_when_inputs_or_prompt_version_change(engine, change):
     assert len(h.provider.requests) == 2
 
 
+def test_cache_misses_when_the_tier_or_token_cap_changes_even_on_the_same_model(engine):
+    h = Harness(engine, FakeProvider(triage_result()))
+    h.call()
+    h.call(tier=Tier.SCORE, prompt_name="triage")  # same output model, different tier (effort) on another model
+    h.call(max_output_tokens=900)
+    assert len(h.provider.requests) == 3
+
+
 def test_cache_misses_when_the_model_changes(engine):
     h = Harness(engine, FakeProvider(triage_result()))
     h.call()
