@@ -34,7 +34,7 @@ def strong_evaluation(router, score=92):
 @pytest.mark.parametrize(("subs", "expected"), [((5, 4, 5, 4), "Queued"), ((4, 3, 3, 3), "Queued"), ((1, 1, 1, 1), "Below threshold")])
 async def test_triage_moves_pass_and_marginal_to_queued_and_fail_to_below(scorer, engine, ingest_job, router, subs, expected):
     names = ("archetype_fit", "comp_fit", "location_fit", "cv_match")
-    router.answers["contracts.models.TriageOutput"] = {**dict(zip(names, subs)), "soft_flags": [], "hard_dq": None, "reason": "r"}
+    router.answers["contracts.models.TriageOutput"] = {**dict(zip(names, subs, strict=True)), "soft_flags": [], "hard_dq": None, "reason": "r"}
     job = ingest_job()
     record = await scorer.triage(job)
     assert status_of(engine, job) == expected, record.verdict

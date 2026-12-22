@@ -22,13 +22,13 @@ def job_status(engine, job_id):
         return conn.execute(select(tables.jobs.c.status).where(tables.jobs.c.job_id == job_id)).scalar_one()
 
 
-async def test_triage_pass_records_a_row_and_leaves_status(scorer, engine, ingest_job, router):
+async def test_triage_pass_records_a_row_and_queues_the_job(scorer, engine, ingest_job, router):
     job = ingest_job()
     record = await scorer.triage(job)
     assert record.verdict == "Triage PASS" and record.score_5 == 4.6
     [row] = score_rows(engine, job)
     assert row["scorer"] == "triage" and row["triage_5"] == record.score_5 and row["model"] == "fake-model"
-    assert job_status(engine, job) == "Needs scoring"
+    assert job_status(engine, job) == "Queued"  # PASS goes on to evaluate
     assert router.requests[0].tier == "triage" and router.requests[0].prompt_name == "triage"
 
 
