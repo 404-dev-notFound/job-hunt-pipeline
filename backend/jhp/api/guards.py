@@ -120,7 +120,9 @@ class GuardMiddleware:
             if not self._token_ok(scope, headers):
                 return _reply(401, "access token required")
             if path.startswith(INTEGRATIONS_PREFIX) and path[len(INTEGRATIONS_PREFIX):].split("/")[0] not in INTEGRATION_NAMES:
-                return _reply(404, "not found")  # WP9's internal integration rows are not addressable
+                # WP9's internal integration rows are not addressable. WP9 must declare its route as one segment,
+                # `/api/integrations/{name}` typed to IntegrationName, never `{name:path}`.
+                return _reply(404, "not found")
         return None
 
     def _check_ingest(self, headers: _Headers) -> tuple[int, list, bytes] | None:

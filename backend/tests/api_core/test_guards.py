@@ -238,15 +238,36 @@ def test_oauth_callback_exemption_is_one_get_path_only(env):
     assert env.bare.get("/api/jobs?state=" + STATE).status_code == 401
 
 
-@pytest.mark.parametrize("name", ["gmail_oauth", "gmail_state", "ingest_token_meta", "wall_state", "apollo_state", "other", "gmail_oauth/x"])
-def test_internal_integration_rows_are_not_addressable_through_the_generic_endpoints(env, name):
+@pytest.fixture
+def integrations_probe(env):
+    """A permissive /api/integrations/{name} route (what a buggy WP9 router could look like): without the guard
+    every name below would be served, so the 404s prove the guard itself, not a missing route."""
+    from fastapi import APIRouter
+    router = APIRouter()
+    reached = []
+
+    @router.api_route("/api/integrations/{name}", methods=["GET", "PUT", "PATCH", "DELETE"])
+    def probe(name: str):
+        reached.append(name)
+        return {"name": name}
+
+    env.app.include_router(router)
+    return reached
+
+
+@pytest.mark.parametrize("name", ["gmail_oauth", "gmail_state", "ingest_token_meta", "wall_state", "apollo_state", "other", "Gmail",
+                                  "gmail%5Foauth", "gmail_oauth/x", ""])
+def test_internal_integration_rows_are_not_addressable_through_the_generic_endpoints(env, integrations_probe, name):
     for method in ("GET", "PUT", "DELETE", "PATCH"):
-        response = env.client.request(method, f"/api/integrations/{name}", json={"name": "gmail", "enabled": True}
-                                      if method in ("PUT", "PATCH") else None)
+        response = env.client.request(method, f"/api/integrations/{name}", json={"enabled": True} if method in ("PUT", "PATCH") else None)
         assert response.status_code == 404, (method, name)
+    assert integrations_probe == []
     assert env.bare.get(f"/api/integrations/{name}").status_code == 401  # and the token still comes first
 
 
-def test_public_integration_names_pass_the_guard(env):
+def test_public_integration_names_reach_the_route(env, integrations_probe):
+    # NOTE for WP9: declare the route as `/api/integrations/{name}` (one segment, typed to IntegrationName), never
+    # `{name:path}`; the guard judges the first path segment after /api/integrations/.
     for name in ("alerts", "gmail", "apollo", "tiers"):
-        assert env.client.get(f"/api/integrations/{name}").status_code in (200, 404, 405)  # routed by WP9, not blocked by WP1
+        assert env.client.get(f"/api/integrations/{name}").status_code == 200
+    assert integrations_probe == ["alerts", "gmail", "apollo", "tiers"]
