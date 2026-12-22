@@ -4,12 +4,12 @@ from __future__ import annotations
 import logging
 
 import pytest
-from fastapi.testclient import TestClient
 
 from contracts.models import AiSettings
 from jhp.api.app import create_app
 from jhp.onboarding import deps
 from jhp.onboarding.privacy import PRIVACY_VERSION
+from tests.guarded_client import guarded_client
 
 from .conftest import CANARY_KEY
 
@@ -20,7 +20,7 @@ PRIVACY = {"acknowledged": True, "version": PRIVACY_VERSION}
 def client(h):
     app = create_app()
     app.dependency_overrides[deps.get_service] = lambda: h.service
-    return TestClient(app)
+    return guarded_client(app)
 
 
 def wizard_body(step=0, completed=(), **data):
@@ -35,7 +35,7 @@ def test_routes_are_discovered_and_owned_by_wp8(client):
 
 def test_unwired_service_answers_503_not_a_traceback():
     app = create_app()
-    response = TestClient(app).get("/api/wizard")
+    response = guarded_client(app).get("/api/wizard")
     assert response.status_code == 503
 
 
