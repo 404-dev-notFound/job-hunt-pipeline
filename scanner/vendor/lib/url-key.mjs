@@ -494,7 +494,8 @@ const GREENHOUSE_BOARD_HOSTS = new Set([
  */
 function greenhouseJobId(url) {
   let pathId = null;
-  if (GREENHOUSE_BOARD_HOSTS.has(url.hostname)) {
+  const onBoardHost = GREENHOUSE_BOARD_HOSTS.has(url.hostname);
+  if (onBoardHost) {
     const match = url.pathname.match(/\/jobs\/(\d+)\/?$/);
     const token = /^\/embed\/job_app\/?$/.test(url.pathname) ? url.searchParams.get('token') : null;
     if (match) pathId = match[1];
@@ -503,7 +504,12 @@ function greenhouseJobId(url) {
   const query = url.searchParams.get('gh_jid');
   const queryId = query && /^\d+$/.test(query) ? query : null;
   if (pathId && queryId && pathId !== queryId) return null;
-  return pathId || queryId;
+  const id = pathId || queryId;
+  if (!id) return null;
+  // Scanner patch: a `gh_jid` on a host that is not a Greenhouse board is only a claim made by that site. Scope it to
+  // the host, so a hostile page cannot take over the global Greenhouse key of a real posting (the real one would then
+  // be dropped as "already seen"). The same company page still dedups against itself.
+  return onBoardHost ? id : `${url.hostname}:${id}`;
 }
 
 const SR_POSTING_ID = String.raw`([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\d+)`;

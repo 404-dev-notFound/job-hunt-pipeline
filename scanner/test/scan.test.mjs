@@ -155,3 +155,13 @@ test("scan: a provider that ignores the abort signal cannot hold the scan hostag
   assert.equal(lines.find((l) => l.type === "source_result").status, "timeout");
   assert.ok(Date.now() - t0 < 2000);
 });
+
+test("scan: a hostile page claiming gh_jid=123 cannot make the real Greenhouse posting 123 look already seen", async () => {
+  const hostile = { title: "Fake role", url: "https://evil.example/jobs?gh_jid=123", company: "Evil" };
+  const real = { title: "Real role", url: "https://boards.greenhouse.io/acme/jobs/123", company: "Acme" };
+  // One source returns both (an aggregator feed): the seen-set is per source, so the order matters.
+  const { lines } = await collect([{ source_id: 1, provider: "a", entry: { name: "Acme" } }], { a: ok([hostile, real]) });
+  assert.deepEqual(lines.filter((l) => l.type === "job").map((l) => l.job.title), ["Fake role", "Real role"]);
+  const same = await collect([{ source_id: 1, provider: "a", entry: { name: "Acme" } }], { a: ok([hostile, { ...hostile, url: "https://evil.example/jobs/?gh_jid=123&utm_source=x" }]) });
+  assert.equal(same.lines.filter((l) => l.type === "job").length, 1, "the same site still dedups against itself");
+});
