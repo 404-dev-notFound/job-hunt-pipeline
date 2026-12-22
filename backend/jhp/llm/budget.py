@@ -1,7 +1,8 @@
-"""BudgetGuard: pre-call estimate and per-run / per-day / per-month caps (all USD figures are estimates)."""
+"""BudgetGuard: pre-call estimate, reservations and per-run / per-day / per-month caps (USD figures are estimates)."""
 from __future__ import annotations
 
 import math
+import threading
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -9,10 +10,12 @@ from contracts.models import Caps
 from contracts.ports import LLMError, LLMRequest
 
 from jhp.llm.catalog import Usage, load_catalog
+from jhp.pipeline.context import current_run_id
 
 CHARS_PER_TOKEN = 3.5
 SAFETY_FACTOR = 1.25
 WRAPPER_OVERHEAD_CHARS = 400
+CALLS_PER_REQUEST = 2  # the call itself plus the single repair retry the provider may make
 
 
 class TotalsPort(Protocol):
@@ -32,45 +35,75 @@ class Estimate:
         return self.tokens_in + self.tokens_out
 
 
+@dataclass(frozen=True)
+class Reservation:
+    """What a call may still spend: counted against every cap until it settles with the actual figures."""
+
+    usd: float
+    tokens: int
+    run_key: int | None
+
+
 def estimate_call(req: LLMRequest, model: str, provider: str) -> Estimate:
-    """Worst case: no cache hit, every output token (plus thinking headroom) used."""
+    """Worst case: no cache hit, every output token (plus thinking headroom) used, and one repair call."""
     catalog = load_catalog()
     chars = len(req.system) + sum(len(b) for b in req.prefix_blocks) + len(req.untrusted_text) + WRAPPER_OVERHEAD_CHARS
     tokens_in = math.ceil(chars / CHARS_PER_TOKEN * SAFETY_FACTOR)
     tokens_out = req.max_output_tokens + catalog.thinking_headroom(model, req.tier)
-    usd = catalog.estimate_cost(model, provider, Usage(input_tokens=tokens_in, output_tokens=tokens_out))
-    return Estimate(tokens_in, tokens_out, usd)
+    one = catalog.estimate_cost(model, provider, Usage(input_tokens=tokens_in, output_tokens=tokens_out))
+    return Estimate(tokens_in * CALLS_PER_REQUEST, tokens_out * CALLS_PER_REQUEST, one * CALLS_PER_REQUEST)
 
 
 class BudgetGuard:
-    """Run totals live in memory (one guard per run); day and month totals come from the persisted ledger."""
+    """Day and month totals come from the persisted ledger; per-run totals live in memory, keyed by the ambient
+    run id (jhp.pipeline.context), so concurrent runs and later runs do not share a tally. reserve() checks and
+    reserves in one synchronous step, so concurrent callers cannot all pass the same remaining budget."""
 
     def __init__(self, totals: TotalsPort) -> None:
         self._totals = totals
-        self._run_usd = 0.0
-        self._run_tokens = 0
+        self._lock = threading.Lock()
+        self._run: dict[int | None, tuple[float, int]] = {}
+        self._pending_usd = 0.0
+        self._pending_tokens = 0
+        self._pending_run: dict[int | None, tuple[float, int]] = {}
 
     def reset_run(self) -> None:
-        self._run_usd, self._run_tokens = 0.0, 0
+        with self._lock:
+            self._run.clear()
 
     @property
     def run_totals(self) -> tuple[float, int]:
-        return self._run_usd, self._run_tokens
+        return self._run.get(current_run_id.get(), (0.0, 0))
 
-    def check(self, est: Estimate, caps: Caps) -> None:
-        day_usd, day_tokens = self._totals.today()
-        month_usd, _ = self._totals.month()
-        limits = (
-            ("run spend cap", self._run_usd + est.usd, caps.usd_per_run),
-            ("run token cap", self._run_tokens + est.tokens, caps.tokens_per_run),
-            ("daily spend cap", day_usd + est.usd, caps.usd_per_day),
-            ("daily token cap", day_tokens + est.tokens, caps.tokens_per_day),
-            ("monthly spend cap", month_usd + est.usd, caps.usd_per_month),
-        )
-        for name, projected, limit in limits:
-            if projected > limit:
-                raise LLMError("budget_stopped", f"stopped at your {name}")
+    def reserve(self, est: Estimate, caps: Caps) -> Reservation:
+        key = current_run_id.get()
+        with self._lock:
+            day_usd, day_tokens = self._totals.today()
+            month_usd, _ = self._totals.month()
+            run_usd, run_tokens = self._run.get(key, (0.0, 0))
+            run_pending_usd, run_pending_tokens = self._pending_run.get(key, (0.0, 0))
+            all_usd, all_tokens = self._pending_usd + est.usd, self._pending_tokens + est.tokens
+            limits = (
+                ("run spend cap", run_usd + run_pending_usd + est.usd, caps.usd_per_run),
+                ("run token cap", run_tokens + run_pending_tokens + est.tokens, caps.tokens_per_run),
+                ("daily spend cap", day_usd + all_usd, caps.usd_per_day),
+                ("daily token cap", day_tokens + all_tokens, caps.tokens_per_day),
+                ("monthly spend cap", month_usd + all_usd, caps.usd_per_month),
+            )
+            for name, projected, limit in limits:
+                if projected > limit:
+                    raise LLMError("budget_stopped", f"stopped at your {name}")
+            self._pending_usd, self._pending_tokens = all_usd, all_tokens
+            self._pending_run[key] = (run_pending_usd + est.usd, run_pending_tokens + est.tokens)
+            return Reservation(est.usd, est.tokens, key)
 
-    def record(self, usd: float, tokens: int) -> None:
-        self._run_usd += usd
-        self._run_tokens += tokens
+    def settle(self, reservation: Reservation, usd: float, tokens: int) -> None:
+        """Release the reservation and add what was really spent to the run tally (call after the ledger row)."""
+        with self._lock:
+            self._pending_usd = max(self._pending_usd - reservation.usd, 0.0)
+            self._pending_tokens = max(self._pending_tokens - reservation.tokens, 0)
+            pend_usd, pend_tokens = self._pending_run.get(reservation.run_key, (0.0, 0))
+            self._pending_run[reservation.run_key] = (max(pend_usd - reservation.usd, 0.0),
+                                                      max(pend_tokens - reservation.tokens, 0))
+            run_usd, run_tokens = self._run.get(reservation.run_key, (0.0, 0))
+            self._run[reservation.run_key] = (run_usd + usd, run_tokens + tokens)

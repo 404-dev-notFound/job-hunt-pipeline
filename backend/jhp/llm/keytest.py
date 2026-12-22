@@ -10,13 +10,14 @@ import logging
 from collections.abc import Callable, Mapping
 from typing import Literal
 
-from contracts.models import Contract, SecretStatus, Tier
+from contracts.models import Caps, Contract, SecretStatus, Tier
 from contracts.ports import Clock, LLMError, LLMProvider, SecretStore, SettingsRepo
 from pydantic import Field
 
 from jhp.llm.breaker import SECRET_FOR_PROVIDER
 from jhp.llm.catalog import model_for_tier
 from jhp.llm.prompts import PromptLibrary
+from jhp.llm.spend import Spender
 
 log = logging.getLogger("jhp.llm")
 GATE_SIZE = 3
@@ -59,7 +60,8 @@ ProviderFactory = Callable[[str, Mapping[Tier, str]], LLMProvider]
 
 
 async def run_key_test(payload: TestAiKeyPayload, *, factory: ProviderFactory, secrets: SecretStore,
-                       settings: SettingsRepo, clock: Clock, library: PromptLibrary | None = None) -> KeyTestOutcome:
+                       settings: SettingsRepo, clock: Clock, library: PromptLibrary | None = None,
+                       spender: Spender | None = None) -> KeyTestOutcome:
     current = settings.get().ai
     provider_id = payload.provider or current.provider
     models = {tier: model_for_tier(tier, current.models, current.quality_opus, provider_id) for tier in Tier}
@@ -68,7 +70,11 @@ async def run_key_test(payload: TestAiKeyPayload, *, factory: ProviderFactory, s
     secret_name = SECRET_FOR_PROVIDER.get(provider_id)
     if secret_name is not None:
         secrets.set_status(secret_name, result.status, clock.now(), None if result.ok else result.status)
-    gate = await _model_gate(provider, models, library or PromptLibrary()) if result.ok and payload.run_gate else None
+    if result.ok and spender is not None:
+        spender.record_probe(provider_id, models[Tier.TRIAGE])
+    gate = None
+    if result.ok and payload.run_gate:
+        gate = await _model_gate(provider, provider_id, models, current.caps, library or PromptLibrary(), spender)
     if provider_id == current.provider:
         patch: dict[str, object] = {"status": result.status}
         if gate is not None and gate.triage_model != models[Tier.TRIAGE]:
@@ -78,12 +84,17 @@ async def run_key_test(payload: TestAiKeyPayload, *, factory: ProviderFactory, s
     return KeyTestOutcome(ok=result.ok, status=result.status, models=result.models, detail=result.detail, gate=gate)
 
 
-async def _model_gate(provider: LLMProvider, models: Mapping[Tier, str], library: PromptLibrary) -> GateResult:
+async def _model_gate(provider: LLMProvider, provider_id: str, models: Mapping[Tier, str], caps: Caps,
+                      library: PromptLibrary, spender: Spender | None) -> GateResult:
     passed = invalid = 0
     for posting in GATE_POSTINGS[:GATE_SIZE]:
         request = library.build_request("triage", untrusted_text=posting, context={"profile_summary": GATE_PROFILE})
         try:
-            await provider.complete(request)
+            if spender is None:
+                await provider.complete(request)
+            else:  # capped and ledgered like any other call
+                await spender.run(request, provider_id=provider_id, model=models[Tier.TRIAGE], caps=caps,
+                                  call=lambda r=request: provider.complete(r))
             passed += 1
         except LLMError as exc:
             invalid += exc.code == "bad_output"  # transient errors (rate limit, network) say nothing about the model
