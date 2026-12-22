@@ -16,6 +16,13 @@ export const clip = (value, max = INPUT_BUDGET) => {
   return s.length > max ? s.slice(0, max) : s;
 };
 
+/**
+ * Lowercase ASCII letters only, so the result has EXACTLY the same length and offsets as the input.
+ * `toLowerCase()` is wrong for offset arithmetic: U+0130 (I with dot) lowercases to two code units, and
+ * other characters (ß, ŉ, ligatures) change length too, which shifted every later offset in earlier versions.
+ */
+export const asciiLower = (text) => String(text).replace(/[A-Z]+/g, (m) => m.toLowerCase());
+
 const isTagStart = (c) => (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 47 || c === 33 || c === 63; // A-Z a-z / ! ?
 
 /**
@@ -88,11 +95,12 @@ const ON_ATTR = /\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi;
  * Remove active elements (script, style, iframe, object, embed, noscript, template, with their content)
  * and inline `on*` handlers; other markup is kept. One forward pass.
  */
-export function removeActiveContent(input, max = INPUT_BUDGET) {
+export function removeActiveContent(input, max = INPUT_BUDGET, { dropComments = false } = {}) {
   const s = clip(input, max);
-  const lower = s.toLowerCase();
+  const lower = asciiLower(s);
   let out = "";
   let i = 0;
+  let gtCache = -2;
   for (;;) {
     const lt = s.indexOf("<", i);
     if (lt === -1) { out += s.slice(i); break; }
@@ -100,10 +108,12 @@ export function removeActiveContent(input, max = INPUT_BUDGET) {
     if (s.startsWith("<!--", lt)) {
       const end = s.indexOf("-->", lt + 4);
       if (end === -1) break;
-      out += s.slice(lt, end + 3);
+      out += dropComments ? " " : s.slice(lt, end + 3);
       i = end + 3;
       continue;
     }
+    // A `<` that cannot start a tag name is plain text: the next `<` may be a real opener (`<<script>`).
+    if (!isTagStart(s.charCodeAt(lt + 1))) { out += "<"; i = lt + 1; continue; }
     let j = lt + 1;
     while (j < s.length && /[A-Za-z0-9]/.test(s[j])) j++;
     const name = lower.slice(lt + 1, j);
@@ -126,10 +136,13 @@ export function removeActiveContent(input, max = INPUT_BUDGET) {
         continue;
       }
     }
-    const gt = s.indexOf(">", lt + 1);
-    if (gt === -1) { out += s.slice(lt).replace(/</g, " "); break; }
-    out += dropHandlers(s.slice(lt, gt + 1));
-    i = gt + 1;
+    if (gtCache !== -1 && gtCache <= lt) gtCache = s.indexOf(">", lt + 1);
+    if (gtCache === -1) { out += s.slice(lt).replace(/</g, " "); break; }
+    // A `<` inside a tag starts a new one (`<div<script>`): the first is plain text, so nothing can hide behind it.
+    const nextLt = s.indexOf("<", lt + 1);
+    if (nextLt !== -1 && nextLt < gtCache) { out += "<"; i = lt + 1; continue; }
+    out += dropHandlers(s.slice(lt, gtCache + 1));
+    i = gtCache + 1;
   }
   return out;
 }
@@ -137,7 +150,7 @@ export function removeActiveContent(input, max = INPUT_BUDGET) {
 /** Text between `<name ...>` and `</name>` (first occurrence), or "". Case-insensitive, linear. */
 export function elementInner(html, name, max = INPUT_BUDGET) {
   const s = clip(html, max);
-  const lower = s.toLowerCase();
+  const lower = asciiLower(s);
   let from = 0;
   for (;;) {
     const open = lower.indexOf(`<${name}`, from);
@@ -155,7 +168,7 @@ export function elementInner(html, name, max = INPUT_BUDGET) {
 /** `content` of the first `<meta name|property="key" ...>`, linear. */
 export function metaContent(html, key, max = INPUT_BUDGET) {
   const s = clip(html, max);
-  const lower = s.toLowerCase();
+  const lower = asciiLower(s);
   let from = 0;
   while (from < s.length) {
     const open = lower.indexOf("<meta", from);

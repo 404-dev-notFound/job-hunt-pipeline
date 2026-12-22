@@ -6,7 +6,7 @@
 // copy — same rationale that produced _html-entities when entity decoders
 // drifted across four files (#1555/#1639/#2623).
 import { decodeEntities } from './_html-entities.mjs';
-import { clip, stripTags, removeActiveContent } from '../../lib/safe-html.mjs';
+import { clip, stripTags, removeActiveContent, INPUT_BUDGET } from '../../lib/safe-html.mjs';
 
 // Capped like greenhouse/alibaba full-text JDs: a 10 KB/posting body is
 // normal on these boards, and scan payloads must stay sane.
@@ -30,8 +30,8 @@ export const DESCRIPTION_CAP = 12000; // scanner patch: contract allows 12000 ch
  * input ('<!--' or '<a ' repeated), which freezes the single event loop.
  * @param {string} content
  */
-function stripMarkup(content) {
-  return stripTags(removeActiveContent(content));
+function stripMarkup(content, budget = INPUT_BUDGET) {
+  return stripTags(removeActiveContent(content, budget), budget);
 }
 
 /**
@@ -52,18 +52,18 @@ function stripMarkup(content) {
  *   through whole passes `Infinity`.
  * @returns {string}
  */
-export function htmlToText(content, { cap = DESCRIPTION_CAP } = {}) {
+export function htmlToText(content, { cap = DESCRIPTION_CAP, budget = INPUT_BUDGET } = {}) {
   if (typeof content !== 'string' || !content) return '';
-  content = clip(content);
+  content = clip(content, budget);
   // Strip literal markup before decoding: quote entities inside a quoted
   // attribute are data, and decoding them first would turn them into false
   // delimiters. Each decode is followed by a strip so double-encoded active
   // markup cannot become the final plain-text output. A final incomplete tag
   // opener has no closing `>` for stripMarkup() to consume, so drop only its
   // leading angle bracket; this keeps the text visible while making it inert.
-  const decoded = decodeEntities(stripMarkup(content));
-  const decodedTwice = decodeEntities(stripMarkup(decoded));
-  return stripMarkup(decodedTwice)
+  const decoded = decodeEntities(stripMarkup(content, budget));
+  const decodedTwice = decodeEntities(stripMarkup(decoded, budget));
+  return stripMarkup(decodedTwice, budget)
     .replace(/<(?=\/?[a-z!?])/gi, '')
     .replace(/\s+/g, ' ')
     .trim()

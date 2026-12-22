@@ -3,7 +3,7 @@
 
 import { htmlToText } from "../vendor/providers/_html-to-text.mjs";
 import { decodeEntities } from "../vendor/providers/_html-entities.mjs";
-import { clip, stripTags, defuseOpeners, elementInner, metaContent } from "./safe-html.mjs";
+import { clip, stripTags, defuseOpeners, elementInner, metaContent, asciiLower, removeActiveContent } from "./safe-html.mjs";
 
 export { stripTags };
 
@@ -16,7 +16,7 @@ const MAX_PAGE_SCAN = 2 * 1024 * 1024;
 export function extractJsonLd(html) {
   const nodes = [];
   const s = clip(html, MAX_PAGE_SCAN);
-  const lower = s.toLowerCase();
+  const lower = asciiLower(s);
   let blocks = 0;
   let from = 0;
   for (;;) {
@@ -99,21 +99,28 @@ function decodeIfEncoded(html) {
   return /<[a-z/]/i.test(html) || !/&lt;/i.test(html) ? html : decodeEntities(html);
 }
 
+/**
+ * A page with its active content (scripts, styles, frames, templates) and comments removed over the WHOLE page
+ * budget in one linear pass. Everything that reads visible text or links starts here: clipping first would let
+ * 300 KB of inline CSS push the closure banner or the job text out of view.
+ */
+export const cleanPageHtml = (html) => removeActiveContent(html, MAX_PAGE_SCAN, { dropComments: true });
+
 /** Fallback when a page has no JobPosting JSON-LD: title and visible text only. */
 export function jobFromPage(html, pageUrl) {
-  const page = clip(html, MAX_PAGE_SCAN);
+  const page = cleanPageHtml(html);
   const title = decodeEntities(metaContent(page, "og:title")).trim()
-    || decodeEntities(stripTags(elementInner(page, "title"))).replace(/\s+/g, " ").trim()
-    || decodeEntities(stripTags(elementInner(page, "h1"))).replace(/\s+/g, " ").trim();
+    || decodeEntities(stripTags(elementInner(page, "title", MAX_PAGE_SCAN))).replace(/\s+/g, " ").trim()
+    || decodeEntities(stripTags(elementInner(page, "h1", MAX_PAGE_SCAN))).replace(/\s+/g, " ").trim();
   const company = decodeEntities(metaContent(page, "og:site_name")) || new URL(pageUrl).hostname.replace(/^www\./, "");
-  const body = elementInner(page, "main") || elementInner(page, "body") || page;
-  return { title, url: pageUrl, company, description: htmlToText(body, { cap: 12000 }), location: "" };
+  const body = elementInner(page, "main", MAX_PAGE_SCAN) || elementInner(page, "body", MAX_PAGE_SCAN) || page;
+  return { title, url: pageUrl, company, description: htmlToText(body, { cap: 12000, budget: MAX_PAGE_SCAN }), location: "" };
 }
 
 /** Link and button texts, the "apply control" evidence the liveness classifier reads. One linear pass. */
 export function applyControls(html, max = 100) {
-  const s = clip(html, MAX_PAGE_SCAN);
-  const lower = s.toLowerCase();
+  const s = cleanPageHtml(html);
+  const lower = asciiLower(s);
   const out = [];
   let from = 0;
   let nextA = lower.indexOf("<a", 0);
@@ -132,7 +139,7 @@ export function applyControls(html, max = 100) {
     if (gt === -1) break;
     // Apply controls are short: only a bounded window after the opener is read.
     const window = s.slice(gt + 1, gt + 400);
-    const close = window.toLowerCase().indexOf(`</${name}`);
+    const close = asciiLower(window).indexOf(`</${name}`);
     if (close === -1) continue;
     const t = decodeEntities(stripTags(window.slice(0, close))).replace(/\s+/g, " ").trim();
     if (t && t.length <= 80) out.push(t);
@@ -141,4 +148,5 @@ export function applyControls(html, max = 100) {
   return out;
 }
 
-export const pageText = (html, cap = 20000) => htmlToText(clip(html, MAX_PAGE_SCAN), { cap });
+/** Visible text of a page: active content removed over the full page first, then the text is clipped. */
+export const pageText = (html, cap = 20000) => htmlToText(cleanPageHtml(html), { cap, budget: MAX_PAGE_SCAN });
