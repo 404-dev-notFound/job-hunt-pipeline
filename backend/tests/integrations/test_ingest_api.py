@@ -476,3 +476,11 @@ def test_extension_walls_do_not_pause_the_contrib_tools(client, ext_token, cli_t
         assert post(client, cli_headers(cli_token), _wall_event(), path=EVENTS).status_code == 202
     li2 = base_body(source="linkedin", capture={**cap, "method": "guest_cli", "page_url": "https://www.linkedin.com/jobs/view/6/"})
     assert post(client, cli_headers(cli_token), li2).status_code == 403
+
+
+@pytest.mark.parametrize("host", ["0x7f.0.0.1", "0177.0.0.1", "127.0.0.01", "127.1", "2130706433"])
+def test_ingest_refuses_numeric_spellings_of_loopback(client, ext_token, engine, host):
+    cap = base_body()["capture"]
+    assert post(client, ext_headers(ext_token), base_body(source="other", capture={**cap, "page_url": f"https://{host}/x"})).status_code == 422
+    assert post(client, ext_headers(ext_token), base_body(apply_url=f"https://{host}/x")).status_code == 422
+    assert table_rows(engine, tables.inbox) == []

@@ -62,3 +62,23 @@ def test_client_id_is_stable_and_scoped_by_origin():
     assert a == client_id_for("alerts_rss", "https://jobs.example.com/1")
     assert a != client_id_for("gmail", "https://jobs.example.com/1")
     assert a.startswith("alerts_rss:") and len(a) <= 64
+
+
+@pytest.mark.parametrize("host", [
+    "0x7f.0.0.1", "0177.0.0.1", "127.0.0.01", "127.0.0.0x1", "127.1", "2130706433", "0x7f000001", "0X7F.0.0.1", "017700000001",
+    "10.1", "192.168.1", "0x0a.0x00.0x00.0x01", "1.2.3.4", "0.0.0.0", "169.254.169.254", "example.0x", "a.b.123",
+])
+def test_numeric_spellings_of_ip_addresses_are_refused(host):
+    assert clean_https_url(f"https://{host}/x") is None
+
+
+@pytest.mark.parametrize("host", ["job1.example.com", "1password.com", "0x7f.example.com", "127.example.org", "a1.b2.c3.dev", "123.example.co.uk", "xn--bcher-kva.example"])
+def test_hostnames_with_digits_still_pass(host):
+    assert clean_https_url(f"https://{host}/x") == f"https://{host}/x"
+
+
+def test_the_ingest_path_refuses_numeric_hosts(tmp_path):
+    from jhp.integrations.postings import PostingError, build_posting
+
+    with pytest.raises(PostingError):
+        build_posting(origin="import", source_label="x", title="T", company="C", url="https://0x7f.0.0.1/x")

@@ -12,6 +12,10 @@ from urllib.parse import parse_qs, urlsplit, urlunsplit
 
 MAX_URL_CHARS = 2048
 _BAD_CHARS = re.compile(r"[\s\x00-\x1f\x7f<>\"'`\\^{}|]")
+# A real top-level domain is never all digits or "0x..." hex: browsers and Node read "127.1", "0x7f.0.0.1",
+# "0177.0.0.1", "127.0.0.01", "2130706433" and "127.0.0.0x1" as IPv4 addresses, so a host whose LAST label looks like a
+# number is an address in disguise and is refused.
+_NUMERIC_LABEL = re.compile(r"^(?:0x[0-9a-f]*|[0-9]+)$", re.I)
 _LABEL = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 GOOGLE_REDIRECT_HOSTS = frozenset({"www.google.com", "google.com"})
 
@@ -31,7 +35,7 @@ def _valid_host(host: str) -> str | None:
     labels = ascii_host.split(".")
     if len(labels) < 2 or ascii_host in {"localhost"} or ascii_host.endswith((".local", ".localhost", ".internal")):
         return None
-    if not all(_LABEL.match(label) for label in labels):
+    if not all(_LABEL.match(label) for label in labels) or _NUMERIC_LABEL.match(labels[-1]):
         return None
     return ascii_host
 
