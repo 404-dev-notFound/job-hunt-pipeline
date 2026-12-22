@@ -4,10 +4,10 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseHTML } from "linkedom";
-import { mkdtempSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { extensionIdFromKey, readPublicKeyBase64 } from "../tools/extension-id.mjs";
-import { pack } from "../tools/pack.mjs";
+import { MARKER, pack } from "../tools/pack.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const manifest = JSON.parse(readFileSync(join(root, "manifest.json"), "utf8"));
@@ -76,4 +76,34 @@ test("only the local app is ever contacted", () => {
 test("storage holds the token only in chrome.storage.local, never sync", () => {
   const popup = readFileSync(join(root, "popup.js"), "utf8");
   assert.ok(popup.includes("chrome.storage.local") && !popup.includes("chrome.storage.sync"));
+});
+
+test("pack refuses to delete a folder it did not make", () => {
+  const base = mkdtempSync(join(tmpdir(), "jhp-ext-safe-"));
+  const precious = join(base, "precious");
+  mkdirSync(precious);
+  writeFileSync(join(precious, "thesis.txt"), "do not delete");
+  assert.throws(() => pack(precious), /refusing to replace/);
+  assert.ok(existsSync(join(precious, "thesis.txt")), "the folder is untouched");
+  assert.throws(() => pack(base), /refusing to replace/, "a parent of a non-empty folder");
+  assert.throws(() => pack(root), /refusing to replace/, "the extension sources");
+  assert.throws(() => pack(join(root, "..")), /refusing to replace/, "a folder that contains the sources");
+  const file = join(base, "afile");
+  writeFileSync(file, "x");
+  assert.throws(() => pack(file), /not a folder/);
+  assert.ok(existsSync(file));
+});
+
+test("pack replaces its own earlier output and fills a new or empty folder", () => {
+  const base = mkdtempSync(join(tmpdir(), "jhp-ext-ok-"));
+  const out = join(base, "build");
+  assert.equal(pack(out), "hogeicidbjdfgomkbbgefmkfeedfdpdn");
+  assert.ok(existsSync(join(out, MARKER)));
+  writeFileSync(join(out, "stale.txt"), "old");
+  pack(out);
+  assert.ok(!existsSync(join(out, "stale.txt")), "stale files from an earlier build are gone");
+  const empty = join(base, "empty");
+  mkdirSync(empty);
+  pack(empty);
+  assert.ok(existsSync(join(empty, "manifest.json")));
 });
