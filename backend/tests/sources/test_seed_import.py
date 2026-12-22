@@ -106,6 +106,9 @@ def test_unknown_ats_rows_import_disabled_and_are_logged(sqlite_db: Any) -> None
         lambda r: r.update(tier=9),
         lambda r: r.update(name=""),
         lambda r: r.update(unexpected=1),
+        lambda r: r.pop("config"),
+        lambda r: r.pop("enabled"),
+        lambda r: r.pop("provider"),
         lambda r: r["config"].update(entry="not a mapping"),
     ],
 )

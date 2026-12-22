@@ -57,7 +57,7 @@ def _validate(doc: Any) -> tuple[str, str, list[dict[str, Any]]]:
         raise ValueError("region must be a short lowercase code")
     seen: set[str] = set()
     for row in doc["sources"]:
-        if not isinstance(row, dict) or set(row) - ROW_KEYS:
+        if not isinstance(row, dict) or set(row) != ROW_KEYS:
             raise ValueError("seed row has unknown or missing fields")
         sid = row.get("seed_id")
         if not isinstance(sid, str) or not SEED_ID.fullmatch(sid) or sid in seen:
