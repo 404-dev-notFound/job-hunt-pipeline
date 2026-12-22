@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseHTML } from "linkedom";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { extensionIdFromKey, readPublicKeyBase64 } from "../tools/extension-id.mjs";
@@ -35,12 +36,21 @@ test("pack builds a loadable folder with the key injected and the same permissio
 });
 
 test("the popup is a plain page: bundled script and style only, no inline code, no remote resources", () => {
-  const html = readFileSync(join(root, "popup.html"), "utf8");
+  const { document } = parseHTML(readFileSync(join(root, "popup.html"), "utf8"));
   assert.equal(manifest.action.default_popup, "popup.html");
-  assert.deepEqual([...html.matchAll(/<script\b[^>]*>/g)].map((m) => m[0]), ['<script type="module" src="popup.js">']);
-  assert.ok(!/<script[^>]*>\s*\S/.test(html.replace(/<script[^>]*src=[^>]*><\/script>/g, "")), "no inline script bodies");
-  assert.ok(!/\son[a-z]+\s*=/i.test(html), "no inline event handlers");
-  assert.ok(!/(?:src|href)\s*=\s*["']?(?:https?:)?\/\//i.test(html), "no remote resources");
+  const scripts = [...document.querySelectorAll("script")];
+  assert.equal(scripts.length, 1);
+  assert.equal(scripts[0].getAttribute("src"), "popup.js");
+  assert.equal(scripts[0].getAttribute("type"), "module");
+  assert.equal(scripts[0].textContent.trim(), "", "no inline script body");
+  for (const element of document.querySelectorAll("*")) {
+    for (const attribute of element.getAttributeNames()) {
+      assert.ok(!attribute.toLowerCase().startsWith("on"), `inline event handler ${attribute}`);
+      if (["src", "href", "action", "data"].includes(attribute.toLowerCase())) {
+        assert.ok(!/^(?:[a-z][a-z0-9+.-]*:)?\/\//i.test(element.getAttribute(attribute)), `remote resource in ${attribute}`);
+      }
+    }
+  }
 });
 
 test("shipped code has no remote code, eval, dynamic HTML, cookies or foreign hosts", () => {
