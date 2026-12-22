@@ -55,7 +55,16 @@ export function extractPage(config) {
 
   const body = doc.body;
   out.bodyHead = body ? cap(visibleText(body).slice(0, 4000), 2000) : "";
-  out.hasPasswordField = Boolean(doc.querySelector("input[type='password']"));
+  // Only a password field the user can see counts: logged-out job pages often carry a hidden sign-in modal.
+  const isVisible = (element) => {
+    if (typeof element.checkVisibility === "function") return element.checkVisibility();
+    for (let node = element; node && node.nodeType === 1; node = node.parentElement) {
+      const style = String(node.getAttribute("style") || "");
+      if (node.hasAttribute("hidden") || node.getAttribute("aria-hidden") === "true" || /display\s*:\s*none|visibility\s*:\s*hidden/i.test(style)) return false;
+    }
+    return true;
+  };
+  out.hasPasswordField = [...doc.querySelectorAll("input[type='password']")].some(isVisible);
   const hosts = new Set();
   for (const node of doc.querySelectorAll("iframe[src], script[src]")) {
     try {
