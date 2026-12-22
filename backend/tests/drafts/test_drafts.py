@@ -205,7 +205,7 @@ def test_hostile_question_text_is_refused_too(env):
 def test_user_supplied_https_url_is_allowed(env):
     facts, docs, blobs, base = env
     facts.add_many([fact("Portfolio at https://example.com/alex shows 12 dashboards.")])
-    reply = {"answers": [{"question": "Q?", "answer": "My portfolio is at https://example.com/alex.", "fact_ids": [3]}]}
+    reply = {"answers": [{"question": "Q?", "answer": "My portfolio is at https://example.com/alex.", "fact_ids": [4]}]}
     assert run(service(env, {"answers": reply})[0].answers("J-0042")).exists()
 
 
