@@ -215,6 +215,40 @@ def test_spreadsheet_formula_prefixes_are_stripped_from_titles_and_companies(cli
     assert post(client, ext_headers(ext_token), base_body(title="=+-@")).status_code == 422
 
 
+@pytest.mark.parametrize("field,value", [
+    ("apply_url", "https://169.254.169.254/latest/meta-data/"), ("apply_url", "https://127.0.0.1:8765/api/integrations/gmail"),
+    ("apply_url", "https://localhost/x"), ("apply_url", "https://intranet-host/x"), ("apply_url", "https://10.0.0.5/x"),
+    ("apply_url", "https://jobs.example.com:8443/x"), ("company_url", "https://192.168.1.1/"), ("company_url", "https://[::1]/"),
+])
+def test_ingest_urls_get_the_same_hygiene_as_every_other_source(client, ext_token, engine, field, value):
+    response = post(client, ext_headers(ext_token), base_body(**{field: value}))
+    assert response.status_code == 422 and field in response.json()["errors"][0]
+    assert table_rows(engine, tables.inbox) == []
+
+
+def test_page_url_must_be_a_public_https_name_whatever_the_source(client, ext_token, engine):
+    cap = base_body()["capture"]
+    for url in ("https://192.168.1.1:8443/admin", "https://localhost/x", "https://intranet-host/x", "https://10.1.2.3/jobs/1"):
+        response = post(client, ext_headers(ext_token), base_body(source="other", capture={**cap, "page_url": url}))
+        assert response.status_code == 422, url
+    assert table_rows(engine, tables.inbox) == []
+
+
+def test_urls_are_stored_cleaned_and_text_fields_lose_formula_prefixes(client, ext_token, engine):
+    cap = base_body()["capture"]
+    body = base_body(capture={**cap, "page_url": "https://Boards.Example.com:443/jobs/view/1/#frag"},
+                     apply_url="https://Jobs.Example.com/apply#x", salary_text="=HYPERLINK(1)", source_job_id="@SUM(1)")
+    assert post(client, ext_headers(ext_token), body).status_code == 201
+    stored = parse_inbox_payload(table_rows(engine, tables.inbox)[0]["payload"])
+    assert stored.url == "https://boards.example.com/jobs/view/1/" and stored.apply_url == "https://jobs.example.com/apply"
+    assert stored.salary.text == "HYPERLINK(1)" and stored.listing_identity.posting_id == "SUM(1)"
+
+
+def test_wall_event_urls_must_be_public_https_names(client, ext_token):
+    event = {"type": "wall", "source": "other", "wall": "login", "url": "https://10.0.0.5/login", "at": "2026-12-09T10:00:00Z", "evidence": "x"}
+    assert post(client, ext_headers(ext_token), event, path=EVENTS).status_code == 422
+
+
 def test_content_type_must_be_json(client, ext_token):
     response = post(client, {**ext_headers(ext_token), "Content-Type": "text/plain"})
     assert response.status_code == 415

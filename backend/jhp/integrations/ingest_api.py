@@ -28,6 +28,7 @@ from contracts.models import (
 )
 from jhp.integrations.postings import clean_field
 from jhp.integrations.store import InboxWriter
+from jhp.integrations.urls import clean_https_url
 from jhp.integrations.textutil import clean_text
 from jhp.integrations.tokens import AuthenticatedToken, IngestTokenStore
 from jhp.integrations.walls import WallLog
@@ -162,6 +163,13 @@ class IngestGateway:
             posting = IngestPosting.model_validate_json(body)
         except ValidationError as error:
             return _error(422, *_validation_errors(error))
+        urls = self._clean_urls(posting)
+        if isinstance(urls, GatewayResponse):
+            return urls
+        posting = posting.model_copy(update={
+            "capture": posting.capture.model_copy(update={"page_url": urls["page_url"]}),
+            "apply_url": urls["apply_url"], "company_url": urls["company_url"],
+        })
         rule = METHOD_RULES.get(posting.capture.method)
         if rule is None or rule[0] != token.client:
             return _error(403, "this token may not send that capture method")
@@ -179,10 +187,27 @@ class IngestGateway:
         cleaned = posting.model_copy(update={
             "title": title, "company": company, "description_text": clean_text(posting.description_text),
             "location": clean_field(posting.location, 200) or None if posting.location else None,
+            "salary_text": clean_field(posting.salary_text, 200) or None if posting.salary_text else None,
+            "source_job_id": clean_field(posting.source_job_id, 200) or None if posting.source_job_id else None,
         })
         normalized = NormalizedPosting.from_ingest(cleaned)
         queued = self._inbox.add(normalized, str(posting.id))
         return GatewayResponse(201, {"status": "queued" if queued else "duplicate", "job_id": None})
+
+    @staticmethod
+    def _clean_urls(posting: IngestPosting) -> dict[str, str | None] | GatewayResponse:
+        """The same URL hygiene every other source gets: public https names only (no IP literals, ports, localhost
+        or single-label intranet hosts), no fragment. The contract's HttpsUrl regex alone accepts all of those."""
+        cleaned: dict[str, str | None] = {}
+        for name, value in (("page_url", posting.capture.page_url), ("apply_url", posting.apply_url), ("company_url", posting.company_url)):
+            if value is None:
+                cleaned[name] = None
+                continue
+            url = clean_https_url(value)
+            if url is None:
+                return _error(422, f"{name} must be a public https URL")
+            cleaned[name] = url
+        return cleaned
 
     def handle_event(self, token: AuthenticatedToken, body: bytes) -> GatewayResponse:
         if len(body) > MAX_INGEST_BODY_BYTES:
@@ -191,5 +216,7 @@ class IngestGateway:
             event = IngestEvent.model_validate_json(body)
         except ValidationError as error:
             return _error(422, *_validation_errors(error))
+        if clean_https_url(event.url) is None:
+            return _error(422, "url must be a public https URL")
         self._walls.record(event)
         return GatewayResponse(202)
