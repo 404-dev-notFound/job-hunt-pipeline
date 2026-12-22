@@ -11,9 +11,11 @@ or board, or a fuzzy title match), `duplicate` (the same URL again, or a user-ow
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Literal
+from urllib.parse import urlsplit
 
 from contracts.models import IngestResult, NormalizedPosting, Profile, parse_inbox_payload
 from contracts.ports import Clock, JobsRepo, JobSourceRef, JobUpsert
@@ -55,7 +57,16 @@ def posting_url_keys(p: NormalizedPosting) -> list[str]:
     if p.listing_identity:
         li = p.listing_identity
         keys.append(f"{li.ats_provider}:{li.board_slug}:{li.posting_id}".lower())
-    return list(dict.fromkeys(k for k in keys if k))[:MAX_URL_KEYS]
+    return list(dict.fromkeys(_host_scoped(k, p.url) for k in keys if k))[:MAX_URL_KEYS]
+
+
+def _host_scoped(key: str, url: str) -> str:
+    """A `greenhouse:<id>` key from a non-Greenhouse host (the gh_jid parameter is honoured anywhere) is scoped to
+    that host, so a hostile page cannot claim a real posting's identity."""
+    host = (urlsplit(url).hostname or "").lower()
+    if re.fullmatch(r"greenhouse:\d+", key) and not (host == "greenhouse.io" or host.endswith(".greenhouse.io")):
+        return f"{host}|{key}"
+    return key
 
 
 class SqlIngestService:
@@ -78,7 +89,7 @@ class SqlIngestService:
         outcome = inspect_posting(p)  # 1. guard first: nothing below sees raw HTML or uncleaned text
         ckey, rkey, city = company_key(p.company), role_key(p.title), city_key(p.location or "")
         keys = posting_url_keys(p)
-        primary_key = canonical_job_key(p.url) or normalize_url(p.url)
+        primary_key = _host_scoped(canonical_job_key(p.url), p.url) or normalize_url(p.url)
         reqs = requisition_ids(p.requisition_id, outcome.description_text)
 
         profile = self._profile()

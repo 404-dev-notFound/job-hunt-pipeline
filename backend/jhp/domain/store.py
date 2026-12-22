@@ -6,8 +6,9 @@ Writes to jobs, job_url_keys, job_sources and status_events never happen here: t
 from __future__ import annotations
 
 import json
+from urllib.parse import urlsplit
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 
 from contracts import tables
@@ -15,6 +16,7 @@ from contracts.models import SourceConfig
 from pydantic import ValidationError
 from sqlalchemy import Engine, and_, bindparam, select, update
 
+from jhp.domain.url_key import normalize_url
 from jhp.domain.dedup import KnownJob, Sighting, source_host, to_date
 
 
@@ -82,15 +84,25 @@ class PostingStore:
         self.engine = engine
 
     def upsert(self, p: PostingWrite) -> tuple[int, bool]:
-        """Insert the posting, or refresh last_seen_at / trust when its url_key is known. (posting_id, created)"""
+        """Insert the posting, or refresh the row of the SAME page. (posting_id, created)
+
+        A canonical key can be shared by different sites (an `gh_jid` query parameter is honoured on any host), so a
+        sighting refreshes an existing row only when its normalised URL is the stored row's URL; any other page is
+        stored as its own row keyed by its normalised URL and can never overwrite another page's trust or guard record.
+        A refresh never lowers the guard severity of an unchanged description (sticky); a changed description was
+        guarded afresh, so its own result stands and the description is refreshed.
+        """
         t = tables.postings
+        key = p.url_key
         with self.engine.begin() as conn:
-            existing = conn.execute(select(t.c.id).where(t.c.url_key == p.url_key)).scalar_one_or_none()
-            if existing is not None:
-                conn.execute(update(t).where(t.c.id == existing).values(
-                    last_seen_at=p.seen_at.isoformat(), closed_at=None, trust_score=p.trust_score,
-                    trust_flags=json.dumps(p.trust_flags), guard_report=json.dumps(p.guard_report)))
-                return existing, False
+            row = conn.execute(select(t).where(t.c.url_key == key)).mappings().first()
+            if row is not None and not _same_page(row["url"], p.url):
+                key = normalize_url(p.url) or p.url
+                row = conn.execute(select(t).where(t.c.url_key == key)).mappings().first()
+            if row is not None:
+                conn.execute(update(t).where(t.c.id == row["id"]).values(**_refresh_values(row, p)))
+                return int(row["id"]), False
+            p = replace(p, url_key=key)
             result = conn.execute(t.insert().values(
                 source_id=p.source_id, url_key=p.url_key, url=p.url, apply_url=p.apply_url, company=p.company,
                 company_key=p.company_key, role=p.role, role_key=p.role_key, location=p.location, city_key=p.city_key,
@@ -171,3 +183,41 @@ class SqlJobIndex:
             return [self._known(tuple(r)) for r in conn.execute(stmt)]
 
 
+
+
+_SEVERITY_RANK = {"none": 0, "low": 1, "medium": 2, "high": 3}
+
+
+def _same_page(stored_url: str | None, new_url: str) -> bool:
+    if not stored_url:
+        return False
+    return normalize_url(stored_url) == normalize_url(new_url) and (urlsplit(stored_url).hostname or "").lower() == (
+        urlsplit(new_url).hostname or "").lower()
+
+
+def _loads_dict(raw: str | None) -> dict:
+    try:
+        value = json.loads(raw or "{}")
+        return value if isinstance(value, dict) else {}
+    except ValueError:
+        return {}
+
+
+def _refresh_values(row, p: PostingWrite) -> dict:
+    """Column values for a re-sighting of the same page: sticky guard result unless the description changed."""
+    values: dict = {"last_seen_at": p.seen_at.isoformat(), "closed_at": None}
+    stored_report = _loads_dict(row["guard_report"])
+    changed = row["description_hash"] != p.description_hash
+    if changed:
+        values.update(description_text=p.description_text, description_hash=p.description_hash)
+        report, flags, score = p.guard_report, p.trust_flags, p.trust_score
+    else:
+        stored_rank = _SEVERITY_RANK.get(str(stored_report.get("severity", "none")), 0)
+        new_rank = _SEVERITY_RANK.get(str(p.guard_report.get("severity", "none")), 0)
+        report = {**p.guard_report, **({"severity": stored_report["severity"], "verdict": stored_report.get("verdict"),
+                                        "counts": stored_report.get("counts"), "excerpts": stored_report.get("excerpts")}
+                                       if stored_rank > new_rank else {})}
+        flags = list(dict.fromkeys([*json.loads(row["trust_flags"] or "[]"), *p.trust_flags]))
+        score = min(p.trust_score, row["trust_score"] if row["trust_score"] is not None else 1.0)
+    values.update(trust_score=score, trust_flags=json.dumps(flags[:20]), guard_report=json.dumps(report))
+    return values
