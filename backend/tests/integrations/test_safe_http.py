@@ -147,3 +147,62 @@ def test_network_errors_map_to_codes():
     with pytest.raises(FetchError) as caught:
         make({}, lambda r: httpx.Response(200)).get("https://nowhere.example.com/")
     assert caught.value.code == "dns"
+
+
+def test_a_slow_dripping_body_hits_the_overall_deadline():
+    now = [0.0]
+
+    class Drip(httpx.SyncByteStream):
+        def __iter__(self):
+            for _ in range(1000):
+                now[0] += 5.0  # five seconds per tiny chunk: each chunk is "in time" for a per-read timeout
+                yield b"x"
+
+    def handler(request):
+        return httpx.Response(200, stream=Drip())
+
+    fetcher = make({"a.example.com": ["93.184.216.34"]}, handler, deadline_s=30.0, monotonic=lambda: now[0])
+    with pytest.raises(FetchError) as caught:
+        fetcher.get("https://a.example.com/")
+    assert caught.value.code == "timeout" and now[0] <= 40.0, "stopped right after the deadline, not after 1000 chunks"
+
+
+def test_the_deadline_covers_redirect_hops_too():
+    now = [0.0]
+
+    def handler(request):
+        now[0] += 20.0
+        return httpx.Response(302, headers={"location": "https://a.example.com/next"})
+
+    fetcher = make({"a.example.com": ["93.184.216.34"]}, handler, deadline_s=30.0, monotonic=lambda: now[0])
+    with pytest.raises(FetchError) as caught:
+        fetcher.get("https://a.example.com/")
+    assert caught.value.code == "timeout"
+
+
+def test_credentials_are_dropped_on_every_redirect():
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append({k.lower(): v for k, v in request.headers.items()})
+        if len(seen) == 1:
+            return httpx.Response(302, headers={"location": "https://b.example.com/final"})
+        return httpx.Response(200, content=b"ok")
+
+    mapping = {"a.example.com": ["93.184.216.34"], "b.example.com": ["93.184.216.35"]}
+    make(mapping, handler).get("https://a.example.com/", headers={"Authorization": "Bearer secret-token", "x-api-key": "k", "Accept": "text/html"})
+    assert seen[0]["authorization"] == "Bearer secret-token" and seen[0]["x-api-key"] == "k"
+    assert "authorization" not in seen[1] and "x-api-key" not in seen[1] and seen[1]["accept"] == "text/html"
+
+
+def test_the_client_never_reads_proxy_settings_or_follows_redirects_itself(monkeypatch):
+    used = {}
+    real = httpx.Client
+
+    def spy(*args, **kwargs):
+        used.update(kwargs)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr("jhp.integrations.safe_http.httpx.Client", spy)
+    make({"a.example.com": ["93.184.216.34"]}, lambda r: httpx.Response(200, content=b"ok")).get("https://a.example.com/")
+    assert used["trust_env"] is False and used["follow_redirects"] is False
