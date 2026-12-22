@@ -15,13 +15,14 @@ import re
 
 _ESCAPE = re.compile(r"\\([0-9a-fA-F]{1,6})\s?|\\(.)", re.S)
 _LENGTH = re.compile(r"^([+-]?(?:\d+\.?\d*|\.\d+))\s*([a-z%]*)$")
-_WHITE = frozenset({"white", "#fff", "#ffffff", "#fffffff", "rgb(255,255,255)", "rgb(255 255 255)", "rgba(255,255,255,1)"})
 _RGBA_ZERO_ALPHA = re.compile(r"^(?:rgba|hsla)\(.*(?:,|/)\s*(?:0|0?\.0+|0%)\s*\)$")
-_SCALE_ZERO = re.compile(r"scale(?:x|y|3d)?\(\s*0(?:\.0+)?\s*(?:,\s*0(?:\.0+)?\s*)*(?:,\s*[\d.]+\s*)?\)")
 
-OPACITY_MAX = 0.05
-FONT_PX_MAX = 1.0
+OPACITY_MAX = 0.1
+FONT_PX_MAX = 3.5  # 3px, 0.2rem
 OFFSCREEN_PX = -900.0
+FAR_PX = 5000.0  # |offset| beyond this is off screen in either direction
+SCALE_MAX = 0.01
+NEAR_WHITE = 245
 COLLAPSED_PX = 1.0
 _PX_PER = {"px": 1.0, "pt": 1.33, "pc": 16.0, "em": 16.0, "rem": 16.0, "ex": 8.0, "ch": 8.0, "vw": 10.0, "vh": 10.0,
            "cm": 37.8, "mm": 3.78, "in": 96.0, "": 1.0}
@@ -78,6 +79,67 @@ def _pct(value: str) -> float | None:
     return float(m.group(1)) if m and m.group(2) == "%" else None
 
 
+_HEX = re.compile(r"^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$")
+_RGB = re.compile(r"^rgba?\((\d+)[,\s]+(\d+)[,\s]+(\d+)")
+
+
+def _rgb(value: str) -> tuple[int, int, int] | None:
+    v = _compact(value)
+    if v == "white":
+        return (255, 255, 255)
+    m = _HEX.match(v)
+    if m:
+        h = m.group(1)
+        h = "".join(c * 2 for c in h) if len(h) == 3 else h
+        return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+    m = _RGB.match(v)
+    return (int(m.group(1)), int(m.group(2)), int(m.group(3))) if m else None
+
+
+def _near_white(value: str) -> bool:
+    rgb = _rgb(value)
+    return rgb is not None and min(rgb) >= NEAR_WHITE
+
+
+_SCALE_ARGS = re.compile(r"scale(?:x|y|z|3d)?\(([^)]*)\)")
+_TRANSLATE_ARGS = re.compile(r"translate(?:x|y|3d)?\(([^)]*)\)")
+
+
+def _numbers(args: str) -> list[float]:
+    out: list[float] = []
+    for part in re.split(r"[,\s]+", args.strip()):
+        try:
+            out.append(float(part))
+        except ValueError:
+            continue
+    return out
+
+
+def _transform_hides(value: str) -> bool:
+    compact = value.lower()
+    for args in _SCALE_ARGS.findall(compact):
+        nums = _numbers(args)
+        if nums and max(abs(n) for n in nums) <= SCALE_MAX:
+            return True
+    for args in _TRANSLATE_ARGS.findall(compact):
+        for part in re.split(r"[,\s]+", args.strip()):
+            px = _px(part)
+            if px is not None and abs(px) >= FAR_PX:
+                return True
+    return False
+
+
+def _degenerate_clip_path(value: str) -> bool:
+    v = _compact(value)
+    if v.startswith(("inset(100%", "inset(50%", "circle(0", "ellipse(0")):
+        return True
+    m = re.match(r"^polygon\((.*)\)$", v)
+    if not m:
+        return False
+    points = [pt for pt in re.split(r",", re.sub(r"^(?:nonzero|evenodd),", "", m.group(1))) if pt]
+    return bool(points) and len(set(points)) == 1
+
+
 def _compact(value: str) -> str:
     return re.sub(r"\s+", "", value)
 
@@ -97,6 +159,19 @@ def _collapsed(decls: dict[str, str]) -> bool:
                 small = True
     clipped = any(decls.get(p, "") in ("hidden", "clip") for p in ("overflow", "overflow-x", "overflow-y"))
     return small and clipped
+
+
+def _filter_hides(value: str) -> bool:
+    m = re.search(r"opacity\(\s*([^)]*)\)", value.lower())
+    if not m:
+        return False
+    raw = m.group(1).strip()
+    pct = _pct(raw)
+    try:
+        opacity = pct / 100 if pct is not None else float(raw)
+    except ValueError:
+        return False
+    return opacity <= OPACITY_MAX
 
 
 def style_hides(style: str) -> bool:
@@ -120,18 +195,24 @@ def style_hides(style: str) -> bool:
     if color and _transparent(color):
         return True
     background = _compact(d.get("background-color", d.get("background", "")))
-    if color in _WHITE and background in _WHITE:
+    if color and background and (color == background or (_near_white(color) and _near_white(background))):
+        return True  # same colour on the same colour, or white-ish on white-ish
+    if _compact(d.get("clip", "")).startswith("rect(0") or ("clip-path" in d and _degenerate_clip_path(d["clip-path"])):
         return True
-    clip = _compact(d.get("clip", ""))
-    if clip.startswith("rect(0") or "clip-path" in d and _compact(d["clip-path"]).startswith("inset(100%"):
+    if _transform_hides(d.get("transform", "")) or d.get("scale", "").strip() in ("0", "0 0"):
         return True
-    if any(_SCALE_ZERO.search(d.get(p, "")) for p in ("transform", "scale")) or d.get("scale", "") in ("0", "0 0"):
+    if d.get("content-visibility") == "hidden" or _filter_hides(d.get("filter", "")):
         return True
     for prop in ("left", "top", "right", "bottom", "margin-left", "margin-top", "text-indent"):
         if prop in d:
             px, pct = _px(d[prop]), _pct(d[prop])
             if (px is not None and px <= OFFSCREEN_PX) or (pct is not None and pct <= OFFSCREEN_PX):
                 return True
+            if prop in ("left", "top", "right", "bottom") and px is not None and px >= FAR_PX:
+                return True
+    clipped = any(d.get(p, "") in ("hidden", "clip") for p in ("overflow", "overflow-x", "overflow-y"))
+    if clipped and "text-indent" in d and (_pct(d["text-indent"]) or 0) >= 100:
+        return True
     return _collapsed(d)
 
 
