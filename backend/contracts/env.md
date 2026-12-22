@@ -36,6 +36,7 @@ Services run as uid/gid 10001.
 | `gmail:client_id` | OAuth client id of the user's own Google Cloud "Desktop app" client |
 | `gmail:client_secret` | OAuth client secret of that client |
 | `gmail:refresh_token` | Gmail refresh token (scope `gmail.readonly`) |
+| `gmail:oauth_pending` | Internal: PKCE verifier and one-time OAuth code between the Gmail callback and the exchange task; deleted after use, never listed or accepted by `/api/secrets` |
 
 Encryption: AES-256-GCM. Key = HKDF-SHA256(master.key, info=`jhp/secrets/v1`).
 Nonce: 12 random bytes per write. AAD = `secrets|<name>|v<key_version>`

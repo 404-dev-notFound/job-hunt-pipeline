@@ -8,7 +8,7 @@ import pydantic
 import pytest
 
 import store
-from contracts import api_models, jsonschemas, llm_outputs, models, ports
+from contracts import api_models, env, jsonschemas, llm_outputs, models, ports
 from contracts.fixtures import FIXTURE_MODELS, fixture_path, load_fixture, load_fixture_json
 
 
@@ -244,9 +244,21 @@ def test_slot_text_needs_a_fact():
 
 
 def test_secret_names_registry():
-    assert set(models.SECRET_NAMES) == {
+    user_names = {
         "ai:anthropic", "ai:gemini", "apollo", "gmail:client_id", "gmail:client_secret", "gmail:refresh_token",
     }
+    assert set(models.USER_SECRET_NAMES) == user_names
+    assert set(models.SECRET_NAMES) == user_names | {"gmail:oauth_pending"}
+    assert set(typing.get_args(models.SecretName)) == user_names  # what the API accepts and lists
+    stored = {name for literal in typing.get_args(models.StoredSecretName) for name in typing.get_args(literal)}
+    assert stored == set(models.SECRET_NAMES)
+    assert len(set(models.SECRET_NAMES)) == len(models.SECRET_NAMES)
+
+
+def test_oauth_pending_is_an_internal_secret_the_api_never_names():
+    assert "gmail:oauth_pending" in models.INTERNAL_SECRET_NAMES
+    assert "gmail:oauth_pending" not in models.USER_SECRET_NAMES
+    assert env.secrets_aad("gmail:oauth_pending", 1) == b"secrets|gmail:oauth_pending|v1"
 
 
 def test_secret_put_never_echoes_value():

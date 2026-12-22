@@ -69,8 +69,10 @@ def test_secret_name_path_is_constrained_to_registry():
     spec = api_stub.build_openapi()
     params = spec["paths"]["/api/secrets/{name}"]["put"]["parameters"]
     schema = json.dumps(params)
-    for name in models.SECRET_NAMES:
+    for name in models.USER_SECRET_NAMES:
         assert name in schema
+    for name in models.INTERNAL_SECRET_NAMES:  # internal rows are never reachable through the secrets API
+        assert name not in schema
 
 
 def test_every_env_var_is_documented_both_ways():

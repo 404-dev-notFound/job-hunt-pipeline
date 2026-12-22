@@ -144,10 +144,17 @@ FlagCode = Literal[
     "injection_attempt",
 ]
 
+# SecretName: what the user manages through PUT/DELETE/GET /api/secrets and what SecretInfo lists.
+# InternalSecretName: rows the app writes for itself; the secrets API never names, lists or accepts them.
+# SecretStore (A9) and contracts.env.secrets_aad take every StoredSecretName.
 SecretName = Literal["ai:anthropic", "ai:gemini", "apollo", "gmail:client_id", "gmail:client_secret", "gmail:refresh_token"]
-SECRET_NAMES: tuple[str, ...] = (
+InternalSecretName = Literal["gmail:oauth_pending"]  # WP9: PKCE verifier + one-time OAuth code, deleted after the exchange
+StoredSecretName = SecretName | InternalSecretName
+USER_SECRET_NAMES: tuple[str, ...] = (
     "ai:anthropic", "ai:gemini", "apollo", "gmail:client_id", "gmail:client_secret", "gmail:refresh_token"
 )
+INTERNAL_SECRET_NAMES: tuple[str, ...] = ("gmail:oauth_pending",)
+SECRET_NAMES: tuple[str, ...] = (*USER_SECRET_NAMES, *INTERNAL_SECRET_NAMES)
 SecretStatus = Literal["untested", "ok", "invalid_key", "no_credit", "rate_limited", "org_not_allowed", "network"]
 
 

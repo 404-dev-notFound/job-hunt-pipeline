@@ -31,7 +31,7 @@ from contracts.models import (
     ScanRequest,
     ScoreRecord,
     SecretInfo,
-    SecretName,
+    StoredSecretName,
     SecretStatus,
     Settings,
     SourceResultLine,
@@ -194,13 +194,13 @@ class RenderOutcome(Contract):
 class SecretStore(Protocol):
     """WP1 implements it over `secrets`; key-test handlers (WP4, WP9) record results through set_status."""
 
-    def put(self, name: SecretName, plaintext: str) -> None: ...
+    def put(self, name: StoredSecretName, plaintext: str) -> None: ...
 
-    def get(self, name: SecretName) -> str | None: ...
+    def get(self, name: StoredSecretName) -> str | None: ...
 
-    def delete(self, name: SecretName) -> None: ...
+    def delete(self, name: StoredSecretName) -> None: ...
 
-    def set_status(self, name: SecretName, status: SecretStatus, tested_at: datetime, error_code: str | None = None) -> None:
+    def set_status(self, name: StoredSecretName, status: SecretStatus, tested_at: datetime, error_code: str | None = None) -> None:
         """Writes secrets.status, last_tested_at and last_error_code only."""
         ...
 
