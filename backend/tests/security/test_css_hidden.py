@@ -1,5 +1,7 @@
 """Review S1: hiding tricks a browser honours that the first guard version showed to the model."""
 import pytest
+
+from tests.security.timing import limit
 from jhp.security import posting_guard as g
 from jhp.security.css_hidden import style_hides, unescape_css
 
@@ -65,7 +67,7 @@ def test_many_style_rules_stay_bounded():
     css = "".join(f".c{i}{{display:none}}" for i in range(5000))
     start = time.perf_counter()
     g.guard(f"<style>{css}</style><p>x</p>", "html")
-    assert time.perf_counter() - start < 3
+    assert time.perf_counter() - start < limit(3)
 
 
 # ---- re-review S-d: more hiding tricks, compound selectors, and no new false positives -----------------------------------

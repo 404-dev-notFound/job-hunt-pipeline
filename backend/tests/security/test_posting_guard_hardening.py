@@ -3,6 +3,8 @@ import time
 
 import pytest
 
+from tests.security.timing import limit
+
 from jhp.security import posting_guard as g
 
 MAX_SECONDS = 5.0
@@ -25,14 +27,14 @@ HOSTILE = {
 def test_hostile_markup_is_scanned_in_bounded_time(name):
     start = time.perf_counter()
     g.guard(HOSTILE[name][:120000], "html")
-    assert time.perf_counter() - start < MAX_SECONDS
+    assert time.perf_counter() - start < limit(MAX_SECONDS)
 
 
 def test_hostile_plain_text_is_scanned_in_bounded_time():
     start = time.perf_counter()
     for text in ("ignore " * 20000, "as an ai " * 13000, "x" * 120000, "\n".join(["curl"] * 20000)):
         g.guard(text, "text")
-    assert time.perf_counter() - start < MAX_SECONDS
+    assert time.perf_counter() - start < limit(MAX_SECONDS)
 
 
 def test_padding_an_attribute_cannot_unhide_a_hidden_element():

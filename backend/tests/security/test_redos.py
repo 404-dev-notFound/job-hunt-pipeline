@@ -4,6 +4,8 @@ import codecs
 import time
 
 import pytest
+
+from tests.security.timing import limit
 from jhp.security import posting_guard as g
 from jhp.security.css_hidden import MAX_CSS_CHARS, strip_css_comments
 from jhp.security.gate import guard_text_for_llm, inspect_posting
@@ -58,7 +60,7 @@ def test_hostile_html_through_inspect_posting_is_fast(make_posting, name):
     p = make_posting(description_text="Role.", description_html_raw=HOSTILE_HTML[name][:120000])
     start = time.perf_counter()
     inspect_posting(p)
-    assert time.perf_counter() - start < LIMIT_S
+    assert time.perf_counter() - start < limit(LIMIT_S)
 
 
 @pytest.mark.parametrize("name", sorted(HOSTILE_TEXT))
@@ -67,7 +69,7 @@ def test_hostile_text_through_inspect_posting_and_the_llm_gate_is_fast(make_post
     start = time.perf_counter()
     inspect_posting(make_posting(description_text=text))
     guard_text_for_llm(text)
-    assert time.perf_counter() - start < LIMIT_S
+    assert time.perf_counter() - start < limit(LIMIT_S)
 
 
 @pytest.mark.parametrize("name", ["css_brace_free_100k", "css_nested_braces", "css_unterminated_comments", "css_rule_openers", "css_many_blocks"])
@@ -76,7 +78,7 @@ def test_two_megabytes_through_inspect_posting_are_capped_before_parsing(make_po
     posting = make_posting().model_copy(update={"description_text": "Role.", "description_html_raw": big})
     start = time.perf_counter()
     inspect_posting(posting)
-    assert time.perf_counter() - start < LIMIT_S
+    assert time.perf_counter() - start < limit(LIMIT_S)
 
 
 def test_css_comment_stripping_is_linear_and_correct():
@@ -84,7 +86,7 @@ def test_css_comment_stripping_is_linear_and_correct():
     assert strip_css_comments("a/* never closed") == "a"
     start = time.perf_counter()
     strip_css_comments("/*" * 500_000)
-    assert time.perf_counter() - start < 0.5
+    assert time.perf_counter() - start < limit(0.5)
 
 
 def test_the_css_budget_is_per_posting_not_per_block():
