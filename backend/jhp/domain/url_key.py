@@ -196,8 +196,12 @@ def _indeed_id(url: _Url) -> str | None:
 
 
 def _greenhouse_id(url: _Url) -> str | None:
+    """Greenhouse's numeric posting id. On a Greenhouse board host the id is global (`<id>`); a `gh_jid` anywhere else
+    is only a claim made by that site, so it is scoped to the host (`<host>:<id>`) and a hostile page cannot take
+    over the global key of a real posting. Same format as the scanner's url-key.mjs (shared fixtures)."""
+    on_board_host = url.host in GREENHOUSE_BOARD_HOSTS
     path_id = None
-    if url.host in GREENHOUSE_BOARD_HOSTS:
+    if on_board_host:
         match = re.search(r"/jobs/(\d+)/?$", url.path)
         token = _first(url, "token") if re.match(r"^/embed/job_app/?$", url.path) else None
         if match:
@@ -208,7 +212,10 @@ def _greenhouse_id(url: _Url) -> str | None:
     query_id = query if query and query.isascii() and query.isdigit() else None
     if path_id and query_id and path_id != query_id:
         return None
-    return path_id or query_id
+    job_id = path_id or query_id
+    if not job_id:
+        return None
+    return job_id if on_board_host else f"{url.host}:{job_id}"
 
 
 def _smartrecruiters_id(url: _Url) -> str | None:

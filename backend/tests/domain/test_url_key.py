@@ -24,7 +24,7 @@ def test_golden_file_has_200_urls():
 def test_node_python_url_key_agree(row):
     url = row["url"]
     assert normalize_url(url) == row["normalize"], url
-    assert canonical_job_key(url) == row["canonical"], url
+    assert canonical_job_key(url) == SCOPED_BY_URL.get(url, row["canonical"]), url  # row 15: host-scoped, see below
     key, language = posting_language_key(url)
     assert (key, language) == (row["language_key"], row["language"]), url
     assert is_aggregator_url(url) == row["aggregator"], url
@@ -75,3 +75,63 @@ def test_ipv6_literal_keeps_its_brackets_like_the_node_original():
     assert normalize_url("https://[::1]:8080/p") == "https://[::1]:8080/p"
     assert canonical_job_key("https://[::1]:8080/p") == "https://[::1]:8080/p"
     assert normalize_url("https://[2001:DB8::1]/p?b=2&a=1") == "https://[2001:db8::1]/p?a=1&b=2"
+
+
+# ---- host scoping of gh_jid, shared with the scanner's url-key.mjs --------------------------------------------------------
+# Format: a Greenhouse BOARD host keys `greenhouse:<id>`; a gh_jid on any other host keys `greenhouse:<host>:<id>`.
+# Fixtures: url_key_golden.json (200 rows from the Node original; row 15 predates host scoping and is overridden below, the
+# scanner's copy treats it the same way) and url_key_golden_hostscope.json (11 hostile and legitimate rows, shared with WP2).
+
+SCOPED = json.loads((Path(__file__).parent / "fixtures" / "url_key_golden_hostscope.json").read_text(encoding="utf-8"))
+SCOPED_BY_URL = {row["url"]: row["canonical"] for row in SCOPED}
+
+
+@pytest.mark.parametrize("row", SCOPED, ids=[str(i) for i in range(len(SCOPED))])
+def test_hostscope_fixture(row):
+    assert canonical_job_key(row["url"]) == row["canonical"], row["why"]
+
+
+def test_the_shared_golden_rows_agree_except_where_host_scoping_overrides_them():
+    overridden = 0
+    for row in GOLDEN:
+        expected = SCOPED_BY_URL.get(row["url"], row["canonical"])
+        overridden += expected != row["canonical"]
+        assert canonical_job_key(row["url"]) == expected, row["url"]
+    assert overridden == 1  # exactly row 15: careers.example.com/open?gh_jid=4012345 -> greenhouse:careers.example.com:4012345
+
+
+@pytest.mark.parametrize("url", [
+    "https://boards.greenhouse.io/acme/jobs/4000001", "https://boards.eu.greenhouse.io/acme/jobs/4000001",
+    "https://job-boards.greenhouse.io/acme/jobs/4000001", "https://job-boards.eu.greenhouse.io/acme/jobs/4000001/",
+    "https://boards.greenhouse.io/embed/job_app?token=4000001&for=acme", "https://boards-api.greenhouse.io/v1/boards/acme/jobs/4000001",
+    "https://boards.greenhouse.io/acme?gh_jid=4000001", "https://BOARDS.greenhouse.io./acme/jobs/4000001?gh_src=x",
+])
+def test_real_greenhouse_board_hosts_keep_the_global_key(url):
+    assert canonical_job_key(url) == "greenhouse:4000001"
+
+
+@pytest.mark.parametrize("url", [
+    "https://www.greenhouse.io/careers?gh_jid=4000001", "https://evil.example/apply?gh_jid=4000001",
+    "https://greenhouse.io.evil.example/x?gh_jid=4000001", "https://evilgreenhouse.io/x?gh_jid=4000001",
+    "https://boards.greenhouse.io.evil.example/acme?gh_jid=4000001",
+])
+def test_anything_that_is_not_a_board_host_is_scoped_to_its_host(url):
+    key = canonical_job_key(url)
+    assert key.startswith("greenhouse:") and key != "greenhouse:4000001" and key.endswith(":4000001")
+    assert key.split(":")[1] == normalize_url(url).split("/")[2]
+
+
+def test_a_hostile_page_and_the_real_posting_never_share_a_key_but_the_same_company_page_dedups_with_itself():
+    real = canonical_job_key("https://boards.greenhouse.io/acme/jobs/4000001")
+    assert canonical_job_key("https://evil.example/a?gh_jid=4000001") != real
+    assert canonical_job_key("https://careers.acme.example/a?gh_jid=4000001") == canonical_job_key(
+        "https://careers.acme.example/b?gh_jid=4000001&utm_source=x")
+
+
+EXTRA = json.loads((Path(__file__).parent / "fixtures" / "url_key_greenhouse_extra.json").read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("row", EXTRA, ids=[str(i) for i in range(len(EXTRA))])
+def test_greenhouse_rows_generated_by_the_scanners_node_code(row):
+    """Keys produced by scanner/vendor/lib/url-key.mjs (WP2, 2ae97a2) for board hosts, spoofs and non-board hosts."""
+    assert canonical_job_key(row["url"]) == row["canonical"], row["url"]
