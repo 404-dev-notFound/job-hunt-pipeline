@@ -33,6 +33,30 @@ EMPTY_INPUT_NOTE = "(no external text was supplied for this request)"
 REPAIR_PROMPT = "Your previous reply did not match the schema ({issues}). Reply again with only the corrected JSON object."
 
 
+class KeyHolder:
+    """Holds an API key for the length of one call. Frames and tracebacks that capture it see only a redacted
+    repr, and clear() empties it, so a key does not outlive the call in a stored traceback."""
+
+    __slots__ = ("_value",)
+
+    def __init__(self, value: str) -> None:
+        self._value: str | None = value
+
+    def get(self) -> str:
+        if self._value is None:
+            raise ProviderError("invalid_key", "the key holder was already cleared")
+        return self._value
+
+    def appears_in(self, text: str) -> bool:
+        return bool(self._value) and self._value in text
+
+    def clear(self) -> None:
+        self._value = None
+
+    def __repr__(self) -> str:
+        return "<KeyHolder redacted>"
+
+
 class EgressPort(Protocol):
     """Appends a network_log row (host only, never a path or query)."""
 
@@ -102,24 +126,24 @@ class BaseProvider(ABC):
 
     # ------------------------------------------------------------------ adapter hooks
     @abstractmethod
-    async def _send(self, secret: str | None, model: str, req: LLMRequest, prepared: Prepared,
+    async def _send(self, secret: KeyHolder | None, model: str, req: LLMRequest, prepared: Prepared,
                     schema: dict[str, Any], repair: Repair | None) -> Reply: ...
 
     @abstractmethod
-    async def _probe(self, secret: str | None, model: str) -> list[str]:
+    async def _probe(self, secret: KeyHolder | None, model: str) -> list[str]:
         """One tiny call plus the model list; raises ProviderError."""
 
     # ------------------------------------------------------------------ public API
     def model_for(self, tier: Tier) -> str:
         return self._models[tier]
 
-    def _read_secret(self) -> str | None:
+    def _read_secret(self) -> KeyHolder | None:
         if self.secret_name is None:
             return None
         value = self._secrets.get(self.secret_name) if self._secrets else None
         if not value:
             raise ProviderError("invalid_key", "no API key is stored for this provider")
-        return value
+        return KeyHolder(value)
 
     async def complete(self, req: LLMRequest) -> LLMResult:
         if req.tier not in self.allowed_tiers:
@@ -129,6 +153,7 @@ class BaseProvider(ABC):
         schema, prepared = json_schema_for(out_cls), prepare(req)
         secret = self._read_secret()
         spent, repair = Usage(), None
+        failure: ProviderError | None = None
         try:
             for _ in range(2):  # the original call and at most one repair
                 reply = await self._send_with_retries(secret, model, req, prepared, schema, repair)
@@ -138,28 +163,35 @@ class BaseProvider(ABC):
                 if parsed is not None:
                     return self._result(parsed, model, spent)
                 repair = Repair(violation_summary(reply.text, out_cls))
-            raise ProviderError("bad_output")
+            failure = ProviderError("bad_output")
         except ProviderError as exc:
-            raise exc.with_spent(spent, model) from None
+            failure = exc
         finally:
-            secret = None  # the key lives only for this call
+            if secret is not None:
+                secret.clear()  # the key lives only for this call
+        # raised outside the except block: a fresh error with no __context__ and no frames of the failed call
+        raise failure.with_spent(spent, model)
 
     async def test_connection(self) -> TestResult:
+        secret = None
         try:
             secret = self._read_secret()
             models = await self._attempt(self._probe(secret, self.model_for(Tier.TRIAGE)), "test")
         except ProviderError as exc:
             status = exc.status or "network"
             return TestResult(ok=False, status=status, models=[], detail=GENERIC_MESSAGES[exc.code])
+        finally:
+            if secret is not None:
+                secret.clear()
         return TestResult(ok=True, status="ok", models=models[:50], detail=None)
 
     # ------------------------------------------------------------------ internals
-    def _reject_unusable(self, reply: Reply, secret: str | None) -> None:
+    def _reject_unusable(self, reply: Reply, secret: KeyHolder | None) -> None:
         if reply.refused:
             raise ProviderError("bad_output", "the model declined to answer")
         if reply.truncated:
             raise ProviderError("bad_output", "the model output was cut off at the token limit")
-        if secret and secret in reply.text:
+        if secret is not None and secret.appears_in(reply.text):
             raise ProviderError("bad_output", "the model output contained secret material and was discarded")
 
     def _result(self, parsed: dict[str, Any], model: str, usage: Usage) -> LLMResult:
@@ -167,7 +199,7 @@ class BaseProvider(ABC):
         return LLMResult(parsed=parsed, model=model, tokens_in=usage.total_in, tokens_out=usage.output_tokens,
                          tokens_cached=usage.cache_read_tokens, est_cost_usd=cost)
 
-    async def _send_with_retries(self, secret: str | None, model: str, req: LLMRequest, prepared: Prepared,
+    async def _send_with_retries(self, secret: KeyHolder | None, model: str, req: LLMRequest, prepared: Prepared,
                                  schema: dict[str, Any], repair: Repair | None) -> Reply:
         async def attempt() -> Reply:
             return await asyncio.wait_for(self._send(secret, model, req, prepared, schema, repair), req.timeout_s)

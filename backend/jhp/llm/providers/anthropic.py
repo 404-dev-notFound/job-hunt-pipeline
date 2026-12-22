@@ -6,6 +6,8 @@ is controlled with output_config.effort), refusals arrive as stop_reason "refusa
 """
 from __future__ import annotations
 
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from typing import Any
 
 import anthropic
@@ -16,7 +18,7 @@ from contracts.ports import LLMRequest
 
 from jhp.llm.catalog import Usage, load_catalog
 from jhp.llm.errors import ProviderError
-from jhp.llm.providers.base import BaseProvider, Prepared, Reply, Repair, repair_text
+from jhp.llm.providers.base import BaseProvider, KeyHolder, Prepared, Reply, Repair, repair_text
 
 HOST = "api.anthropic.com"
 BASE_URL = f"https://{HOST}"  # fixed: ANTHROPIC_BASE_URL in the environment must not redirect the key
@@ -70,11 +72,23 @@ class AnthropicProvider(BaseProvider):
         super().__init__(**kwargs)
         self._transport = transport
 
-    def _client(self, secret: str | None, timeout_s: float) -> anthropic.AsyncAnthropic:
-        http_client = httpx2.AsyncClient(transport=self._transport, timeout=timeout_s) if self._transport else None
-        # max_retries=0: retries, backoff and the circuit breaker are ours; the base URL is a constant.
-        return anthropic.AsyncAnthropic(api_key=secret, base_url=BASE_URL, max_retries=0, timeout=timeout_s,
-                                        http_client=http_client)
+    @asynccontextmanager
+    async def _session(self, secret: KeyHolder | None, timeout_s: float) -> AsyncIterator[anthropic.AsyncAnthropic]:
+        """Our own HTTP client: no redirects (a redirect target must never see the key) and no proxy or CA
+        settings from the environment. The base URL is a constant; retries and backoff are ours."""
+        async with httpx2.AsyncClient(transport=self._transport, follow_redirects=False, trust_env=False,
+                                      timeout=timeout_s) as http:
+            yield anthropic.AsyncAnthropic(api_key=secret.get() if secret else None, base_url=BASE_URL,
+                                           max_retries=0, timeout=timeout_s, http_client=http)
+
+    async def _guarded(self, secret: KeyHolder | None, timeout_s: float, work: Callable[[Any], Awaitable[Any]]) -> Any:
+        """Runs `work(client)`; an SDK failure comes back as a classified ProviderError value, not an exception,
+        so the raised error carries no SDK traceback, request headers or key-holding frames."""
+        try:
+            async with self._session(secret, timeout_s) as client:
+                return await work(client)
+        except Exception as exc:
+            return classify(exc)
 
     def build_request(self, model: str, req: LLMRequest, prepared: Prepared, schema: dict[str, Any],
                       repair: Repair | None) -> dict[str, Any]:
@@ -97,27 +111,29 @@ class AnthropicProvider(BaseProvider):
             "output_config": output_config,
         }
 
-    async def _send(self, secret: str | None, model: str, req: LLMRequest, prepared: Prepared,
+    async def _send(self, secret: KeyHolder | None, model: str, req: LLMRequest, prepared: Prepared,
                     schema: dict[str, Any], repair: Repair | None) -> Reply:
         params = self.build_request(model, req, prepared, schema, repair)
-        try:
-            async with self._client(secret, req.timeout_s) as client:
-                message = await client.messages.create(**params)
-        except Exception as exc:
-            raise classify(exc) from None
-        return _reply(message)
 
-    async def _probe(self, secret: str | None, model: str) -> list[str]:
-        try:
-            async with self._client(secret, 30) as client:
-                await client.messages.create(
-                    model=model, max_tokens=PROBE_MAX_TOKENS,
-                    messages=[{"role": "user", "content": PROBE_PROMPT}],
-                )
-                page = await client.models.list(limit=100)
-                return sorted(item.id for item in page.data)
-        except Exception as exc:
-            raise classify(exc) from None
+        async def work(client: anthropic.AsyncAnthropic) -> anthropic.types.Message:
+            return await client.messages.create(**params)
+
+        outcome = await self._guarded(secret, req.timeout_s, work)
+        if isinstance(outcome, ProviderError):
+            raise outcome
+        return _reply(outcome)
+
+    async def _probe(self, secret: KeyHolder | None, model: str) -> list[str]:
+        async def work(client: anthropic.AsyncAnthropic) -> list[str]:
+            await client.messages.create(model=model, max_tokens=PROBE_MAX_TOKENS,
+                                         messages=[{"role": "user", "content": PROBE_PROMPT}])
+            page = await client.models.list(limit=100)
+            return sorted(item.id for item in page.data)
+
+        outcome = await self._guarded(secret, 30, work)
+        if isinstance(outcome, ProviderError):
+            raise outcome
+        return outcome
 
 
 def _reply(message: anthropic.types.Message) -> Reply:

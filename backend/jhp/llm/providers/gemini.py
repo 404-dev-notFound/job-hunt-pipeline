@@ -5,6 +5,8 @@ products, which includes CV text.
 """
 from __future__ import annotations
 
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from typing import Any
 
 import httpx
@@ -15,7 +17,7 @@ from google.genai import errors, types
 
 from jhp.llm.catalog import Usage
 from jhp.llm.errors import ProviderError
-from jhp.llm.providers.base import BaseProvider, Prepared, Reply, Repair, repair_text
+from jhp.llm.providers.base import BaseProvider, KeyHolder, Prepared, Reply, Repair, repair_text
 
 HOST = "generativelanguage.googleapis.com"
 BASE_URL = f"https://{HOST}/"  # fixed: GOOGLE_GEMINI_BASE_URL in the environment must not redirect the key
@@ -70,13 +72,25 @@ class GeminiProvider(BaseProvider):
         super().__init__(**kwargs)
         self._transport = transport
 
-    def _client(self, secret: str | None, timeout_s: float) -> genai.Client:
-        http_client = httpx.AsyncClient(transport=self._transport, timeout=timeout_s) if self._transport else None
-        options = types.HttpOptions(
-            httpx_async_client=http_client, base_url=BASE_URL, timeout=int(timeout_s * 1000),
-            retry_options=types.HttpRetryOptions(attempts=1),  # retries and backoff are ours
-        )
-        return genai.Client(api_key=secret, http_options=options)
+    @asynccontextmanager
+    async def _session(self, secret: KeyHolder | None, timeout_s: float) -> AsyncIterator[genai.Client]:
+        """Our own HTTP client: no redirects (x-goog-api-key would follow one), no environment proxy/CA settings,
+        constant base URL, Gemini API (never Vertex, whatever GOOGLE_GENAI_USE_VERTEXAI says)."""
+        async with httpx.AsyncClient(transport=self._transport, follow_redirects=False, trust_env=False,
+                                     timeout=timeout_s) as http:
+            options = types.HttpOptions(
+                httpx_async_client=http, base_url=BASE_URL, timeout=int(timeout_s * 1000),
+                retry_options=types.HttpRetryOptions(attempts=1),  # retries and backoff are ours
+            )
+            yield genai.Client(api_key=secret.get() if secret else None, vertexai=False, http_options=options)
+
+    async def _guarded(self, secret: KeyHolder | None, timeout_s: float, work: Callable[[Any], Awaitable[Any]]) -> Any:
+        """Runs `work(client)`; failures return as a classified ProviderError value (no SDK traceback is carried)."""
+        try:
+            async with self._session(secret, timeout_s) as client:
+                return await work(client)
+        except Exception as exc:
+            return classify(exc)
 
     def build_config(self, req: LLMRequest, prepared: Prepared, schema: dict[str, Any]) -> types.GenerateContentConfig:
         system = "\n\n".join([prepared.system, *prepared.prefix_blocks])
@@ -92,29 +106,29 @@ class GeminiProvider(BaseProvider):
             parts.append(types.Part(text=repair_text(repair)))
         return [types.Content(role="user", parts=parts)]
 
-    async def _send(self, secret: str | None, model: str, req: LLMRequest, prepared: Prepared,
+    async def _send(self, secret: KeyHolder | None, model: str, req: LLMRequest, prepared: Prepared,
                     schema: dict[str, Any], repair: Repair | None) -> Reply:
-        try:
-            client = self._client(secret, req.timeout_s)
-            response = await client.aio.models.generate_content(
-                model=model, contents=self.build_contents(prepared, repair),
-                config=self.build_config(req, prepared, schema),
-            )
-        except Exception as exc:
-            raise classify(exc) from None
-        return _reply(response)
+        contents, config = self.build_contents(prepared, repair), self.build_config(req, prepared, schema)
 
-    async def _probe(self, secret: str | None, model: str) -> list[str]:
-        try:
-            client = self._client(secret, 30)
+        async def work(client: genai.Client) -> types.GenerateContentResponse:
+            return await client.aio.models.generate_content(model=model, contents=contents, config=config)
+
+        outcome = await self._guarded(secret, req.timeout_s, work)
+        if isinstance(outcome, ProviderError):
+            raise outcome
+        return _reply(outcome)
+
+    async def _probe(self, secret: KeyHolder | None, model: str) -> list[str]:
+        async def work(client: genai.Client) -> list[str]:
             await client.aio.models.generate_content(
-                model=model, contents=PROBE_PROMPT,
-                config=types.GenerateContentConfig(max_output_tokens=PROBE_TOKENS),
-            )
+                model=model, contents=PROBE_PROMPT, config=types.GenerateContentConfig(max_output_tokens=PROBE_TOKENS))
             pager = await client.aio.models.list()
             return sorted([str(m.name).removeprefix("models/") async for m in pager])
-        except Exception as exc:
-            raise classify(exc) from None
+
+        outcome = await self._guarded(secret, 30, work)
+        if isinstance(outcome, ProviderError):
+            raise outcome
+        return outcome
 
 
 def _reply(response: types.GenerateContentResponse) -> Reply:

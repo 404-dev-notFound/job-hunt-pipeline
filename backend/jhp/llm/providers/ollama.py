@@ -15,7 +15,7 @@ from contracts.ports import LLMRequest
 
 from jhp.llm.catalog import Usage
 from jhp.llm.errors import ProviderError
-from jhp.llm.providers.base import BaseProvider, Prepared, Reply, Repair, repair_text
+from jhp.llm.providers.base import BaseProvider, KeyHolder, Prepared, Reply, Repair, repair_text
 
 URL_ENV = "JHP_OLLAMA_URL"
 PROBE_TOKENS = 16
@@ -69,7 +69,7 @@ class OllamaProvider(BaseProvider):
 
     def _client(self, timeout_s: float) -> httpx.AsyncClient:
         return httpx.AsyncClient(base_url=self._base_url, transport=self._transport, timeout=timeout_s,
-                                 follow_redirects=False)
+                                 follow_redirects=False, trust_env=False)
 
     async def _chat(self, payload: dict[str, Any], timeout_s: float) -> Reply:
         try:
@@ -85,11 +85,11 @@ class OllamaProvider(BaseProvider):
         except Exception as exc:
             raise classify(exc) from None
 
-    async def _send(self, secret: str | None, model: str, req: LLMRequest, prepared: Prepared,
+    async def _send(self, secret: KeyHolder | None, model: str, req: LLMRequest, prepared: Prepared,
                     schema: dict[str, Any], repair: Repair | None) -> Reply:
         return await self._chat(self.build_request(model, req, prepared, schema, repair), req.timeout_s)
 
-    async def _probe(self, secret: str | None, model: str) -> list[str]:
+    async def _probe(self, secret: KeyHolder | None, model: str) -> list[str]:
         payload = {"model": model, "stream": False, "messages": [{"role": "user", "content": PROBE_PROMPT}],
                    "options": {"num_predict": PROBE_TOKENS}}
         await self._chat(payload, 60)
