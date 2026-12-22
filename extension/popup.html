@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Save job</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main>
+    <h1>Save this job</h1>
+    <p class="hint">Reads the page you are looking at and sends it to your own app at 127.0.0.1:8765. It never clicks, signs in or applies.</p>
+    <button id="save" type="button">Save this job</button>
+    <p id="status" role="status" aria-live="polite"></p>
+    <details id="settings">
+      <summary>Token</summary>
+      <label for="token">App token (Settings, Sources, Browser extension)</label>
+      <input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="jhp_it_...">
+      <div class="row">
+        <button id="save-token" type="button">Store token</button>
+        <button id="clear-token" type="button">Remove token</button>
+      </div>
+    </details>
+  </main>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>
