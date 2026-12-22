@@ -1,1 +1,1 @@
-"""Task handlers; the worker registry auto-loads every module here that exposes HANDLERS."""
+"""Worker task handlers: every module exposing HANDLERS is auto-loaded by jhp.worker.registry."""

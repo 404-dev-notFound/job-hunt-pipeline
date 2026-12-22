@@ -1,9 +1,10 @@
 """Task handler for `detect_source` (POST /api/sources/add-url), owned by WP2.
 
-The handler is a plain function of (payload, services): `services` is whatever the worker passes
-(an object with a `scanner` attribute or a mapping with a "scanner" key), so the scanner client can
-be injected and faked. It returns the task result; persisting the source is the user's confirmation
-step in the UI (POST /api/sources/custom), never an automatic write.
+Registered the way jhp.worker.registry expects: `HANDLERS[kind](ctx, payload)`. The scanner client comes from
+the wired services (`ctx.services.scanner`, or the scan stage's client) and falls back to the environment
+(JHP_SCANNER_URL, JHP_SCANNER_TOKEN_FILE), so the handler works before and after Wave 2 wiring. It returns
+the task result; saving the source is the user's confirmation step in the UI (POST /api/sources/custom),
+never an automatic write.
 """
 from __future__ import annotations
 
@@ -12,16 +13,20 @@ from typing import Any
 
 from contracts.models import TaskKind
 from jhp.sources.detect import run_detect_source
+from jhp.sources.scanner_client import HttpScannerClient
 
 
-def _scanner(services: Any) -> Any:
+def _scanner(ctx: Any) -> Any:
+    services = getattr(ctx, "services", None)
     if isinstance(services, Mapping):
-        return services["scanner"]
-    return services.scanner
+        found = services.get("scanner")
+    else:
+        found = getattr(services, "scanner", None) or getattr(getattr(services, "scan", None), "scanner", None)
+    return found if found is not None else HttpScannerClient.from_env()
 
 
-def handle_detect_source(payload: Mapping[str, Any], services: Any) -> dict[str, Any]:
-    return run_detect_source(dict(payload), _scanner(services))
+def handle_detect_source(ctx: Any, payload: Mapping[str, Any]) -> dict[str, Any]:
+    return run_detect_source(dict(payload), _scanner(ctx))
 
 
 HANDLERS: dict[TaskKind, Callable[..., dict[str, Any]]] = {TaskKind.DETECT_SOURCE: handle_detect_source}

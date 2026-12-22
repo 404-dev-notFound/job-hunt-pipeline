@@ -1,6 +1,7 @@
 """detect_source: ATS detection from a user-pasted careers URL (offline), verification through the scanner (fake)."""
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import Iterator
 from typing import Any
@@ -8,7 +9,7 @@ from typing import Any
 import pytest
 from contracts.models import LivenessQuery, ScanRequest, parse_scanner_line
 from jhp.sources.detect import Detection, detect_from_url, run_detect_source
-from jhp.worker.handlers.sources import HANDLERS, handle_detect_source
+from jhp.worker.handlers.sources import HANDLERS
 
 from contracts.models import TaskKind
 
@@ -144,8 +145,13 @@ def test_bad_payload_is_rejected(payload: dict[str, Any]) -> None:
         run_detect_source(payload, FakeScanner([]))
 
 
-def test_handler_is_registered_for_detect_source_and_resolves_the_scanner_from_services() -> None:
-    assert set(HANDLERS) == {TaskKind.DETECT_SOURCE}
+def test_handler_is_registered_with_the_worker_registry_and_takes_ctx_and_payload() -> None:
+    from jhp.worker.registry import TaskContext, invoke, load_handlers
+
+    registry = load_handlers()
+    assert not [e for e in registry.errors if "sources" in e or "detect_source" in e]
+    handler = registry.get("detect_source")
+    assert handler is HANDLERS[TaskKind.DETECT_SOURCE]
     scanner = FakeScanner([{"type": "source_result", "source_id": 0, "status": "reachable", "count": 0, "elapsed_ms": 1}])
 
     class Services:
@@ -153,7 +159,22 @@ def test_handler_is_registered_for_detect_source_and_resolves_the_scanner_from_s
 
     services = Services()
     services.scanner = scanner
-    out = handle_detect_source({"url": "https://jobs.ashbyhq.com/acme-example"}, services)
-    assert out["provider"] == "ashby"
-    out2 = HANDLERS[TaskKind.DETECT_SOURCE]({"url": "https://jobs.ashbyhq.com/acme-example"}, {"scanner": scanner})
-    assert out2["provider"] == "ashby"
+    ctx = TaskContext(task_id=1, kind="detect_source", engine=None, clock=lambda: None, services=services)
+    out = asyncio.run(invoke(handler, ctx, {"url": "https://jobs.ashbyhq.com/acme-example"}))
+    assert out["provider"] == "ashby" and out["detected"] is True
+
+
+def test_scanner_resolution_order() -> None:
+    from jhp.worker.handlers.sources import _scanner
+
+    class Ctx:
+        def __init__(self, services: Any) -> None:
+            self.services = services
+
+    direct, via_scan = object(), object()
+    assert _scanner(Ctx({"scanner": direct})) is direct
+
+    class WithScan:
+        scan = type("S", (), {"scanner": via_scan})()
+
+    assert _scanner(Ctx(WithScan())) is via_scan
