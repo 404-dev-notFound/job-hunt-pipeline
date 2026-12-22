@@ -273,3 +273,44 @@ def test_a_rejected_authorisation_is_still_fatal_mid_poll(gmail, google):
     google.failing["m1"] = 401
     with pytest.raises(ReconnectNeeded):
         gmail.poll()
+
+
+def test_concurrent_callbacks_with_one_state_queue_exactly_one_exchange(gmail, google, engine):
+    import threading
+
+    fields = google.begin_auth(gmail.start_authorization())
+    barrier = threading.Barrier(6)
+    outcomes = []
+
+    def hit():
+        barrier.wait()
+        outcomes.append(gmail.receive_callback(state=fields["state"], code=fields["code"], error=None).result)
+
+    threads = [threading.Thread(target=hit) for _ in range(6)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert sorted(outcomes) == ["invalid"] * 5 + ["ok"]
+    assert [t["kind"] for t in table_rows(engine, tables.tasks)] == ["gmail_exchange"]
+
+
+def test_a_concurrent_start_cannot_wipe_a_just_stored_code(gmail, google, engine):
+    import threading
+
+    fields = google.begin_auth(gmail.start_authorization())
+    barrier = threading.Barrier(5)
+
+    def starter():
+        barrier.wait()
+        gmail.start_authorization()
+
+    threads = [threading.Thread(target=starter) for _ in range(4)]
+    for t in threads:
+        t.start()
+    barrier.wait()
+    assert gmail.receive_callback(state=fields["state"], code=fields["code"], error=None).result == "ok"
+    for t in threads:
+        t.join()
+    pending = IntegrationsStore(engine).get("gmail_oauth").config["pending"]
+    assert len(pending) <= 5 and any(entry.get("code") for entry in pending.values()), "the claimed code survived the starts"

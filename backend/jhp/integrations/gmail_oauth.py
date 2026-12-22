@@ -80,17 +80,20 @@ class GmailAuthorization:
         return client_id, client_secret
 
     # ----------------------------------------------------------------- authorization (API process, no network)
-    # ----------------------------------------------------------------- authorization (API process, no network)
     def start_authorization(self) -> str:
         client_id, client_secret = self._client_credentials()
         now = self._svc.clock.now()
-        pending = {k: v for k, v in self._pending().items() if parse_iso(v["expires_at"]) > now}
-        while len(pending) >= MAX_PENDING:
-            pending.pop(min(pending, key=lambda k: pending[k]["expires_at"]))
         state = token_source.token_urlsafe(32)
         state_id = _state_id(state)
-        pending[state_id] = {"expires_at": iso(now + STATE_TTL), "code": None}
-        self._save_pending(pending)
+
+        def add(raw: dict) -> dict:
+            pending = {k: v for k, v in raw.get("pending", {}).items() if parse_iso(v["expires_at"]) > now}
+            while len(pending) >= MAX_PENDING:
+                pending.pop(min(pending, key=lambda k: pending[k]["expires_at"]))
+            pending[state_id] = {"expires_at": iso(now + STATE_TTL), "code": None}
+            return {"pending": pending}
+
+        self._store.update_atomic("gmail_oauth", add)
         query = urlencode({
             "client_id": client_id, "redirect_uri": self._svc.public_origin + CALLBACK_PATH, "response_type": "code",
             "scope": GMAIL_SCOPE, "state": state, "code_challenge": _challenge(pkce_verifier(client_secret, state_id)), "code_challenge_method": "S256",
@@ -100,24 +103,40 @@ class GmailAuthorization:
 
     def receive_callback(self, state: str, code: str | None, error: str | None) -> CallbackOutcome:
         state_id = _state_id(state)
-        pending = self._pending()
-        entry = pending.get(state_id)
-        if entry is None or parse_iso(entry["expires_at"]) <= self._svc.clock.now() or entry.get("code"):
-            if entry is not None and not entry.get("code"):
-                pending.pop(state_id, None)
-                self._save_pending(pending)
-            return CallbackOutcome("invalid")
-        if error or not code:
-            pending.pop(state_id, None)
-            self._save_pending(pending)
-            return CallbackOutcome("denied" if error else "invalid")
-        pending[state_id] = {**entry, "code": code}
-        self._save_pending(pending)
+        now = self._svc.clock.now()
+        verdict = {"result": "invalid"}
+
+        def claim(raw: dict) -> dict:
+            """Single use: the first callback to claim the state wins, a concurrent replay sees it already claimed."""
+            pending = dict(raw.get("pending", {}))
+            entry = pending.get(state_id)
+            verdict["result"] = "invalid"
+            if entry is None:
+                return raw
+            if parse_iso(entry["expires_at"]) <= now:
+                pending.pop(state_id)
+                return {"pending": pending}
+            if entry.get("code"):
+                return raw  # already claimed by an earlier callback
+            if error or not code:
+                pending.pop(state_id)
+                verdict["result"] = "denied" if error else "invalid"
+                return {"pending": pending}
+            pending[state_id] = {**entry, "code": code}
+            verdict["result"] = "ok"
+            return {"pending": pending}
+
+        self._store.update_atomic("gmail_oauth", claim)
+        if verdict["result"] != "ok":
+            return CallbackOutcome(verdict["result"])
         task_id = self._tasks.enqueue(TaskKind.GMAIL_EXCHANGE.value, {"state_id": state_id})
         return CallbackOutcome("ok", task_id=task_id, state_id=state_id)
 
     def _drop_pending(self, state_id: str) -> None:
-        pending = self._pending()
-        pending.pop(state_id, None)
-        self._save_pending(pending)
+        def drop(raw: dict) -> dict:
+            pending = dict(raw.get("pending", {}))
+            pending.pop(state_id, None)
+            return {"pending": pending}
+
+        self._store.update_atomic("gmail_oauth", drop)
 
