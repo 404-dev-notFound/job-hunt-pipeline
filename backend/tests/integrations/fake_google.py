@@ -116,7 +116,8 @@ class FakeGoogle:
             sender = message_from_bytes(raw)["From"]
             override = self.meta.get(message_id, {})
             headers = [{"name": "From", "value": override.get("from", sender)}]
-            auth = override.get("auth", "mx.google.com; dkim=pass header.i=@example.com; spf=pass; dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=example.com")
+            domain = str(sender).rpartition("@")[2].strip("> ").lower()
+            auth = override.get("auth", f"mx.google.com; dkim=pass header.i=@{domain}; spf=pass; dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from={domain}")
             headers += [{"name": "Authentication-Results", "value": a} for a in ([auth] if isinstance(auth, str) else auth or [])]
             return httpx.Response(200, json={"id": message_id, "labelIds": override.get("labels", ["INBOX"]), "payload": {"headers": headers}})
         self.raw_fetches.append(message_id)

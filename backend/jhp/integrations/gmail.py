@@ -55,22 +55,62 @@ class GmailPollResult:
 
 log = logging.getLogger("jhp.worker")
 
-_DMARC = re.compile(r"\bdmarc\s*=\s*([a-z]+)", re.I)
 _UNTRUSTED_LABELS = frozenset({"SPAM", "TRASH"})
+GOOGLE_AUTHSERV = "mx.google.com"
+_COMMENT = re.compile(r"\([^()]*\)")
+_QUOTED = re.compile(r'"(?:[^"\\]|\\.)*"')
+_HEADER_FROM = re.compile(r"(?:^|\s)header\.from=([^\s;]+)", re.I)
 
 
-def _trusted_sender(meta: dict, header_list: list[dict]) -> bool:
-    """A From address on the allow-list is only a claim. Auto-ingest requires that Gmail did not file the message
-    as SPAM or TRASH (history.list also reports those) AND that the receiving server's own Authentication-Results
-    (the topmost one: later ones come from the sender's side) says `dmarc=pass`. A missing or unparsable result
-    is treated as untrusted: the message is skipped, never guessed at."""
+def _strip_comments(value: str) -> str:
+    """Remove RFC 5322 comments (nested ones too) and quoted strings, which can hide or fake tokens."""
+    text = _QUOTED.sub("", value)
+    for _ in range(20):
+        stripped = _COMMENT.sub(" ", text)
+        if stripped == text:
+            break
+        text = stripped
+    return text
+
+
+def _dmarc_verdict(header_value: str, from_domain: str) -> str | None:
+    """"pass", "fail" or None (not Google's, unparsable, or not for this From domain) for ONE Authentication-Results value.
+
+    Parsed, not searched: the authserv-id (first token before the first ';') must be exactly mx.google.com, comments and
+    quoted strings are removed first, and only a clause that STARTS with `dmarc=` counts (so "dmarc=pass" inside a
+    comment, an spf clause or a property of another method is ignored). A pass must carry header.from= equal to the
+    From domain."""
+    clauses = [" ".join(c.split()) for c in _strip_comments(" ".join(header_value.split())).split(";")]
+    authserv = clauses[0].split(" ")[0].lower() if clauses and clauses[0] else ""
+    if authserv != GOOGLE_AUTHSERV:
+        return None
+    verdicts = []
+    for clause in clauses[1:]:
+        match = re.match(r"dmarc=([a-z]+)\b(.*)$", clause, re.I)
+        if not match:
+            continue
+        if match.group(1).lower() != "pass":
+            verdicts.append("fail")
+            continue
+        header_from = _HEADER_FROM.search(match.group(2))
+        verdicts.append("pass" if header_from and header_from.group(1).strip("<>").lower() == from_domain else "fail")
+    if not verdicts:
+        return None
+    return "pass" if all(v == "pass" for v in verdicts) else "fail"
+
+
+def _trusted_sender(meta: dict, header_list: list[dict], from_address: str) -> bool:
+    """A From address on the allow-list is only a claim. Auto-ingest requires that Gmail did not file the message as
+    SPAM or TRASH (history.list also reports those) AND that every Authentication-Results header written by
+    mx.google.com says `dmarc=pass` for the From domain. Missing, unparsable, foreign-server or conflicting results
+    mean untrusted: the message is skipped, never guessed at."""
     if _UNTRUSTED_LABELS & {str(label).upper() for label in meta.get("labelIds", []) if isinstance(label, str)}:
         return False
-    results = [h.get("value", "") for h in header_list if str(h.get("name", "")).lower() == "authentication-results"]
-    if not results:
-        return False
-    match = _DMARC.search(results[0])
-    return bool(match) and match.group(1).lower() == "pass"
+    domain = from_address.rpartition("@")[2].lower()
+    values = [h.get("value", "") for h in header_list if str(h.get("name", "")).lower() == "authentication-results"]
+    verdicts = [_dmarc_verdict(value, domain) for value in values]
+    google = [v for v in verdicts if v is not None]
+    return bool(domain) and bool(google) and all(v == "pass" for v in google) and verdicts[0] == "pass"
 
 
 class _OfflineFetcher:
@@ -244,9 +284,10 @@ class GmailIntegration(GmailAuthorization):
             meta = self._api(access, f"/messages/{message_id}", format="metadata", metadataHeaders=["From", "Authentication-Results"])
             header_list = meta.get("payload", {}).get("headers", [])
             headers = {h.get("name", "").lower(): h.get("value", "") for h in reversed(header_list)}  # first occurrence wins
-            if parseaddr(headers.get("from", ""))[1].lower() not in allow:
+            from_address = parseaddr(headers.get("from", ""))[1].lower()
+            if from_address not in allow:
                 return []
-            if not _trusted_sender(meta, header_list):
+            if not _trusted_sender(meta, header_list, from_address):
                 result.untrusted += 1
                 return []
             raw = self._api(access, f"/messages/{message_id}", format="raw").get("raw", "")

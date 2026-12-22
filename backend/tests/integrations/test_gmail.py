@@ -10,7 +10,7 @@ import pytest
 
 from contracts import tables
 from jhp.integrations.gmail import (
-    GMAIL_SCOPE, GmailError, GmailIntegration, ReconnectNeeded,
+    GMAIL_SCOPE, GmailError, GmailIntegration, ReconnectNeeded, _trusted_sender,
 )
 from jhp.integrations.safe_http import SafeFetcher
 from jhp.integrations.store import IntegrationsStore, NetworkLog
@@ -348,3 +348,56 @@ def test_a_spoofed_display_name_or_other_sender_is_still_ignored_before_any_trus
     google.add_message("other", alert_mail("scammer@example.net"))
     result = gmail.poll()
     assert google.raw_fetches == [] and result.untrusted == 0 and result.messages_read == 0
+
+
+# ------------------------------------------------------------------------------------------------ Authentication-Results parsing
+
+
+def _trusted(auth_values, address="jobalerts-noreply@linkedin.com", labels=("INBOX",)):
+    headers = [{"name": "Authentication-Results", "value": v} for v in auth_values]
+    return _trusted_sender({"labelIds": list(labels)}, headers, address)
+
+
+@pytest.mark.parametrize("auth", [
+    # the three bypasses found in review
+    "mx.google.com; dkim=pass header.i=@linkedin.com; spf=pass (google.com: domain of dmarc=pass@attacker.example designates 1.2.3.4 as permitted sender) smtp.mailfrom=x@attacker.example; dmarc=fail (p=REJECT) header.from=linkedin.com",
+    "relay.attacker.example; dmarc=pass header.from=linkedin.com",
+    "mx.google.com; dkim=none (dmarc=pass); dmarc=fail header.from=linkedin.com",
+    # more variants
+    "mx.google.com; spf=pass smtp.mailfrom=\"dmarc=pass@x\"; dmarc=fail header.from=linkedin.com",
+    "mx.google.com.attacker.example; dmarc=pass header.from=linkedin.com",
+    "evil; mx.google.com; dmarc=pass header.from=linkedin.com",
+    "mx.google.com; dmarc=pass header.from=attacker.example",
+    "mx.google.com; dmarc=pass",
+    "mx.google.com; dmarc=none header.from=linkedin.com",
+    "mx.google.com; dmarc=pass header.from=linkedin.com; dmarc=fail header.from=linkedin.com",
+    "", "garbage", ";;;", "mx.google.com", "dmarc=pass header.from=linkedin.com",
+])
+def test_dmarc_bypass_attempts_are_untrusted(auth):
+    assert _trusted([auth]) is False
+
+
+@pytest.mark.parametrize("auth", [
+    "mx.google.com; dkim=pass header.i=@linkedin.com header.s=s1; spf=pass (google.com: domain of bounce@linkedin.com designates 1.2.3.4 as permitted sender) smtp.mailfrom=bounce@linkedin.com; dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=linkedin.com",
+    "mx.google.com;\r\n       dkim=pass header.i=@linkedin.com;\r\n\tdmarc=pass (p=NONE\r\n sp=NONE dis=NONE)\r\n header.from=linkedin.com",
+    "MX.GOOGLE.COM; DMARC=PASS HEADER.FROM=LinkedIn.com",
+    "mx.google.com; dmarc=pass (comment (nested) here) header.from=linkedin.com; spf=pass",
+])
+def test_genuine_google_results_are_trusted(auth):
+    assert _trusted([auth]) is True
+
+
+def test_the_topmost_google_result_decides_and_conflicts_are_untrusted():
+    good = "mx.google.com; dmarc=pass header.from=linkedin.com"
+    bad = "mx.google.com; dmarc=fail header.from=linkedin.com"
+    assert _trusted([good]) is True
+    assert _trusted([bad, good]) is False and _trusted([good, bad]) is False
+    assert _trusted(["relay.example; dmarc=pass header.from=linkedin.com", good]) is False, "the topmost one must be Google's own"
+    assert _trusted([good, "relay.example; dmarc=fail"]) is True, "a foreign server's later header does not veto Google's"
+    assert _trusted([]) is False
+
+
+def test_spam_label_and_a_different_from_domain_are_untrusted():
+    good = "mx.google.com; dmarc=pass header.from=linkedin.com"
+    assert _trusted([good], labels=("SPAM",)) is False
+    assert _trusted([good], address="jobs@e.linkedin.com") is False, "header.from must equal the From domain"
