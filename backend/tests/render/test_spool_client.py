@@ -93,6 +93,8 @@ def _answer(spool, build):
         queued = next((spool / "in").iterdir())
         rid = queued.name
         out = spool / "out" / rid
+        if out.exists() or out.is_symlink():
+            return  # answer once, whatever the client polls
         out.mkdir(parents=True)
         build(rid, out)
     return sleep
@@ -155,3 +157,23 @@ def test_symlinked_result_directory_or_file_is_never_read(spool, tmp_path_factor
         for leftover in (spool / "in").iterdir():
             import shutil
             shutil.rmtree(leftover)
+
+
+def test_names_are_checked_before_the_contract_models(spool):
+    for name in ("-shell-escape", "../x.tex", "Main.tex", "request.json"):
+        with pytest.raises(ValueError, match="not allowed"):
+            SpoolRenderClient._validate_names({name: b"x"})
+
+
+def test_wait_scales_with_the_queue_ahead(spool):
+    for i in range(3):
+        (spool / "in" / f"00000000-0000-0000-0000-00000000000{i}").mkdir()
+    seen = []
+    ticks = iter(range(0, 10_000, 40))
+
+    def clock():
+        seen.append(next(ticks))
+        return seen[-1]
+
+    out = SpoolRenderClient(spool, wait_s=90, sleep=lambda _s: None, clock=clock).compile({"main.tex": b"x"}, RenderLimits(timeout_s=60))
+    assert out.error_code == "timeout" and seen[-1] > 90 + 60 * 2  # waited longer than the idle 90 s

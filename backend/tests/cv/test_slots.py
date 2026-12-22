@@ -89,3 +89,18 @@ def test_moderncv_slots():
 def test_no_slots_in_plain_document():
     smap = parse_slots("\\documentclass{article}\\begin{document}Hello\\end{document}")
     assert smap.summary is None and not smap.entries and not smap.skills
+
+
+def test_skills_items_are_escaped(base=None):
+    smap = parse_slots(sample_cv())
+    out = apply_edits(smap, Edits(skills={"skills-1": ("C#", "R&D", "100% remote", "a_b", "$5", "x^y", "~z")}))
+    assert r"C\#, R\&D, 100\% remote, a\_b, \$5, x\textasciicircum{}y, \textasciitilde{}z" in out
+    assert "C#," not in out.split("Platform:")[1]
+
+
+def test_c1_control_characters_are_refused():
+    import pytest as _pytest
+    from jhp.cv.latex_text import UnrenderableText, escape_latex
+    for ch in ("\u0085", "\u0080", "\u009f"):
+        with _pytest.raises(UnrenderableText):
+            escape_latex(f"a{ch}b")

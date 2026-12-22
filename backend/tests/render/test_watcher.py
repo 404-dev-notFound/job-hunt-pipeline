@@ -322,6 +322,21 @@ def test_latex_runs_in_scratch_not_in_the_spool_volume(watcher, spool, monkeypat
         raise watcher.Reject("latex_error", "spy")
 
     monkeypatch.setattr(watcher, "run_limited", spy)
+    monkeypatch.setattr(watcher.shutil, "which", lambda name: f"/usr/bin/{name}")  # no TeX needed to check the invocation
     rid = submit(spool, {"main.tex": MINIMAL.encode()})
     assert result(watcher, spool, rid)["error_code"] == "latex_error"
     assert spool not in seen["cwd"].parents and seen["cwd"].name == "build"
+    # review M12/M13: the flags that make the engine safe are pinned
+    assert seen["cmd"][1:] == ["-norc", "-pdf", "-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error", "-file-line-error", "-silent", "main.tex"]
+    assert seen["env"]["openin_any"] == "p" and seen["env"]["openout_any"] == "p" and seen["env"]["shell_escape"] == "f"
+    assert "TEXINPUTS" not in seen["env"] and "latexmkrc" not in " ".join(seen["cmd"])
+
+
+def test_leading_dash_names_are_refused_everywhere(watcher, spool):
+    rid = str(uuid.uuid4())
+    request = {"schema": 1, "id": rid, "op": "compile", "main": "-shell-escape.tex", "inputs": ["-shell-escape.tex"]}
+    submit(spool, {"-shell-escape.tex": MINIMAL.encode()}, request=request, rid=rid)
+    assert result(watcher, spool, rid)["error_code"] == "bad_input"
+    for raw in ("-x", "-", "--version"):
+        with pytest.raises(watcher.Reject):
+            watcher.parse_request(json.dumps({"schema": 1, "id": rid, "op": "extract", "main": raw, "inputs": [raw]}).encode(), rid)

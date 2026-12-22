@@ -176,3 +176,12 @@ def test_docx_magic_accepted(world):
     with zipfile.ZipFile(buf, "w") as z:
         z.writestr("word/document.xml", "<x/>")
     assert upload(world[0], "cv.docx", buf.getvalue()).status_code == 202
+
+
+def test_upload_scans_tex_for_dangerous_macros_even_when_it_has_bullets(world):
+    client, svc, _ = world
+    evil = sample_cv().replace("\\begin{document}", "\\write18{id}\n\\begin{document}")
+    assert "\\resumeItem{" in evil
+    res = upload(client, "cv.tex", evil.encode())
+    assert res.status_code == 422 and "not allowed" in res.json()["detail"]
+    assert svc.profile.get().base_cv_document_id is None and svc.docs.latest("base_cv_tex") is None

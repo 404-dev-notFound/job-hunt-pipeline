@@ -56,3 +56,15 @@ def test_bootstrap_compiles(tmp_path):
     proc = subprocess.run(["pdflatex", "-no-shell-escape", "-interaction=nonstopmode", "-halt-on-error", "main.tex"], cwd=tmp_path,
                           capture_output=True, timeout=180)
     assert proc.returncode == 0 and (tmp_path / "main.pdf").exists()
+
+
+def test_bullets_attach_only_to_the_exact_owner():
+    facts = [
+        card("contact", {"name": "Alex Rivera"}),
+        card("experience", {"employer": "Acme", "title": "Engineer", "start": "2020-01"}),
+        card("experience", {"employer": "Acme Robotics Holdings", "title": "Lead", "start": "2022-01"}),
+        card("bullet", {"text": "Shipped the Acme robot arm.", "employer": "Acme Robotics Holdings"}),
+    ]
+    tex = bootstrap_base_tex(facts)
+    smap = parse_slots(tex)
+    assert [len(e.bullets) for e in smap.entries] == [0, 1] and smap.entries[1].header.startswith("Lead")
