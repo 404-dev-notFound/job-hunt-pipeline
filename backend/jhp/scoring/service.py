@@ -30,7 +30,7 @@ from jhp.scoring.bands import NOT_AUTO_PREPARED, band_for_fit, triage_verdict
 from jhp.scoring.evaluate import EvalContext, EvaluationResult, cap_requirements, sanitize_model_text, score_evaluation
 from jhp.scoring.triage import TRIAGE_WEIGHTS, compute_triage_5
 from jhp.scoring.weights import RUBRIC_VERSION, ScoreInputError
-from jhp.security.gate import UNTRUSTED_TEXT_MAX_CHARS, GuardedText, guard_text_for_llm
+from jhp.security.gate import UNTRUSTED_TEXT_MAX_CHARS, GuardedText, escape_delimiters, guard_text_for_llm
 
 PROFILE_BRIEF_MAX = 6000
 TRIAGE_MAX_OUTPUT_TOKENS = 300
@@ -92,7 +92,7 @@ def profile_brief(profile: Profile) -> str:
 
 def _untrusted(job: dict[str, Any], guarded: GuardedText) -> str:
     head = f"Company: {job['company']}\nRole: {job['role']}\nLocation: {job.get('location') or 'not stated'}\n\n"
-    return (head + guarded.text)[:UNTRUSTED_TEXT_MAX_CHARS]
+    return (escape_delimiters(head) + guarded.text)[:UNTRUSTED_TEXT_MAX_CHARS]
 
 
 def _json(value: object) -> str:

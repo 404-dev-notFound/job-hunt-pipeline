@@ -16,6 +16,7 @@ them to a model.
 from __future__ import annotations
 
 import hashlib
+import re
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -200,9 +201,19 @@ def inspect_posting(p: NormalizedPosting) -> GuardOutcome:
     )
 
 
+_DELIMITER = re.compile("[<\uFF1C\u2039\u27E8\u3008\uFE64]\\s*/?\\s*untrusted", re.I)
+
+
+def escape_delimiters(text: str) -> str:
+    """Neutralise anything shaped like the wrapper tag the providers put around posting text (`<untrusted_posting>`,
+    `</untrusted_posting>`, per-request nonce variants, look-alike brackets): the leading bracket becomes `&lt;`, so
+    posting text cannot close the data block and speak as the prompt. Agnostic to the exact tag name."""
+    return _DELIMITER.sub(lambda m: "&lt;" + m.group(0)[1:], text)
+
+
 def guard_text_for_llm(stored_text: str) -> GuardedText:
     """Guard text read back from storage; the result is the only accepted input of the scoring prompts."""
     text, findings, hidden_instr = _guard_both(stored_text[:RAW_TEXT_MAX_CHARS], "")
     severity = classify(findings, hidden_instr)
-    text, _ = _truncate(text)
+    text, _ = _truncate(escape_delimiters(text))
     return GuardedText(text=text, severity=severity, flags=tuple(_flags_for(findings, severity)), _issued_by=_ISSUER)
