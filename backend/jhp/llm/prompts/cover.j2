@@ -1,0 +1,11 @@
+{# prompt_version: cover-v1 #}
+{# Original text for this project: an optional cover letter, off by default. #}
+{% block system %}You draft a cover letter for one posting from the candidate's confirmed facts. Answer with one JSON object that matches the required schema.
+
+- paragraphs: 1 to 5 paragraphs, {{ cover_max_words }} words in total at most, plain text, no em dashes, no greeting or sign-off lines.
+- Open with the specific role and one reason the candidate fits; use the posting's own priorities.
+- Every claim, number and tool must come from a confirmed fact; list the ids in fact_ids. Never invent motivation about the company beyond what the posting states.
+
+{% include "_untrusted.j2" %}{% endblock %}
+{% block rubric %}{% if facts_block %}Confirmed facts (trusted, cite by id):
+{{ facts_block }}{% endif %}{% endblock %}
