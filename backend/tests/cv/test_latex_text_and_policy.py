@@ -69,6 +69,25 @@ CORPUS = [
     (r"\documentclass{../../x}", "forbidden_package"),
     (r"\url{a%b} \usepackage{evil}", "ambiguous_comment"),
     (r"\href{x%y}{z}", "ambiguous_comment"),
+    # review item 4: bypasses found against the first version of the policy
+    (r"\@@input /etc/passwd ", "forbidden_macro"),
+    (r"\@input{/etc/passwd}", "forbidden_macro"),
+    (r"\@nameuse{immediate}\@nameuse{write}18{id}", "forbidden_macro"),
+    (r"\@nameuse{openout}3=x", "forbidden_macro"),
+    (r"\verbatim@readfile{/etc/passwd}", "forbidden_macro"),
+    (r"\ExplSyntaxOn \sys_shell_now:n {id} \ExplSyntaxOff", "forbidden_macro"),
+    (r"\use:c{write}18", "forbidden_macro"),
+    (r"\file_input:n {/etc/passwd}", "forbidden_macro"),
+    (r"\pdffiledump offset 0 length 100 {/etc/passwd}", "forbidden_macro"),
+    (r"\pdfcatalog{/OpenAction << /S /JavaScript /JS (app.alert(1)) >>}", "forbidden_macro"),
+    (r"\pdfannot width 1pt height 1pt {/Subtype /Link /A << /S /Launch /F (/bin/sh) >>}", "forbidden_macro"),
+    (r"\pdfobj{<< /S /JavaScript >>}", "forbidden_macro"),
+    (r"\href{javascript:app.alert(1)}{x}", "forbidden_url"),
+    (r"\href{run:/bin/sh}{x}", "forbidden_url"),
+    (r"\href{file:///etc/passwd}{x}", "forbidden_url"),
+    (r"\Acrobatmenu{Print}{x}", "forbidden_macro"),
+    (r"\usepackage{import}", "forbidden_package"),
+    (r"\usepackage{tikz}", "forbidden_package"),
 ]
 
 
@@ -98,3 +117,8 @@ def test_spool_names_ok(name):
 @pytest.mark.parametrize("name", ["-shell-escape", "../x.tex", "a/b.tex", "Main.tex", "request.json", "result.json", "", "x" * 65, ".hidden"])
 def test_spool_names_rejected(name):
     assert not is_safe_spool_name(name)
+
+
+def test_acceptable_links_and_pdf_settings_still_pass():
+    ok = GOOD.replace(r"\begin{document}", "\\pdfgentounicode=1\n\\begin{document}\n\\href{mailto:a@example.com}{a} \\href{https://example.com/x}{b} \\url{http://example.com}\n")
+    assert scan_tex(ok) == []

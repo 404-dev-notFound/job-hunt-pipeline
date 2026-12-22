@@ -1,11 +1,13 @@
-"""Static policy for LaTeX files that reach the render sandbox (the user's own base .tex and every tailored .tex).
+r"""Static policy for LaTeX files that reach the render sandbox (the user's own base .tex and every tailored .tex).
 
-Defence in depth next to the sandbox itself (no network, -no-shell-escape, openin_any=p, openout_any=p, package
-allow-list in render/): this scan rejects a file before it is ever written to the spool. render/texpolicy.py
-holds the same rules for the sandbox side; backend/tests/render/test_policy_parity.py keeps the two in step.
-
-The scan is conservative: a file that cannot be judged (obfuscation, ambiguous comments) is refused, never
-trusted. Messages never echo file content beyond a short macro name.
+This is a screening layer, NOT the security boundary. TeX can build any control sequence at expansion time, so a
+denylist can never be complete; the real barriers are the engine flags in render/watcher.py (-no-shell-escape,
+openin_any=p, openout_any=p, no latexmkrc), the read-only container without network, the timeout/page/size caps and
+the output PDF check. The scan refuses what is visibly dangerous or ambiguous before the file is ever queued:
+I/O and token-building primitives, internal `@` helpers for input/name/open/read/write, expl3, all \pdf* primitives
+except a few typesetting ones, form/JavaScript macros, non-http(s)/mailto link targets, `^^` notation, comment tricks
+inside \url/\href, and packages outside an allow-list. A file that cannot be judged is refused.
+render/texpolicy.py is a verbatim copy used inside the sandbox (backend/tests/render keeps them identical).
 """
 from __future__ import annotations
 
@@ -26,6 +28,15 @@ FORBIDDEN_MACROS = frozenset({
     "usetikzlibrary", "tikzexternalize", "externaldocument", "bibliography", "addbibresource", "lstset", "attachfile",
     "embedfile", "textattachfile",
 })
+FORBIDDEN_MACROS = FORBIDDEN_MACROS | frozenset({
+    "ExplSyntaxOn", "ExplSyntaxOff", "ProvidesExplPackage", "ProvidesExplClass", "ProvidesExplFile", "Acrobatmenu",
+    "TextField", "CheckBox", "ChoiceMenu", "PushButton", "Submit", "Reset", "Form", "subimport", "import", "inputfrom",
+    "subimportfrom", "includefrom", "pgfplotstableread", "pgfdeclareimage",
+})
+PDF_ALLOWED = frozenset({"pdfgentounicode", "pdfpagewidth", "pdfpageheight", "pdfminorversion", "pdfcompresslevel",
+                         "pdfobjcompresslevel", "pdfsuppresswarningpagegroup"})
+RISKY_AT_NAME = re.compile(r"input|nameuse|namedef|open|read|write|iow|ior|file|include|shell|system|catcode|csname", re.I)
+LINK_SCHEMES = frozenset({"http", "https", "mailto"})
 INPUT_ALLOWED_ARGS = frozenset({"glyphtounicode"})
 ALLOWED_CLASSES = frozenset({"article", "report", "book", "letter", "extarticle", "extreport", "memoir", "moderncv",
                              "scrartcl", "scrreprt", "scrbook"})
@@ -34,14 +45,15 @@ ALLOWED_PACKAGES = frozenset({
     "babel", "tabularx", "ragged2e", "geometry", "inputenc", "fontenc", "lmodern", "array", "multicol", "parskip",
     "setspace", "amsmath", "amssymb", "textcomp", "url", "etoolbox", "calc", "ifthen", "xspace", "microtype",
     "paralist", "multirow", "booktabs", "longtable", "needspace", "cmap", "charter", "helvet", "mathptmx", "tgtermes",
-    "tgheros", "tgpagella", "tgadventor", "tgbonum", "tgcursor", "import", "iftex", "ifpdf", "graphicx", "tabular",
+    "tgheros", "tgpagella", "tgadventor", "tgbonum", "tgcursor", "iftex", "ifpdf", "graphicx", "tabular",
     "changepage", "titling", "soul", "ulem", "relsize", "lastpage", "pdfpages_disabled_placeholder", "sectsty",
     "wasysym", "ifxetex", "ifluatex", "bookman", "palatino", "newcent", "avant", "fontawesome", "fontawesome5",
-    "academicons", "tikz", "pgf", "zi4", "inconsolata", "csquotes", "footmisc", "pdflscape", "lscape", "mdwlist",
+    "academicons", "zi4", "inconsolata", "csquotes", "footmisc", "pdflscape", "lscape", "mdwlist",
 })
-# graphicx is allowed to load but \includegraphics is denied above; tikz/pgf load but cannot read files by default.
+# graphicx may load but \includegraphics is denied above; import, tikz and pgf are not allowed (they read other files).
 
 _MACRO = re.compile(r"\\([A-Za-z@]+)")
+_EXPL = re.compile(r"\\[A-Za-z@_]+:[A-Za-z]*")
 _INPUT = re.compile(r"\\input(?![A-Za-z@])\s*(\{[^{}]*\}|[^\s{}\\]+)?")
 _PACKAGE = re.compile(r"\\(usepackage|RequirePackage|documentclass|LoadClass)(?![A-Za-z@])\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}")
 _URLISH = re.compile(r"\\(url|href|nolinkurl)(?![A-Za-z@])")
@@ -113,12 +125,21 @@ def scan_tex(tex: str | bytes) -> list[PolicyViolation]:
         break
     for match in _MACRO.finditer(live):
         name = match.group(1)
-        if name in FORBIDDEN_MACROS:
-            found.append(PolicyViolation("forbidden_macro", f"\\{name} is not allowed", _line_of(live, match.start())))
+        if name in FORBIDDEN_MACROS or _risky_name(name):
+            found.append(PolicyViolation("forbidden_macro", f"\\{name[:30]} is not allowed", _line_of(live, match.start())))
+    for match in _EXPL.finditer(live):
+        found.append(PolicyViolation("forbidden_macro", "expl3-style commands are not allowed", _line_of(live, match.start())))
+        break
     found.extend(_input_violations(live))
     found.extend(_package_violations(live))
     found.extend(_comment_ambiguities(live))
     return found
+
+
+def _risky_name(name: str) -> bool:
+    if name.startswith("pdf"):
+        return name not in PDF_ALLOWED
+    return "@" in name and RISKY_AT_NAME.search(name) is not None
 
 
 def _input_violations(live: str) -> list[PolicyViolation]:
@@ -150,6 +171,8 @@ def _comment_ambiguities(live: str) -> list[PolicyViolation]:
         if group is None or _has_unescaped_percent(group):
             out.append(PolicyViolation("ambiguous_comment", "a % inside \\url/\\href cannot be judged safely",
                                        _line_of(live, match.start())))
+        elif (scheme := re.match(r"\s*([A-Za-z][A-Za-z0-9+.-]*):", group)) and scheme.group(1).lower() not in LINK_SCHEMES:
+            out.append(PolicyViolation("forbidden_url", "link targets must be http, https or mailto", _line_of(live, match.start())))
     return out
 
 
