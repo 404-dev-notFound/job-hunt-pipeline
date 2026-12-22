@@ -3,7 +3,6 @@ import json
 from datetime import datetime, timezone
 
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy import insert
 
 from contracts import tables
@@ -12,6 +11,7 @@ from contracts.endpoints import ENDPOINTS
 from jhp.api.app import create_app
 from jhp.pipeline.api_deps import get_clock, get_engine
 from jhp.pipeline.events import DbEventSink
+from tests.guarded_client import TEST_TOKEN, guarded_client
 from tests.pipeline.conftest import FakeClock
 
 NOW = datetime(2026, 12, 9, 6, 0, tzinfo=timezone.utc)
@@ -22,7 +22,7 @@ def client(engine):
     app = create_app()
     app.dependency_overrides[get_engine] = lambda: engine
     app.dependency_overrides[get_clock] = lambda: FakeClock(NOW)
-    return TestClient(app)
+    return guarded_client(app)
 
 
 def test_wp6_endpoints_are_all_routed_not_stubbed(client):
@@ -85,8 +85,8 @@ async def read_sse(app, headers=None, want=2):
     chunks, disconnect, head = [], asyncio.Event(), {}
     scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": "GET", "path": "/api/events",
              "raw_path": b"/api/events", "query_string": b"", "scheme": "http", "server": ("127.0.0.1", 8765),
-             "client": ("127.0.0.1", 1), "root_path": "",
-             "headers": [(b"host", b"127.0.0.1:8765"), *[(k.encode(), v.encode()) for k, v in (headers or {}).items()]]}
+             "client": ("127.0.0.1", 1), "root_path": "", "app": app,
+             "headers": [(b"host", b"127.0.0.1:8765"), (b"x-access-token", TEST_TOKEN.encode()), *[(k.encode(), v.encode()) for k, v in (headers or {}).items()]]}
     sent = False
 
     async def receive():
@@ -113,6 +113,7 @@ def make_app(engine):
     app = create_app()
     app.dependency_overrides[get_engine] = lambda: engine
     app.dependency_overrides[get_clock] = lambda: FakeClock(NOW)
+    app.state.access_token = TEST_TOKEN
     return app
 
 
