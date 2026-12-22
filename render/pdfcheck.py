@@ -33,6 +33,21 @@ def _unescape(raw: bytes) -> bytes:
     return re.sub(rb"\\(.)", rb"\1", raw[1:-1])
 
 
+def _objstm_as_objects(head: bytes, inflated: bytes) -> bytes:
+    """Rewrite a decompressed object stream as `N 0 obj <body> endobj` text so compressed objects can be looked up like plain ones."""
+    count, first = re.search(rb"/N\s+(\d+)", head), re.search(rb"/First\s+(\d+)", head)
+    if not count or not first:
+        return inflated
+    n, offset = int(count.group(1)), int(first.group(1))
+    pairs = re.findall(rb"(\d+)\s+(\d+)", inflated[:offset])[:n]
+    bodies = []
+    for index, (num, rel) in enumerate(pairs):
+        start = offset + int(rel)
+        end = offset + int(pairs[index + 1][1]) if index + 1 < len(pairs) else len(inflated)
+        bodies.append(num + b" 0 obj\n" + inflated[start:end].strip() + b"\nendobj\n")
+    return b"".join(bodies) or inflated
+
+
 def _dictionaries(data: bytes) -> tuple[list[bytes], bool]:
     """Raw non-stream bytes plus every decompressed object stream; second value False when a cap was exceeded."""
     parts: list[bytes] = []
@@ -52,7 +67,7 @@ def _dictionaries(data: bytes) -> tuple[list[bytes], bool]:
         budget -= len(inflated)
         if budget < 0:
             return parts, False
-        parts.append(inflated)
+        parts.append(_objstm_as_objects(head, inflated))
     parts.append(data[cursor:])
     return parts, True
 

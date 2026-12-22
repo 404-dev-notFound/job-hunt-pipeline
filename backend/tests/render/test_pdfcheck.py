@@ -67,3 +67,30 @@ def test_harmless_pdfs_pass(pdfcheck):
 
 def test_not_a_pdf(pdfcheck):
     assert pdfcheck.scan_pdf(b"MZ...") == ["not a PDF"]
+
+
+def _objstm(*bodies: bytes) -> bytes:
+    """A compressed object stream holding objects 1..n (as pdfTeX writes them), plus its dictionary text for pdf()."""
+    offsets, blob = [], b""
+    for body in bodies:
+        offsets.append(len(blob))
+        blob += body + b"\n"
+    header = b" ".join(f"{i} {o}".encode() for i, o in enumerate(offsets, start=1)) + b"\n"
+    return zlib.compress(header + blob), len(bodies), len(header)
+
+
+def _pdf_with_objstm(*bodies: bytes) -> bytes:
+    packed, n, first = _objstm(*bodies)
+    return (b"%%PDF-1.5\n9 0 obj\n<< /Type /ObjStm /N %d /First %d /Filter /FlateDecode /Length %d >>\nstream\n" % (n, first, len(packed))
+            + packed + b"\nendstream\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n")
+
+
+def test_compressed_open_action_to_a_goto_destination_passes(pdfcheck):
+    data = _pdf_with_objstm(b"<< /Type /Catalog /OpenAction 2 0 R >>", b"<< /S /GoTo /D [3 0 R /Fit] >>")
+    assert pdfcheck.scan_pdf(data) == []
+
+
+def test_compressed_open_action_to_javascript_is_refused(pdfcheck):
+    data = _pdf_with_objstm(b"<< /Type /Catalog /OpenAction 2 0 R >>", b"<< /S /JavaScript /JS (app.alert(1)) >>")
+    problems = pdfcheck.scan_pdf(data)
+    assert any("/OpenAction" in p for p in problems) and any("/JavaScript" in p for p in problems)
