@@ -1,5 +1,6 @@
--- Shared SQLite schema, contract A2 of the local-first build plan (revision 0001).
--- WP1 turns this file into Alembic revision 0001; its test asserts `alembic upgrade head` == this file.
+-- Shared SQLite schema, contract A2 of the local-first build plan: the state at Alembic head.
+-- Revision 0001 is the original DDL, later revisions (backend/jhp/db/migrations/versions) change it; a test asserts
+-- `alembic upgrade head` == this file.
 -- Rules: timestamps are UTC ISO-8601 text; JSON is text guarded by CHECK(json_valid(...));
 -- "owner" implements every write to the table; other packages go through its repository port or a
 -- column-level INSERT (contracts/tables.py TABLE_OWNERS, REPO_PORTS, SHARED_WRITERS, WRITE_PATHS).
@@ -139,8 +140,11 @@ CREATE TABLE run_steps(id INTEGER PRIMARY KEY, run_id INTEGER NOT NULL, name TEX
   -- run-level steps store job_id '' (RUN_LEVEL_JOB_ID): SQLite treats NULLs as distinct in UNIQUE
 
 -- owner WP9
-CREATE TABLE ingest_tokens(id INTEGER PRIMARY KEY, token_sha256 TEXT UNIQUE NOT NULL, label TEXT, scope TEXT DEFAULT 'ingest',
-  created_at TEXT NOT NULL, last_used_at TEXT, revoked_at TEXT);
+CREATE TABLE ingest_tokens(id INTEGER PRIMARY KEY, token_sha256 TEXT UNIQUE NOT NULL, label TEXT,
+  scope TEXT NOT NULL DEFAULT 'ingest' CHECK(scope='ingest'), created_at TEXT NOT NULL, last_used_at TEXT, revoked_at TEXT,
+  client TEXT CHECK(client IS NULL OR client IN ('extension','contrib')), expires_at TEXT);
+  -- client NULL = legacy row whose client lives in the stopgap integrations row `ingest_token_meta` (WP9 removes it);
+  -- the ingest gateway treats a token with no client at all as unusable
 -- owner WP9
 CREATE TABLE source_events(id INTEGER PRIMARY KEY, source TEXT, type TEXT, wall TEXT CHECK(wall IN ('login','captcha',
   'human_check','blocked','rate_limited','extraction_failed')), url TEXT, evidence TEXT, at TEXT NOT NULL);
