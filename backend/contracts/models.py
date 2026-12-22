@@ -364,7 +364,7 @@ class Evaluation(Contract):
     prompt_version: str = Field(max_length=40)
     posting: PostingSummary
     gates: Gates
-    dimensions: list[Dimension] = Field(min_length=1, max_length=5)
+    dimensions: list[Dimension] = Field(min_length=5, max_length=5)  # exactly one per DimensionId (validated below)
     requirements: list[Requirement] = Field(max_length=12)
     risk_flags: list[RiskFlag] = Field(default_factory=list, max_length=12)
     legitimacy: Legitimacy
@@ -373,6 +373,13 @@ class Evaluation(Contract):
     archetype: str = Field(max_length=80)
     positioning_band: Literal["challenge", "target", "safety_net", "out_of_scope"]
     next_action: Literal["apply", "tailor_and_apply", "research_first", "review", "skip"]
+
+    @model_validator(mode="after")
+    def _one_of_each_dimension(self) -> Evaluation:
+        ids = [dimension.id for dimension in self.dimensions]
+        if len(set(ids)) != len(ids):
+            raise ValueError("dimensions must have unique ids")
+        return self
 
 
 class ScoreRecord(Contract):

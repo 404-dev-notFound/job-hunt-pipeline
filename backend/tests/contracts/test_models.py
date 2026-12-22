@@ -1,6 +1,7 @@
 """Contract tests for contracts/models.py and contracts/ports.py (plan section A3, A4, A5-A7, A9)."""
 import inspect
 import json
+import typing
 import uuid
 
 import pydantic
@@ -209,6 +210,26 @@ def test_evaluation_caps_requirements_and_strengths():
     raw["strengths"] = []
     with pytest.raises(pydantic.ValidationError):
         models.Evaluation.model_validate(raw)
+
+
+def test_evaluation_dimensions_are_exactly_the_five_rubric_dimensions():
+    raw = load_fixture_json("evaluation.json")
+    assert sorted(d["id"] for d in raw["dimensions"]) == sorted(typing.get_args(models.DimensionId))
+    assert models.Evaluation.model_validate(raw)
+    short = {**raw, "dimensions": raw["dimensions"][:4]}
+    with pytest.raises(pydantic.ValidationError):
+        models.Evaluation.model_validate(short)
+    extra = {**raw, "dimensions": [*raw["dimensions"], raw["dimensions"][0]]}
+    with pytest.raises(pydantic.ValidationError):
+        models.Evaluation.model_validate(extra)
+
+
+def test_evaluation_rejects_a_duplicated_dimension_id_even_with_five_entries():
+    raw = load_fixture_json("evaluation.json")
+    dimensions = [dict(d) for d in raw["dimensions"]]
+    dimensions[4]["id"] = dimensions[0]["id"]  # five entries, one id twice, one id missing
+    with pytest.raises(pydantic.ValidationError, match="unique"):
+        models.Evaluation.model_validate({**raw, "dimensions": dimensions})
 
 
 def test_tailored_cv_has_no_identity_fields():
