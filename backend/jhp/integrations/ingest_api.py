@@ -26,6 +26,7 @@ from contracts.env import ALLOWED_HOSTS
 from contracts.models import (
     INGEST_MIN_SPACING_S, INGEST_RATE_PER_MINUTE, MAX_INGEST_BODY_BYTES, IngestEvent, IngestPosting, NormalizedPosting,
 )
+from jhp.integrations.postings import clean_field
 from jhp.integrations.store import InboxWriter
 from jhp.integrations.textutil import clean_text
 from jhp.integrations.tokens import AuthenticatedToken, IngestTokenStore
@@ -172,10 +173,12 @@ class IngestGateway:
             return _error(422, "page_url does not belong to source")
         if token.client == "contrib" and posting.source in SOURCE_HOSTS and self._walls.is_paused(posting.source):
             return _error(403, "source paused after repeated walls; re-enable it in settings")
+        title, company = clean_field(posting.title, 300), clean_field(posting.company, 200)
+        if not title or not company:
+            return _error(422, "title and company must contain text")
         cleaned = posting.model_copy(update={
-            "title": clean_text(posting.title), "company": clean_text(posting.company),
-            "description_text": clean_text(posting.description_text),
-            "location": clean_text(posting.location) if posting.location else None,
+            "title": title, "company": company, "description_text": clean_text(posting.description_text),
+            "location": clean_field(posting.location, 200) or None if posting.location else None,
         })
         normalized = NormalizedPosting.from_ingest(cleaned)
         queued = self._inbox.add(normalized, str(posting.id))

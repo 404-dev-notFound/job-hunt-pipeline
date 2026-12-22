@@ -208,6 +208,13 @@ def test_html_field_rejected_even_when_split_by_entities_is_not_decoded_but_stor
     assert "​" not in stored.description_text
 
 
+def test_spreadsheet_formula_prefixes_are_stripped_from_titles_and_companies(client, ext_token, engine):
+    assert post(client, ext_headers(ext_token), base_body(title="=HYPERLINK(1)", company="@Acme", location="+1 Remote")).status_code == 201
+    stored = parse_inbox_payload(table_rows(engine, tables.inbox)[0]["payload"])
+    assert (stored.title, stored.company, stored.location) == ("HYPERLINK(1)", "Acme", "1 Remote")
+    assert post(client, ext_headers(ext_token), base_body(title="=+-@")).status_code == 422
+
+
 def test_content_type_must_be_json(client, ext_token):
     response = post(client, {**ext_headers(ext_token), "Content-Type": "text/plain"})
     assert response.status_code == 415
