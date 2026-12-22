@@ -26,7 +26,7 @@ from jhp.domain import filters
 from jhp.domain.dedup import Candidate, Sighting, find_match, is_repost, requisition_ids, source_host
 from jhp.domain.job_key import make_key
 from jhp.domain.normalize import city_key, company_key, role_key
-from jhp.domain.store import InboxStore, PostingStore, PostingWrite, SqlJobIndex
+from jhp.domain.store import MAX_ATTEMPTS, InboxRow, InboxStore, PostingStore, PostingWrite, SqlJobIndex
 from jhp.domain.url_key import canonical_job_key, normalize_url
 from jhp.security.gate import inspect_posting
 
@@ -132,24 +132,36 @@ class SqlIngestService:
         return self._decorate(result, match.mode, known.user_owned if known else False, by_url=match.by_url)
 
     def process_inbox(self, limit: int) -> list[IngestResult]:
+        """Claim up to `limit` pending rows and ingest them; returns the results of the rows finished in this call.
+
+        A row that raises is released for a retry (up to MAX_ATTEMPTS, then recorded as rejected/internal_error), so a
+        transient failure never drops a posting for good. Ingest is idempotent, so a retry after a half-done attempt
+        (posting stored, job not yet written) finishes the job.
+        """
         results: list[IngestResult] = []
-        for row in self.inbox.pending(limit):
-            results.append(self._process_row(row.id, row.payload))
+        for row in self.inbox.claim(limit, self.clock.now()):
+            outcome = self._process_row(row)
+            if outcome is not None:
+                results.append(outcome)
         return results
 
     # ------------------------------------------------------------------ internals
-    def _process_row(self, row_id: int, payload: str) -> IngestResult:
+    def _process_row(self, row: InboxRow) -> IngestResult | None:
         try:
-            posting = parse_inbox_payload(payload)
+            posting = parse_inbox_payload(row.payload)
         except (ValidationError, ValueError):
             result = IngestResult(status="rejected", job_id=None, reasons=["invalid_payload"])
         else:
             try:
                 result = self.ingest(posting)
             except Exception as exc:  # one bad row must not stop the inbox; log the type, never the content
-                log.error("ingest failed for inbox row %s: %s", row_id, type(exc).__name__)
+                attempts = row.attempts + 1
+                log.error("ingest failed for inbox row %s (attempt %s): %s", row.id, attempts, type(exc).__name__)
+                if attempts < MAX_ATTEMPTS:
+                    self.inbox.release(row, attempts, type(exc).__name__)
+                    return None
                 result = IngestResult(status="rejected", job_id=None, reasons=["internal_error"])
-        self.inbox.mark_processed(row_id, result.model_dump_json(), self.clock.now())
+        self.inbox.mark_processed(row, result.model_dump_json(), self.clock.now())
         return result
 
     @staticmethod

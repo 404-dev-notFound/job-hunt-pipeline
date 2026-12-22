@@ -9,12 +9,12 @@ import json
 from urllib.parse import urlsplit
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from contracts import tables
 from contracts.models import SourceConfig
 from pydantic import ValidationError
-from sqlalchemy import Engine, and_, bindparam, select, update
+from sqlalchemy import Engine, and_, bindparam, or_, select, update
 
 from jhp.domain.url_key import normalize_url
 from jhp.domain.dedup import KnownJob, Sighting, source_host, to_date
@@ -26,23 +26,63 @@ class InboxRow:
     origin: str
     source_id: int | None
     payload: str
+    attempts: int = 0
+    claim: str = ""  # the processed_at marker this consumer holds on the row
+
+
+CLAIM_PREFIX = "claim:"
+CLAIM_TTL = timedelta(minutes=10)  # a consumer that died holding a claim loses it after this
+MAX_ATTEMPTS = 3
+
+
+def _attempts(result: str | None) -> int:
+    try:
+        value = json.loads(result or "{}")
+        n = value.get("attempts", 0) if isinstance(value, dict) else 0
+        return n if isinstance(n, int) and not isinstance(n, bool) and n >= 0 else 0
+    except ValueError:
+        return 0
 
 
 class InboxStore:
+    """The inbox as a queue with claims. A row is pending while processed_at is NULL or holds a stale claim marker
+    (`claim:<iso time>`); a consumer takes it with a conditional UPDATE and only the winner (rowcount 1) works on
+    it, so two consumers never ingest the same row. Finished rows carry a plain ISO timestamp and a result."""
+
     def __init__(self, engine: Engine) -> None:
         self.engine = engine
 
-    def pending(self, limit: int) -> list[InboxRow]:
-        stmt = (select(tables.inbox.c.id, tables.inbox.c.origin, tables.inbox.c.source_id, tables.inbox.c.payload)
-                .where(tables.inbox.c.processed_at.is_(None)).order_by(tables.inbox.c.id).limit(max(0, limit)))
-        with self.engine.connect() as conn:
-            return [InboxRow(*row) for row in conn.execute(stmt)]
+    def claim(self, limit: int, now: datetime) -> list[InboxRow]:
+        t = tables.inbox
+        marker = f"{CLAIM_PREFIX}{now.isoformat()}"
+        stale = f"{CLAIM_PREFIX}{(now - CLAIM_TTL).isoformat()}"
+        candidates = (select(t.c.id, t.c.processed_at, t.c.origin, t.c.source_id, t.c.payload, t.c.result)
+                      .where(or_(t.c.processed_at.is_(None), and_(t.c.processed_at.like(f"{CLAIM_PREFIX}%"), t.c.processed_at < stale)))
+                      .order_by(t.c.id).limit(max(0, limit)))
+        claimed: list[InboxRow] = []
+        with self.engine.begin() as conn:
+            for row_id, current, origin, source_id, payload, result in conn.execute(candidates).all():
+                guard = t.c.processed_at.is_(None) if current is None else t.c.processed_at == current
+                won = conn.execute(update(t).where(and_(t.c.id == row_id, guard)).values(processed_at=marker)).rowcount
+                if won == 1:
+                    claimed.append(InboxRow(row_id, origin, source_id, payload, _attempts(result), marker))
+        return claimed
 
-    def mark_processed(self, row_id: int, result_json: str, at: datetime) -> None:
-        stmt = (update(tables.inbox).where(and_(tables.inbox.c.id == row_id, tables.inbox.c.processed_at.is_(None)))
+    def mark_processed(self, row: InboxRow, result_json: str, at: datetime) -> bool:
+        """Finish a row this consumer claimed. False (nothing written) when the claim is no longer ours."""
+        t = tables.inbox
+        stmt = (update(t).where(and_(t.c.id == row.id, t.c.processed_at == row.claim))
                 .values(processed_at=at.isoformat(), result=result_json))
         with self.engine.begin() as conn:
-            conn.execute(stmt)
+            return conn.execute(stmt).rowcount == 1
+
+    def release(self, row: InboxRow, attempts: int, error: str) -> bool:
+        """Give a failed row back for a later retry, remembering how often it failed (error = exception type only)."""
+        t = tables.inbox
+        stmt = (update(t).where(and_(t.c.id == row.id, t.c.processed_at == row.claim))
+                .values(processed_at=None, result=json.dumps({"status": "retry", "attempts": attempts, "error": error[:60]})))
+        with self.engine.begin() as conn:
+            return conn.execute(stmt).rowcount == 1
 
 
 def _iso(value: datetime | None) -> str | None:

@@ -50,9 +50,77 @@ def test_one_failing_row_does_not_stop_the_batch_and_leaks_nothing(service, repo
     repo.fail_next = True
     with caplog.at_level("ERROR"):
         results = service.process_inbox(10)
-    assert [r.status for r in results] == ["rejected", "new"]
-    assert results[0].reasons == ["internal_error"]
+    assert [r.status for r in results] == ["new"]  # the failing row is released, not finished
     assert "private text" not in caplog.text and "RuntimeError" in caplog.text
+    first = rows(engine)[0]
+    assert first["processed_at"] is None and json.loads(first["result"]) == {"status": "retry", "attempts": 1, "error": "RuntimeError"}
+
+
+# ---- review S5: a transient failure never drops a row ---------------------------------------------------------------
+
+def test_a_failed_row_is_retried_and_finishes_the_job(service, repo, engine, make_posting, add_inbox):
+    add_inbox(make_posting())
+    repo.fail_next = True
+    assert service.process_inbox(5) == []
+    [result] = service.process_inbox(5)
+    assert result.status == "new" and result.job_id == "J-0001"
+    assert rows(engine)[0]["processed_at"] and json.loads(rows(engine)[0]["result"])["status"] == "new"
+
+
+def test_a_row_that_keeps_failing_is_given_up_after_three_attempts(service, repo, engine, make_posting, add_inbox):
+    add_inbox(make_posting())
+
+    class Boom:
+        def create_or_merge(self, job):
+            raise RuntimeError("down")
+
+    service.jobs = Boom()
+    assert service.process_inbox(5) == [] and service.process_inbox(5) == []
+    [final] = service.process_inbox(5)
+    assert final.status == "rejected" and final.reasons == ["internal_error"]
+    assert service.process_inbox(5) == []
+    assert json.loads(rows(engine)[0]["result"])["reasons"] == ["internal_error"]
+
+
+# ---- review S6: claims, so two consumers never double-ingest ------------------------------------------------------------
+
+def test_two_consumers_never_take_the_same_row(service, engine, repo, clock, make_posting, add_inbox):
+    from jhp.domain.store import InboxStore
+    for n in range(4):
+        add_inbox(make_posting(url=f"https://s.example.com/job/{n}", apply_url=None, listing_identity=None, company=f"Co {n}"))
+    first = InboxStore(engine).claim(3, clock.now())
+    second = InboxStore(engine).claim(3, clock.now())
+    assert [r.id for r in first] == [1, 2, 3] and [r.id for r in second] == [4]
+    assert service.process_inbox(10) == []  # everything is claimed by someone
+
+
+def test_a_finished_row_is_never_overwritten(service, engine, clock, make_posting, add_inbox):
+    from jhp.domain.store import InboxStore
+    add_inbox(make_posting())
+    [row] = InboxStore(engine).claim(1, clock.now())
+    store = InboxStore(engine)
+    assert store.mark_processed(row, '{"status":"new","job_id":"J-0001","reasons":[]}', clock.now()) is True
+    assert store.mark_processed(row, '{"status":"rejected","job_id":null,"reasons":["x"]}', clock.now()) is False
+    assert json.loads(rows(engine)[0]["result"])["status"] == "new"
+    assert store.release(row, 1, "x") is False
+
+
+def test_a_stale_claim_from_a_dead_consumer_is_taken_over(engine, clock, make_posting, add_inbox):
+    from datetime import timedelta
+    from jhp.domain.store import CLAIM_TTL, InboxStore
+    add_inbox(make_posting())
+    [dead] = InboxStore(engine).claim(1, clock.now())
+    assert InboxStore(engine).claim(1, clock.now() + CLAIM_TTL - timedelta(seconds=1)) == []
+    [taken] = InboxStore(engine).claim(1, clock.now() + CLAIM_TTL + timedelta(seconds=1))
+    assert taken.id == dead.id and taken.claim != dead.claim
+    assert InboxStore(engine).mark_processed(dead, "{}", clock.now()) is False  # the old owner lost the row
+
+
+def test_reprocessing_a_finished_batch_is_a_no_op(service, repo, make_posting, add_inbox):
+    add_inbox(make_posting())
+    service.process_inbox(5)
+    calls = len(repo.calls)
+    assert service.process_inbox(5) == [] and len(repo.calls) == calls
 
 
 def test_extension_ingest_body_maps_through_the_inbox(service, make_posting, add_inbox):
