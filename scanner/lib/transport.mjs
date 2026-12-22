@@ -76,6 +76,23 @@ export function netHost(hostname) {
   return host.length <= 253 && HOST_LABEL.test(host) ? host : null;
 }
 
+/**
+ * Multi-tenant ATS and career-site platforms: every tenant is a subdomain of one shared infrastructure, so they
+ * are paced together (politeness: the platform sees one client, not one per tenant).
+ */
+const SHARED_PLATFORM_SUFFIXES = [
+  "teamtailor.com", "recruitee.com", "pinpointhq.com", "oraclecloud.com", "myworkdayjobs.com", "myworkdaysite.com", "greenhouse.io",
+  "lever.co", "ashbyhq.com", "smartrecruiters.com", "workable.com", "successfactors.com", "successfactors.eu", "jobs2web.com",
+  "avature.net", "eightfold.ai",
+];
+
+/** The key one request is paced under: a shared platform's suffix, else the hostname itself. */
+export function paceKeyFor(hostname) {
+  const host = String(hostname).toLowerCase().replace(/\.$/, "");
+  for (const suffix of SHARED_PLATFORM_SUFFIXES) if (host === suffix || host.endsWith(`.${suffix}`)) return suffix;
+  return host;
+}
+
 /** Per-host serialiser: one request at a time per host, `minMs` apart (end of one to start of next). */
 export function makeHostPacer({ minMs = DEFAULT_MIN_INTERVAL_MS, now = Date.now, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const tails = new Map();
@@ -154,7 +171,7 @@ export function createTransport(options = {}) {
   } = options;
   const allowLoopback = unsafeForTests.allowLoopback === true;
   const allowHttp = unsafeForTests.allowHttp === true;
-  const pace = makeHostPacer({ minMs: minIntervalMs, now, sleep });
+  const pace = options.pacer ?? makeHostPacer({ minMs: minIntervalMs, now, sleep });
   /** @type {Map<string, Agent>} */
   const agents = new Map();
 
@@ -233,7 +250,7 @@ export function createTransport(options = {}) {
       throw new TypeError(`tlsMinVersion must be one of ${[...TLS_MIN_VERSIONS].join(", ")}`);
     }
     const url = checkUrl(rawUrl);
-    const { res, text, bytes } = await pace(url.hostname.toLowerCase(), () => singleRequest(url, { ...opts, method: opts.method ?? "GET", body: opts.body ?? null, maxBytes, timeoutMs }));
+    const { res, text, bytes } = await pace(paceKeyFor(url.hostname), () => singleRequest(url, { ...opts, method: opts.method ?? "GET", body: opts.body ?? null, maxBytes, timeoutMs }));
     const isRedirect = res.status >= 300 && res.status < 400 && res.headers.get("location");
     if (isRedirect && redirect === "error") {
       throw Object.assign(new TypeError("redirect refused"), { code: "redirect_refused", status: undefined, location: res.headers.get("location") });

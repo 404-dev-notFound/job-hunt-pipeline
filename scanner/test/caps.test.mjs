@@ -134,3 +134,29 @@ test("pacing: one request at a time per host, spaced by the minimum interval", a
   assert.equal(waits.length, 1);
   assert.ok(waits[0] > 0 && waits[0] <= 1000);
 });
+
+import { paceKeyFor } from "../lib/transport.mjs";
+
+test("pacing: tenants of one multi-tenant platform share a key; other hosts keep their own", () => {
+  assert.equal(paceKeyFor("acme.teamtailor.com"), "teamtailor.com");
+  assert.equal(paceKeyFor("other.TeamTailor.com."), "teamtailor.com");
+  assert.equal(paceKeyFor("acme.wd3.myworkdayjobs.com"), "myworkdayjobs.com");
+  assert.equal(paceKeyFor("acme.fa.us2.oraclecloud.com"), "oraclecloud.com");
+  assert.equal(paceKeyFor("boards-api.greenhouse.io"), "greenhouse.io");
+  assert.equal(paceKeyFor("job-boards.eu.greenhouse.io"), "greenhouse.io");
+  assert.equal(paceKeyFor("api.lever.co"), "lever.co");
+  assert.equal(paceKeyFor("jobs.example.com"), "jobs.example.com");
+  assert.equal(paceKeyFor("evilgreenhouse.io"), "evilgreenhouse.io", "a suffix match is on a label boundary");
+  assert.equal(paceKeyFor("greenhouse.io.evil.example"), "greenhouse.io.evil.example");
+});
+
+test("pacing: the transport paces every request under the platform key", async () => {
+  const keys = [];
+  const pacer = async (key, fn) => { keys.push(key); return fn(); };
+  await withServer((_req, res) => { res.writeHead(200, { "content-type": "text/plain" }); res.end("ok"); }, async (_t, base) => {
+    const t = createTransport({ pacer, unsafeForTests: { allowLoopback: true, allowHttp: true } });
+    await t.request(`${base}/a`);
+    await t.close();
+  });
+  assert.deepEqual(keys, ["127.0.0.1"]);
+});
