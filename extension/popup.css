@@ -1,0 +1,13 @@
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+body { margin: 0; width: 320px; }
+main { padding: 12px 14px; }
+h1 { font-size: 15px; margin: 0 0 6px; }
+.hint { font-size: 12px; margin: 0 0 10px; opacity: 0.8; }
+button { font: inherit; padding: 6px 10px; cursor: pointer; }
+#save { width: 100%; padding: 8px; font-weight: 600; }
+#status { min-height: 2.4em; font-size: 13px; margin: 10px 0; white-space: pre-wrap; }
+#status[data-state="saved"] { color: #1a7f37; }
+#status[data-state="wall"], #status[data-state="error"] { color: #b35900; }
+details { font-size: 12px; }
+input { width: 100%; box-sizing: border-box; margin: 4px 0 6px; padding: 5px; font: inherit; }
+.row { display: flex; gap: 6px; }
