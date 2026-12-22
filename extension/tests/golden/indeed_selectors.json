@@ -1,0 +1,31 @@
+{
+  "id": "0b6f1a52-8a0e-4f1e-b2a7-6c4d2e9f3a10",
+  "schema": 1,
+  "capture": {
+    "method": "extension_click",
+    "tool_version": "0.1.0",
+    "captured_at": "2026-12-09T10:21:00.000Z",
+    "page_url": "https://ae.indeed.com/viewjob?jk=0123456789abcdef",
+    "page_title": "Senior Data Engineer - Example City - Indeed"
+  },
+  "source": "indeed",
+  "source_job_id": "0123456789abcdef",
+  "title": "Senior Data Engineer",
+  "company": "Initech Sample LLC",
+  "company_url": null,
+  "location": "Example City",
+  "workplace": null,
+  "employment_type": null,
+  "posted_at": null,
+  "apply_url": null,
+  "salary_text": null,
+  "description_text": "We are looking for a Machine Learning Engineer to build and run ranking models for a fictional marketplace. You will work with Python, PyTorch and SQL, own experiments end to end, and partner with product teams in Example City. Three or more years of experience are expected.",
+  "extraction": {
+    "method": "selectors",
+    "confidence": "medium",
+    "missing": [
+      "posted_at",
+      "salary_text"
+    ]
+  }
+}
