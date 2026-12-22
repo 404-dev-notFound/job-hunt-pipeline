@@ -122,6 +122,23 @@ def _hard_int(value: Any) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else None
 
 
+def _company_key(name: str) -> str:
+    from jhp.domain.normalize import company_key
+    return company_key(name)
+
+
+def _cooldowns(raw: object) -> dict[str, date]:
+    """hard_filters["cooldowns"] = ["Company name: YYYY-MM-DD", ...] (do not re-apply before); bad entries are ignored."""
+    out: dict[str, date] = {}
+    for entry in raw if isinstance(raw, list) else []:
+        name, _, until = str(entry).rpartition(":")
+        try:
+            out[_company_key(name.strip())] = date.fromisoformat(until.strip())
+        except ValueError:
+            continue
+    return out
+
+
 def config_from_profile(profile: Profile) -> FilterConfig:
     """Build the filter configuration from the user's profile (WP8 owns the profile; this only reads it)."""
     targets = tuple(profile.target_locations)
@@ -151,7 +168,8 @@ def config_from_profile(profile: Profile) -> FilterConfig:
         salary_min=float(salary.min or 0) if salary else 0,
         salary_max=float(salary.max or 0) if salary else 0,
         salary_currency=salary.currency if salary else "",
-        excluded_companies=frozenset(_fold(c) for c in profile.excluded_companies),
+        excluded_companies=frozenset(x for c in profile.excluded_companies for x in (_fold(c), _company_key(c)) if x),
+        cooldowns=_cooldowns(hard.get("cooldowns")),
     )
 
 
@@ -274,8 +292,13 @@ def _workplace_ok(p: NormalizedPosting, config: FilterConfig) -> bool:
 
 
 def apply_filters(p: NormalizedPosting, config: FilterConfig, *, company_key: str = "", now: datetime | None = None,
-                  policy: Literal["standard", "remote_ok_if_region_allows"] = "standard") -> FilterResult:
-    """Run every filter; all failures are reported, not just the first."""
+                  policy: Literal["standard", "remote_ok_if_region_allows"] = "standard",
+                  description: str | None = None) -> FilterResult:
+    """Run every filter; all failures are reported, not just the first.
+
+    `description` is the guard-cleaned text (jhp.security.gate): signals are read from it, so a posting that only
+    has HTML is judged on its visible text, never on hidden markup. It defaults to the posting's own text."""
+    text = p.description_text if description is None else description
     now = now or datetime.now(timezone.utc)
     reasons: list[str] = []
     if not _title_ok(p.title, config):
@@ -293,12 +316,12 @@ def apply_filters(p: NormalizedPosting, config: FilterConfig, *, company_key: st
         reasons.append("skipped_workplace")
     if not _salary_ok(p, config):
         reasons.append("skipped_salary")
-    visa = sponsorship_signal(p.description_text, config)
+    visa = sponsorship_signal(text, config)
     if config.needs_visa_sponsorship and visa == "negative":
         reasons.append("skipped_visa")
-    if _fold(p.company) in config.excluded_companies:
+    if _fold(p.company) in config.excluded_companies or (company_key and company_key in config.excluded_companies):
         reasons.append("skipped_excluded_company")
     until = config.cooldowns.get(company_key)
     if until is not None and now.date() < until:
         reasons.append("skipped_cooldown")
-    return FilterResult(not reasons, tuple(reasons), visa, relocation_signal(p.description_text))
+    return FilterResult(not reasons, tuple(reasons), visa, relocation_signal(text))

@@ -159,3 +159,38 @@ def test_excluded_company_and_cooldown(make_posting):
 
 def test_empty_config_passes_everything(make_posting):
     assert apply_filters(make_posting(), FilterConfig(), now=NOW).passed
+
+
+# ---- review S8 and nits: cleaned text, company keys, cooldowns from the profile -----------------------------------------
+
+def test_signals_come_from_the_cleaned_description_not_raw_text(make_posting):
+    posting = make_posting(description_text="", description_html_raw="<p>No visa sponsorship is offered.</p>")
+    needs = config_from_profile(Profile(target_locations=["Dubai"], hard_filters={"needs_visa_sponsorship": True}))
+    assert apply_filters(posting, needs, now=NOW).visa_signal == "none"  # raw text is empty
+    result = apply_filters(posting, needs, now=NOW, description="No visa sponsorship is offered.")
+    assert result.visa_signal == "negative" and "skipped_visa" in result.reasons
+
+
+def test_hidden_html_text_does_not_set_a_signal_in_the_ingest_path(service, engine, make_posting):
+    import json
+    from contracts import tables
+    from sqlalchemy import select
+    service.ingest(make_posting(
+        description_text="", description_html_raw="<p>Python.</p><div style='display:none'>no visa sponsorship</div>"))
+    with engine.connect() as conn:
+        report = json.loads(conn.execute(select(tables.postings.c.guard_report)).scalar_one())
+    assert report["visa_signal"] == "none"
+
+
+def test_excluded_companies_match_by_company_key(make_posting):
+    config = config_from_profile(Profile(target_locations=["Dubai"], excluded_companies=["Acme Example"]))
+    from jhp.domain.normalize import company_key
+    result = apply_filters(make_posting(company="ACME Example Ltd."), config, company_key=company_key("ACME Example Ltd."), now=NOW)
+    assert "skipped_excluded_company" in result.reasons
+
+
+def test_cooldowns_are_filled_from_the_profile(make_posting):
+    from jhp.domain.normalize import company_key
+    config = config_from_profile(Profile(target_locations=["Dubai"], hard_filters={"cooldowns": ["Acme Example Ltd: 2027-01-01", "bad entry"]}))
+    result = apply_filters(make_posting(), config, company_key=company_key("Acme Example Ltd"), now=NOW)
+    assert "skipped_cooldown" in result.reasons and len(config.cooldowns) == 1
