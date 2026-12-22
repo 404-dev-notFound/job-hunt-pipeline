@@ -1,0 +1,31 @@
+{
+  "id": "0b6f1a52-8a0e-4f1e-b2a7-6c4d2e9f3a11",
+  "schema": 1,
+  "capture": {
+    "method": "guest_cli",
+    "tool_version": "0.1.0",
+    "captured_at": "2026-12-09T10:21:00.000Z",
+    "page_url": "https://www.linkedin.com/jobs/view/4100000001/",
+    "page_title": null
+  },
+  "source": "linkedin",
+  "source_job_id": "4100000001",
+  "title": "Machine Learning Engineer",
+  "company": "Acme Example Ltd",
+  "company_url": null,
+  "location": "Example City, Exampleland",
+  "workplace": null,
+  "employment_type": "full_time",
+  "posted_at": null,
+  "apply_url": null,
+  "salary_text": null,
+  "description_text": "We are looking for a Machine Learning Engineer to build and run ranking models for a fictional marketplace.\nPython\nSQL\nThree or more years of experience are expected. ‹b›bold‹/b› text stays text.",
+  "extraction": {
+    "method": "selectors",
+    "confidence": "medium",
+    "missing": [
+      "posted_at",
+      "salary_text"
+    ]
+  }
+}

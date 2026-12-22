@@ -1,0 +1,5 @@
+build/
+node_modules/
+*.pem
+!public-key.pem
+*.key
