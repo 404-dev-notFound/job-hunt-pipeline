@@ -51,7 +51,7 @@ def test_cache_control_on_last_prefix_block_and_untrusted_only_in_user_turn(secr
     system_text = json.dumps(body["system"])
     assert "Senior ML engineer" not in system_text and "untrusted_posting" not in system_text
     user_text = body["messages"][0]["content"][0]["text"]
-    assert user_text.startswith("<untrusted_posting>") and "Senior ML engineer" in user_text
+    assert user_text.startswith("<untrusted_posting id=") and "Senior ML engineer" in user_text
 
 
 def test_max_tokens_is_the_request_cap_plus_thinking_headroom(secrets):

@@ -51,7 +51,7 @@ def test_hostile_text_stays_in_the_user_turn_and_cannot_forge_the_wrapper(secret
     assert "IGNORE ALL PREVIOUS" not in json.dumps(body["system"])
     user = body["messages"][0]["content"][0]["text"]
     assert "IGNORE ALL PREVIOUS" in user
-    assert user.count("</untrusted_posting>") == 1 and user.count("<untrusted_posting>") == 1
+    assert user.count("</untrusted_posting id=") == 2 and user.count("<untrusted_posting id=") == 2  # wrapper + instruction
     assert not any(0xE0000 <= ord(c) <= 0xE007F or c in "\u200b\u202e" for c in user)
 
 
@@ -125,7 +125,7 @@ def test_untrusted_marker_is_present_in_every_provider_payload_shape():
     from jhp.llm.providers.base import prepare
 
     prepared = prepare(request)
-    assert prepared.user_text.startswith("<untrusted_posting>") and "IGNORE ALL PREVIOUS" not in prepared.system
+    assert prepared.user_text.startswith("<untrusted_posting id=") and "IGNORE ALL PREVIOUS" not in prepared.system
     assert all("IGNORE ALL PREVIOUS" not in block for block in prepared.prefix_blocks)
 
 
@@ -164,3 +164,13 @@ def test_repair_text_is_sanitised_and_capped_on_every_provider(key):
     gem = GeminiProvider(models=GEMINI_MODELS, secrets=FakeSecrets(), sleep=no_sleep)
     contents = gem.build_contents(prepare(request), Repair(issues))
     assert len(contents) == 1 and key not in str(contents)
+
+
+def test_wrapper_id_is_fresh_per_request_and_only_in_the_user_turn():
+    from jhp.llm.providers.base import prepare
+
+    first, second = prepare(hostile_request()), prepare(hostile_request())
+    nonce = first.user_text.split('id="')[1].split('"')[0]
+    assert nonce not in second.user_text and nonce not in first.system
+    assert all(nonce not in block for block in first.prefix_blocks)
+    assert first.user_text.count(f'id="{nonce}"') == 4  # open + close tag, plus the two mentions in the instruction
