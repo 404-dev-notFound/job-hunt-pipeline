@@ -9,7 +9,7 @@ def test_defaults_follow_contract():
     assert config.public_origin == "http://127.0.0.1:8765"
     assert config.allowed_hosts == ("127.0.0.1:8765", "localhost:8765")
     assert config.allowed_origins == ("http://127.0.0.1:8765", "http://localhost:8765")
-    assert config.extension_origin is None
+    assert config.extension_origin == "chrome-extension://hogeicidbjdfgomkbbgefmkfeedfdpdn"
     assert config.env == "prod" and config.log_level == "info"
     assert config.master_key_file.name == "master.key"
 
@@ -37,3 +37,10 @@ def test_key_file_follows_secrets_dir(tmp_path):
     assert config.master_key_file == tmp_path / "master.key"
     explicit = load_config({"JHP_SECRETS_DIR": str(tmp_path), "JHP_MASTER_KEY_FILE": str(tmp_path / "x.key")})
     assert explicit.master_key_file.name == "x.key"
+
+
+def test_unset_extension_id_uses_the_committed_default_but_empty_refuses_all():
+    from jhp.core.config import DEFAULT_EXTENSION_ID
+    assert load_config({}).extension_origin == f"chrome-extension://{DEFAULT_EXTENSION_ID}"
+    assert load_config({"JHP_EXTENSION_ID": ""}).extension_origin is None
+    assert DEFAULT_EXTENSION_ID == "hogeicidbjdfgomkbbgefmkfeedfdpdn"

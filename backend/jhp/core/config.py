@@ -11,6 +11,9 @@ from contracts.env import ENV_VARS, PUBLIC_ORIGINS
 LOG_LEVELS = ("debug", "info", "warning", "error")
 ENVIRONMENTS = ("prod", "test")
 EXTENSION_ID_PATTERN_LEN = 32  # Chromium extension ids are 32 chars a-p
+# The id derived from the public key committed in extension/manifest.json. Used when JHP_EXTENSION_ID is UNSET;
+# an explicitly empty value still refuses every extension origin.
+DEFAULT_EXTENSION_ID = "hogeicidbjdfgomkbbgefmkfeedfdpdn"
 
 
 class ConfigError(ValueError):
@@ -80,7 +83,7 @@ def load_config(environ: Mapping[str, str] | None = None) -> AppConfig:
         raise ConfigError("JHP_LOG_LEVEL must be one of " + ", ".join(LOG_LEVELS))
     if mode not in ENVIRONMENTS:
         raise ConfigError("JHP_ENV must be prod or test")
-    extension_id = env.get("JHP_EXTENSION_ID", "").strip()
+    extension_id = env.get("JHP_EXTENSION_ID", DEFAULT_EXTENSION_ID).strip()
     if extension_id and not (len(extension_id) == EXTENSION_ID_PATTERN_LEN and set(extension_id) <= set("abcdefghijklmnop")):
         raise ConfigError("JHP_EXTENSION_ID is not a valid Chromium extension id")
     return AppConfig(

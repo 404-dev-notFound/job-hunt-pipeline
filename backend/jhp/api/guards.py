@@ -17,6 +17,8 @@ from __future__ import annotations
 import hmac
 import json
 import logging
+import re
+from urllib.parse import parse_qsl
 from collections.abc import Awaitable, Callable, MutableMapping
 from http.cookies import CookieError, SimpleCookie
 from typing import Any
@@ -32,6 +34,22 @@ Send = Callable[[MutableMapping[str, Any]], Awaitable[None]]
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 INGEST_PREFIX = "/api/ingest/v1/"
 SESSION_PATH = "/api/session"
+# Gmail OAuth return: a cross-site navigation from Google, so the SameSite=Strict cookie is not sent. This one GET path
+# skips the access token only; it authenticates by the server-stored single-use `state` (WP9) and its query is validated
+# here: known keys only, each once, with a strict character set and length.
+OAUTH_CALLBACK_PATH = "/api/oauth/gmail/callback"
+_QUERY_RULES: dict[str, tuple[re.Pattern[str], int]] = {
+    "state": (re.compile(r"^[A-Za-z0-9_.~-]+$"), 200),
+    "code": (re.compile(r"^[A-Za-z0-9/_.~+=%-]+$"), 2000),
+    "error": (re.compile(r"^[A-Za-z0-9_. -]+$"), 200),
+    "scope": (re.compile(r"^[A-Za-z0-9_.:/ +%-]+$"), 500),
+    "authuser": (re.compile(r"^[0-9]{1,3}$"), 3),
+    "prompt": (re.compile(r"^[a-z_ +%]+$"), 50),
+    "hd": (re.compile(r"^[A-Za-z0-9.-]+$"), 253),
+    "iss": (re.compile(r"^https://accounts\.google\.com$"), 40),
+}
+_STATE_MIN = 16
+_BEARER = re.compile(r"^Bearer jhp_it_[A-Za-z0-9_-]{43}$")
 MULTIPART_PATHS = frozenset({"/api/cv/upload", "/api/import/eml", "/api/import/csv"})
 ACCESS_HEADER = "x-access-token"
 ACCESS_COOKIE = "jhp_access"
@@ -78,7 +96,8 @@ class GuardMiddleware:
         path = scope["path"]
         cors_origin = self._cors_origin(scope) if path.startswith(INGEST_PREFIX) else None
         if scope["method"] == "OPTIONS" and cors_origin:
-            await self._send_reply(send, 204, [], b"", cors_origin)
+            pna = _Headers(scope).first("access-control-request-private-network") == "true"
+            await self._send_reply(send, 204, [], b"", cors_origin, preflight=True, pna=pna)
             return
         await self._run(scope, receive, send, _body_limit(path), cors_origin)
 
@@ -93,6 +112,8 @@ class GuardMiddleware:
             return _reply(413, "request body too large")
         if path.startswith(INGEST_PREFIX):
             return self._check_ingest(headers, method)
+        if method == "GET" and path == OAUTH_CALLBACK_PATH:
+            return _check_oauth_query(scope.get("query_string", b""))
         if method not in SAFE_METHODS:
             refused = self._check_csrf(headers, path)
             if refused:
@@ -108,6 +129,8 @@ class GuardMiddleware:
             return _reply(403, "forbidden origin")
         if method == "POST" and not headers.is_json():
             return _reply(415, "content type must be application/json")
+        if method == "POST" and not _BEARER.match(headers.first("authorization") or ""):
+            return _reply(401, "ingest token required")  # shape only; WP9 verifies the token hash
         return None
 
     def _check_csrf(self, headers: _Headers, path: str) -> tuple[int, list, bytes] | None:
@@ -131,9 +154,10 @@ class GuardMiddleware:
         return origin if origin and origin == self.config.extension_origin else None
 
     # ------------------------------------------------------------------ response plumbing
-    async def _send_reply(self, send: Send, status: int, headers: list, body: bytes, cors: str | None = None) -> None:
+    async def _send_reply(self, send: Send, status: int, headers: list, body: bytes, cors: str | None = None,
+                          preflight: bool = False, pna: bool = False) -> None:
         full = [*headers, *SECURITY_HEADERS, (b"cache-control", b"no-store")]
-        full.extend(_cors_headers(cors))
+        full.extend(_cors_headers(cors, preflight=preflight, pna=pna))
         await send({"type": "http.response.start", "status": status, "headers": full})
         await send({"type": "http.response.body", "body": body})
 
@@ -205,12 +229,35 @@ def _body_limit(path: str) -> int:
     return MAX_BODY_BYTES if path in MULTIPART_PATHS else MAX_JSON_BODY_BYTES
 
 
-def _cors_headers(origin: str | None) -> list[tuple[bytes, bytes]]:
+def _cors_headers(origin: str | None, preflight: bool = False, pna: bool = False) -> list[tuple[bytes, bytes]]:
+    """CORS for the one allowed extension origin on ingest only. Real responses carry just the origin; the preflight adds
+    the method and header lists, and Private Network Access consent only when Chrome asked for it."""
     if not origin:
         return []
-    return [(b"access-control-allow-origin", origin.encode("ascii")), (b"vary", b"Origin"),
-            (b"access-control-allow-methods", b"POST, OPTIONS"),
-            (b"access-control-allow-headers", b"authorization, content-type"), (b"access-control-max-age", b"600")]
+    headers = [(b"access-control-allow-origin", origin.encode("ascii")), (b"vary", b"Origin")]
+    if preflight:
+        headers += [(b"access-control-allow-methods", b"POST"), (b"access-control-allow-headers", b"authorization, content-type"),
+                    (b"access-control-max-age", b"600")]
+        if pna:
+            headers.append((b"access-control-allow-private-network", b"true"))
+    return headers
+
+
+def _check_oauth_query(raw: bytes) -> tuple[int, list, bytes] | None:
+    try:
+        pairs = parse_qsl(raw.decode("ascii"), keep_blank_values=True, strict_parsing=bool(raw))
+    except (UnicodeDecodeError, ValueError):
+        return _reply(400, "invalid query")
+    seen: set[str] = set()
+    for key, value in pairs:
+        rule = _QUERY_RULES.get(key)
+        if rule is None or key in seen or not value or len(value) > rule[1] or not rule[0].match(value):
+            return _reply(400, "invalid query")
+        seen.add(key)
+    state = dict(pairs).get("state", "")
+    if len(state) < _STATE_MIN:
+        return _reply(400, "invalid query")
+    return None
 
 
 def _cookie(header: str | None, name: str) -> str | None:
