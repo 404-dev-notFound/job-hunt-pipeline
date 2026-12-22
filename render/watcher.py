@@ -228,6 +228,52 @@ def pdf_text_layer(pdf: Path, env: dict[str, str], timeout: int) -> str:
     return out.decode("utf-8", "replace") if code == 0 else ""
 
 
+SENTINEL_BYTES = 64
+MAX_SENTINEL_FILES = 200
+FIXED_SENTINELS = (b"root:x:0:0", b"/bin/bash", b"BEGIN PRIVATE KEY")
+
+
+def _is_text(head: bytes) -> bool:
+    try:
+        decoded = head.decode("utf-8", "ignore")
+    except UnicodeError:
+        return False
+    return all(c in "\n\r\t" or c >= " " for c in decoded) and not head.startswith(b"%PDF-")
+
+
+def foreign_sentinels(spool: Path, own_id: str) -> list[bytes]:
+    """Opening bytes of every file that belongs to ANOTHER request (and a few system-file markers).
+
+    TeX runs as the same uid as the spool owner and the container has no capability to drop to another one, so a
+    template that slips past the policy could read other requests' files. A compiled PDF that contains the bytes of
+    such a file is refused (pdfcheck decodes every stream before looking)."""
+    found: list[bytes] = list(FIXED_SENTINELS)
+    count = 0
+    for sub in SPOOL_DIRS:
+        base = spool / sub
+        try:
+            entries = list(base.iterdir())
+        except OSError:
+            continue
+        for entry in entries:
+            if entry.name.removesuffix(".tmp") == own_id or entry.is_symlink() or not entry.is_dir():
+                continue
+            for item in entry.iterdir():
+                if count >= MAX_SENTINEL_FILES:
+                    return found
+                try:
+                    if item.is_symlink() or not item.is_file() or item.name == "request.json" or item.suffix == ".pdf":
+                        continue
+                    with open(item, "rb") as handle:
+                        head = handle.read(SENTINEL_BYTES)
+                except OSError:
+                    continue
+                count += 1
+                if len(head.strip()) >= 16 and _is_text(head):  # binary heads (PDF headers...) are shared by every file of the kind
+                    found.append(head)
+    return found
+
+
 def do_compile(work: Path, req: dict, scratch: Path) -> dict:
     texpolicy = _module("texpolicy")
     for name in req["inputs"]:
@@ -260,7 +306,7 @@ def do_compile(work: Path, req: dict, scratch: Path) -> dict:
     if pages > req["limits"]["max_pages"]:
         raise Reject("too_many_pages", f"Output has {pages} pages")
     data = pdf.read_bytes()
-    problems = _module("pdfcheck").scan_pdf(data)
+    problems = _module("pdfcheck").scan_pdf(data, foreign_sentinels(work.parent.parent, work.name))
     if problems:
         raise Reject("latex_error", "the PDF was refused: " + "; ".join(problems[:3]))
     text = pdf_text_layer(pdf, env, timeout).encode("utf-8")[:MAX_TEXT_BYTES]

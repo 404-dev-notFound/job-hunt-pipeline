@@ -32,10 +32,14 @@ FORBIDDEN_MACROS = FORBIDDEN_MACROS | frozenset({
     "ExplSyntaxOn", "ExplSyntaxOff", "ProvidesExplPackage", "ProvidesExplClass", "ProvidesExplFile", "Acrobatmenu",
     "TextField", "CheckBox", "ChoiceMenu", "PushButton", "Submit", "Reset", "Form", "subimport", "import", "inputfrom",
     "subimportfrom", "includefrom", "pgfplotstableread", "pgfdeclareimage",
+    # name builders: they assemble any forbidden command name at expansion time (\UseName{pdfobj}), so the names
+    # themselves never appear in the file
+    "UseName", "ExpandArgs", "IfCsExist", "ifcsname", "csuse", "csdef", "csgdef", "csletcs", "cslet", "cs_if_exist",
+    "exp_args", "NewExpandableDocumentCommand", "filecontents", "meaning", "expanded", "unexpanded", "futurelet_name",
 })
 PDF_ALLOWED = frozenset({"pdfgentounicode", "pdfpagewidth", "pdfpageheight", "pdfminorversion", "pdfcompresslevel",
                          "pdfobjcompresslevel", "pdfsuppresswarningpagegroup"})
-RISKY_AT_NAME = re.compile(r"input|nameuse|namedef|open|read|write|iow|ior|file|include|shell|system|catcode|csname", re.I)
+RISKY_AT_NAME = re.compile(r"input|nameuse|namedef|ifundefined|ifdefinable|open|read|write|iow|ior|file|include|shell|system|catcode|csname", re.I)
 LINK_SCHEMES = frozenset({"http", "https", "mailto"})
 INPUT_ALLOWED_ARGS = frozenset({"glyphtounicode"})
 ALLOWED_CLASSES = frozenset({"article", "report", "book", "letter", "extarticle", "extreport", "memoir", "moderncv",

@@ -340,3 +340,19 @@ def test_leading_dash_names_are_refused_everywhere(watcher, spool):
     for raw in ("-x", "-", "--version"):
         with pytest.raises(watcher.Reject):
             watcher.parse_request(json.dumps({"schema": 1, "id": rid, "op": "extract", "main": raw, "inputs": [raw]}).encode(), rid)
+
+
+def test_foreign_sentinels_come_from_other_requests_only(watcher, spool):
+    own, other = str(uuid.uuid4()), str(uuid.uuid4())
+    for rid, body in ((own, b"OWN FILE CONTENT that must never be a sentinel ........."), (other, b"OTHER REQUEST CONTENT that must be protected .......")):
+        folder = spool / "work" / rid
+        folder.mkdir()
+        (folder / "main.tex").write_bytes(body)
+        (folder / "request.json").write_text("{}")
+    (spool / "out" / other).mkdir()
+    (spool / "out" / other / "cv.pdf").write_bytes(b"%PDF-1.5\n%binary header shared by every pdf ....................")
+    (spool / "out" / other / "result.json").write_text('{"schema": 1, "id": "%s", "ok": true, "error_code": null}' % other)
+    sentinels = watcher.foreign_sentinels(spool, own)
+    assert b"OTHER REQUEST CONTENT that must be protected ......." in sentinels
+    assert not any(s.startswith(b"OWN FILE") or s.startswith(b"%PDF") for s in sentinels) and b"root:x:0:0" in sentinels
+    assert any(s.startswith(b'{"schema": 1, "id": "' + other.encode()[:10]) for s in sentinels)

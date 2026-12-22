@@ -94,3 +94,17 @@ def test_compressed_open_action_to_javascript_is_refused(pdfcheck):
     data = _pdf_with_objstm(b"<< /Type /Catalog /OpenAction 2 0 R >>", b"<< /S /JavaScript /JS (app.alert(1)) >>")
     problems = pdfcheck.scan_pdf(data)
     assert any("/OpenAction" in p for p in problems) and any("/JavaScript" in p for p in problems)
+
+
+# Re-review blocker 2: bytes of files that are not part of the request must never end up in an output PDF.
+def _flate_pdf(payload: bytes) -> bytes:
+    packed = zlib.compress(payload)
+    return b"%%PDF-1.5\n7 0 obj\n<< /Length %d /Filter /FlateDecode >>\nstream\n" % len(packed) + packed + b"\nendstream\nendobj\n%%EOF\n"
+
+
+def test_foreign_file_bytes_inside_a_compressed_stream_are_refused(pdfcheck):
+    other = b"\\documentclass[11pt]{article}\n\\usepackage{secret-of-another-request}\n"
+    problems = pdfcheck.scan_pdf(_flate_pdf(b"x" * 100 + other + b"y"), sentinels=[other[:64]])
+    assert any("not part of this request" in p for p in problems)
+    assert pdfcheck.scan_pdf(_flate_pdf(b"harmless page content"), sentinels=[other[:64], b"root:x:0:0"]) == []
+    assert any("not part of this request" in p for p in pdfcheck.scan_pdf(_flate_pdf(b"root:x:0:0:root:/root:/bin/bash"), sentinels=[b"root:x:0:0"]))

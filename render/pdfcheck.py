@@ -85,7 +85,25 @@ def _open_action_is_destination(joined: bytes, match: re.Match[bytes]) -> bool:
     return body.startswith(b"[") or re.match(rb"<<\s*/S\s*/GoTo\s+/D\s*\[[^\]]*\]\s*>>", body) is not None
 
 
-def scan_pdf(data: bytes) -> list[str]:
+def _decoded_streams(data: bytes, budget: int = MAX_DECOMPRESSED):
+    """Yield the raw PDF and every Flate stream decoded, within a total byte budget."""
+    yield data
+    for match in _STREAM.finditer(data):
+        try:
+            inflated = zlib.decompressobj().decompress(match.group(1), budget + 1)
+        except zlib.error:
+            continue
+        budget -= len(inflated)
+        if budget < 0:
+            return
+        yield inflated
+
+
+def contains_foreign_bytes(data: bytes, sentinels) -> bool:
+    return any(s in blob for blob in _decoded_streams(data) for s in sentinels if s)
+
+
+def scan_pdf(data: bytes, sentinels=()) -> list[str]:
     """Problems found in the PDF (empty = acceptable)."""
     if not data.startswith(b"%PDF-"):
         return ["not a PDF"]
@@ -100,4 +118,6 @@ def scan_pdf(data: bytes) -> list[str]:
             target = _unescape(m.group(1)).decode("latin-1").strip().lower()
             if not target.startswith(ALLOWED_SCHEMES):
                 problems.append("link target is not http, https or mailto")
+    if sentinels and contains_foreign_bytes(data, sentinels):
+        problems.append("the PDF contains bytes of a file that is not part of this request")
     return sorted(set(problems))
