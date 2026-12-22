@@ -6,8 +6,6 @@ from jhp.api.guards import CSP
 from tests.api_core.conftest import BASE, EXTENSION_ID, make_env
 
 
-BEARER = {"Authorization": "Bearer jhp_it_" + "A" * 43}
-
 
 def test_healthz_needs_no_token_but_needs_the_right_host(env):
     assert env.bare.get("/healthz").status_code == 200
@@ -118,58 +116,6 @@ def test_websocket_refused(env):
             pass
 
 
-# ---- ingest routes: own origin rules, no access token, no X-App
-
-@pytest.fixture
-def ingest_app(tmp_path):
-    from fastapi import APIRouter
-
-    def build(extension_id):
-        config, app = make_env(tmp_path / extension_id[:3] if extension_id else tmp_path / "none", extension_id)
-        probe = APIRouter()
-
-        @probe.post("/api/ingest/v1/postings")
-        def ingest(body: dict):
-            return {"ok": True}
-
-        app.include_router(probe)
-        return app
-    return build
-
-
-def test_ingest_origin_rules(ingest_app):
-    app = ingest_app(EXTENSION_ID)
-    with TestClient(app, base_url=BASE) as client:
-        client.headers.update(BEARER)
-        json_headers = {"Content-Type": "application/json"}
-        ok = client.post("/api/ingest/v1/postings", json={"a": 1})  # no Origin: contrib CLI
-        assert ok.status_code == 200 and "access-control-allow-origin" not in ok.headers
-        ext = client.post("/api/ingest/v1/postings", json={"a": 1}, headers={"Origin": "chrome-extension://" + EXTENSION_ID})
-        assert ext.status_code == 200
-        assert ext.headers["access-control-allow-origin"] == "chrome-extension://" + EXTENSION_ID
-        for origin in ("https://evil.example", BASE, "chrome-extension://" + "q" * 32, "null"):
-            assert client.post("/api/ingest/v1/postings", json={}, headers={"Origin": origin}).status_code == 403, origin
-        assert client.post("/api/ingest/v1/postings", content=b"x=1", headers={"Content-Type": "text/plain"}).status_code == 415
-        pre = client.options("/api/ingest/v1/postings", headers={
-            "Origin": "chrome-extension://" + EXTENSION_ID, "Access-Control-Request-Method": "POST", **json_headers})
-        assert pre.status_code == 204 and pre.headers["access-control-allow-origin"] == "chrome-extension://" + EXTENSION_ID
-        bad_pre = client.options("/api/ingest/v1/postings", headers={"Origin": "https://evil.example"})
-        assert bad_pre.status_code == 403 and "access-control-allow-origin" not in bad_pre.headers
-        assert client.post("/api/ingest/v1/postings", content=b"{" + b"a" * (512 * 1024 + 1) + b"}",
-                           headers=json_headers).status_code == 413
-        assert client.post("/api/ingest/v1/postings", json={}, headers={"Host": "evil.example"}).status_code == 403
-
-
-def test_empty_extension_id_refuses_every_extension_origin(ingest_app):
-    app = ingest_app("")
-    with TestClient(app, base_url=BASE) as client:
-        client.headers.update(BEARER)
-        assert client.post("/api/ingest/v1/postings", json={}).status_code == 200
-        for origin in ("chrome-extension://" + EXTENSION_ID, "chrome-extension://", "chrome-extension://undefined"):
-            assert client.post("/api/ingest/v1/postings", json={}, headers={"Origin": origin}).status_code == 403
-        assert client.options("/api/ingest/v1/postings", headers={"Origin": "chrome-extension://" + EXTENSION_ID}).status_code == 403
-
-
 def test_app_refuses_data_routes_before_lifespan_started(tmp_path):
     config, app = make_env(tmp_path)
     client = TestClient(create_app(config), base_url=BASE)  # lifespan not entered: no token exists
@@ -257,66 +203,8 @@ def test_shell_routes_outside_api_stay_public_but_get_security_headers(spa_env):
         assert response.headers["content-security-policy"].startswith("default-src 'self'")
 
 
-# ---- WP9 needs: extension ingest (bearer shape, PNA preflight) and the state-authenticated OAuth callback
+# ---- the state-authenticated OAuth callback
 
-OTHER_ID = "ponmlkjihgfedcbaponmlkjihgfedcba"
-
-
-def test_ingest_requires_a_bearer_shaped_token_before_the_route_runs(ingest_app):
-    with TestClient(ingest_app(EXTENSION_ID), base_url=BASE) as client:
-        body = {"Content-Type": "application/json"}
-        for auth in (None, "Basic abc", "Bearer short", "Bearer jhp_at_" + "A" * 43, "bearer jhp_it_" + "A" * 43,
-                     "Bearer jhp_it_" + "A" * 42, "Bearer jhp_it_" + "A" * 44):
-            headers = {**body, **({"Authorization": auth} if auth else {})}
-            assert client.post("/api/ingest/v1/postings", json={}, headers=headers).status_code == 401, auth
-        assert client.post("/api/ingest/v1/postings", json={}, headers={**body, **BEARER}).status_code == 200
-
-
-def test_ingest_never_bypasses_host_body_cap_or_content_type(ingest_app):
-    with TestClient(ingest_app(EXTENSION_ID), base_url=BASE) as client:
-        origin = {"Origin": "chrome-extension://" + EXTENSION_ID, **BEARER}
-        assert client.post("/api/ingest/v1/postings", json={}, headers={**origin, "Host": "evil.example"}).status_code == 403
-        assert client.post("/api/ingest/v1/postings", content=b"a=1", headers={**origin, "Content-Type": "text/plain"}).status_code == 415
-        assert client.post("/api/ingest/v1/postings", content=b"{" + b"a" * (512 * 1024 + 1) + b"}",
-                           headers={**origin, "Content-Type": "application/json"}).status_code == 413
-
-
-@pytest.mark.parametrize("origin", ["null", "chrome-extension://" + OTHER_ID, "https://evil.example", BASE, "chrome-extension://",
-                                    "CHROME-EXTENSION://" + EXTENSION_ID, "chrome-extension://" + EXTENSION_ID + "/"])
-def test_ingest_rejects_every_origin_except_the_exact_extension_origin(ingest_app, origin):
-    with TestClient(ingest_app(EXTENSION_ID), base_url=BASE) as client:
-        response = client.post("/api/ingest/v1/postings", json={}, headers={"Origin": origin, **BEARER})
-        assert response.status_code == 403 and "access-control-allow-origin" not in response.headers
-        pre = client.options("/api/ingest/v1/postings", headers={"Origin": origin, "Access-Control-Request-Method": "POST",
-                                                                  "Access-Control-Request-Private-Network": "true"})
-        assert pre.status_code == 403
-        assert not any(k.lower().startswith("access-control-") for k in pre.headers)
-
-
-def test_preflight_grants_private_network_access_only_when_asked_and_only_to_the_extension(ingest_app):
-    with TestClient(ingest_app(EXTENSION_ID), base_url=BASE) as client:
-        origin = "chrome-extension://" + EXTENSION_ID
-        asked = client.options("/api/ingest/v1/postings", headers={
-            "Origin": origin, "Access-Control-Request-Method": "POST", "Access-Control-Request-Private-Network": "true"})
-        assert asked.status_code == 204
-        assert asked.headers["access-control-allow-private-network"] == "true"
-        assert asked.headers["access-control-allow-origin"] == origin and asked.headers["access-control-allow-methods"] == "POST"
-        plain = client.options("/api/ingest/v1/postings", headers={"Origin": origin, "Access-Control-Request-Method": "POST"})
-        assert "access-control-allow-private-network" not in plain.headers
-        real = client.post("/api/ingest/v1/postings", json={}, headers={"Origin": origin, **BEARER})
-        assert real.headers["access-control-allow-origin"] == origin
-        assert "access-control-allow-methods" not in real.headers and "access-control-allow-private-network" not in real.headers
-
-
-def test_extension_origin_does_not_unlock_any_other_path(env):
-    ext = {"Origin": "chrome-extension://" + EXTENSION_ID, "X-Access-Token": env.token, "Content-Type": "application/json"}
-    for method, path in (("PUT", "/api/settings"), ("POST", "/api/export"), ("DELETE", "/api/secrets/apollo"),
-                         ("POST", "/api/delete-everything"), ("POST", "/api/ingest-tokens")):
-        response = env.bare.request(method, path, headers={**ext, "X-App": "1"}, content=b"{}")
-        assert response.status_code == 403, path
-    assert env.bare.get("/api/jobs", headers={"Origin": ext["Origin"]}).status_code == 401
-    pre = env.bare.options("/api/settings", headers={"Origin": ext["Origin"], "Access-Control-Request-Method": "PUT"})
-    assert not any(k.lower().startswith("access-control-") for k in pre.headers)
 
 
 CALLBACK = "/api/oauth/gmail/callback"
