@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 import threading
 from dataclasses import dataclass
@@ -33,6 +34,7 @@ from jhp.integrations.store import IntegrationsStore, iso, parse_iso
 from jhp.integrations.urls import clean_https_url
 from jhp.integrations.wiring import IntegrationServices
 
+log = logging.getLogger("jhp.worker")
 CONFIG_PATH = Path(__file__).with_name("config") / "apollo_limits.json"
 STATE_ROW = "apollo_state"
 MAX_COMPANY_LEDGER = 200
@@ -292,8 +294,12 @@ class ApolloService:
             self._release(company, 0)
             budget.settle(0)
             raise
-        # the credit is spent: keep the reservation even if writing the contact fails below
-        self._release(company, used)
+        # The credit is spent. The reservation already counted it, so a failure to settle (a locked database) must not
+        # lose the contact: keep going and write it.
+        try:
+            self._release(company, used)
+        except Exception:
+            log.warning("apollo: could not settle the reservation (%s)", "database busy")
         budget.settle(used)
         contact = ContactCreate(name=str(person.get("name") or "Unknown")[:200] or "Unknown", title=(str(person.get("title") or "")[:200] or None),
                                 email=email or None, linkedin_url=clean_https_url(str(person.get("linkedin_url") or "")))

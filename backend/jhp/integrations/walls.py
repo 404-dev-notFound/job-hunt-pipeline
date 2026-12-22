@@ -14,6 +14,7 @@ from sqlalchemy import Engine, delete, func, insert, select
 from contracts import tables
 from contracts.models import IngestEvent
 from contracts.ports import Clock
+from jhp.db.engine import write_transaction
 from jhp.integrations.store import IntegrationsStore, SystemClock, iso, parse_iso
 
 WALLS_BEFORE_PAUSE = 3
@@ -39,7 +40,7 @@ class WallLog:
 
         Only contrib walls (type "wall") count toward the pause: a wall seen by the click-to-save extension is the
         user's own browsing and is kept for the record as type "wall_extension"."""
-        with self._engine.begin() as conn:
+        with write_transaction(self._engine) as conn:
             conn.execute(insert(tables.source_events).values(
                 source=event.source, type="wall" if client == "contrib" else "wall_extension", wall=event.wall, url=_origin_and_path(event.url),
                 evidence=event.evidence, at=iso(self._clock.now())))

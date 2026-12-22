@@ -25,6 +25,7 @@ from contracts import tables
 from contracts.api_models import IngestClient, IngestTokenCreated, IngestTokenInfo
 from contracts.env import INGEST_TOKEN_BYTES, INGEST_TOKEN_PATTERN, INGEST_TOKEN_PREFIX
 from contracts.ports import Clock
+from jhp.db.engine import write_transaction
 from jhp.integrations.store import SystemClock, iso, parse_iso
 
 META_ROW = "ingest_token_meta"
@@ -78,7 +79,7 @@ class IngestTokenStore:
             if expires_at <= now:
                 raise ValueError("expires_at must be in the future")
         token = INGEST_TOKEN_PREFIX + base64.urlsafe_b64encode(secrets.token_bytes(INGEST_TOKEN_BYTES)).decode().rstrip("=")
-        with self._engine.begin() as conn:
+        with write_transaction(self._engine) as conn:
             active = conn.execute(select(tables.ingest_tokens.c.id).where(tables.ingest_tokens.c.revoked_at.is_(None))).all()
             if len(active) >= MAX_ACTIVE_TOKENS:
                 raise TokenLimitError(f"at most {MAX_ACTIVE_TOKENS} active tokens; revoke one first")
@@ -107,7 +108,7 @@ class IngestTokenStore:
         return infos
 
     def revoke(self, token_id: int) -> bool:
-        with self._engine.begin() as conn:
+        with write_transaction(self._engine) as conn:
             result = conn.execute(
                 update(tables.ingest_tokens)
                 .where(tables.ingest_tokens.c.id == token_id, tables.ingest_tokens.c.revoked_at.is_(None))
@@ -120,7 +121,7 @@ class IngestTokenStore:
             return None
         digest = _digest(token)
         now = self._clock.now()
-        with self._engine.begin() as conn:
+        with write_transaction(self._engine) as conn:
             row = conn.execute(select(tables.ingest_tokens).where(tables.ingest_tokens.c.token_sha256 == digest)).first()
             stored = row.token_sha256 if row else _DUMMY_DIGEST
             if not hmac.compare_digest(stored, digest) or row is None or row.revoked_at is not None:

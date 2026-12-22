@@ -17,11 +17,13 @@ from datetime import datetime, timezone
 from typing import Any
 
 from sqlalchemy import Engine, delete, insert, select, update
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from contracts import tables
 from contracts.models import NormalizedPosting, inbox_payload_json
 from contracts.ports import Clock
+from jhp.db.engine import write_transaction
 
 
 class SystemClock:
@@ -69,11 +71,11 @@ class IntegrationsStore:
             values["last_ok_at"] = iso(self._clock.now())
         stmt = sqlite_insert(tables.integrations).values(name=name, **values)
         stmt = stmt.on_conflict_do_update(index_elements=["name"], set_=values)
-        with self._engine.begin() as conn:
+        with write_transaction(self._engine) as conn:
             conn.execute(stmt)
 
     def delete(self, name: str) -> None:
-        with self._engine.begin() as conn:
+        with write_transaction(self._engine) as conn:
             conn.execute(delete(tables.integrations).where(tables.integrations.c.name == name))
 
     def update_atomic(self, name: str, mutate: Callable[[dict[str, Any]], dict[str, Any]], status: str = "internal",
@@ -85,17 +87,21 @@ class IntegrationsStore:
         was read; otherwise the loop retries.
         """
         for attempt in range(attempts):
-            with self._engine.begin() as conn:
-                row = conn.execute(select(tables.integrations.c.config).where(tables.integrations.c.name == name)).first()
-                old_text = row[0] if row else None
-                new_config = mutate(json.loads(old_text) if old_text else {})
-                new_text = json.dumps(new_config, sort_keys=True)
-                if row is None:
-                    stmt = sqlite_insert(tables.integrations).values(name=name, config=new_text, status=status).on_conflict_do_nothing()
-                    won = conn.execute(stmt).rowcount == 1
-                else:
-                    won = conn.execute(update(tables.integrations).where(
-                        tables.integrations.c.name == name, tables.integrations.c.config == old_text).values(config=new_text)).rowcount == 1
+            try:
+                with write_transaction(self._engine) as conn:  # BEGIN IMMEDIATE: the lock is taken before the read
+                    row = conn.execute(select(tables.integrations.c.config).where(tables.integrations.c.name == name)).first()
+                    old_text = row[0] if row else None
+                    new_config = mutate(json.loads(old_text) if old_text else {})
+                    new_text = json.dumps(new_config, sort_keys=True)
+                    if row is None:
+                        stmt = sqlite_insert(tables.integrations).values(name=name, config=new_text, status=status).on_conflict_do_nothing()
+                        won = conn.execute(stmt).rowcount == 1
+                    else:
+                        won = conn.execute(update(tables.integrations).where(
+                            tables.integrations.c.name == name, tables.integrations.c.config == old_text).values(config=new_text)).rowcount == 1
+            except OperationalError:
+                time.sleep(0.01 * (1 + attempt % 10))  # "database is locked" beyond busy_timeout: try again
+                continue
             if won:
                 return new_config
             time.sleep(0.002 * (1 + attempt % 5))
@@ -115,7 +121,7 @@ class InboxWriter:
             client_id=client_id, origin=posting.origin, source_id=posting.source_id,
             payload=inbox_payload_json(posting), received_at=iso(self._clock.now()),
         ).on_conflict_do_nothing(index_elements=["client_id"])
-        with self._engine.begin() as conn:
+        with write_transaction(self._engine) as conn:
             return conn.execute(stmt).rowcount == 1
 
 
@@ -134,7 +140,7 @@ class TaskQueue:
 
     def enqueue(self, kind: str, payload: dict[str, Any]) -> int:
         stmt = insert(tables.tasks).values(kind=kind, payload=json.dumps(payload), created_at=iso(self._clock.now()))
-        with self._engine.begin() as conn:
+        with write_transaction(self._engine) as conn:
             return int(conn.execute(stmt).inserted_primary_key[0])
 
 
@@ -150,7 +156,7 @@ class NetworkLog:
             ts=iso(self._clock.now()), component="worker", host=host, purpose=purpose, status=status[:40],
             bytes=max(0, nbytes),
         )
-        with self._engine.begin() as conn:
+        with write_transaction(self._engine) as conn:
             conn.execute(stmt)
 
 
@@ -166,5 +172,5 @@ class EventLog:
             ts=iso(self._clock.now()), action=action, object_type=object_type, object_id=object_id,
             meta=json.dumps(meta) if meta is not None else None,
         )
-        with self._engine.begin() as conn:
+        with write_transaction(self._engine) as conn:
             conn.execute(stmt)
