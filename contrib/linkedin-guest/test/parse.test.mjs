@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalizeId, parseJobCards, parseJobDetail, stripInvisible, jobageToTPR, workTypeFlag } from "../src/parse.js";
+import { decodeHtmlEntities, normalizeId, parseJobCards, parseJobDetail, stripInvisible, jobageToTPR, workTypeFlag } from "../src/parse.js";
 import { fixture } from "./helpers.mjs";
 
 test("search cards are parsed, hidden text and invisible characters are dropped", () => {
@@ -50,4 +50,8 @@ test("garbage input never throws", () => {
   assert.deepEqual(parseJobCards(""), []);
   assert.equal(parseJobDetail("<div", "1").description, null);
   assert.ok(parseJobCards("data-entity-urn=\"urn:li:jobPosting:" + "<div ".repeat(5000)).length >= 0);
+});
+
+test("entities are decoded exactly once", () => {
+  assert.equal(decodeHtmlEntities("&amp;lt;b&amp;gt; &lt;i&gt; &#65; &amp;amp;"), "&lt;b&gt; <i> A &amp;");
 });

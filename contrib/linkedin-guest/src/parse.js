@@ -33,8 +33,8 @@ function numericEntity(codePoint) {
 }
 
 export function decodeHtmlEntities(text) {
+  // `&amp;` is decoded LAST so that "&amp;lt;" becomes the text "&lt;" and is never decoded a second time.
   return text
-    .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
     .replace(/&quot;/g, '"')
@@ -42,7 +42,8 @@ export function decodeHtmlEntities(text) {
     .replace(/&apos;/g, "'")
     .replace(/&#(\d+);/g, (_, dec) => numericEntity(parseInt(dec, 10)))
     .replace(/&#[xX]([0-9a-fA-F]+);/g, (_, hex) => numericEntity(parseInt(hex, 16)))
-    .replace(/&nbsp;/g, " ");
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&");
 }
 
 // Characters a reader never sees but a model does: C0/C1 controls (except tab, newline, CR), soft hyphen, bidi
