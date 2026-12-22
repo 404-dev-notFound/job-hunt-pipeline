@@ -10,8 +10,34 @@ const MAX = { title: 300, company: 200, location: 200, salary: 200, description:
 const TAG_LIKE = /<\s*(?:[A-Za-z][A-Za-z0-9-]*(?:\s[^<>]*)?|\/\s*[A-Za-z][A-Za-z0-9-]*\s*|!--[\s\S]*?--|![A-Za-z][^<>]*)>/g;
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]/g;
 
+const defang = (m) => "\u2039" + m.slice(1, -1) + "\u203a";
+
+// Replacing a tag can reveal a new one ("<a <b>>" becomes "<a ‹b›>"), so repeat until nothing changes. Pathological
+// nesting that still changes after a few passes gets every angle bracket replaced: the result can never be tag-like.
+function neutraliseTags(text) {
+  let current = text;
+  for (let pass = 0; pass < 6; pass++) {
+    const next = current.replace(TAG_LIKE, defang);
+    if (next === current) return current;
+    current = next;
+  }
+  return current.replace(TAG_LIKE, defang) === current ? current : current.replace(/</g, "\u2039").replace(/>/g, "\u203a");
+}
+
+// The server accepts only absolute https URLs in this shape and at most 2048 characters (contracts HttpsUrl).
+const SERVER_HTTPS_URL = /^https:\/\/[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::\d{1,5})?(?:[/?#]\S*)?$/;
+export const acceptableUrl = (value) => typeof value === "string" && value.length >= 9 && value.length <= 2048 && SERVER_HTTPS_URL.test(value);
+
+// A JSON-LD value may be a string, a {name} object or something else entirely: never "[object Object]".
+export function asText(value) {
+  if (typeof value === "string") return value;
+  if (typeof value === "number") return String(value);
+  if (value && typeof value === "object" && typeof value.name === "string") return value.name;
+  return "";
+}
+
 export function plain(value, max) {
-  const text = String(value == null ? "" : value).replace(CONTROL, "").replace(TAG_LIKE, (m) => "\u2039" + m.slice(1, -1) + "\u203a");
+  const text = neutraliseTags(String(value == null ? "" : value).replace(CONTROL, ""));
   return text.split("\n").map((line) => line.replace(/[ \t]+/g, " ").trim()).filter(Boolean).join("\n").slice(0, max).trim();
 }
 
@@ -103,7 +129,7 @@ function splitTitle(raw) {
  */
 export function buildPosting(raw, adapter, options) {
   const pageUrl = canonicalPageUrl(adapter, raw.url);
-  if (!pageUrl) return { ok: false, reason: "only https pages can be saved", missing: ["page_url"] };
+  if (!pageUrl || !acceptableUrl(pageUrl)) return { ok: false, reason: "only https pages with a normal address can be saved", missing: ["page_url"] };
   const job = findJobPosting(raw.jsonld || []);
   const missing = [];
   let method = "text";
@@ -119,15 +145,15 @@ export function buildPosting(raw, adapter, options) {
 
   if (job) {
     method = "jsonld";
-    title = job.title;
-    company = job.hiringOrganization && typeof job.hiringOrganization === "object" ? job.hiringOrganization.name : job.hiringOrganization;
+    title = asText(job.title);
+    company = asText(job.hiringOrganization);
     locationValue = locationText(job);
     description = htmlToText(job.description, options.makeParser);
     salary = salaryText(job);
     posted = isoDate(job.datePosted);
     employment = employmentType(job);
     place = workplace(job, locationValue);
-    applyUrl = typeof job.url === "string" && job.url.startsWith("https://") && job.url !== raw.url ? job.url : null;
+    applyUrl = acceptableUrl(job.url) && job.url !== raw.url ? job.url : null;
   }
   const f = raw.fields || {};
   const usedSelectors = (!title && f.title) || (!company && f.company) || (!description && f.description);

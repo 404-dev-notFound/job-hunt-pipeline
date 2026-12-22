@@ -19,7 +19,7 @@ async function post(fetchFn, path, token, body) {
       redirect: "error",
     });
   } catch (error) {
-    return { ok: false, status: 0, kind: "offline", message: "The app is not reachable at 127.0.0.1:8765. Is it running?" };
+    return { ok: false, status: 0, kind: "offline", message: "The app did not answer at 127.0.0.1:8765 (not running, or it redirected the request). Is it running?" };
   }
   let data = null;
   try {

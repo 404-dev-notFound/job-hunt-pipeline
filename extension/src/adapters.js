@@ -75,7 +75,9 @@ export const GENERIC = {
   source: "other",
   hostSuffixes: [],
   jobIdPattern: null,
-  keepQuery: [],
+  // Generic sites often identify the job only by a query parameter (?id=123, ?gh_jid=...): keep those, drop tracking.
+  keepQuery: ["id", "jobid", "job_id", "jid", "gh_jid", "req", "reqid", "req_id", "requisition", "requisitionid", "position",
+    "positionid", "posting", "postingid", "vacancy", "vacancyid", "opening", "openingid"],
   selectors: { title: ["h1"], company: [], location: [], description: ["main", "article"], posted: [], salary: [] },
 };
 
@@ -119,10 +121,10 @@ export function canonicalPageUrl(adapter, url) {
     return null;
   }
   if (parsed.protocol !== "https:" || parsed.username || parsed.password) return null;
+  const wanted = new Set(adapter.keepQuery.map((key) => key.toLowerCase()));
   const kept = new URLSearchParams();
-  for (const key of adapter.keepQuery) {
-    const value = parsed.searchParams.get(key);
-    if (value !== null) kept.set(key, value);
+  for (const [key, value] of parsed.searchParams) {
+    if (wanted.has(key.toLowerCase()) && value.length <= 100 && kept.size < 3) kept.set(key, value);
   }
   parsed.search = kept.toString();
   parsed.hash = "";
