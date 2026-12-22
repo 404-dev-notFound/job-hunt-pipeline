@@ -1,0 +1,26 @@
+{
+  "catalog_version": "2026-12-17.1",
+  "label": "estimate",
+  "note": "USD per million tokens; estimates from public price pages, check the provider console for real spend.",
+  "cache_write_multiplier": 1.25,
+  "thinking_headroom_tokens": {"low": 1024, "medium": 4096, "high": 8192},
+  "default_effort": {"triage": "low", "score": "medium", "tailor": "medium"},
+  "provider_defaults": {
+    "anthropic": {"triage": "claude-haiku-5-5", "score": "claude-sonnet-5-5", "tailor": "claude-sonnet-5-5"},
+    "gemini": {"triage": "gemini-3.1-flash-lite", "score": "gemini-3.8-flash", "tailor": "gemini-3.8-flash"},
+    "ollama": {"triage": "llama3.1:8b", "score": "llama3.1:8b", "tailor": "llama3.1:8b"}
+  },
+  "models": {
+    "claude-haiku-5-5": {"provider": "anthropic", "in": 0.10, "out": 0.50, "cache_read": 0.01,
+      "long_threshold": 100000, "in_long": 0.50, "out_long": 2.50, "effort": true},
+    "claude-sonnet-5-5": {"provider": "anthropic", "in": 2.00, "out": 10.00, "cache_read": 0.10, "effort": true},
+    "claude-opus-5-5": {"provider": "anthropic", "in": 4.00, "out": 20.00, "cache_read": 0.20, "effort": true},
+    "gemini-3.1-flash-lite": {"provider": "gemini", "in": 0.25, "out": 1.50, "cache_read": 0.025, "thinks": true},
+    "gemini-3.8-flash": {"provider": "gemini", "in": 1.50, "out": 7.50, "cache_read": 0.15, "thinks": true}
+  },
+  "unknown_model_price": {
+    "anthropic": {"in": 8.00, "out": 40.00, "cache_read": 0.80},
+    "gemini": {"in": 4.00, "out": 20.00, "cache_read": 0.40},
+    "ollama": {"in": 0.0, "out": 0.0, "cache_read": 0.0}
+  }
+}

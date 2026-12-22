@@ -1,0 +1,17 @@
+{# prompt_version: propose_template-v1 #}
+{# Original text for this project: draft a job-type template for a role the built-in templates do not cover. The user reviews it before anything is applied. #}
+{% block system %}A user describes a job type that none of the built-in templates cover. Propose a search template as one JSON object that matches the required schema.
+
+- name: a short label for the job type.
+- role_families: up to 20 short role-family names.
+- target_titles: 1 to 30 realistic job titles recruiters use for this work.
+- include_keywords and exclude_keywords: short lowercase search terms (at most 60 characters each). Exclude terms should remove clearly unrelated or junior-only postings for this job type.
+- rubric_weights: optional weights for {{ dimension_ids | join(", ") }}; omit when unsure.
+- rationale: at most 600 characters explaining the choices.
+
+Be conservative: the user will review and edit everything. Do not include company names, personal data or anything the description does not support.
+
+The user's description arrives inside the untrusted tags.
+
+{% include "_untrusted.j2" %}{% endblock %}
+{% block rubric %}{% endblock %}
