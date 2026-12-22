@@ -351,11 +351,6 @@ const deny = (code, reason) => verdict(false, code, reason);
 
 const RESOLVE_FAILURE_CODES = new Set(['ENOTFOUND', 'EAI_AGAIN', 'EAI_FAIL', 'EAI_NODATA', 'EAI_NONAME', 'ENODATA', 'ESERVFAIL', 'ENONAME']);
 
-/** Host pre-check resolver: none by default; the transport's dial-time guard is authoritative. */
-async function resolveViaDns() {
-  return ['93.184.216.34'];
-}
-
 /** No default transport: the scanner always injects its guarded one (lib/robots.mjs). */
 async function providerTransport() {
   throw new Error('robotsAllows needs a fetchImpl');
@@ -367,6 +362,8 @@ async function guardHost(hostname, resolver) {
   if (isIP(host)) {
     return isBlockedAddress(host) ? deny('robots_blocked_address', `host ${host} is not a public address`) : null;
   }
+  // No pre-resolution unless a resolver is injected: the scanner's transport validates every address at dial time.
+  if (typeof resolver !== 'function') return null;
   let addresses;
   try {
     addresses = await resolver(host);
@@ -501,7 +498,7 @@ export function clearRobotsCache() {
 export async function robotsAllows(url, opts = {}) {
   const {
     fetchImpl = providerTransport,
-    resolver = resolveViaDns,
+    resolver = null,
     cache = defaultCache,
     timeoutMs = ROBOTS_TIMEOUT_MS,
     userAgent = DEFAULT_USER_AGENT,

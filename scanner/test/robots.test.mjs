@@ -116,3 +116,14 @@ test("robots: only http(s) URLs are checked", async () => {
   const v = await gateFor({ status: 200, text: "" })("file:///etc/passwd");
   assert.equal(v.allowed, false);
 });
+
+test("robots: hosts are not pre-resolved (the transport's dial-time guard is the only address check) unless a resolver is injected", async () => {
+  const gate = gateFor({ status: 200, text: "User-agent: *\nDisallow:\n" });
+  assert.equal((await gate("https://jobs.example.com/a")).allowed, true);
+  const { robotsAllows: vendored } = await import("../vendor/lib/robots-check.mjs");
+  const fetchImpl = async () => ({ status: 200, headers: new Headers(), text: async () => "" });
+  const seen = [];
+  const blocked = await vendored("https://jobs.example.com/a", { fetchImpl, cache: new Map(), resolver: async (h) => { seen.push(h); return ["10.0.0.1"]; } });
+  assert.equal(blocked.code, "robots_blocked_address");
+  assert.deepEqual(seen, ["jobs.example.com"]);
+});
