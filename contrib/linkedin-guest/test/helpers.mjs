@@ -23,7 +23,7 @@ export class FakeResponse {
 }
 
 /** A fake LinkedIn plus a fake local app. Records every call; `script` maps a call index to a response. */
-export function fakes({ linkedin = () => new FakeResponse(200, ""), app = () => new FakeResponse(201) } = {}) {
+export function fakes({ linkedin = () => new FakeResponse(200, ""), app = (_url, _n, body) => new FakeResponse(Object.keys(body).length === 0 ? 422 : 201) } = {}) {
   const calls = { linkedin: [], app: [] };
   const answer = (response, body) => {
     const r = response;
@@ -38,7 +38,7 @@ export function fakes({ linkedin = () => new FakeResponse(200, ""), app = () => 
     },
     appFetch: async (url, init) => {
       calls.app.push({ url, init, body: JSON.parse(init.body) });
-      const r = app(url, calls.app.length);
+      const r = app(url, calls.app.length, JSON.parse(init.body));
       r.json = async () => (r.status === 201 ? { status: "queued", job_id: null } : {});
       return r;
     },

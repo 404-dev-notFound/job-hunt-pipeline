@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { run, EXIT, LIMITS } from "../src/run.js";
@@ -41,9 +41,9 @@ test("stops_on_first_429: one search, one 429 on the first detail, then nothing 
   assert.equal(result.exit, EXIT.WALL);
   assert.equal(result.wall, "rate_limited");
   assert.equal(f.calls.linkedin.length, 2, "no retry, no third request");
-  assert.equal(f.calls.app.length, 1);
-  assert.equal(f.calls.app[0].url, "http://127.0.0.1:8765/api/ingest/v1/events");
-  assert.equal(f.calls.app[0].body.wall, "rate_limited");
+  const events = f.calls.app.filter((c) => c.url.endsWith("/events"));
+  assert.equal(events.length, 1);
+  assert.equal(events[0].body.wall, "rate_limited");
 });
 
 test("no_retry_on_authwall: a redirect to the auth wall ends the run after exactly one request", async () => {
@@ -89,7 +89,7 @@ test("happy path posts one contrib body per open posting, with the contrib shape
   const result = await exec(options({ queries: ["ml engineer"] }), f);
   assert.equal(result.exit, EXIT.OK);
   assert.ok(result.posted >= 1);
-  const post = f.calls.app[0];
+  const post = f.calls.app.find((c) => c.url.endsWith("/postings") && Object.keys(c.body).length > 0);
   assert.equal(post.url, "http://127.0.0.1:8765/api/ingest/v1/postings");
   assert.equal(post.init.headers.Authorization, `Bearer ${TOKEN}`);
   assert.equal(post.init.headers.Origin, undefined, "contrib tokens must not send an Origin");
@@ -171,11 +171,45 @@ test("a corrupt or wrong-typed state file refuses to run instead of resetting th
   }
 });
 
-test("the app refusing the token stops the run (no hammering)", async () => {
-  const f = fakes({ linkedin: linkedinOk, app: () => new FakeResponse(401) });
+test("the app is checked BEFORE the first LinkedIn request: a refused token means zero LinkedIn requests and no run is recorded", async () => {
+  for (const status of [401, 403, 429]) {
+    const opts = options();
+    const f = fakes({ linkedin: linkedinOk, app: () => new FakeResponse(status) });
+    const result = await exec(opts, f);
+    assert.equal(result.exit, EXIT.ERROR, String(status));
+    assert.equal(f.calls.linkedin.length, 0);
+    assert.equal(f.calls.app.length, 1);
+    assert.match(result.message, /nothing was requested from LinkedIn/);
+    assert.equal(existsSync(opts.statePath), false, "a refused start does not use up a run");
+  }
+});
+
+test("an unreachable app means zero LinkedIn requests", async () => {
+  const f = fakes({ linkedin: linkedinOk });
+  const result = await run(options(), { fetchFn: f.fetchFn, appFetch: async () => { throw new TypeError("fetch failed"); }, pacer: f.pacer, now: () => NOW });
+  assert.equal(result.exit, EXIT.ERROR);
+  assert.match(result.message, /not reachable/);
+  assert.equal(f.calls.linkedin.length, 0);
+});
+
+test("the app disappearing mid-run ends the run cleanly instead of crashing", async () => {
+  const f = fakes({ linkedin: linkedinOk });
+  let calls = 0;
+  const appFetch = async (url, init) => {
+    calls += 1;
+    if (calls > 1) throw new TypeError("fetch failed");
+    return f.appFetch(url, init);
+  };
+  const result = await run(options(), { fetchFn: f.fetchFn, appFetch, pacer: f.pacer, now: () => NOW });
+  assert.equal(result.exit, EXIT.ERROR);
+  assert.match(result.message, /stopped answering/);
+});
+
+test("the app refusing the token mid-run stops the run (no hammering)", async () => {
+  const f = fakes({ linkedin: linkedinOk, app: (_u, n, body) => new FakeResponse(Object.keys(body).length === 0 ? 422 : 401) });
   const result = await exec(options(), f);
   assert.equal(result.exit, EXIT.ERROR);
-  assert.equal(f.calls.app.length, 1);
+  assert.equal(f.calls.app.length, 2);
 });
 
 test("SSRF: only LinkedIn's jobs-guest API is ever requested", async () => {

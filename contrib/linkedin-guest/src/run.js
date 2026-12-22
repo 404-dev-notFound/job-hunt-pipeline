@@ -1,6 +1,6 @@
 // One run of the guest search: consent first, then strict limits, pacing and "stop at the first wall".
 import { guardedGet, WallError } from "./guarded-fetch.js";
-import { buildBody, postPosting, postWall } from "./ingest.js";
+import { buildBody, checkApp, postPosting, postWall } from "./ingest.js";
 import { DETAIL_URL, SEARCH_URL, jobageToTPR, parseJobCards, parseJobDetail, stripInvisible, workTypeFlag } from "./parse.js";
 import { Pacer } from "./pacing.js";
 import { loadState, refusal, saveState, withRun, withWall } from "./state.js";
@@ -41,6 +41,8 @@ export async function run(options, deps = {}) {
   let state = loadState(options.statePath);
   const stop = refusal(state, now());
   if (stop) return { ...summary, exit: EXIT.REFUSED, message: stop };
+  const app = await checkApp(appFetch, options.appBase, options.token);
+  if (!app.ok) return { ...summary, exit: EXIT.ERROR, message: app.message };
   state = withRun(state, now());
   saveState(options.statePath, state);
 
@@ -62,7 +64,12 @@ export async function run(options, deps = {}) {
           if (!detailHtml) continue;
           const job = stripInvisible(parseJobDetail(detailHtml, card.id));
           if (!job.title || !job.description || job.isActive === false) continue;
-          const result = await postPosting(appFetch, options.appBase, options.token, buildBody(job));
+          let result;
+          try {
+            result = await postPosting(appFetch, options.appBase, options.token, buildBody(job));
+          } catch {
+            return { ...summary, exit: EXIT.ERROR, message: "Your app stopped answering; stopping the run. Nothing else was requested." };
+          }
           if (result.status === 201) summary[result.data?.status === "duplicate" ? "duplicates" : "posted"] += 1;
           else if (result.status === 401 || result.status === 403) return { ...summary, exit: EXIT.ERROR, message: `The app refused the token or the tier (${result.status}); stopping.` };
           else if (result.status === 429) return { ...summary, exit: EXIT.ERROR, message: "The app asked us to slow down (429); stopping, run again later." };

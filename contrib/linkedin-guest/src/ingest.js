@@ -63,6 +63,24 @@ async function post(fetchFn, base, token, path, body) {
   return { status: response.status, data };
 }
 
+/**
+ * One cheap check before the first LinkedIn request: an empty object sent to the postings endpoint. The app checks
+ * the token and its binding BEFORE it reads the body, so 401/403/429 are real answers and 422 means "the token works"
+ * (nothing is stored). Whether the T3 tier is switched on is only known after a valid body (the app checks it
+ * then); a first-post 403 therefore still ends the run, after at most the search and one page request.
+ */
+export async function checkApp(fetchFn, base, token) {
+  let result;
+  try {
+    result = await post(fetchFn, base, token, "/api/ingest/v1/postings", {});
+  } catch {
+    return { ok: false, message: `Your app is not reachable at ${base}. Start it first; nothing was requested from LinkedIn.` };
+  }
+  if (result.status === 422) return { ok: true };
+  const reasons = { 401: "the app did not accept the token", 403: "the app refused this token (it must be a contrib token with the T3 tier switched on)", 429: "the app asks you to slow down" };
+  return { ok: false, message: `${reasons[result.status] ?? `the app answered ${result.status}`}; nothing was requested from LinkedIn.` };
+}
+
 export const postPosting = (fetchFn, base, token, body) => post(fetchFn, base, token, "/api/ingest/v1/postings", body);
 
 export function postWall(fetchFn, base, token, wall, evidence, now = () => new Date().toISOString()) {
