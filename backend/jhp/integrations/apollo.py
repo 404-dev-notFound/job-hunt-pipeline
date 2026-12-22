@@ -3,8 +3,11 @@
 - `search_candidates` is People API Search: 0 credits, returns people who have an e-mail on file, no contact data.
 - `reveal` is People Enrichment (1 credit for an e-mail): it runs ONLY with `confirmed=True`, i.e. an explicit
   user action for that one person. It never asks for phone numbers and never sets reveal_personal_emails.
-- Caps: per run (RunBudget), per day (stored counters), at most 2 revealed contacts per job/company. A 402 or 429
-  stops the run; a 429 `retry-after` is stored and honoured across restarts.
+- Caps: per run (RunBudget), per day (stored counters) and at most `max_per_company` revealed contacts per COMPANY
+  (the job's `company_key`; jobs at the same company share the cap). A credit is RESERVED in one atomic
+  compare-and-swap of the state row before the request and settled after it, so concurrent reveals can never
+  overspend; the per-minute/hour/day call windows are persisted in the same row, so they hold across tasks and
+  restarts. A 402 or 429 stops the run; a 429 `retry-after` is stored and honoured across restarts.
 - `contacts_for` (the ApolloClient port) deliberately spends nothing: it returns contacts already revealed.
 - Stored: Apollo person id, name, title, e-mail, LinkedIn URL and the credit used, through ContactsRepo.
   Not stored: phone numbers, raw payloads, the key (SecretStore only, header `x-api-key`, never in a URL).
@@ -13,6 +16,7 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 from dataclasses import dataclass
 from datetime import timedelta
 from pathlib import Path
@@ -24,7 +28,6 @@ from contracts import tables
 from contracts.api_models import ContactCreate
 from contracts.models import SecretStatus
 from contracts.ports import ApolloCaps
-from jhp.integrations.ingest_api import SlidingLimiter
 from jhp.integrations.safe_http import FetchError, SafeFetcher
 from jhp.integrations.store import IntegrationsStore, iso, parse_iso
 from jhp.integrations.urls import clean_https_url
@@ -32,7 +35,7 @@ from jhp.integrations.wiring import IntegrationServices
 
 CONFIG_PATH = Path(__file__).with_name("config") / "apollo_limits.json"
 STATE_ROW = "apollo_state"
-MAX_JOB_LEDGER = 200
+MAX_COMPANY_LEDGER = 200
 DEFAULT_RETRY_S = 60
 MAX_RETRY_S = 86400
 _DOMAIN = re.compile(r"^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$")
@@ -93,7 +96,24 @@ class RunBudget:
     def __init__(self, caps: ApolloCaps) -> None:
         self.caps = caps
         self.spent = 0
+        self.reserved = 0
         self.stopped: str | None = None
+        self._lock = threading.Lock()
+
+    def try_reserve(self) -> bool:
+        with self._lock:
+            if self.spent + self.reserved >= self.caps.credits_per_run:
+                return False
+            self.reserved += 1
+            return True
+
+    def settle(self, used: int) -> None:
+        with self._lock:
+            self.reserved = max(0, self.reserved - 1)
+            self.spent += used
+
+
+_DAY = 86400
 
 
 class ApolloService:
@@ -102,53 +122,80 @@ class ApolloService:
         self._fetcher = fetcher
         self._limits = limits
         self._store = IntegrationsStore(services.engine, services.clock)
-        self._windows = [(SlidingLimiter(limits.plan["per_minute"], 60), "minute"),
-                         (SlidingLimiter(limits.plan["per_hour"], 3600), "hour"),
-                         (SlidingLimiter(limits.plan["per_day"], 86400), "day")]
-
-    # ----------------------------------------------------------------- state
-    def _state(self) -> dict[str, Any]:
-        row = self._store.get(STATE_ROW)
-        state = row.config if row else {}
-        today = self._svc.clock.now().strftime("%Y-%m-%d")
-        if state.get("day") != today:
-            state = {**state, "day": today, "credits_today": 0}
-        state.setdefault("credits_total", 0)
-        state.setdefault("jobs", {})
-        return state
-
-    def _save(self, state: dict[str, Any]) -> None:
-        jobs = state.get("jobs", {})
-        if len(jobs) > MAX_JOB_LEDGER:
-            state = {**state, "jobs": dict(list(jobs.items())[-MAX_JOB_LEDGER:])}
-        self._store.put(STATE_ROW, state, status="internal")
 
     def new_run(self, caps: ApolloCaps) -> RunBudget:
         return RunBudget(caps)
 
-    # ----------------------------------------------------------------- guards
+    # ----------------------------------------------------------------- state (always changed by compare-and-swap)
+    def _now(self) -> float:
+        return self._svc.clock.now().timestamp()
+
+    def _rolled(self, state: dict[str, Any]) -> dict[str, Any]:
+        """A copy of the stored state with the day rolled over and call stamps older than 24 h pruned."""
+        today = self._svc.clock.now().strftime("%Y-%m-%d")
+        out = dict(state)
+        if out.get("day") != today:
+            out["day"] = today
+            out["credits_today"] = 0
+        out.setdefault("credits_today", 0)
+        out.setdefault("credits_total", 0)
+        out["companies"] = dict(out.get("companies", {}))
+        out["calls"] = [t for t in out.get("calls", []) if self._now() - t < _DAY]
+        return out
+
+    def _admit(self, company: str | None = None, budget: RunBudget | None = None, limit: int = 0) -> None:
+        """Atomically: honour a stored retry-after, take one slot in the minute/hour/day windows and, for a reveal,
+        reserve one credit (day cap) and one contact for the company. Raises ApolloStopped when anything is exhausted."""
+        def mutate(raw: dict[str, Any]) -> dict[str, Any]:
+            state = self._rolled(raw)
+            until = parse_iso(state.get("blocked_until"))
+            if until and until > self._svc.clock.now():
+                raise ApolloStopped(f"Apollo asked us to retry after {iso(until)}.")
+            now = self._now()
+            for window, name in ((60, "per_minute"), (3600, "per_hour"), (_DAY, "per_day")):
+                if sum(1 for t in state["calls"] if now - t < window) >= self._limits.plan[name]:
+                    raise ApolloStopped(f"local rate limit ({name.replace('_', ' ')}) reached; try again later")
+            if company is not None:
+                if state["credits_today"] >= (budget.caps.credits_per_day if budget else 0):
+                    raise ApolloStopped("credit cap for today (day) reached")
+                if int(state["companies"].get(company, 0)) >= limit:
+                    raise ApolloError(f"At most {limit} contacts per company.")
+                state["credits_today"] += 1
+                state["companies"][company] = int(state["companies"].get(company, 0)) + 1
+                if len(state["companies"]) > MAX_COMPANY_LEDGER:
+                    state["companies"] = dict(list(state["companies"].items())[-MAX_COMPANY_LEDGER:])
+            state["calls"].append(now)
+            return state
+
+        self._store.update_atomic(STATE_ROW, mutate)
+
+    def _release(self, company: str, used: int) -> None:
+        """Settle a reservation: keep the credit only if one was really spent (an e-mail was found)."""
+        def mutate(raw: dict[str, Any]) -> dict[str, Any]:
+            state = self._rolled(raw)
+            if used:
+                state["credits_total"] += used
+            else:
+                state["credits_today"] = max(0, state["credits_today"] - 1)
+                state["companies"][company] = max(0, int(state["companies"].get(company, 0)) - 1)
+            return state
+
+        self._store.update_atomic(STATE_ROW, mutate)
+
+    def _block_until(self, wait_s: int) -> None:
+        until = iso(self._svc.clock.now() + timedelta(seconds=wait_s))
+        self._store.update_atomic(STATE_ROW, lambda raw: {**self._rolled(raw), "blocked_until": until})
+
+    # ----------------------------------------------------------------- guards and transport
     def _key(self) -> str:
         key = self._svc.secrets.get("apollo")
         if not key:
             raise ApolloError("Add your Apollo API key first.")
         return key
 
-    def _check_not_blocked(self, state: dict[str, Any]) -> None:
-        until = parse_iso(state.get("blocked_until"))
-        if until and until > self._svc.clock.now():
-            raise ApolloStopped(f"Apollo asked us to retry after {iso(until)}.")
-
-    def _check_rate(self) -> None:
-        now = self._svc.clock.now().timestamp()
-        for limiter, name in self._windows:
-            if limiter.acquire("apollo", now):
-                raise ApolloStopped(f"local rate limit for the {name} reached; try again later")
-
-    def _call(self, path: str, body: dict[str, Any], state: dict[str, Any], budget: RunBudget | None):
-        self._check_not_blocked(state)
+    def _post(self, path: str, body: dict[str, Any], budget: RunBudget | None):
         if budget is not None and budget.stopped:
             raise ApolloStopped(budget.stopped)
-        self._check_rate()
         try:
             response = self._fetcher.post(self._limits.base_url + path, headers={"x-api-key": self._key(), "Accept": "application/json"},
                                           json=body)
@@ -158,9 +205,7 @@ class ApolloService:
             message = "Apollo reports no credits left (402)." if response.status == 402 else "Apollo rate limit hit (429)."
             if response.status == 429:
                 retry = response.headers.get("retry-after", "")
-                wait = min(int(retry), MAX_RETRY_S) if retry.isdigit() else DEFAULT_RETRY_S
-                state["blocked_until"] = iso(self._svc.clock.now() + timedelta(seconds=wait))
-                self._save(state)
+                self._block_until(min(int(retry), MAX_RETRY_S) if retry.isdigit() else DEFAULT_RETRY_S)
             if budget is not None:
                 budget.stopped = message
             raise ApolloStopped(message)
@@ -190,10 +235,11 @@ class ApolloService:
         domain = domain.strip().lower()
         if not _DOMAIN.match(domain):
             raise ApolloError("That is not a company domain.")
-        state = self._state()
+        self._key()
+        self._admit()
         body = {"q_organization_domains_list": [domain], "person_titles": list(self._limits.title_priority),
                 "include_similar_titles": True, "per_page": self._limits.search_per_page, "page": 1}
-        response = self._call(self._limits.search_path, body, state, None)
+        response = self._post(self._limits.search_path, body, None)
         if response.status != 200:
             raise ApolloError(f"Apollo search answered {response.status}.")
         try:
@@ -204,11 +250,11 @@ class ApolloService:
                  for p in people if isinstance(p, dict) and p.get("id") and p.get("has_email") is True]
         return sorted(found, key=lambda c: self._rank(c.title))
 
-    def _existing_for_job(self, job_id: str, state: dict[str, Any]) -> int:
+    def _company_key(self, job_id: str) -> str:
+        """Jobs at the same company share one cap: the job's company_key, or the job id itself when unknown."""
         with self._svc.engine.connect() as conn:
-            rows = conn.execute(select(tables.contacts.c.id).where(tables.contacts.c.job_id == job_id,
-                                                                     tables.contacts.c.source == "apollo")).all()
-        return max(len(rows), int(state["jobs"].get(job_id, 0)))
+            row = conn.execute(select(tables.jobs.c.company_key).where(tables.jobs.c.job_id == job_id)).first()
+        return f"company:{row[0]}" if row and row[0] else f"job:{job_id}"
 
     def reveal(self, job_id: str, person_id: str, confirmed: object, budget: RunBudget) -> int:
         """Reveal one person's e-mail (1 credit). `confirmed` must be exactly True: it is the user's click."""
@@ -216,33 +262,42 @@ class ApolloService:
             raise ApolloError("Revealing a contact spends a credit and needs your explicit confirm.")
         if self._svc.contacts is None:
             raise ApolloError("Contacts are not available yet.")
-        state = self._state()
-        if budget.spent >= budget.caps.credits_per_run:
+        self._key()
+        company = self._company_key(job_id)
+        limit = min(self._limits.max_per_company, budget.caps.max_per_company)
+        if budget.stopped:
+            raise ApolloStopped(budget.stopped)
+        if not budget.try_reserve():
             raise ApolloStopped("credit cap for this run reached")
-        if state["credits_today"] >= budget.caps.credits_per_day:
-            raise ApolloStopped("credit cap for today (day) reached")
-        if self._existing_for_job(job_id, state) >= min(self._limits.max_per_company, budget.caps.max_per_company):
-            raise ApolloError("At most 2 contacts per company.")
-        response = self._call(self._limits.enrich_path, {"id": person_id, "reveal_personal_emails": False}, state, budget)
-        if response.status != 200:
-            if response.status in _STATUS_BY_HTTP:
-                self._svc.secrets.set_status("apollo", _STATUS_BY_HTTP[response.status], self._svc.clock.now(), str(response.status))
-            raise ApolloError(f"Apollo enrichment answered {response.status}.")
         try:
-            person = json.loads(response.body.decode("utf-8")).get("person") or {}
-        except (ValueError, UnicodeError, AttributeError) as error:
-            raise ApolloError("Apollo sent an unreadable answer.") from error
-        email = str(person.get("email") or "")
-        email = email if _EMAIL.match(email) else ""
-        credit = 1 if email else 0
-        state["credits_today"] += credit
-        state["credits_total"] += credit
-        state["jobs"][job_id] = int(state["jobs"].get(job_id, 0)) + 1
-        self._save(state)
-        budget.spent += credit
+            self._admit(company, budget, limit)  # reserves one credit and one contact slot, atomically
+        except Exception:
+            budget.settle(0)
+            raise
+        used = 0
+        try:
+            response = self._post(self._limits.enrich_path, {"id": person_id, "reveal_personal_emails": False}, budget)
+            if response.status != 200:
+                if response.status in _STATUS_BY_HTTP:
+                    self._svc.secrets.set_status("apollo", _STATUS_BY_HTTP[response.status], self._svc.clock.now(), str(response.status))
+                raise ApolloError(f"Apollo enrichment answered {response.status}.")
+            try:
+                person = json.loads(response.body.decode("utf-8")).get("person") or {}
+            except (ValueError, UnicodeError, AttributeError) as error:
+                raise ApolloError("Apollo sent an unreadable answer.") from error
+            email = str(person.get("email") or "")
+            email = email if _EMAIL.match(email) else ""
+            used = 1 if email else 0
+        except BaseException:
+            self._release(company, 0)
+            budget.settle(0)
+            raise
+        # the credit is spent: keep the reservation even if writing the contact fails below
+        self._release(company, used)
+        budget.settle(used)
         contact = ContactCreate(name=str(person.get("name") or "Unknown")[:200] or "Unknown", title=(str(person.get("title") or "")[:200] or None),
                                 email=email or None, linkedin_url=clean_https_url(str(person.get("linkedin_url") or "")))
-        return self._svc.contacts.add(job_id, contact, "apollo", apollo_person_id=person_id[:64], credit_used=credit)
+        return self._svc.contacts.add(job_id, contact, "apollo", apollo_person_id=person_id[:64], credit_used=used)
 
     def contacts_for(self, job_id: str, caps: ApolloCaps) -> list[int]:
         """ApolloClient port. Spends nothing: returns the Apollo contacts already revealed for this job."""

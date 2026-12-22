@@ -88,7 +88,8 @@ def test_search_and_contacts_for_never_spend_credits(service, apollo):
     assert [c.person_id for c in candidates] == ["p3", "p1", "p4"]
     assert service.contacts_for("J-0001", ApolloCaps()) == []
     assert apollo.enrich_calls() == []
-    assert IntegrationsStore(service._svc.engine).get("apollo_state") is None
+    state = IntegrationsStore(service._svc.engine).get("apollo_state")
+    assert state is None or (state.config["credits_today"] == 0 and state.config["credits_total"] == 0)
 
 
 def test_search_ranks_priority_titles_first_filters_no_email_and_has_no_contact_data(service):
@@ -235,3 +236,93 @@ def test_key_and_contact_data_never_reach_logs_or_tables_other_than_contacts(ser
                       default=str)
     assert KEY not in dump and "sam@example.com" not in dump and "+000" not in dump
     assert all(r["host"] == "api.apollo.io" for r in table_rows(engine, tables.network_log))
+
+
+# ------------------------------------------------------------------------------------------------ races and persistence
+
+def test_concurrent_reveals_cannot_overspend_the_day_cap(make_service, apollo):
+    import threading
+    import time
+
+    original = apollo.handler
+
+    def slow(request):
+        if request.url.path.endswith("/people/match"):
+            time.sleep(0.15)
+        return original(request)
+
+    apollo.handler = slow
+    caps = ApolloCaps(credits_per_run=10, credits_per_day=1)
+    outcomes = []
+
+    def worker(job):
+        service = make_service()
+        try:
+            outcomes.append(service.reveal(job, "p1", True, service.new_run(caps)))
+        except ApolloStopped as error:
+            outcomes.append(error)
+
+    threads = [threading.Thread(target=worker, args=(f"J-000{i}",)) for i in range(1, 5)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(apollo.enrich_calls()) == 1, "one credit allowed, one request made"
+    assert sum(isinstance(o, int) for o in outcomes) == 1 and sum(isinstance(o, ApolloStopped) for o in outcomes) == 3
+
+
+def test_call_windows_hold_across_service_instances(make_service, apollo):
+    limits = ApolloLimits.from_dict({**ApolloLimits.default_dict(), "plans": {"free": {"per_minute": 5, "per_hour": 100, "per_day": 100}}})
+    results = []
+    for _ in range(8):  # a fresh instance per call, like one task handler per task
+        try:
+            make_service(limits).search_candidates("example.com")
+            results.append("ok")
+        except ApolloStopped:
+            results.append("stopped")
+    assert results == ["ok"] * 5 + ["stopped"] * 3
+    assert len(apollo.calls) == 5
+
+
+def test_the_cap_is_per_company_across_jobs(make_service, engine, apollo):
+    from sqlalchemy import insert
+
+    with engine.begin() as conn:
+        for job in ("J-0001", "J-0002", "J-0003"):
+            conn.execute(insert(tables.jobs).values(job_id=job, company_key="acme", status="Queued", created_at="2026-12-09T00:00:00Z"))
+        conn.execute(insert(tables.jobs).values(job_id="J-0009", company_key="globex", status="Queued", created_at="2026-12-09T00:00:00Z"))
+    service = make_service()
+    budget = service.new_run(ApolloCaps())
+    service.reveal("J-0001", "p1", True, budget)
+    service.reveal("J-0002", "p3", True, budget)
+    with pytest.raises(ApolloError, match="At most 2 contacts per company"):
+        service.reveal("J-0003", "p4", True, budget)
+    service.reveal("J-0009", "p1", True, budget)  # another company is unaffected
+    assert len(apollo.enrich_calls()) == 3
+
+
+def test_the_company_limit_in_the_message_comes_from_the_caps_not_a_constant(make_service):
+    service = make_service()
+    caps = ApolloCaps(max_per_company=1)
+    budget = service.new_run(caps)
+    service.reveal("J-0001", "p1", True, budget)
+    with pytest.raises(ApolloError, match="At most 1 contacts per company"):
+        service.reveal("J-0001", "p3", True, budget)
+
+
+def test_a_failed_or_empty_reveal_gives_the_reserved_credit_back(make_service, apollo, engine):
+    service = make_service()
+    caps = ApolloCaps(credits_per_run=1, credits_per_day=1)
+    budget = service.new_run(caps)
+    apollo.enrich_status = 500
+    with pytest.raises(ApolloError):
+        service.reveal("J-0001", "p1", True, budget)
+    state = IntegrationsStore(engine).get("apollo_state").config
+    assert state["credits_today"] == 0 and state["companies"].get("job:J-0001", 0) == 0 and budget.spent == 0 and budget.reserved == 0
+    apollo.enrich_status = 200
+    apollo.email = ""
+    service.reveal("J-0001", "p1", True, budget)  # found nothing: costs nothing
+    assert IntegrationsStore(engine).get("apollo_state").config["credits_today"] == 0
+    apollo.email = "sam@example.com"
+    service.reveal("J-0001", "p3", True, budget)  # the single credit is still available
+    assert IntegrationsStore(engine).get("apollo_state").config["credits_today"] == 1
