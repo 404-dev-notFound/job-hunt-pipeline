@@ -35,11 +35,22 @@ def make_env(tmp_path, extension_id=EXTENSION_ID):
         "JHP_DATA_DIR": str(tmp_path / "data"), "JHP_SECRETS_DIR": str(secrets_dir),
         "JHP_WORKSPACE_DIR": str(tmp_path / "workspace"), "JHP_ENV": "test", "JHP_EXTENSION_ID": extension_id,
     })
-    app = create_app(config)
     # These tests exercise the guards and WP1's own routes against probe routes. WP9's routers (ingest, integrations,
     # OAuth, imports) need `app.state.integration_services` (wired by WP11) and have their own tests in
-    # tests/integrations, so they are taken out of the app built here.
-    app.router.routes[:] = [route for route in app.router.routes if not str(getattr(route, "path", "")).startswith(WP9_PREFIXES)]
+    # tests/integrations, so they are left out of the app built here.
+    import jhp.api.app as app_module
+
+    real_discover = app_module.discover_routers
+
+    def without_wp9(*args, **kwargs):
+        return [r for r in real_discover(*args, **kwargs)
+                if not any(str(getattr(route, "path", "")).startswith(WP9_PREFIXES) for route in r.routes)]
+
+    app_module.discover_routers = without_wp9
+    try:
+        app = create_app(config)
+    finally:
+        app_module.discover_routers = real_discover
     return config, app
 
 
