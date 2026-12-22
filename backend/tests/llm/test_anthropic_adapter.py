@@ -142,8 +142,8 @@ def test_invalid_output_is_repaired_once(secrets):
     result = run(provider(rec, secrets).complete(make_request()))
     assert result.parsed["archetype_fit"] == 4 and len(rec.requests) == 2
     repair_turns = rec.bodies()[1]["messages"]
-    assert [m["role"] for m in repair_turns] == ["user", "assistant", "user"]
-    assert "archetype_fit" in repair_turns[-1]["content"][0]["text"]
+    assert [m["role"] for m in repair_turns] == ["user"]  # the rejected output is never echoed back
+    assert "archetype_fit" in repair_turns[0]["content"][-1]["text"]
 
 
 def test_second_invalid_output_fails_closed_and_reports_spend(secrets):

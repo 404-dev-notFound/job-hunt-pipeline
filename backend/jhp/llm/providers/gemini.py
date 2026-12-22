@@ -15,8 +15,7 @@ from google.genai import errors, types
 
 from jhp.llm.catalog import Usage
 from jhp.llm.errors import ProviderError
-from jhp.llm.providers.base import REPAIR_PROMPT, BaseProvider, Prepared, Reply, Repair
-from jhp.llm.redact import redact
+from jhp.llm.providers.base import BaseProvider, Prepared, Reply, Repair, repair_text
 
 HOST = "generativelanguage.googleapis.com"
 BASE_URL = f"https://{HOST}/"  # fixed: GOOGLE_GEMINI_BASE_URL in the environment must not redirect the key
@@ -88,14 +87,10 @@ class GeminiProvider(BaseProvider):
         )
 
     def build_contents(self, prepared: Prepared, repair: Repair | None) -> list[types.Content]:
-        def turn(role: str, text: str) -> types.Content:
-            return types.Content(role=role, parts=[types.Part(text=text)])
-
-        contents = [turn("user", prepared.user_text)]
-        if repair is not None:
-            contents += [turn("model", repair.bad_text or "(empty reply)"),
-                         turn("user", REPAIR_PROMPT.format(issues=redact(repair.issues)))]
-        return contents
+        parts = [types.Part(text=prepared.user_text)]
+        if repair is not None:  # one user turn: no model echo of the rejected output
+            parts.append(types.Part(text=repair_text(repair)))
+        return [types.Content(role="user", parts=parts)]
 
     async def _send(self, secret: str | None, model: str, req: LLMRequest, prepared: Prepared,
                     schema: dict[str, Any], repair: Repair | None) -> Reply:

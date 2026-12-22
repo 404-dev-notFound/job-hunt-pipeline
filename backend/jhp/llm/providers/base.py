@@ -15,7 +15,7 @@ from contracts.ports import LLMRequest, LLMResult, SecretStore, TestResult, reso
 
 from jhp.llm.catalog import Usage, load_catalog
 from jhp.llm.errors import GENERIC_MESSAGES, ProviderError
-from jhp.llm.redact import harden_sdk_logging
+from jhp.llm.redact import harden_sdk_logging, redact
 from jhp.llm.schema import json_schema_for, parse_output, violation_summary
 from jhp.llm.untrusted import wrap_untrusted
 
@@ -61,8 +61,13 @@ class Reply:
 
 @dataclass(frozen=True)
 class Repair:
-    bad_text: str
+    """The sanitised issue list only: the bad output itself is never sent back to the model."""
+
     issues: str
+
+
+def repair_text(repair: Repair) -> str:
+    return REPAIR_PROMPT.format(issues=redact(repair.issues))
 
 
 def prepare(req: LLMRequest) -> Prepared:
@@ -132,7 +137,7 @@ class BaseProvider(ABC):
                 parsed = parse_output(reply.text, out_cls)
                 if parsed is not None:
                     return self._result(parsed, model, spent)
-                repair = Repair(reply.text, violation_summary(reply.text, out_cls))
+                repair = Repair(violation_summary(reply.text, out_cls))
             raise ProviderError("bad_output")
         except ProviderError as exc:
             raise exc.with_spent(spent, model) from None

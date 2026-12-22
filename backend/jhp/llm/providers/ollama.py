@@ -15,8 +15,7 @@ from contracts.ports import LLMRequest
 
 from jhp.llm.catalog import Usage
 from jhp.llm.errors import ProviderError
-from jhp.llm.providers.base import REPAIR_PROMPT, BaseProvider, Prepared, Reply, Repair
-from jhp.llm.redact import redact
+from jhp.llm.providers.base import BaseProvider, Prepared, Reply, Repair, repair_text
 
 URL_ENV = "JHP_OLLAMA_URL"
 PROBE_TOKENS = 16
@@ -63,11 +62,8 @@ class OllamaProvider(BaseProvider):
     def build_request(self, model: str, req: LLMRequest, prepared: Prepared, schema: dict[str, Any],
                       repair: Repair | None, max_tokens: int | None = None) -> dict[str, Any]:
         system = "\n\n".join([prepared.system, *prepared.prefix_blocks])
-        messages: list[dict[str, str]] = [{"role": "system", "content": system},
-                                          {"role": "user", "content": prepared.user_text}]
-        if repair is not None:
-            messages += [{"role": "assistant", "content": repair.bad_text or "(empty reply)"},
-                         {"role": "user", "content": REPAIR_PROMPT.format(issues=redact(repair.issues))}]
+        user = prepared.user_text if repair is None else f"{prepared.user_text}\n\n{repair_text(repair)}"
+        messages: list[dict[str, str]] = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         return {"model": model, "stream": False, "format": schema, "messages": messages,
                 "options": {"num_predict": max_tokens or req.max_output_tokens, "temperature": 0}}
 

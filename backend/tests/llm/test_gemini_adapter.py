@@ -94,7 +94,8 @@ def test_error_mapping_and_retry_policy(gsecrets, response, code, calls):
 def test_repair_once(gsecrets):
     rec = rec_of(gen('{"archetype_fit": 99}'), gen(json.dumps(GOOD_TRIAGE)))
     assert run(make(rec, gsecrets).complete(make_request())).parsed["archetype_fit"] == 4
-    assert [c["role"] for c in rec.bodies()[1]["contents"]] == ["user", "model", "user"]
+    contents = rec.bodies()[1]["contents"]
+    assert [c["role"] for c in contents] == ["user"] and len(contents[0]["parts"]) == 2
 
 
 def test_test_connection_reports_invalid_key_category(gsecrets):

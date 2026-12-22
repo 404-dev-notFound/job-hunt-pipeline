@@ -7,11 +7,33 @@ from typing import Any
 from pydantic import BaseModel, ValidationError
 
 MAX_OUTPUT_CHARS = 200_000
+MAX_ISSUES = 12
+MAX_ISSUES_CHARS = 400
+UNKNOWN_FIELD = "<extra field>"
 
 
 def json_schema_for(model: type[BaseModel]) -> dict[str, Any]:
     """The model's JSON schema, as sent to providers (provider adapters adapt it further)."""
     return model.model_json_schema()
+
+
+def field_names(model: type[BaseModel]) -> frozenset[str]:
+    """Every property name the contract model (and its nested models) declares."""
+    names: set[str] = set()
+
+    def walk(node: Any) -> None:
+        if isinstance(node, dict):
+            props = node.get("properties")
+            if isinstance(props, dict):
+                names.update(k for k in props if isinstance(k, str))
+            for value in node.values():
+                walk(value)
+        elif isinstance(node, list):
+            for value in node:
+                walk(value)
+
+    walk(json_schema_for(model))
+    return frozenset(names)
 
 
 def parse_output(text: str, model: type[BaseModel]) -> dict[str, Any] | None:
@@ -29,7 +51,8 @@ def parse_output(text: str, model: type[BaseModel]) -> dict[str, Any] | None:
 
 
 def violation_summary(text: str, model: type[BaseModel]) -> str:
-    """Field paths and error kinds only; never values, so posting-derived output cannot ride into a prompt."""
+    """Declared field paths and error kinds only, capped. Key names and values from the output are never
+    echoed: a posting-influenced reply must not be able to write into the (trusted) repair turn."""
     try:
         data = json.loads(text.strip())
     except ValueError:
@@ -37,6 +60,10 @@ def violation_summary(text: str, model: type[BaseModel]) -> str:
     try:
         model.model_validate(data)
     except ValidationError as exc:
-        issues = sorted({f"{'.'.join(str(p) for p in e['loc'])}: {e['type']}" for e in exc.errors()})[:12]
-        return "; ".join(issues)
+        known = field_names(model)
+        issues: set[str] = set()
+        for error in exc.errors():
+            path = ".".join(str(p) if isinstance(p, int) or p in known else UNKNOWN_FIELD for p in error["loc"])
+            issues.add(f"{path}: {error['type']}")
+        return "; ".join(sorted(issues)[:MAX_ISSUES])[:MAX_ISSUES_CHARS]
     return "the reply did not match the schema"

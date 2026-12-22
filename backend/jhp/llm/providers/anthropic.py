@@ -16,8 +16,7 @@ from contracts.ports import LLMRequest
 
 from jhp.llm.catalog import Usage, load_catalog
 from jhp.llm.errors import ProviderError
-from jhp.llm.providers.base import REPAIR_PROMPT, BaseProvider, Prepared, Reply, Repair
-from jhp.llm.redact import redact
+from jhp.llm.providers.base import BaseProvider, Prepared, Reply, Repair, repair_text
 
 HOST = "api.anthropic.com"
 BASE_URL = f"https://{HOST}"  # fixed: ANTHROPIC_BASE_URL in the environment must not redirect the key
@@ -83,12 +82,10 @@ class AnthropicProvider(BaseProvider):
         system: list[dict[str, Any]] = [{"type": "text", "text": prepared.system}]
         system += [{"type": "text", "text": block} for block in prepared.prefix_blocks]
         system[-1]["cache_control"] = {"type": "ephemeral"}  # stable prefix: instructions + rubric + profile
-        messages: list[dict[str, Any]] = [{"role": "user", "content": [{"type": "text", "text": prepared.user_text}]}]
-        if repair is not None:
-            messages += [
-                {"role": "assistant", "content": [{"type": "text", "text": repair.bad_text or "(empty reply)"}]},
-                {"role": "user", "content": [{"type": "text", "text": _repair_text(repair)}]},
-            ]
+        user_blocks: list[dict[str, Any]] = [{"type": "text", "text": prepared.user_text}]
+        if repair is not None:  # one user turn: no assistant echo of the rejected output
+            user_blocks.append({"type": "text", "text": repair_text(repair)})
+        messages: list[dict[str, Any]] = [{"role": "user", "content": user_blocks}]
         output_config: dict[str, Any] = {"format": {"type": "json_schema", "schema": transform_schema(schema)}}
         if catalog.supports_effort(model):
             output_config["effort"] = catalog.default_effort(req.tier)
@@ -121,10 +118,6 @@ class AnthropicProvider(BaseProvider):
                 return sorted(item.id for item in page.data)
         except Exception as exc:
             raise classify(exc) from None
-
-
-def _repair_text(repair: Repair) -> str:
-    return REPAIR_PROMPT.format(issues=redact(repair.issues))
 
 
 def _reply(message: anthropic.types.Message) -> Reply:
