@@ -1,0 +1,242 @@
+"""Gmail read-only alerts (T1) through the USER'S OWN Google Cloud project (Desktop OAuth client).
+
+Flow: `start_authorization` (API process, no network) -> browser -> Google -> loopback callback on
+127.0.0.1 -> `receive_callback` (API, validates `state`, queues a gmail_exchange task) -> `exchange` (worker,
+PKCE code exchange) -> refresh token kept only in the SecretStore. `poll` (worker) reads only the allow-listed
+senders' messages with the minimum scope (gmail.readonly), incrementally by history id; mail bodies are parsed
+into postings in memory and discarded. `revoke` revokes at Google and deletes everything local.
+
+Internal `integrations` rows: `gmail` (public config + status), `gmail_state` ({history_id}),
+`gmail_oauth` ({pending: {sha256(state): {expires_at, code}}}, entries live 10 minutes, single use). The PKCE verifier is
+never stored: it is re-derived from the client secret (see pkce_verifier). The one-time authorisation code waits in
+that row only until the worker exchanges it (contract request: a SecretStore name for it).
+"""
+from __future__ import annotations
+
+import base64
+import re
+from dataclasses import dataclass
+from email.utils import parseaddr
+from urllib.parse import urlencode
+
+from contracts.models import NormalizedPosting
+from jhp.integrations.email_alerts import AlertTemplates, parse_alert_mail
+from jhp.integrations.eml import EmlRejected, parse_eml
+from jhp.integrations.postings import client_id_for
+from jhp.integrations.safe_http import FetchError, SafeFetcher
+from jhp.integrations.gmail_oauth import (
+    CALLBACK_PATH, GMAIL_SCOPE, CallbackOutcome, GmailAuthorization, GmailError, pkce_verifier,
+)
+from jhp.integrations.store import InboxWriter
+from jhp.integrations.wiring import IntegrationServices
+
+TOKEN_URL = "https://oauth2.googleapis.com/token"
+REVOKE_URL = "https://oauth2.googleapis.com/revoke"
+API = "https://gmail.googleapis.com/gmail/v1/users/me"
+MAX_MESSAGES_PER_POLL = 100
+MAX_HISTORY_PAGES = 5
+INITIAL_WINDOW = "newer_than:7d"
+_ADDRESS = re.compile(r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,189}$")
+RECONNECT_MESSAGE = "Google rejected the stored authorisation; reconnect Gmail."
+
+
+class ReconnectNeeded(GmailError):
+    """The refresh token is no longer valid (revoked or expired): the user must connect again."""
+
+
+@dataclass
+class GmailPollResult:
+    queued: int = 0
+    messages_read: int = 0
+
+
+class _OfflineFetcher:
+    """Used in the API process, which must never make outbound calls (start/callback need none)."""
+
+    def get(self, *_args, **_kwargs):
+        raise FetchError("network", "the API process makes no outbound calls")
+
+    post = get
+
+
+class GmailIntegration(GmailAuthorization):
+    def __init__(self, services: IntegrationServices, fetcher: SafeFetcher | None = None,
+                 templates: AlertTemplates | None = None) -> None:
+        super().__init__(services)
+        self._fetcher = fetcher or _OfflineFetcher()
+        self._templates = templates
+        self._inbox = InboxWriter(services.engine, services.clock)
+
+    # ----------------------------------------------------------------- worker: exchange, poll, revoke
+    def exchange(self, state_id: str) -> None:
+        entry = self._pending().get(state_id)
+        if entry is None or not entry.get("code"):
+            raise GmailError("The Gmail sign-in expired; start again.")
+        client_id, client_secret = self._client_credentials()
+        form = {"grant_type": "authorization_code", "code": entry["code"], "code_verifier": pkce_verifier(client_secret, state_id),
+                "client_id": client_id, "client_secret": client_secret,
+                "redirect_uri": self._svc.public_origin + CALLBACK_PATH}
+        try:
+            response = self._fetcher.post(TOKEN_URL, form=form)
+        except FetchError as error:
+            self._drop_pending(state_id)
+            self._set_status("error", f"could not reach Google ({error.code})")
+            raise GmailError("Could not reach Google to finish sign-in.") from error
+        self._drop_pending(state_id)  # single use, whatever the outcome
+        data = self._json(response.body)
+        if response.status != 200 or not isinstance(data, dict):
+            self._set_status("error", "Google refused the sign-in")
+            raise GmailError("Google refused the sign-in (" + str(data.get("error", response.status))[:40] + ").")
+        refresh_token = data.get("refresh_token")
+        granted = set(str(data.get("scope", "")).split())
+        if granted != {GMAIL_SCOPE}:
+            self._revoke_quietly(refresh_token or data.get("access_token"))
+            self._set_status("error", "Google granted a different scope than gmail.readonly")
+            raise GmailError("Google granted a different scope than read-only Gmail; nothing was stored.")
+        if not refresh_token:
+            self._set_status("error", "Google returned no refresh token")
+            raise GmailError("Google returned no refresh token; remove the app at myaccount.google.com and retry.")
+        self._svc.secrets.put("gmail:refresh_token", refresh_token)
+        self._svc.secrets.set_status("gmail:refresh_token", "ok", self._svc.clock.now())
+        self._set_status("ok", ok=True)
+        self._events.add("gmail_connected", "integration", "gmail", None)
+
+    @staticmethod
+    def _json(body: bytes):
+        import json
+
+        try:
+            return json.loads(body.decode("utf-8"))
+        except (ValueError, UnicodeError):
+            return {}
+
+    def _revoke_quietly(self, token: str | None) -> None:
+        if not token:
+            return
+        try:
+            self._fetcher.post(REVOKE_URL, form={"token": token})
+        except FetchError:
+            pass
+
+    def _access_token(self) -> str:
+        refresh = self._svc.secrets.get("gmail:refresh_token")
+        if not refresh:
+            raise ReconnectNeeded("Gmail is not connected.")
+        client_id, client_secret = self._client_credentials()
+        try:
+            response = self._fetcher.post(TOKEN_URL, form={
+                "grant_type": "refresh_token", "refresh_token": refresh, "client_id": client_id, "client_secret": client_secret})
+        except FetchError as error:
+            self._set_status("error", f"could not reach Google ({error.code})")
+            raise GmailError("Could not reach Google.") from error
+        data = self._json(response.body)
+        if response.status == 400 and isinstance(data, dict) and data.get("error") == "invalid_grant":
+            self._svc.secrets.set_status("gmail:refresh_token", "invalid_key", self._svc.clock.now(), "invalid_grant")
+            self._set_status("needs_reconnect", RECONNECT_MESSAGE)
+            raise ReconnectNeeded(RECONNECT_MESSAGE)
+        if response.status != 200 or not isinstance(data, dict) or not data.get("access_token"):
+            self._set_status("error", f"token refresh failed ({response.status})")
+            raise GmailError("Google did not issue an access token.")
+        return str(data["access_token"])
+
+    def _api(self, access: str, path: str, **query: str) -> dict:
+        url = f"{API}{path}" + (f"?{urlencode(query)}" if query else "")
+        response = self._fetcher.get(url, headers={"Authorization": f"Bearer {access}"})
+        if response.status == 401:
+            self._set_status("needs_reconnect", RECONNECT_MESSAGE)
+            raise ReconnectNeeded(RECONNECT_MESSAGE)
+        if response.status == 404:
+            raise LookupError(path)
+        if response.status != 200:
+            raise GmailError(f"Gmail API answered {response.status}")
+        data = self._json(response.body)
+        return data if isinstance(data, dict) else {}
+
+    def _allowlist(self) -> list[str]:
+        return [a.lower() for a in self._config().get("sender_allowlist", []) if _ADDRESS.match(a)]
+
+    def _message_ids_initial(self, access: str, allow: list[str]) -> list[str]:
+        query = f"from:({' OR '.join(allow)}) {INITIAL_WINDOW}"
+        listing = self._api(access, "/messages", q=query, maxResults="50")
+        return [m["id"] for m in listing.get("messages", []) if isinstance(m, dict) and "id" in m]
+
+    def _message_ids_since(self, access: str, history_id: str) -> tuple[list[str], str | None]:
+        ids: list[str] = []
+        latest: str | None = None
+        token = ""
+        for _ in range(MAX_HISTORY_PAGES):
+            query = {"startHistoryId": history_id, "historyTypes": "messageAdded", "maxResults": "100"}
+            if token:
+                query["pageToken"] = token
+            page = self._api(access, "/history", **query)
+            for record in page.get("history", []):
+                ids.extend(a["message"]["id"] for a in record.get("messagesAdded", []) if "message" in a)
+            latest = str(page["historyId"]) if page.get("historyId") else latest
+            token = page.get("nextPageToken", "")
+            if not token:
+                break
+        return ids, latest
+
+    def poll(self) -> GmailPollResult:
+        """Read new alert mails and queue their postings in `inbox` (idempotent)."""
+        postings, result = self.read_new_postings()
+        result.queued = sum(1 for p in postings if self._inbox.add(p, client_id_for("gmail", p.url)))
+        return result
+
+    def read_new_postings(self) -> tuple[list[NormalizedPosting], GmailPollResult]:
+        """Download and parse the allow-listed senders' new mails; returns the postings (nothing is queued here)."""
+        result = GmailPollResult()
+        postings: list[NormalizedPosting] = []
+        config = self._config()
+        allow = self._allowlist()
+        if not config.get("enabled") or not allow or not self._svc.secrets.get("gmail:refresh_token"):
+            return postings, result
+        access = self._access_token()
+        state_row = self._store.get("gmail_state")
+        history_id = state_row.config.get("history_id") if state_row else None
+        new_history = None
+        ids: list[str] = []
+        if history_id:
+            try:
+                ids, new_history = self._message_ids_since(access, str(history_id))
+            except LookupError:
+                history_id = None  # Gmail dropped that history: fall back to a bounded full sync
+        if not history_id:
+            new_history = str(self._api(access, "/profile").get("historyId", ""))
+            ids = self._message_ids_initial(access, allow)
+        for message_id in list(dict.fromkeys(ids))[:MAX_MESSAGES_PER_POLL]:
+            postings.extend(self._read_message(access, message_id, allow, result))
+        if new_history:
+            self._store.put("gmail_state", {"history_id": new_history}, status="internal")
+        self._set_status("ok", ok=True)
+        return postings, result
+
+    def _read_message(self, access: str, message_id: str, allow: list[str], result: GmailPollResult) -> list[NormalizedPosting]:
+        if not re.fullmatch(r"[A-Za-z0-9]{1,64}", message_id):
+            return []
+        try:
+            meta = self._api(access, f"/messages/{message_id}", format="metadata", metadataHeaders="From")
+            headers = {h.get("name", "").lower(): h.get("value", "") for h in meta.get("payload", {}).get("headers", [])}
+            if parseaddr(headers.get("from", ""))[1].lower() not in allow:
+                return []
+            raw = self._api(access, f"/messages/{message_id}", format="raw").get("raw", "")
+            data = base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4))
+            mail = parse_eml(data)
+        except (LookupError, EmlRejected, ValueError):
+            return []
+        if mail.sender not in allow:
+            return []
+        result.messages_read += 1
+        return parse_alert_mail(mail, origin="gmail", templates=self._templates)
+
+    def revoke(self) -> None:
+        token = self._svc.secrets.get("gmail:refresh_token")
+        self._revoke_quietly(token)
+        self._svc.secrets.delete("gmail:refresh_token")
+        self._store.delete("gmail_state")
+        self._store.delete("gmail_oauth")
+        self._set_status("off")
+        self._events.add("gmail_disconnected", "integration", "gmail", None)
+
+
+__all__ = ["CallbackOutcome", "GMAIL_SCOPE", "GmailError", "GmailIntegration", "GmailPollResult", "ReconnectNeeded"]
