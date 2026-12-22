@@ -197,3 +197,10 @@ async def test_select_top_ignores_a_consider_row_even_when_queued(scorer, engine
     await scorer.evaluate(job)
     set_status_job(job, "Queued")  # e.g. moved by hand
     assert scorer.select_top(5) == []
+
+
+@pytest.mark.parametrize(("min_score", "min_fit"), [(4.0, 80), (4.025, 81), (4.03, 81), (4.02, 80), (3.9, 78), (3.925, 79), (4.975, 100), (5.0, 100), (0.0, 0)])
+def test_the_threshold_conversion_rounds_half_up_not_to_even(min_score, min_fit):
+    from contracts.models import Profile
+    from jhp.scoring.service import _min_fit
+    assert _min_fit(Profile(min_score=min_score)) == min_fit

@@ -17,6 +17,7 @@ import hashlib
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
+from decimal import ROUND_HALF_UP, Decimal
 from datetime import datetime, timezone
 from typing import Any, Protocol
 
@@ -262,7 +263,7 @@ APPLY_BANDS = ("apply", "strong_apply")
 
 def _min_fit(profile: Profile) -> int:
     """The user's threshold on the exact 0-100 scale (4.0/5 = 80); the rounded score_5 is display only."""
-    return round(profile.min_score * 20)
+    return int((Decimal(str(profile.min_score)) * 20).to_integral_value(rounding=ROUND_HALF_UP))
 
 
 def _clears_threshold(fit_100: int, band: str, profile: Profile) -> bool:

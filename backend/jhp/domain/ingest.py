@@ -94,7 +94,10 @@ class SqlIngestService:
 
         profile = self._profile()
         policy = self.postings.source_location_policy(p.source_id)
-        verdict = filters.apply_filters(p, self._filter_config(profile), company_key=ckey, now=now, policy=policy,
+        config = self._filter_config(profile)
+        if config.problems:
+            log.warning("profile filter entries ignored: %s", "; ".join(config.problems))
+        verdict = filters.apply_filters(p, config, company_key=ckey, now=now, policy=policy,
                                        description=outcome.description_text)
 
         flags = list(outcome.trust_flags)

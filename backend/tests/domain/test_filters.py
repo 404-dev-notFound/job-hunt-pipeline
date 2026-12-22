@@ -194,3 +194,26 @@ def test_cooldowns_are_filled_from_the_profile(make_posting):
     config = config_from_profile(Profile(target_locations=["Dubai"], hard_filters={"cooldowns": ["Acme Example Ltd: 2027-01-01", "bad entry"]}))
     result = apply_filters(make_posting(), config, company_key=company_key("Acme Example Ltd"), now=NOW)
     assert "skipped_cooldown" in result.reasons and len(config.cooldowns) == 1
+
+
+# ---- re-review nits: cooldown problems are reported ------------------------------------------------------------------
+
+def test_bad_cooldown_entries_are_reported_not_silently_dropped():
+    config = config_from_profile(Profile(target_locations=["Dubai"], hard_filters={
+        "cooldowns": ["Acme: 2027-01-31", ": 2027-01-31", "No date here", "Other Co: 31/01/2027"]}))
+    assert list(config.cooldowns.values()) == [date(2027, 1, 31)] and len(config.cooldowns) == 1
+    assert len(config.problems) == 3 and all("cooldown entry" in p for p in config.problems)
+    assert "" not in config.cooldowns and not any("No date here" in p for p in config.problems)
+
+
+def test_a_non_list_cooldowns_value_is_reported():
+    config = config_from_profile(Profile(target_locations=["Dubai"], hard_filters={"cooldowns": "Acme: 2027-01-31"}))
+    assert config.problems == ("cooldowns must be a list",) and config.cooldowns == {}
+
+
+def test_ingest_logs_the_problem_once_per_posting_without_the_entry_text(service, profile, caplog, make_posting):
+    profile_bad = profile.model_copy(update={"hard_filters": {"cooldowns": ["secret entry"]}})
+    service._profile = lambda: profile_bad
+    with caplog.at_level("WARNING"):
+        service.ingest(make_posting())
+    assert "cooldown entry 1" in caplog.text and "secret entry" not in caplog.text

@@ -111,6 +111,7 @@ class FilterConfig:
     salary_currency: str = ""
     excluded_companies: frozenset[str] = frozenset()
     cooldowns: Mapping[str, date] = field(default_factory=dict)  # company_key -> do not re-apply before
+    problems: tuple[str, ...] = ()  # profile entries that were rejected (reported, never silently dropped)
 
 
 def _uae_targeted(locations: Sequence[str]) -> bool:
@@ -127,16 +128,27 @@ def _company_key(name: str) -> str:
     return company_key(name)
 
 
-def _cooldowns(raw: object) -> dict[str, date]:
-    """hard_filters["cooldowns"] = ["Company name: YYYY-MM-DD", ...] (do not re-apply before); bad entries are ignored."""
+def _cooldowns(raw: object) -> tuple[dict[str, date], tuple[str, ...]]:
+    """hard_filters["cooldowns"] = ["Company name: YYYY-MM-DD", ...] (do not re-apply before).
+    Returns the valid entries and a problem note for each rejected one (never the entry text itself)."""
     out: dict[str, date] = {}
-    for entry in raw if isinstance(raw, list) else []:
+    problems: list[str] = []
+    entries = raw if isinstance(raw, list) else []
+    if raw is not None and not isinstance(raw, list):
+        problems.append("cooldowns must be a list")
+    for number, entry in enumerate(entries, start=1):
         name, _, until = str(entry).rpartition(":")
+        key = _company_key(name.strip())
         try:
-            out[_company_key(name.strip())] = date.fromisoformat(until.strip())
+            out[key] = date.fromisoformat(until.strip())
         except ValueError:
+            problems.append(f"cooldown entry {number}: not 'Company: YYYY-MM-DD'")
+            out.pop(key, None)
             continue
-    return out
+        if not key:
+            problems.append(f"cooldown entry {number}: empty company name")
+            del out[key]
+    return out, tuple(problems)
 
 
 def config_from_profile(profile: Profile) -> FilterConfig:
@@ -153,6 +165,7 @@ def config_from_profile(profile: Profile) -> FilterConfig:
     salary = profile.salary_expectation
     needs_visa = bool(hard.get("needs_visa_sponsorship")) or bool(profile.visa and re.search(
         r"\b(need|require|requires|sponsor|sponsorship)\b", profile.visa, re.I))
+    cooldowns, problems = _cooldowns(hard.get("cooldowns"))
     block = hard.get("block_locations", [])
     return FilterConfig(
         title_positive=tuple(dict.fromkeys([*profile.target_titles, *profile.include_keywords])),
@@ -169,7 +182,8 @@ def config_from_profile(profile: Profile) -> FilterConfig:
         salary_max=float(salary.max or 0) if salary else 0,
         salary_currency=salary.currency if salary else "",
         excluded_companies=frozenset(x for c in profile.excluded_companies for x in (_fold(c), _company_key(c)) if x),
-        cooldowns=_cooldowns(hard.get("cooldowns")),
+        cooldowns=cooldowns,
+        problems=problems,
     )
 
 
