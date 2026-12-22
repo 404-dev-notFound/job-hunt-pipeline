@@ -1,0 +1,38 @@
+{
+  "id": "product",
+  "name": "Product management",
+  "description": "Product manager, product owner and technical program roles.",
+  "role_families": [
+    "Product management",
+    "Program management"
+  ],
+  "target_titles": [
+    "Product Manager",
+    "Senior Product Manager",
+    "Technical Product Manager",
+    "Product Owner",
+    "Technical Program Manager"
+  ],
+  "include_keywords": [
+    "roadmap",
+    "discovery",
+    "stakeholder",
+    "prioritisation",
+    "metrics",
+    "user research",
+    "go to market"
+  ],
+  "exclude_keywords": [
+    "intern",
+    "unpaid",
+    "commission only",
+    "sales"
+  ],
+  "gates": {
+    "max_years_required": 12,
+    "exclude_internships": true
+  },
+  "source_families": [
+    "product"
+  ]
+}

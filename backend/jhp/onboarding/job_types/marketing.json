@@ -1,0 +1,41 @@
+{
+  "id": "marketing",
+  "name": "Marketing",
+  "description": "Growth, content, brand, performance and lifecycle marketing roles.",
+  "role_families": [
+    "Growth",
+    "Content",
+    "Brand",
+    "Performance marketing"
+  ],
+  "target_titles": [
+    "Marketing Manager",
+    "Growth Marketer",
+    "Content Marketing Manager",
+    "Performance Marketing Specialist",
+    "Brand Manager"
+  ],
+  "include_keywords": [
+    "seo",
+    "campaigns",
+    "analytics",
+    "copywriting",
+    "crm",
+    "paid media",
+    "lifecycle",
+    "conversion"
+  ],
+  "exclude_keywords": [
+    "intern",
+    "unpaid",
+    "commission only",
+    "door to door"
+  ],
+  "gates": {
+    "max_years_required": 10,
+    "exclude_internships": true
+  },
+  "source_families": [
+    "marketing"
+  ]
+}
