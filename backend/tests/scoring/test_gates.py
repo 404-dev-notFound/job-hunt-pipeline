@@ -93,3 +93,34 @@ def test_declared_languages(make_profile):
 
 def test_as_json_has_every_gate(make_eval, make_profile):
     assert set(resolve(make_eval, make_profile).as_json()) == {"eligibility", "language", "location", "work_auth"}
+
+
+# ---- review item 2: silence is not permission, for real ----------------------------------------------------------
+
+def test_an_irrelevant_quote_does_not_verify_a_permit_pass(make_eval, make_profile):
+    text = "Build ranking models in Dubai. Python and SQL. Hybrid role in the Dubai office."
+    patch = {"gates": {"eligibility": {"verdict": "PASS", "quote": "Dubai office"},
+                       "work_auth": {"verdict": "PASS", "quote": "Hybrid role in the Dubai office"}}}
+    result = resolve(make_eval, make_profile, patch, text=text, visa="needs employer visa")
+    assert result.gates["eligibility"].verdict == "FLAG" and result.gates["work_auth"].verdict == "FLAG"
+
+
+@pytest.mark.parametrize("quote", ["We sponsor visas for engineers", "must have the right to work in the UAE",
+                                   "\u0646\u0642\u062f\u0645 \u0643\u0641\u0627\u0644\u0629 \u0627\u0644\u062a\u0623\u0634\u064a\u0631\u0629 \u0644\u0644\u0645\u0647\u0646\u062f\u0633\u064a\u0646"])
+def test_a_real_work_authorisation_quote_keeps_the_pass(make_eval, make_profile, quote):
+    patch = {"gates": {"work_auth": {"verdict": "PASS", "quote": quote}}}
+    gate = resolve(make_eval, make_profile, patch, text=f"Role description. {quote}. More text.", visa="needs employer visa").gates["work_auth"]
+    assert gate.verdict == "PASS" and gate.verified
+
+
+def test_a_short_permit_quote_is_not_enough(make_eval, make_profile):
+    patch = {"gates": {"work_auth": {"verdict": "PASS", "quote": "visa ok"}}}
+    assert resolve(make_eval, make_profile, patch, text="Visa ok for everyone", visa="needs visa").gates["work_auth"].verdict == "FLAG"
+
+
+def test_minimum_quote_length_is_pinned():
+    from jhp.scoring.schema import MIN_QUOTE_CHARS, quote_in
+    assert MIN_QUOTE_CHARS == 8
+    assert not quote_in("role", "This role is great")
+    assert not quote_in("Dubai", "Office in Dubai")
+    assert quote_in("Dubai office", "Hybrid in the Dubai office")

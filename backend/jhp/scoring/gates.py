@@ -34,6 +34,16 @@ LANGUAGE_NAMES: dict[str, tuple[str, ...]] = {
     "fi": ("finnish",), "he": ("hebrew",), "fa": ("persian", "farsi"), "id": ("indonesian",), "vi": ("vietnamese",),
     "th": ("thai",), "ro": ("romanian",), "cs": ("czech",), "el": ("greek",), "uk": ("ukrainian",),
 }
+# A PASS on eligibility / work authorisation for a candidate who needs a permit must quote real wording about it.
+PERMIT_QUOTE_MIN_CHARS = 12
+PERMIT_WORDS = re.compile(
+    r"visa|sponsor|right to work|work permit|work authori[sz]|authori[sz]ed to work|eligib|citizen|resident|"
+    r"immigration|relocation support|employment pass|"
+    "\u062a\u0623\u0634\u064a\u0631|\u0643\u0641\u0627\u0644|\u062a\u0635\u0631\u064a\u062d \u0639\u0645\u0644|"
+    "\u0625\u0642\u0627\u0645|\u0627\u0642\u0627\u0645|\u0645\u0648\u0627\u0637\u0646|\u062c\u0646\u0633\u064a|"
+    "\u062d\u0642 \u0627\u0644\u0639\u0645\u0644",
+    re.I,
+)
 _NAME_TO_CODE = {name: code for code, names in LANGUAGE_NAMES.items() for name in (code, *names)}
 
 
@@ -88,6 +98,11 @@ def _needs_permit(profile: Profile) -> bool:
     return bool(profile.visa and profile.visa.strip()) or bool(profile.hard_filters.get("needs_visa_sponsorship"))
 
 
+def _permit_quote_ok(quote: str | None, verified: bool) -> bool:
+    """A verified quote of real length that actually talks about work authorisation."""
+    return bool(verified and quote and len(quote.strip()) >= PERMIT_QUOTE_MIN_CHARS and PERMIT_WORDS.search(quote))
+
+
 def _model_gate(name: str, evaluation: Evaluation, posting_text: str, needs_permit: bool) -> ResolvedGate:
     gate = getattr(evaluation.gates, name)
     verified = quote_in(gate.quote, posting_text)
@@ -95,8 +110,9 @@ def _model_gate(name: str, evaluation: Evaluation, posting_text: str, needs_perm
     note = gate.note
     if verdict == "FAIL" and not verified:
         verdict, note = "FLAG", f"unverified FAIL (no quote found in the posting): {note}"[:200]
-    elif verdict == "PASS" and not verified and needs_permit and name in ("eligibility", "work_auth"):
-        verdict, note = "FLAG", "posting is silent on this; silence is not permission"
+    elif verdict == "PASS" and needs_permit and name in ("eligibility", "work_auth") and not _permit_quote_ok(gate.quote, verified):
+        verdict, note = "FLAG", "no quote about work authorisation; silence is not permission"
+        verified = False
     return ResolvedGate(verdict, note, gate.quote if verified else None, verified, "model")
 
 

@@ -9,7 +9,7 @@ from typing import Any, Literal
 from contracts.models import Contract
 from pydantic import Field
 
-MIN_QUOTE_CHARS = 4
+MIN_QUOTE_CHARS = 8  # a model quote shorter than this never verifies anything (a common word is not evidence)
 
 
 def fold_for_match(text: str) -> str:
