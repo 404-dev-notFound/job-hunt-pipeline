@@ -27,7 +27,7 @@ jhp.security.gate for the pipeline policy).
 import html
 import re
 
-from jhp.security.css_hidden import HiddenRules, style_hides
+from jhp.security.css_hidden import MAX_CSS_CHARS, HiddenRules, strip_css_comments, style_hides
 from jhp.security.injection_patterns import match_line
 
 EXCERPT = 120
@@ -196,7 +196,6 @@ def _attrs(raw: str) -> dict:
     return out
 
 
-CSS_COMMENT = re.compile(r"/\*.*?\*/", re.S)
 def _style(attrs: dict) -> str:
     """The style attribute as a browser reads it: entities decoded, CSS comments gone.
 
@@ -204,7 +203,7 @@ def _style(attrs: dict) -> str:
     `/**/` inside a declaration, so both hid the content while the regex saw
     neither. Normalise before matching.
     """
-    return CSS_COMMENT.sub("", html.unescape(attrs.get("style", "")))
+    return strip_css_comments(html.unescape(attrs.get("style", "")))
 
 
 def _is_hidden(raw_attrs: str, tag: str = "", rules: HiddenRules | None = None) -> bool:
@@ -218,7 +217,6 @@ def _is_hidden(raw_attrs: str, tag: str = "", rules: HiddenRules | None = None) 
 
 STYLE_BLOCK = re.compile(r"<style\b[^>]*>(.*?)(?:</style\s*>|\Z)", re.I | re.S)
 MAX_STYLE_BLOCKS = 20
-MAX_STYLE_CHARS = 100000
 
 
 def _page_rules(markup: str) -> HiddenRules:
@@ -227,7 +225,7 @@ def _page_rules(markup: str) -> HiddenRules:
     for count, m in enumerate(STYLE_BLOCK.finditer(markup)):
         if count >= MAX_STYLE_BLOCKS:
             break
-        rules.add_css(CSS_COMMENT.sub("", html.unescape(m.group(1)[:MAX_STYLE_CHARS])))
+        rules.add_css(strip_css_comments(html.unescape(m.group(1)[:MAX_CSS_CHARS])))
     return rules
 
 

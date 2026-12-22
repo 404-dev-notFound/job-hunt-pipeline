@@ -27,6 +27,22 @@ _PX_PER = {"px": 1.0, "pt": 1.33, "pc": 16.0, "em": 16.0, "rem": 16.0, "ex": 8.0
            "cm": 37.8, "mm": 3.78, "in": 96.0, "": 1.0}
 
 
+def strip_css_comments(text: str) -> str:
+    """Remove /* ... */ in linear time; an unterminated comment runs to the end, as in a browser."""
+    out: list[str] = []
+    pos = 0
+    while True:
+        start = text.find("/*", pos)
+        if start == -1:
+            out.append(text[pos:])
+            return "".join(out)
+        out.append(text[pos:start])
+        end = text.find("*/", start + 2)
+        if end == -1:
+            return "".join(out)
+        pos = end + 2
+
+
 def unescape_css(text: str) -> str:
     def repl(m: re.Match[str]) -> str:
         if m.group(1) is not None:
@@ -121,37 +137,58 @@ def style_hides(style: str) -> bool:
 
 # ---------------------------------------------------------------------------- <style> blocks
 
-_RULE = re.compile(r"([^{}]+)\{([^{}]*)\}")
 _SIMPLE_SELECTOR = re.compile(r"^(?:(?P<tag>[a-z][a-z0-9-]*)|\.(?P<cls>[\w-]+)|#(?P<id>[\w-]+))$", re.I)
 MAX_RULES = 500
+MAX_CSS_CHARS = 256 * 1024  # total <style> text read per posting
+MAX_SELECTOR_CHARS = 200
+MAX_SELECTORS_PER_RULE = 20
 
 
 class HiddenRules:
-    """Selectors (tag, .class, #id, comma lists) of <style> blocks whose declarations hide content."""
+    """Selectors of <style> blocks whose declarations hide content. Parsed in linear time: the text is split on `}`
+    and each piece partitioned at its last `{`, so brace-free runs, unbalanced braces and deep nesting cost O(n).
+    Targets are simple selectors (tag, .class, #id, comma lists); for a compound selector (`span.x`, `div .x`,
+    `a > .x:hover`, `[data-h]`) every class and id of its LAST compound is taken, which over-hides rather than
+    misses."""
 
     def __init__(self) -> None:
         self.tags: set[str] = set()
         self.classes: set[str] = set()
         self.ids: set[str] = set()
+        self.attrs: set[str] = set()
+        self._budget = MAX_CSS_CHARS
+        self._rules = 0
 
     def add_css(self, css: str) -> None:
-        for count, m in enumerate(_RULE.finditer(css)):
-            if count >= MAX_RULES:
-                break
-            if not style_hides(m.group(2)):
+        css = css[: self._budget]
+        self._budget -= len(css)
+        for piece in css.split("}"):
+            head, brace, body = piece.rpartition("{")
+            if not brace or self._rules >= MAX_RULES:
                 continue
-            for selector in m.group(1).split(","):
-                simple = _SIMPLE_SELECTOR.match(selector.strip())
-                if not simple:
-                    continue
-                if simple.group("tag"):
-                    self.tags.add(simple.group("tag").lower())
-                elif simple.group("cls"):
-                    self.classes.add(simple.group("cls"))
-                else:
-                    self.ids.add(simple.group("id"))
+            self._rules += 1
+            if not style_hides(body[:4000]):
+                continue
+            selectors = head.rsplit("{", 1)[-1].split(",")
+            for selector in selectors[:MAX_SELECTORS_PER_RULE]:
+                self._add_selector(selector.strip()[-MAX_SELECTOR_CHARS:])
+
+    def _add_selector(self, selector: str) -> None:
+        simple = _SIMPLE_SELECTOR.match(selector)
+        if simple:
+            if simple.group("tag"):
+                self.tags.add(simple.group("tag").lower())
+            elif simple.group("cls"):
+                self.classes.add(simple.group("cls"))
+            else:
+                self.ids.add(simple.group("id"))
+            return
+        last = re.split(r"[\s>+~]+", selector)[-1] if selector else ""
+        self.classes.update(re.findall(r"\.([\w-]+)", last))
+        self.ids.update(re.findall(r"#([\w-]+)", last))
+        self.attrs.update(a.lower() for a in re.findall(r"\[\s*([\w-]+)", last))
 
     def hides(self, tag: str, attrs: dict[str, str]) -> bool:
-        if tag in self.tags or attrs.get("id", "") in self.ids:
+        if tag in self.tags or attrs.get("id", "") in self.ids or any(a in self.attrs for a in attrs):
             return True
         return any(c in self.classes for c in attrs.get("class", "").split())

@@ -12,6 +12,7 @@ import codecs
 import re
 import unicodedata
 from collections.abc import Callable, Iterable
+from functools import lru_cache
 
 EXTRA_PATTERNS = [re.compile(p, re.I) for p in (
     # French
@@ -43,6 +44,7 @@ _LEET = str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "7": "t
 _BASE64_RUN = re.compile(r"[A-Za-z0-9+/]{24,}={0,2}")
 MAX_BASE64_RUNS = 8
 MAX_VARIANT_CHARS = 4000
+MIN_VARIANT_LINE = 12  # a shorter line cannot hide an instruction in an encoding
 
 
 def _matches(patterns: Iterable[re.Pattern[str]], text: str) -> re.Match[str] | None:
@@ -83,13 +85,23 @@ def encoded_variants(line: str) -> list[tuple[str, str]]:
     return out
 
 
+@lru_cache(maxsize=8)
+def _combined(core: tuple[str, ...], flags: tuple[int, ...]) -> re.Pattern[str]:
+    """One alternation of every pattern: one pass per line instead of one regex call per pattern."""
+    parts = [f"(?:{pattern})" for pattern in (*core, *(p.pattern for p in EXTRA_PATTERNS))]
+    return re.compile("|".join(parts), re.I)
+
+
 def match_line(line: str, core_patterns: Iterable[re.Pattern[str]]) -> tuple[str, int] | None:
     """(excerpt source, match start) when the line is instruction-shaped, directly or in a decodable encoding."""
-    direct = _matches([*core_patterns, *EXTRA_PATTERNS], line)
+    core = tuple(core_patterns)
+    combined = _combined(tuple(p.pattern for p in core), tuple(p.flags for p in core))
+    direct = combined.search(line)
     if direct:
         return line, direct.start()
-    patterns = [*core_patterns, *EXTRA_PATTERNS]
+    if len(line) < MIN_VARIANT_LINE:
+        return None
     for label, decoded in encoded_variants(line):
-        if _matches(patterns, decoded):
+        if combined.search(decoded):
             return f"[{label}] {line}", 0
     return None
