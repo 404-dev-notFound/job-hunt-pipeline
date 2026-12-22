@@ -3,6 +3,7 @@
 /** @typedef {import('./_types.js').Provider} Provider */
 import { coerceId } from './_ids.mjs';
 import { htmlToText } from './_html-to-text.mjs';
+import { blocksBetween, normalizeMarkup } from '../../lib/safe-html.mjs';
 import { fetchTextWithRetry, sleep } from './_http.mjs';
 import { markTruncated } from '../lib/board-truncation.mjs';
 
@@ -47,9 +48,9 @@ const INTER_PAGE_DELAY_MS = 400;
 // The anchor that closes each card; the markup since the previous anchor is that
 // card. Google serves the href relative ("jobs/results/…"); a path prefix is
 // tolerated, and the URL is rebuilt from BASE either way.
-const ANCHOR_RE = /<a\b[^>]*?\bhref="(?:[^"]*\/)?jobs\/results\/(\d+)-([a-z0-9-]+)[^"]*"[^>]*>/g;
+const ANCHOR_RE = /<a\b[^>]*?\bhref="(?:[^"]*\/)?jobs\/results\/(\d+)-([a-z0-9-]+)[^"]*"[^>]*>/g; // run only over normalised markup (parseResultsPage)
 const H3_RE = /<h3\b[^>]*>([^<]+)<\/h3>/g;
-const EMPLOYER_LINE_RE = /<p class="l103df">([\s\S]*?)<\/p>/g;
+const EMPLOYER_LINE_RE = /<p class="l103df">/g;
 const ARIA_TITLE_RE = /\baria-label="Learn more about ([^"]+)"/;
 // "+2 more" is Google collapsing the rest of the list, not a place.
 const MORE_RE = /^\+\d+ more$/;
@@ -95,6 +96,7 @@ function lastMatch(/** @type {RegExp} */ re, /** @type {string} */ s) {
  * @returns {{id: string, slug: string, title: string, employer: string, locations: string[]}[]}
  */
 export function parseResultsPage(html) {
+  html = normalizeMarkup(String(html));
   const cards = [];
   let prevEnd = 0;
   for (const a of String(html).matchAll(ANCHOR_RE)) {
@@ -104,7 +106,9 @@ export function parseResultsPage(html) {
     const h3 = lastMatch(H3_RE, card);
     const aria = tag.match(ARIA_TITLE_RE);
     const title = (h3 && text(h3[1])) || (aria && text(aria[1])) || titleFromSlug(slug);
-    const line = lastMatch(EMPLOYER_LINE_RE, card);
+    const employerBlocks = blocksBetween(card, EMPLOYER_LINE_RE, '</p>', 4096);
+    const lastBlock = employerBlocks.at(-1);
+    const line = lastBlock ? [lastBlock.text, lastBlock.text.slice('<p class="l103df">'.length, -4)] : null;
     let employer = '';
     let locations = [];
     if (line) {

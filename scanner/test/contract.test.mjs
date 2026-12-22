@@ -195,3 +195,28 @@ test("contract: a redirect that downgrades to http or points at a private host i
     });
   }
 });
+
+test("contract: /healthz keeps answering while hostile 2 MiB pages are processed by fetch-posting and liveness", async () => {
+  const hostile = ["<!--", "<a ", "<", "<meta x ", "<script>", "&#"];
+  const routes = { "https://jobs.example.com/robots.txt": { status: 404 } };
+  for (const [i, unit] of hostile.entries()) {
+    routes[`https://jobs.example.com/p${i}`] = { status: 200, headers: { "content-type": "text/html" }, text: unit.repeat(Math.ceil((2 * 1024 * 1024) / unit.length)) };
+  }
+  await withService(routes, {}, async (base) => {
+    let worstHealthMs = 0;
+    const ticker = setInterval(async () => {
+      const t0 = performance.now();
+      const res = await fetch(`${base}/healthz`);
+      assert.equal(res.status, 200);
+      worstHealthMs = Math.max(worstHealthMs, performance.now() - t0);
+    }, 25);
+    const started = performance.now();
+    for (let i = 0; i < hostile.length; i++) {
+      await post(base, "/v1/fetch-posting", { url: `https://jobs.example.com/p${i}` });
+    }
+    await post(base, "/v1/liveness", { items: hostile.map((_, i) => ({ url: `https://jobs.example.com/p${i}` })) });
+    clearInterval(ticker);
+    assert.ok(performance.now() - started < 20_000, "hostile pages are processed in bounded time");
+    assert.ok(worstHealthMs < 1000, `/healthz was delayed ${Math.round(worstHealthMs)} ms`);
+  });
+});

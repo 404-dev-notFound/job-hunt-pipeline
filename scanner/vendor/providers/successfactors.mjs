@@ -2,6 +2,7 @@
 // @ts-check
 /** @typedef {import('./_types.js').Provider} Provider */
 import { decodeEntities } from './_html-entities.mjs';
+import { blocksBetween, normalizeMarkup } from '../../lib/safe-html.mjs';
 
 // SAP SuccessFactors provider — Recruiting Marketing (RMK, ex-jobs2web) career
 // sites (Career Site Builder's branded job boards). These are the portals big
@@ -200,11 +201,9 @@ export function cityFromSlug(dataUrl, title) {
 /** @param {string} htmlText @param {string} jobBase */
 export function parseTiles(htmlText, jobBase) {
   const out = [];
-  const tileRe = /<li class="job-tile job-id-(\d+)\b[\s\S]*?<\/li>/g;
-  let t;
-  while ((t = tileRe.exec(htmlText)) !== null) {
-    const id = t[1];
-    const block = t[0];
+  // Scanner patch: linear block walk (the upstream lazy regex rescanned the page from every unclosed opener).
+  for (const { text: block } of blocksBetween(normalizeMarkup(String(htmlText ?? '')), /<li class="job-tile job-id-\d+\b/g, '</li>')) {
+    const id = /job-id-(\d+)/.exec(block)[1];
     const urlM = block.match(/data-url="([^"]+)"/);
     if (!urlM) continue;
     const titleM = block.match(/class="jobTitle-link[^"]*"[^>]*>([\s\S]*?)<\/a>/);

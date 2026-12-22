@@ -3,6 +3,7 @@
 /** @typedef {import('./_types.js').Provider} Provider */
 import { randomUUID } from 'node:crypto';
 import { decodeEntities } from './_html-entities.mjs';
+import { blocksBetween, normalizeMarkup } from '../../lib/safe-html.mjs';
 import { fetchJsonWithRetry, fetchTextWithRetry, sleep } from './_http.mjs';
 
 // Radancy (TalentBrew) provider — the career sites Radancy hosts for large
@@ -217,10 +218,17 @@ const LEGACY_LOCATION_RE = /class="(?:[^"]*\bjob-location\b[^"]*|(?:[^"]*\s)?loc
  */
 export function parseLegacyResults(html, origin) {
   if (typeof html !== 'string') return [];
+  html = normalizeMarkup(html);
   const out = [];
   const seen = new Set();
   // Anchors never nest, so a non-greedy run to </a> is a safe row boundary.
-  const anchors = [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)];
+  // Scanner patch: linear anchor walk over normalised markup (the upstream lazy regex rescanned from every opener).
+  const anchors = blocksBetween(html, /<a\b[^>]*>/gi, '</a>').map((b) => {
+    const open = /^<a\b([^>]*)>/i.exec(b.text);
+    const arr = [b.text, open[1], b.text.slice(open[0].length, -4)];
+    arr.index = b.index;
+    return arr;
+  });
   for (const [n, a] of anchors.entries()) {
     const attrs = a[1];
     const inner = a[2];
@@ -277,7 +285,7 @@ export function parseModernResults(html, origin) {
   const out = [];
   const seen = new Set();
   // Split on the stable generic list-item class; slice(0) is the page head.
-  const blocks = html.split(/<li class="search-results-list__item/).slice(1);
+  const blocks = normalizeMarkup(html).split(/<li class="search-results-list__item/).slice(1).map((b) => b.slice(0, 16 * 1024));
   for (const block of blocks) {
     const link = block.match(/search-results-list__job-link[^"]*"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/);
     if (!link) continue;

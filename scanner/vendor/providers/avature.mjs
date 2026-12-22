@@ -2,6 +2,7 @@
 // @ts-check
 /** @typedef {import('./_types.js').Provider} Provider */
 import { decodeEntities } from './_html-entities.mjs';
+import { blocksBetween, normalizeMarkup } from '../../lib/safe-html.mjs';
 import { sleep } from './_http.mjs';
 
 // Avature provider — parses the public Avature career-site job list.
@@ -135,7 +136,7 @@ export function assertParsedSomething(html, url) {
 // appends a position index (`article--result 1`). Accept any suffix.
 // careers.avature.net renders `article--jobs` cards instead (seen 2026-09-28).
 // Deloitte USI drops the leading `article` class: `<article class="article--result ">`.
-const ARTICLE_PATTERN = /<article class="(?:article )?article--(?:result|jobs)\b[^"]*"[\s\S]*?<\/article>/;
+const ARTICLE_OPENER = /<article class="(?:article )?article--(?:result|jobs)\b[^"]*"/g;
 
 /**
  * Number of result cards on a page, before `parseArticles` drops any (no
@@ -144,16 +145,14 @@ const ARTICLE_PATTERN = /<article class="(?:article )?article--(?:result|jobs)\b
  * @param {string} htmlText
  */
 export function countArticles(htmlText) {
-  return (String(htmlText ?? '').match(new RegExp(ARTICLE_PATTERN, 'g')) || []).length;
+  return blocksBetween(normalizeMarkup(String(htmlText ?? '')), new RegExp(ARTICLE_OPENER), '</article>').length;
 }
 
 /** @param {string} htmlText @param {string} origin */
 export function parseArticles(htmlText, origin) {
   const out = [];
-  const re = new RegExp(ARTICLE_PATTERN, 'g');
-  let a;
-  while ((a = re.exec(htmlText)) !== null) {
-    const block = a[0];
+  // Scanner patch: linear block walk (the upstream lazy regex rescanned the page from every unclosed opener).
+  for (const { text: block } of blocksBetween(normalizeMarkup(String(htmlText ?? '')), new RegExp(ARTICLE_OPENER), '</article>')) {
     // JobDetail path may or may not sit under /careers/ (branded tenants vary),
     // so anchor on JobDetail itself rather than a fixed prefix. Prefer the
     // `class="link"` title anchor (most tenants); fall back to any JobDetail

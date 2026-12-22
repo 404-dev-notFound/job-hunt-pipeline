@@ -142,3 +142,62 @@ export function metaContent(html, key, max = INPUT_BUDGET) {
   }
   return "";
 }
+
+/**
+ * Make every tag opener close before the next `<`: a `<` followed by a letter, `/` or `!` that has no `>`
+ * before the following `<` (or no `>` at all) is written as `&lt;`. Afterwards a pattern such as
+ * `<a\b[^>]*>` can only run to the end of its own tag, so it cannot rescan the page from every opener.
+ * Comments are kept as they are when terminated and neutralised when not. One pass.
+ */
+export function normalizeMarkup(input, max = INPUT_BUDGET * 8) {
+  const s = clip(input, max);
+  let out = "";
+  let copied = 0;
+  let i = 0;
+  let gtCache = -2;
+  let noCommentEnd = false;
+  for (;;) {
+    const lt = s.indexOf("<", i);
+    if (lt === -1) break;
+    i = lt + 1;
+    if (!isTagStart(s.charCodeAt(lt + 1))) continue;
+    if (s.startsWith("<!--", lt)) {
+      // Once one comment has no end, none after it can have one: do not search again.
+      const end = noCommentEnd ? -1 : s.indexOf("-->", lt + 4);
+      if (end === -1) { noCommentEnd = true; out += `${s.slice(copied, lt)}&lt;`; copied = lt + 1; continue; }
+      i = end + 3;
+      continue;
+    }
+    if (gtCache !== -1 && gtCache < lt) gtCache = s.indexOf(">", lt + 1);
+    const nextLt = s.indexOf("<", lt + 1);
+    if (gtCache === -1 || (nextLt !== -1 && nextLt < gtCache)) {
+      out += `${s.slice(copied, lt)}&lt;`;
+      copied = lt + 1;
+    } else {
+      i = gtCache + 1;
+    }
+  }
+  return out + s.slice(copied);
+}
+
+/**
+ * Non-overlapping blocks that start where the sticky `opener` matches and end at the first `closeStr` after
+ * it. An opener with no closer ends the walk (nothing later can close either). Linear.
+ * @param {string} text @param {RegExp} opener global regex without lazy or nested quantifiers @param {string} closeStr
+ * @returns {{index: number, text: string, match: RegExpExecArray}[]}
+ */
+export function blocksBetween(text, opener, closeStr, maxBlock = 16 * 1024) {
+  const out = [];
+  let pos = 0;
+  for (;;) {
+    opener.lastIndex = pos;
+    const m = opener.exec(text);
+    if (!m) break;
+    const close = text.indexOf(closeStr, m.index + m[0].length);
+    if (close === -1) break;
+    const end = close + closeStr.length;
+    if (end - m.index <= maxBlock) out.push({ index: m.index, text: text.slice(m.index, end), match: m });
+    pos = end;
+  }
+  return out;
+}

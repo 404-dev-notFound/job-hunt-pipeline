@@ -116,16 +116,18 @@ export function applyControls(html, max = 100) {
   const lower = s.toLowerCase();
   const out = [];
   let from = 0;
-  let attempts = 0;
-  while (out.length < max && attempts++ < MAX_CONTROL_SCAN) {
-    const a = lower.indexOf("<a", from);
-    const b = lower.indexOf("<button", from);
-    const open = a === -1 ? b : b === -1 ? a : Math.min(a, b);
+  let nextA = lower.indexOf("<a", 0);
+  let nextButton = lower.indexOf("<button", 0);
+  for (let attempts = 0; out.length < max && attempts < MAX_CONTROL_SCAN; attempts++) {
+    // Each of the two searches only moves forward and a miss (-1) is final, so the whole walk is linear.
+    if (nextA !== -1 && nextA < from) nextA = lower.indexOf("<a", from);
+    if (nextButton !== -1 && nextButton < from) nextButton = lower.indexOf("<button", from);
+    const open = nextA === -1 ? nextButton : nextButton === -1 ? nextA : Math.min(nextA, nextButton);
     if (open === -1) break;
-    const name = open === b ? "button" : "a";
-    const next = lower.charCodeAt(open + 1 + name.length);
+    const name = open === nextButton ? "button" : "a";
     from = open + 1;
-    if (!(next === 62 || next === 32 || next === 10 || next === 9 || next === 13 || next === 47)) continue;
+    const after = lower.charCodeAt(open + 1 + name.length);
+    if (!(after === 62 || after === 32 || after === 10 || after === 9 || after === 13 || after === 47)) continue;
     const gt = s.indexOf(">", open);
     if (gt === -1) break;
     // Apply controls are short: only a bounded window after the opener is read.
