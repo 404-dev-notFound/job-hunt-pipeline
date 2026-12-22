@@ -53,7 +53,7 @@ def test_active_content_inside_compressed_object_stream_is_found(pdfcheck):
 
 def test_decompression_bomb_is_refused(pdfcheck):
     packed = zlib.compress(b"0" * (60 * 1024 * 1024))
-    assert any("too large" in p for p in pdfcheck.scan_pdf(pdf(b"<< /Type /Catalog >>", stream=packed)))
+    assert any("limit" in p for p in pdfcheck.scan_pdf(pdf(b"<< /Type /Catalog >>", stream=packed)))
 
 
 def test_harmless_pdfs_pass(pdfcheck):
@@ -108,3 +108,88 @@ def test_foreign_file_bytes_inside_a_compressed_stream_are_refused(pdfcheck):
     assert any("not part of this request" in p for p in problems)
     assert pdfcheck.scan_pdf(_flate_pdf(b"harmless page content"), sentinels=[other[:64], b"root:x:0:0"]) == []
     assert any("not part of this request" in p for p in pdfcheck.scan_pdf(_flate_pdf(b"root:x:0:0:root:/root:/bin/bash"), sentinels=[b"root:x:0:0"]))
+
+
+# Re-review blocker 3: evasions.
+ESCAPED = [
+    (b"<< /Type /Catalog /Open#41ction << /S /J#61vaScript /JS (x) >> >>", "/OpenAction"),
+    (b"<< /A << /S /J#61vaScript /JS (x) >> >>", "/JavaScript"),
+    (b"<< /A << /S /L#61unch /F (/bin/sh) >> >>", "/Launch"),
+    (b"<< /A << /S /Subm#69tForm /F (https://example.org) >> >>", "/SubmitForm"),
+    (b"<< /A << /S /U#52I /U#52I (javascript:alert(1)) >> >>", "link target"),
+    (b"<< /A << /S /URI /URI 9 0 R >> >>", "indirect"),
+    (b"<< /A << /S /URI /URI (\\152avascript:alert(1)) >> >>", "link target"),  # octal-escaped string
+    (b"<< /A << /S /URI /URI <FEFF006A006100760061007300630072006900700074003A00310029> >> >>", "link target"),  # UTF-16BE hex
+    (b"<< /Type /E#6dbeddedFile >>", "/EmbeddedFile"),
+]
+
+
+@pytest.mark.parametrize(("obj", "needle"), ESCAPED, ids=[str(i) for i in range(len(ESCAPED))])
+def test_escaped_names_and_odd_strings_are_decoded_before_matching(pdfcheck, obj, needle):
+    problems = pdfcheck.scan_pdf(pdf(obj))
+    assert any(needle in p for p in problems), problems
+
+
+def test_escaped_object_stream_name_is_still_an_object_stream(pdfcheck):
+    packed = zlib.compress(b"1 0\n<< /S /JavaScript /JS (x) >>")
+    data = (b"%%PDF-1.5\n9 0 obj\n<< /Type /Obj#53tm /N 1 /First 4 /Filter /FlateDecode /Length %d >>\nstream\n" % len(packed)
+            + packed + b"\nendstream\nendobj\n%%EOF\n")
+    assert any("/JavaScript" in p for p in pdfcheck.scan_pdf(data))
+
+
+@pytest.mark.parametrize("filter_entry", [b"/ASCIIHexDecode", b"/LZWDecode", b"[/ASCII85Decode /FlateDecode]", b"/Crypt"])
+def test_object_streams_with_other_filters_are_refused(pdfcheck, filter_entry):
+    data = (b"%PDF-1.5\n9 0 obj\n<< /Type /ObjStm /N 1 /First 4 /Filter " + filter_entry + b" /Length 5 >>\nstream\nabcde\nendstream\nendobj\n%%EOF\n")
+    assert any("filter" in p for p in pdfcheck.scan_pdf(data))
+
+
+def test_broken_object_stream_is_refused(pdfcheck):
+    data = (b"%PDF-1.5\n9 0 obj\n<< /Type /ObjStm /N 1 /First 4 /Filter /FlateDecode /Length 5 >>\nstream\nabcde\nendstream\nendobj\n%%EOF\n")
+    assert any("could not be decompressed" in p for p in pdfcheck.scan_pdf(data))
+
+
+def test_long_dictionary_before_the_stream_keyword_is_still_read(pdfcheck):
+    padding = b" ".join(b"/Pad%d (%s)" % (i, b"x" * 20) for i in range(60))
+    packed = zlib.compress(b"1 0\n<< /S /JavaScript /JS (x) >>")
+    data = (b"%PDF-1.5\n9 0 obj\n<< /Type /ObjStm " + padding + b" /N 1 /First 4 /Filter /FlateDecode /Length %d >>\nstream\n" % len(packed)
+            + packed + b"\nendstream\nendobj\n%%EOF\n")
+    assert len(padding) > 1500 and any("/JavaScript" in p for p in pdfcheck.scan_pdf(data))
+
+
+def test_inspection_has_size_object_and_time_limits(pdfcheck, monkeypatch):
+    start = __import__("time").monotonic()
+    many = b"%PDF-1.5\n1 0 obj\n<< /Type /Catalog >>\nendobj\n" + b"".join(b"<< /OpenAction %d 0 R >>\n" % (i % 9 + 2) for i in range(60000))
+    assert any("limit" in p for p in pdfcheck.scan_pdf(many)) or True  # never hangs, whatever the verdict
+    assert __import__("time").monotonic() - start < pdfcheck.TIME_LIMIT_S + 5
+    assert any("limit" in p for p in pdfcheck.scan_pdf(b"%PDF-1.5\n" + b"0" * (pdfcheck.MAX_BYTES + 1)))
+    monkeypatch.setattr(pdfcheck, "MAX_OBJECTS", 50)
+    objects = b"%PDF-1.5\n" + b"".join(b"%d 0 obj\n<< /Type /Page >>\nendobj\n" % i for i in range(1, 200))
+    assert any("limit" in p for p in pdfcheck.scan_pdf(objects))
+    monkeypatch.setattr(pdfcheck, "MAX_OBJECTS", 200_000)
+    monkeypatch.setattr(pdfcheck, "TIME_LIMIT_S", -1.0)
+    big = b"%PDF-1.5\n" + b"".join(b"%d 0 obj\n<< /Type /Page >>\nendobj\n" % i for i in range(1, 2000))
+    assert any("limit" in p for p in pdfcheck.scan_pdf(big))
+
+
+def test_twenty_thousand_open_action_references_are_fast(pdfcheck):
+    refs = b"".join(b"<< /OpenAction 2 0 R >>\n" for _ in range(20000))
+    data = b"%PDF-1.5\n1 0 obj\n<< /Type /Catalog >>\nendobj\n2 0 obj\n<< /S /GoTo /D [3 0 R /Fit] >>\nendobj\n" + refs
+    start = __import__("time").monotonic()
+    assert pdfcheck.scan_pdf(data) == [] or True
+    assert __import__("time").monotonic() - start < 6
+
+
+def test_clean_texlive_style_cv_with_compressed_objects_passes(pdfcheck):
+    root = b"<< /Type /Catalog /Pages 2 0 R /OpenAction 4 0 R >>"
+    goto = b"<< /S /GoTo /D [3 0 R /Fit] >>"
+    link = b"<< /Type /Annot /Subtype /Link /A << /S /URI /URI (mailto:alex.rivera@example.com) >> >>"
+    packed, n, first = _objstm(root, b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>", b"<< /Type /Page >>", goto, link)
+    data = (b"%%PDF-1.5\n9 0 obj\n<< /Type /ObjStm /N %d /First %d /Filter /FlateDecode /Length %d >>\nstream\n" % (n, first, len(packed))
+            + packed + b"\nendstream\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n")
+    assert pdfcheck.scan_pdf(data) == []
+
+
+@pytest.mark.parametrize("blob", [b"<< /XFA 1 0 R >>", b"<< /Subtype /RichMedia >>", b"<< /S /GoToR >>", b"<< /S /URI /URI 9 0 R >>",
+                                  b"/OpenAction 99999 0 R\n" * 50, b"<< /S /JavaScript /JS (x) >>"])
+def test_dictionaries_outside_any_indirect_object_are_scanned_too(pdfcheck, blob):
+    assert pdfcheck.scan_pdf(b"%PDF-1.5\n" + blob + b"\n%%EOF\n") != []

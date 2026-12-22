@@ -256,7 +256,7 @@ def test_policy_copy_in_render_matches_backend():
 @pytest.mark.skipif(not HAS_LATEX, reason="latexmk/pdflatex not installed")
 def test_active_content_in_the_output_pdf_is_refused(watcher, spool, monkeypatch):
     pdfcheck = watcher._module("pdfcheck")
-    monkeypatch.setattr(pdfcheck, "scan_pdf", lambda data: ["active content: /JavaScript"])
+    monkeypatch.setattr(pdfcheck, "scan_pdf", lambda *args: ["active content: /JavaScript"])
     rid = submit(spool, {"main.tex": MINIMAL.encode()})
     data = result(watcher, spool, rid)
     assert not data["ok"] and data["error_code"] == "latex_error" and "active content" in data["log_tail"]
