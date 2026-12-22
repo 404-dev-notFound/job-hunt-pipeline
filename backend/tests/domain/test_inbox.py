@@ -181,7 +181,8 @@ def test_a_row_that_crashes_its_consumer_is_given_up_after_three_claims(service,
         with pytest.raises(Crash):
             service.process_inbox(5)
         clock.current += CLAIM_TTL + timedelta(seconds=1)
-    assert service.process_inbox(5) == []  # the fourth claim gives the row up instead of running it again
+    [given_up] = service.process_inbox(5)  # the fourth claim gives the row up instead of running it again
+    assert given_up.status == "rejected" and given_up.reasons == ["internal_error"]
     final = rows(engine)[0]
     assert final["processed_at"] and json.loads(final["result"])["reasons"] == ["internal_error"]
 
@@ -206,3 +207,79 @@ def test_a_sighting_from_another_host_never_refreshes_the_stored_page(service, e
     assert not _same_page("https://a.example.com/p/1", "https://b.example.com/p/1")
     assert not _same_page("https://a.example.com/p/1", "https://a.example.com/p/2")
     assert not _same_page(None, "https://a.example.com/p/1")
+
+
+# ---- re-check blocker 2: attempts are charged to the row being worked on, never to its neighbours ----------------------
+
+def four_rows(add_inbox, make_posting):
+    for n in range(4):
+        add_inbox(make_posting(url=f"https://s.example.com/job/{n}", apply_url=None, listing_identity=None, company=f"Co {n}"))
+
+
+def test_a_poison_first_row_does_not_cost_the_rows_behind_it(service, repo, engine, clock, make_posting, add_inbox):
+    from datetime import timedelta
+
+    from jhp.domain.store import CLAIM_TTL
+    four_rows(add_inbox, make_posting)
+    real = service.jobs
+
+    class PoisonFirst:
+        def create_or_merge(self, job):
+            if job.company == "Co 0":
+                raise Crash
+            return real.create_or_merge(job)
+
+    service.jobs = PoisonFirst()
+    for _ in range(3):
+        with pytest.raises(Crash):
+            service.process_inbox(100)
+        clock.current += CLAIM_TTL + timedelta(seconds=1)
+    results = service.process_inbox(100)
+    by_status = sorted(r.status for r in results)
+    assert by_status == ["new", "new", "new", "rejected"]  # the poison row alone is rejected, the other three are ingested
+    stored = rows(engine)
+    assert json.loads(stored[0]["result"])["reasons"] == ["internal_error"]
+    assert [json.loads(r["result"])["status"] for r in stored[1:]] == ["new", "new", "new"]
+    assert len(repo.calls) == 3
+
+
+def test_ordinary_restarts_mid_batch_lose_nothing(service, engine, clock, make_posting, add_inbox):
+    from datetime import timedelta
+
+    from jhp.domain.store import CLAIM_TTL
+    four_rows(add_inbox, make_posting)
+    real = service.jobs
+    state = {"crashes": 0}
+
+    class DiesOnceOnRowTwo:
+        def create_or_merge(self, job):
+            if job.company == "Co 1" and state["crashes"] < 2:
+                state["crashes"] += 1
+                raise Crash
+            return real.create_or_merge(job)
+
+    service.jobs = DiesOnceOnRowTwo()
+    finished = []
+    for _ in range(4):  # the process is restarted after each crash
+        try:
+            finished += service.process_inbox(100)
+        except Crash:
+            pass
+        clock.current += CLAIM_TTL + timedelta(seconds=1)
+    assert all(json.loads(r["result"])["status"] == "new" for r in rows(engine))
+
+
+def test_a_failing_row_is_not_retried_inside_the_same_call(service, repo, make_posting, add_inbox):
+    four_rows(add_inbox, make_posting)
+    repo.fail_next = True
+    results = service.process_inbox(100)
+    assert len(results) == 3 and len(repo.calls) == 3  # row 1 released once, the rest finished
+    assert len(service.process_inbox(100)) == 1  # the next call retries it
+
+
+def test_claiming_a_batch_does_not_charge_attempts(engine, clock, make_posting, add_inbox):
+    from jhp.domain.store import InboxStore
+    four_rows(add_inbox, make_posting)
+    claimed = InboxStore(engine).claim(4, clock.now())
+    assert [r.attempts for r in claimed] == [0, 0, 0, 0]
+    assert all(r["result"] is None for r in rows(engine))

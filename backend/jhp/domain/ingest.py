@@ -130,14 +130,21 @@ class SqlIngestService:
         return self._decorate(result, match.mode, known.user_owned if known else False, by_url=match.by_url)
 
     def process_inbox(self, limit: int) -> list[IngestResult]:
-        """Claim up to `limit` pending rows and ingest them; returns the results of the rows finished in this call.
+        """Work through up to `limit` pending rows, ONE at a time: claim a row, count its attempt, ingest it. Returns the
+        results of the rows finished in this call.
 
         A row that raises is released for a retry (up to MAX_ATTEMPTS, then recorded as rejected/internal_error), so a
-        transient failure never drops a posting for good. Ingest is idempotent, so a retry after a half-done attempt
-        (posting stored, job not yet written) finishes the job.
+        transient failure never drops a posting for good. Rows waiting behind a failing or crashing one are not touched
+        and lose nothing. Ingest is idempotent, so a retry after a half-done attempt finishes the job.
         """
         results: list[IngestResult] = []
-        for row in self.inbox.claim(limit, self.clock.now()):
+        seen: set[int] = set()
+        while len(seen) < limit:
+            claimed = self.inbox.claim(1, self.clock.now(), exclude=seen)
+            if not claimed:
+                break
+            row = claimed[0]
+            seen.add(row.id)
             outcome = self._process_row(row)
             if outcome is not None:
                 results.append(outcome)
@@ -145,6 +152,9 @@ class SqlIngestService:
 
     # ------------------------------------------------------------------ internals
     def _process_row(self, row: InboxRow) -> IngestResult | None:
+        attempts = self.inbox.start_attempt(row, self.clock.now())
+        if attempts is None:  # all attempts used (a crashing or failing row): finished as rejected
+            return IngestResult(status="rejected", job_id=None, reasons=["internal_error"])
         try:
             posting = parse_inbox_payload(row.payload)
         except (ValidationError, ValueError):
@@ -153,7 +163,6 @@ class SqlIngestService:
             try:
                 result = self.ingest(posting)
             except Exception as exc:  # one bad row must not stop the inbox; log the type, never the content
-                attempts = row.attempts  # already counted when the row was claimed
                 log.error("ingest failed for inbox row %s (attempt %s): %s", row.id, attempts, type(exc).__name__)
                 if attempts < MAX_ATTEMPTS:
                     self.inbox.release(row, attempts, type(exc).__name__)

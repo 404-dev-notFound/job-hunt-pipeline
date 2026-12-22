@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 from urllib.parse import urlsplit
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
@@ -53,29 +53,38 @@ class InboxStore:
     def __init__(self, engine: Engine) -> None:
         self.engine = engine
 
-    def claim(self, limit: int, now: datetime) -> list[InboxRow]:
+    def claim(self, limit: int, now: datetime, exclude: Collection[int] = ()) -> list[InboxRow]:
+        """Take up to `limit` pending rows (not in `exclude`). Claiming costs a row nothing: attempts are counted by
+        start_attempt, just before THAT row is worked on, so rows waiting in a batch are never penalised."""
         t = tables.inbox
         marker = f"{CLAIM_PREFIX}{now.isoformat()}"
         stale = f"{CLAIM_PREFIX}{(now - CLAIM_TTL).isoformat()}"
+        pending = or_(t.c.processed_at.is_(None), and_(t.c.processed_at.like(f"{CLAIM_PREFIX}%"), t.c.processed_at < stale))
         candidates = (select(t.c.id, t.c.processed_at, t.c.origin, t.c.source_id, t.c.payload, t.c.result)
-                      .where(or_(t.c.processed_at.is_(None), and_(t.c.processed_at.like(f"{CLAIM_PREFIX}%"), t.c.processed_at < stale)))
-                      .order_by(t.c.id).limit(max(0, limit)))
+                      .where(pending, t.c.id.notin_(list(exclude)) if exclude else True).order_by(t.c.id).limit(max(0, limit)))
         claimed: list[InboxRow] = []
         with self.engine.begin() as conn:
             for row_id, current, origin, source_id, payload, result in conn.execute(candidates).all():
-                attempts = _attempts(result) + 1  # counted at claim time, so a consumer that crashes cannot loop forever
                 guard = t.c.processed_at.is_(None) if current is None else t.c.processed_at == current
-                if attempts > MAX_ATTEMPTS:
-                    gave_up = {"status": "rejected", "job_id": None, "reasons": ["internal_error"]}
-                    conn.execute(update(t).where(and_(t.c.id == row_id, guard))
-                                 .values(processed_at=now.isoformat(), result=json.dumps(gave_up)))
-                    continue
-                claim_note = json.dumps({"status": "claimed", "attempts": attempts})
-                won = conn.execute(update(t).where(and_(t.c.id == row_id, guard))
-                                   .values(processed_at=marker, result=claim_note)).rowcount
+                won = conn.execute(update(t).where(and_(t.c.id == row_id, guard)).values(processed_at=marker)).rowcount
                 if won == 1:
-                    claimed.append(InboxRow(row_id, origin, source_id, payload, attempts, marker))
+                    claimed.append(InboxRow(row_id, origin, source_id, payload, _attempts(result), marker))
         return claimed
+
+    def start_attempt(self, row: InboxRow, now: datetime) -> int | None:
+        """Count one attempt on a claimed row, right before it is processed. None when the row has used all
+        MAX_ATTEMPTS: it is finished as rejected/internal_error instead (a poison row cannot loop forever, and a crash
+        mid-row still counts because the attempt is written before the work starts)."""
+        t = tables.inbox
+        attempts = row.attempts + 1
+        mine = and_(t.c.id == row.id, t.c.processed_at == row.claim)
+        with self.engine.begin() as conn:
+            if attempts > MAX_ATTEMPTS:
+                gave_up = {"status": "rejected", "job_id": None, "reasons": ["internal_error"]}
+                conn.execute(update(t).where(mine).values(processed_at=now.isoformat(), result=json.dumps(gave_up)))
+                return None
+            conn.execute(update(t).where(mine).values(result=json.dumps({"status": "attempt", "attempts": attempts})))
+        return attempts
 
     def mark_processed(self, row: InboxRow, result_json: str, at: datetime) -> bool:
         """Finish a row this consumer claimed. False (nothing written) when the claim is no longer ours."""
