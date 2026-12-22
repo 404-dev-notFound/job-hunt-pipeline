@@ -451,6 +451,22 @@ def verdict(findings: dict) -> str:
     return "posting_guard: clean"
 
 
+MAX_ENTITY_PASSES = 3
+
+
+def _decode_entities(text: str) -> str:
+    """Character references decoded (up to 3 layers) so what is scanned is what a model would read: `&#105;gnore` is
+    `ignore`. Plain text without `&` is returned untouched."""
+    for _ in range(MAX_ENTITY_PASSES):
+        if "&" not in text:
+            break
+        decoded = html.unescape(text)
+        if decoded == text:
+            break
+        text = decoded
+    return text
+
+
 def guard(raw: str, mode: str):
     """Run the whole gate. mode: "html", "text" or "auto". Returns (cleaned, findings)."""
     text, findings, _hidden = guard_detailed(raw, mode)
@@ -465,7 +481,7 @@ def guard_detailed(raw: str, mode: str):
         text, hf = clean_html(raw)
         hidden_text, hidden_blocks = hf["hidden_text"], hf["hidden_blocks"]
     else:
-        text, hidden_text, hidden_blocks = raw, "", []
+        text, hidden_text, hidden_blocks = _decode_entities(raw), "", []
     text, tf = clean_text(text)
     hidden_text, hidden_tf = clean_text(hidden_text)
     # Invisible characters inside hidden content count and alarm like visible
