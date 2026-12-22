@@ -18,7 +18,7 @@ from contracts.ports import BuildResult, JobsRepo, LLMError, LLMRouter, ProfileR
 from pydantic import ValidationError
 
 from jhp.cv import prompts
-from jhp.cv.ats_check import ats_check, pdf_text
+from jhp.cv.ats_check import ats_check
 from jhp.cv.cv_guard import check_tex
 from jhp.cv.documents import BlobStore, DocumentRow, DocumentStore, StorageError
 from jhp.cv.fact_gate import GateConfig, blocked, gate_payload
@@ -35,6 +35,15 @@ MAX_CHECKS = 200
 
 def _check(code: str, severity: str, message: str, slot_id: str | None = None) -> GuardCheck:
     return GuardCheck(code=code, severity=severity, message=message[:300], slot_id=slot_id)
+
+
+@dataclass(frozen=True)
+class Compiled:
+    """A compile result as the render sidecar reports it: the PDF, its text layer (read in the sandbox) and page count."""
+
+    pdf: bytes
+    text: str
+    pages: int
 
 
 @dataclass
@@ -71,12 +80,12 @@ class CvPipeline:
             checks.append(_check("no_base_cv", "block", base))
             return self._finish(job_id, folder, None, None, None, checks, 0, "no_base_cv")
         _base_row, base_tex = base
-        base_pdf = await self._compile(base_tex, profile.max_cv_pages)
-        attempt = await self._tailor(ctx, base_tex, profile.max_cv_pages, base_pdf)
+        base_compiled = await self._compile(base_tex, profile.max_cv_pages)
+        attempt = await self._tailor(ctx, base_tex, profile.max_cv_pages, base_compiled)
         checks.extend(attempt.checks)
         if attempt.tex is None:
-            pages = _read_pdf(base_pdf)[1]
-            return self._finish(job_id, folder, base_tex, base_pdf, pages, checks, attempt.fallbacks, "base_used")
+            return self._finish(job_id, folder, base_tex, base_compiled.pdf if base_compiled else None,
+                                base_compiled.pages if base_compiled else None, checks, attempt.fallbacks, "base_used")
         return self._finish(job_id, folder, attempt.tex, attempt.pdf, attempt.pages, checks, attempt.fallbacks, "tailored")
 
     # -- steps -----------------------------------------------------------------------------------
@@ -95,11 +104,14 @@ class CvPipeline:
             return "the base CV contains LaTeX the sandbox does not allow"
         return row, tex
 
-    async def _compile(self, tex: str, max_pages: int) -> bytes | None:
+    async def _compile(self, tex: str, max_pages: int) -> Compiled | None:
         outcome = await asyncio.to_thread(self.render.compile, {"main.tex": tex.encode("utf-8")}, RenderLimits(max_pages=max_pages))
-        return outcome.files.get("cv.pdf") if outcome.ok else None
+        pdf = outcome.files.get("cv.pdf") if outcome.ok else None
+        if pdf is None:
+            return None
+        return Compiled(pdf, outcome.files.get("text.txt", b"").decode("utf-8", "replace"), outcome.pages or 0)
 
-    async def _tailor(self, ctx, base_tex: str, max_pages: int, base_pdf: bytes | None) -> _Attempt:
+    async def _tailor(self, ctx, base_tex: str, max_pages: int, base: Compiled | None) -> _Attempt:
         out = _Attempt()
         smap = parse_slots(base_tex)
         confirmed = self.facts.confirmed()
@@ -128,21 +140,18 @@ class CvPipeline:
         if problems:
             out.checks.extend(_check("structural", "block", p) for p in problems[:10])
             return out
-        pdf = await self._compile(tex, max_pages)
-        if pdf is None:
+        compiled = await self._compile(tex, max_pages)
+        if compiled is None:
             out.checks.append(_check("compile_failed", "block", "the tailored CV did not compile within the page cap"))
             return out
-        text, pages = _read_pdf(pdf)
-        if text is None or pages is None:
-            out.checks.append(_check("compile_failed", "block", "the compiled PDF could not be read"))
-            return out
-        base_text = _read_pdf(base_pdf)[0]
+        text, pages = compiled.text, compiled.pages
+        base_text = base.text if base else None
         email = EMAIL.search(smap.tex)
         found = ats_check(text, pages, max_pages=max_pages, required=[email.group(0)] if email else [], base_text=base_text)
         out.checks.extend(found)
         if blocked(found):
             return out
-        out.tex, out.pdf, out.pages = tex, pdf, pages
+        out.tex, out.pdf, out.pages = tex, compiled.pdf, pages
         return out
 
     async def _ask(self, ctx, smap: SlotMap, confirmed, out: _Attempt) -> TailoredCV | None:
@@ -176,12 +185,3 @@ class CvPipeline:
     def _store(self, job_id: str, path: str, kind: str, data: bytes, mime: str, report: GuardReport) -> int:
         sha, size = self.blobs.write(path, data)
         return self.docs.add(DocumentCreate(job_id=job_id, kind=kind, path=path, sha256=sha, size=size, mime=mime, guard_report=report))
-
-
-def _read_pdf(pdf: bytes | None) -> tuple[str | None, int | None]:
-    if pdf is None:
-        return None, None
-    try:
-        return pdf_text(pdf)
-    except ValueError:
-        return None, None

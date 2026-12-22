@@ -208,17 +208,28 @@ def _make_scratch_dirs(scratch: Path) -> None:
 
 # --------------------------------------------------------------------------- compile
 
-def _policy():
-    """texpolicy sits next to this file; imported lazily so the module also loads from a path not on sys.path."""
+def _module(name: str):
+    """Sibling modules (texpolicy, pdfcheck) are imported lazily so this file also loads from a path not on sys.path."""
     here = str(Path(__file__).resolve().parent)
     if here not in sys.path:
         sys.path.insert(0, here)
-    import texpolicy
-    return texpolicy
+    return __import__(name)
+
+
+def pdf_text_layer(pdf: Path, env: dict[str, str], timeout: int) -> str:
+    """The text layer of a compiled PDF, read here in the sandbox so the worker never parses PDFs."""
+    pdftotext = shutil.which("pdftotext")
+    if pdftotext is None:
+        return ""
+    try:
+        code, out = run_limited([pdftotext, "-layout", "-enc", "UTF-8", pdf.name, "-"], pdf.parent, env, min(timeout, 30))
+    except Reject:
+        return ""
+    return out.decode("utf-8", "replace") if code == 0 else ""
 
 
 def do_compile(work: Path, req: dict, scratch: Path) -> dict:
-    texpolicy = _policy()
+    texpolicy = _module("texpolicy")
     for name in req["inputs"]:
         violations = texpolicy.scan_tex((work / name).read_bytes())
         if violations:
@@ -244,7 +255,12 @@ def do_compile(work: Path, req: dict, scratch: Path) -> dict:
     pages = count_pages(pdf, env, timeout)
     if pages > req["limits"]["max_pages"]:
         raise Reject("too_many_pages", f"Output has {pages} pages")
-    return {"outputs": {"cv.pdf": pdf.read_bytes()}, "pages": pages, "log_tail": f"Output written ({pages} pages)."}
+    data = pdf.read_bytes()
+    problems = _module("pdfcheck").scan_pdf(data)
+    if problems:
+        raise Reject("latex_error", "the PDF was refused: " + "; ".join(problems[:3]))
+    text = pdf_text_layer(pdf, env, timeout).encode("utf-8")[:MAX_TEXT_BYTES]
+    return {"outputs": {"cv.pdf": data, "text.txt": text}, "pages": pages, "log_tail": f"Output written ({pages} pages)."}
 
 
 # --------------------------------------------------------------------------- extract

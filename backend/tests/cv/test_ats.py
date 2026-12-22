@@ -32,3 +32,22 @@ def test_pages_text_and_contact():
 
 def test_normalize_folds_typography():
     assert normalize_text("Master\u2019s  degree \u2013 2016") == "Master's degree - 2016"
+
+
+def test_inherited_range_matches_even_when_layout_neighbours_differ():
+    base = BODY + "\nData Engineer   Jan 2022 \u2013 Present\n"
+    tailored = BODY + "\nExperience Jan 2022 \u2013 Present Springfield\n"
+    assert codes(ats_check(tailored, 1, max_pages=2, base_text=base), "block") == set()
+    assert codes(ats_check(tailored + "\nJun 2019 \u2013 Dec 2021\n", 1, max_pages=2, base_text=base), "block") == {"ats_unicode_date_dash"}
+
+
+def test_worker_side_cv_code_never_parses_pdfs():
+    import ast
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2] / "jhp"
+    for path in list((root / "cv").glob("*.py")) + list((root / "drafts").glob("*.py")) + list((root / "api" / "routers").glob("cv.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        names = {a.name.split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
+        names |= {n.module.split(".")[0] for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module}
+        assert not names & {"pypdf", "PyPDF2", "fitz", "pdfminer"}, path.name

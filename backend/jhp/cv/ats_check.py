@@ -2,20 +2,17 @@
 
 Derived from ai-job-search (c) Mads Lorentzen, MIT licence: the text-layer folding and the
 non-ASCII date range detection of tools/verify_pdf.py (05-cv-templates.md, "Date fields must be ASCII ranges").
-The checks take extracted text, so the same code runs on pypdf output and on the render sidecar's pdftotext output.
+The checks take the text layer the render sidecar extracted with pdftotext: the worker never parses PDFs.
 """
 from __future__ import annotations
 
 import re
 import unicodedata
 from collections.abc import Sequence
-from io import BytesIO
 
 from contracts.models import GuardCheck
-from pypdf import PdfReader
 
 MIN_TEXT_CHARS = 200
-MAX_PDF_PAGES_READ = 10
 
 
 # Typographic substitutions the moderncv/cover.cls templates produce from plain
@@ -158,15 +155,11 @@ def find_non_ascii_date_ranges(text):
     return hits
 
 
-def pdf_text(pdf: bytes) -> tuple[str, int]:
-    """(text layer, page count) of a PDF this app produced. Raises ValueError on an unreadable file."""
-    try:
-        reader = PdfReader(BytesIO(pdf))
-        pages = len(reader.pages)
-        text = "\n".join((p.extract_text() or "") for p in reader.pages[:MAX_PDF_PAGES_READ])
-    except Exception as exc:
-        raise ValueError("the compiled PDF could not be read") from exc
-    return text, pages
+def _range_keys(line: str, dash: str) -> set[str]:
+    """The words around each occurrence of `dash`: layout-mode text puts other columns on the same line, so whole
+    lines differ between the base and the tailored layer while the date range itself is unchanged."""
+    parts = line.split(dash)
+    return {" ".join(parts[i].split()[-2:] + [dash] + parts[i + 1].split()[:2]) for i in range(len(parts) - 1)}
 
 
 def _check(code: str, severity: str, message: str) -> GuardCheck:
@@ -184,8 +177,8 @@ def ats_check(text: str, pages: int, *, max_pages: int, required: Sequence[str] 
     for needle in required:
         if needle and normalize_text(needle) not in normalized:
             out.append(_check("ats_contact_missing", "block", "a contact detail is missing from the text layer"))
-    inherited = {line for line, _ in find_non_ascii_date_ranges(base_text)} if base_text else set()
+    inherited = {key for line, dash in find_non_ascii_date_ranges(base_text) for key in _range_keys(line, dash)} if base_text else set()
     for line, dash in find_non_ascii_date_ranges(text):
-        severity = "warn" if line in inherited else "block"
+        severity = "warn" if _range_keys(line, dash) <= inherited else "block"
         out.append(_check("ats_unicode_date_dash", severity, f"date range joined by U+{ord(dash):04X}: {line[:60]}"))
     return out

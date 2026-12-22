@@ -211,7 +211,8 @@ def test_compile_produces_pdf_and_counts_pages(watcher, spool):
     rid = submit(spool, {"main.tex": MINIMAL.encode()})
     data = result(watcher, spool, rid)
     assert data["ok"], data
-    assert data["outputs"] == ["cv.pdf"] and data["pages"] == 1
+    assert data["outputs"] == ["cv.pdf", "text.txt"] and data["pages"] == 1
+    assert "Hello spool." in (spool / "out" / rid / "text.txt").read_text(encoding="utf-8")
     assert (spool / "out" / rid / "cv.pdf").read_bytes()[:5] == b"%PDF-"
 
 
@@ -249,3 +250,24 @@ def test_extract_pdf_text(watcher, spool):
 def test_policy_copy_in_render_matches_backend():
     backend = (REPO / "backend" / "jhp" / "cv" / "latex_policy.py").read_text(encoding="utf-8")
     assert (RENDER_DIR / "texpolicy.py").read_text(encoding="utf-8") == backend
+
+
+@pytest.mark.slow
+@pytest.mark.skipif(not HAS_LATEX, reason="latexmk/pdflatex not installed")
+def test_active_content_in_the_output_pdf_is_refused(watcher, spool, monkeypatch):
+    pdfcheck = watcher._module("pdfcheck")
+    monkeypatch.setattr(pdfcheck, "scan_pdf", lambda data: ["active content: /JavaScript"])
+    rid = submit(spool, {"main.tex": MINIMAL.encode()})
+    data = result(watcher, spool, rid)
+    assert not data["ok"] and data["error_code"] == "latex_error" and "active content" in data["log_tail"]
+    assert not (spool / "out" / rid / "cv.pdf").exists()
+
+
+@pytest.mark.slow
+@pytest.mark.skipif(not HAS_LATEX, reason="latexmk/pdflatex not installed")
+def test_hyperref_cv_passes_the_pdf_screen(watcher, spool):
+    from tests.cv.sample_tex import sample_cv
+
+    rid = submit(spool, {"main.tex": sample_cv().encode()})
+    data = result(watcher, spool, rid)
+    assert data["ok"], data

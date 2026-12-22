@@ -12,6 +12,6 @@ RUN apt-get update \
         texlive-latex-recommended \
     && rm -rf /var/lib/apt/lists/* \
     && install -d -o 10001 -g 10001 -m 0700 /var/spool/jhp
-COPY watcher.py texpolicy.py /opt/render/
+COPY watcher.py texpolicy.py pdfcheck.py /opt/render/
 USER 10001:10001
 CMD ["python3", "/opt/render/watcher.py"]

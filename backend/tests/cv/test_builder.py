@@ -13,7 +13,7 @@ from jhp.cv.documents import BlobStore, DocumentStore
 from jhp.cv.facts import FactStore
 from jhp.cv.ports import JobContext
 from tests.cv.fakes import FakeJobs, FakeLLM, FakeProfile, FakeRender
-from tests.cv.pdfs import make_pdf
+from tests.cv.pdfs import pdf_files
 from tests.cv.sample_tex import EMAIL, sample_cv
 
 NOW = datetime(2026, 12, 9, 9, 0, tzinfo=timezone.utc)
@@ -52,7 +52,7 @@ def pipeline(world, llm_reply, render=None, base_id="unset", **profile):
     jobs = FakeJobs({"J-0042": JobContext("J-0042", "Acme Robotics", "Data Engineer", "Remote", POSTING)})
     prof = FakeProfile(base_cv_document_id=world["base_id"] if base_id == "unset" else base_id, **profile)
     llm = FakeLLM({"tailor": llm_reply})
-    render = render or FakeRender(compile_outcome=lambda files: RenderOutcome(ok=True, error_code=None, files={"cv.pdf": make_pdf([PAGE])}, pages=1))
+    render = render or FakeRender(compile_outcome=lambda files: RenderOutcome(ok=True, error_code=None, files=pdf_files(PAGE), pages=1))
     pipe = CvPipeline(llm=llm, render=render, facts=world["facts"], docs=world["docs"], blobs=world["blobs"], jobs=jobs,
                       contexts=jobs, profile=prof, now=lambda: NOW)
     return pipe, jobs, llm, render
@@ -137,7 +137,7 @@ def test_compile_failure_and_page_cap_use_base(world):
     def outcome(files):
         calls.append(files)
         ok = len(calls) == 1  # base compiles, tailored does not
-        return RenderOutcome(ok=ok, error_code=None if ok else "too_many_pages", files={"cv.pdf": make_pdf([PAGE])} if ok else {}, pages=3)
+        return RenderOutcome(ok=ok, error_code=None if ok else "too_many_pages", files=pdf_files(PAGE) if ok else {}, pages=3)
 
     result = build(pipeline(world, GOOD_PAYLOAD, FakeRender(compile_outcome=outcome))[0])
     assert result.base_used and "compile_failed" in {c.code for c in result.guard_report.checks}
@@ -145,8 +145,8 @@ def test_compile_failure_and_page_cap_use_base(world):
 
 
 def test_ats_en_dash_in_tailored_pdf_uses_base(world):
-    pdfs = iter([make_pdf([PAGE]), make_pdf([PAGE + " Jan 2022 \u2013 2024"])])
-    render = FakeRender(compile_outcome=lambda files: RenderOutcome(ok=True, error_code=None, files={"cv.pdf": next(pdfs)}, pages=1))
+    pdfs = iter([pdf_files(PAGE), pdf_files(PAGE + " Jan 2022 \u2013 2024")])
+    render = FakeRender(compile_outcome=lambda files: RenderOutcome(ok=True, error_code=None, files=next(pdfs), pages=1))
     result = build(pipeline(world, GOOD_PAYLOAD, render)[0])
     assert result.base_used and "ats_unicode_date_dash" in {c.code for c in result.guard_report.checks}
 
@@ -182,7 +182,7 @@ def test_render_limits_use_profile_page_cap(world):
             seen.append(limits.max_pages)
             return super().compile(files, limits)
 
-    spy = Spy(compile_outcome=lambda f: RenderOutcome(ok=True, error_code=None, files={"cv.pdf": make_pdf([PAGE])}, pages=1))
+    spy = Spy(compile_outcome=lambda f: RenderOutcome(ok=True, error_code=None, files=pdf_files(PAGE), pages=1))
     build(pipeline(world, GOOD_PAYLOAD, spy, max_cv_pages=1)[0])
     assert set(seen) == {1}
 

@@ -26,7 +26,7 @@ from jhp.cv.tasks import TaskQueue
 from jhp.drafts.service import DraftService
 from jhp.worker.handlers import cv as parse_handler
 from tests.cv.fakes import FakeContacts, FakeJobs, FakeLLM, FakeProfile, FakeRender
-from tests.cv.pdfs import make_pdf
+from tests.cv.pdfs import pdf_files
 from tests.cv.sample_tex import EMAIL, sample_cv
 
 NOW = datetime(2026, 12, 9, 9, 0, tzinfo=timezone.utc)
@@ -93,7 +93,7 @@ def check_flow(client, services, result):
 
 
 def test_end_to_end_with_fakes(tmp_path):
-    render = FakeRender(PAGE, compile_outcome=lambda files: RenderOutcome(ok=True, error_code=None, files={"cv.pdf": make_pdf([PAGE])}, pages=1))
+    render = FakeRender(PAGE, compile_outcome=lambda files: RenderOutcome(ok=True, error_code=None, files=pdf_files(PAGE), pages=1))
     client, services, result, ids = run_flow(tmp_path, render)
     check_flow(client, services, result)
     # 5. drafts from the same confirmed facts

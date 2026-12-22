@@ -28,3 +28,8 @@ def make_pdf(pages: list[str]) -> bytes:
     out += b"".join(f"{o:010d} 00000 n \n".encode() for o in offsets)
     out += f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
     return bytes(out)
+
+
+def pdf_files(text: str) -> dict[str, bytes]:
+    """What the render sidecar returns for a compile: the PDF plus its text layer (read inside the sandbox)."""
+    return {"cv.pdf": make_pdf([text]), "text.txt": text.encode("utf-8")}
