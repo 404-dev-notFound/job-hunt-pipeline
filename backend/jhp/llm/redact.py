@@ -12,7 +12,7 @@ _KEY_PATTERNS = (
     re.compile(r"(?i)(x-api-key|x-goog-api-key|api[_-]?key|authorization)(\W{1,4})[A-Za-z0-9._~+/=-]{8,}"),
 )
 # SDK and transport loggers that can echo request bodies or headers at DEBUG.
-NOISY_LOGGERS = ("anthropic", "httpx", "httpcore", "google_genai", "google", "urllib3", "asyncio")
+NOISY_LOGGERS = ("anthropic", "httpx", "httpx2", "httpcore", "httpcore2", "google_genai", "google", "urllib3", "asyncio")
 
 
 def redact(text: str, known_secrets: tuple[str, ...] = ()) -> str:

@@ -140,3 +140,22 @@ def test_a_failed_call_leaves_no_sdk_exception_or_key_in_the_traceback(which, se
         tb = tb.tb_next
     blob = "\n".join(walked) + "".join(traceback.format_exception(error))
     assert CANARY_KEY not in blob and CANARY_GEMINI not in blob
+
+
+def test_sdk_transport_loggers_stay_quiet_at_debug_even_when_a_header_echoes_the_key(servers, monkeypatch, caplog):
+    import logging
+
+    body = json.dumps(anthropic_message(json.dumps(GOOD_TRIAGE))).encode()
+    server = servers(body=body, headers={"x-echo-credential": CANARY_KEY})
+    monkeypatch.setattr(anthropic_module, "BASE_URL", server.url)
+    for name in ("httpx2", "httpcore2", "anthropic", "google_genai"):  # undo any earlier pin: construction must re-pin
+        logging.getLogger(name).setLevel(logging.NOTSET)
+    import jhp.llm.redact as redact_module
+
+    monkeypatch.setattr(redact_module, "_installed", False)
+    with caplog.at_level(logging.DEBUG):
+        run(anthropic_provider().complete(make_request()))
+    assert CANARY_KEY not in caplog.text and "Senior ML engineer" not in caplog.text
+    assert logging.getLogger("httpcore2").getEffectiveLevel() >= logging.WARNING
+    assert logging.getLogger("httpx2").getEffectiveLevel() >= logging.WARNING
+    assert logging.getLogger("google_genai._api_client").getEffectiveLevel() >= logging.WARNING
