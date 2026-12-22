@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { run, EXIT, LIMITS } from "../src/run.js";
@@ -139,6 +139,36 @@ test("a wall is recorded; three walls in 24 hours pause the source until the sta
   assert.equal(f.calls.linkedin.length, 0);
   writeFileSync(opts.statePath, JSON.stringify({ runs: [], walls: [NOW - 25 * 3600 * 1000] }));
   assert.equal((await exec(opts, fakes({ linkedin: linkedinOk }))).exit, EXIT.OK);
+});
+
+test("the pause is sticky: the third wall sets paused, which survives 24 hours and only deleting the file clears it", async () => {
+  const opts = options();
+  writeFileSync(opts.statePath, JSON.stringify({ runs: [], walls: [NOW - 2000, NOW - 1000] }));
+  const third = await exec(opts, fakes({ linkedin: () => new FakeResponse(403) }));
+  assert.equal(third.exit, EXIT.WALL);
+  assert.equal(JSON.parse(readFileSync(opts.statePath, "utf8")).paused, true);
+  for (const later of [3 * 3600 * 1000, 25 * 3600 * 1000, 30 * 24 * 3600 * 1000]) {
+    const f = fakes({ linkedin: linkedinOk });
+    const result = await run(opts, { fetchFn: f.fetchFn, appFetch: f.appFetch, pacer: f.pacer, now: () => NOW + later });
+    assert.equal(result.exit, EXIT.REFUSED, `+${later} ms`);
+    assert.match(result.message, /until you delete the state file/);
+    assert.equal(f.calls.linkedin.length, 0);
+  }
+  rmSync(opts.statePath);
+  assert.equal((await exec(opts, fakes({ linkedin: linkedinOk }))).exit, EXIT.OK);
+});
+
+test("a corrupt or wrong-typed state file refuses to run instead of resetting the limits", async () => {
+  for (const content of ["not json", "[]", "null", '{"runs":"x","walls":[]}', '{"runs":[],"walls":[1,"a"]}', '{"runs":[],"walls":[],"paused":"yes"}', ""]) {
+    const opts = options();
+    writeFileSync(opts.statePath, content);
+    const f = fakes({ linkedin: linkedinOk });
+    const result = await exec(opts, f);
+    assert.equal(result.exit, EXIT.REFUSED, content);
+    assert.match(result.message, /state file/);
+    assert.equal(f.calls.linkedin.length, 0);
+    assert.equal(readFileSync(opts.statePath, "utf8"), content, "the file is left untouched");
+  }
 });
 
 test("the app refusing the token stops the run (no hammering)", async () => {

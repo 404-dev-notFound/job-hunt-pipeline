@@ -16,8 +16,8 @@ You run it on your own responsibility. It is off by default and does nothing unl
 
 - Log in, send cookies, type passwords or solve CAPTCHAs. The user agent says what it is.
 - Retry a refusal. The first 429, 999, 401, 403, redirect to an auth wall, CAPTCHA or "verify you are human" page ends
-  the run and is reported to your app. Three walls in 24 hours pause the tool until you delete its state file
-  (`~/.jhp-linkedin-guest-state.json`, timestamps only). A server error (5xx) gets exactly one retry.
+  the run and is reported to your app. Three walls within 24 hours pause the tool for good: it stays paused (also after 24 hours) until you delete its
+  state file (`~/.jhp-linkedin-guest-state.json`, timestamps and one flag only). An unreadable state file also stops it. A server error (5xx) gets exactly one retry.
 - Follow redirects or request anything outside `https://www.linkedin.com/jobs-guest/jobs/api/`.
 - Apply, message or connect.
 
