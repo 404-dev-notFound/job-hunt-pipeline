@@ -1,0 +1,11 @@
+{
+  "name": "jhp-linkedin-guest",
+  "version": "0.1.0",
+  "private": true,
+  "description": "OFF BY DEFAULT. Reads LinkedIn's public guest job pages slowly and posts them to your local app. Violates LinkedIn's terms; read README.md first.",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "bin": { "jhp-linkedin-guest": "src/cli.js" },
+  "scripts": { "test": "node --test \"test/*.test.mjs\"" }
+}
