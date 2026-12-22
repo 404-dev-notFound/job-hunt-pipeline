@@ -15,7 +15,8 @@ from jhp.cv.latex_text import latex_to_text
 
 
 def profile_text(profile: Profile) -> str:
-    parts = [profile.headline or "", profile.summary or "", *profile.target_titles, *profile.languages]
+    # target_titles are roles the user WANTS, not roles held: they are not evidence about the candidate
+    parts = [profile.headline or "", profile.summary or "", *profile.languages]
     return "\n".join(p for p in parts if p)
 
 

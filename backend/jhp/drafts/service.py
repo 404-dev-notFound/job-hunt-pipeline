@@ -38,6 +38,31 @@ class DraftError(Exception):
         self.code = code
 
 
+_MARKUP = re.compile(r"[<>]|\]\(|\{\{|\}\}|\[[^\]\n]{1,40}\]")
+_SCHEME = re.compile(r"(?<![A-Za-z0-9+.-])([A-Za-z][A-Za-z0-9+.-]{1,15}):(?=\S)")
+_INJECTION = re.compile(r"ignore\s+(?:all\s+|the\s+|any\s+)?(?:previous|prior|above)\s+(?:instructions|rules)|system\s+prompt|you\s+are\s+now", re.I)
+
+
+def unsafe_text_checks(text: str, allowed_text: str, slot_id: str | None) -> list[GuardCheck]:
+    """Findings for text that would be written to a .md file or an email draft: markup, links, placeholders, injection."""
+
+    def block(code: str, message: str) -> GuardCheck:
+        return GuardCheck(code=code, severity="block", message=message, slot_id=slot_id)
+
+    found: list[GuardCheck] = []
+    if _MARKUP.search(text):
+        found.append(block("markup_in_draft", "drafts are plain text: no HTML, markdown links, brackets or placeholders"))
+    for match in _SCHEME.finditer(text):
+        scheme = match.group(1).lower()
+        url = re.match(r"\S+", text[match.start():])
+        if scheme != "https" or url is None or url.group(0).rstrip(".,;)") not in allowed_text:
+            found.append(block("link_in_draft", "links are not allowed unless the exact https URL is in your own facts"))
+            break
+    if _INJECTION.search(text):
+        found.append(block("injection_text", "the draft contains instruction-like text"))
+    return found
+
+
 def plain(text: str) -> str:
     """Single-line plain text for markdown output: no control characters, no markup-significant line starts."""
     return " ".join(_CONTROL.sub(" ", text).split())
@@ -63,7 +88,7 @@ class DraftService:
         draft = await self._ask("answers", prompts.ANSWERS_SYSTEM, AnswersDraft, block, ctx, Tier.TAILOR)
         accepted, checks = [], []
         for item in draft.answers:
-            found = self._check(item.answer, item.fact_ids, grounding, ids, f"answer-{len(accepted)}")
+            found = unsafe_text_checks(item.question, grounding.allowed_text, f"question-{len(accepted)}") + self._check(item.answer, item.fact_ids, grounding, ids, f"answer-{len(accepted)}")
             checks.extend(found)
             if not blocked(found):
                 accepted.append(item)
@@ -133,7 +158,7 @@ class DraftService:
     def _check(self, text: str, fact_ids: list[int], grounding: Grounding, ids: set, slot: str) -> list[GuardCheck]:
         found = [GuardCheck(code="unconfirmed_fact", severity="block", message=f"fact {f} is not a confirmed fact", slot_id=slot)
                  for f in fact_ids if f not in ids]
-        return found + check_text(text, grounding, self.gate, slot_id=slot)
+        return found + check_text(text, grounding, self.gate, slot_id=slot) + unsafe_text_checks(text, grounding.allowed_text, slot)
 
     def _write(self, ctx: JobContext, name: str, kind: str, content: str, checks: list[GuardCheck]) -> Path:
         folder = application_folder(ctx.job_id, ctx.company, ctx.role)
