@@ -63,10 +63,18 @@ class InboxStore:
         claimed: list[InboxRow] = []
         with self.engine.begin() as conn:
             for row_id, current, origin, source_id, payload, result in conn.execute(candidates).all():
+                attempts = _attempts(result) + 1  # counted at claim time, so a consumer that crashes cannot loop forever
                 guard = t.c.processed_at.is_(None) if current is None else t.c.processed_at == current
-                won = conn.execute(update(t).where(and_(t.c.id == row_id, guard)).values(processed_at=marker)).rowcount
+                if attempts > MAX_ATTEMPTS:
+                    gave_up = {"status": "rejected", "job_id": None, "reasons": ["internal_error"]}
+                    conn.execute(update(t).where(and_(t.c.id == row_id, guard))
+                                 .values(processed_at=now.isoformat(), result=json.dumps(gave_up)))
+                    continue
+                claim_note = json.dumps({"status": "claimed", "attempts": attempts})
+                won = conn.execute(update(t).where(and_(t.c.id == row_id, guard))
+                                   .values(processed_at=marker, result=claim_note)).rowcount
                 if won == 1:
-                    claimed.append(InboxRow(row_id, origin, source_id, payload, _attempts(result), marker))
+                    claimed.append(InboxRow(row_id, origin, source_id, payload, attempts, marker))
         return claimed
 
     def mark_processed(self, row: InboxRow, result_json: str, at: datetime) -> bool:

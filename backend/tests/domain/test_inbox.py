@@ -1,6 +1,8 @@
 """The inbox processor end to end: rows written by sources (scanner, alerts, extension) -> guard -> dedup -> jobs."""
 import json
 
+import pytest
+
 from contracts import tables
 from contracts.models import IngestPosting, NormalizedPosting, inbox_payload_json
 from sqlalchemy import select
@@ -155,3 +157,52 @@ def test_processing_is_idempotent_across_crashes(service, engine, repo, make_pos
     [result] = service.process_inbox(5)
     assert result.status == "duplicate" and result.job_id == "J-0001"
     assert len(repo.calls) == 2
+
+
+# ---- re-review S-g: attempts are counted at claim time; interleaved workers; page-scoped refresh ----------------------
+
+class Crash(BaseException):
+    """Not an Exception: simulates a worker killed mid-row."""
+
+
+def test_a_row_that_crashes_its_consumer_is_given_up_after_three_claims(service, repo, engine, clock, make_posting, add_inbox):
+    from datetime import timedelta
+
+    from jhp.domain.store import CLAIM_TTL
+
+    add_inbox(make_posting())
+
+    class Dying:
+        def create_or_merge(self, job):
+            raise Crash
+
+    service.jobs = Dying()
+    for _ in range(3):
+        with pytest.raises(Crash):
+            service.process_inbox(5)
+        clock.current += CLAIM_TTL + timedelta(seconds=1)
+    assert service.process_inbox(5) == []  # the fourth claim gives the row up instead of running it again
+    final = rows(engine)[0]
+    assert final["processed_at"] and json.loads(final["result"])["reasons"] == ["internal_error"]
+
+
+def test_interleaved_workers_process_each_row_exactly_once(engine, repo, profile, clock, make_posting, add_inbox):
+    from jhp.domain.ingest import SqlIngestService
+    for n in range(6):
+        add_inbox(make_posting(url=f"https://s.example.com/job/{n}", apply_url=None, listing_identity=None, company=f"Co {n}"))
+    a = SqlIngestService(engine, repo, lambda: profile, clock)
+    b = SqlIngestService(engine, repo, lambda: profile, clock)
+    done = []
+    for worker in (a, b, a, b, a, b, a):
+        done += worker.process_inbox(1)
+    assert len(done) == 6 and len({r.job_id for r in done}) == 6 and len(repo.calls) == 6
+    assert all(r["processed_at"] and not r["processed_at"].startswith("claim:") for r in rows(engine))
+
+
+def test_a_sighting_from_another_host_never_refreshes_the_stored_page(service, engine, make_posting):
+    from jhp.domain.store import _same_page
+    assert _same_page("https://boards.greenhouse.io/acme/jobs/1", "https://boards.greenhouse.io/acme/jobs/1?gh_src=x")
+    assert not _same_page("https://boards.greenhouse.io/acme/jobs/1", "https://evil.example/apply?gh_jid=1")
+    assert not _same_page("https://a.example.com/p/1", "https://b.example.com/p/1")
+    assert not _same_page("https://a.example.com/p/1", "https://a.example.com/p/2")
+    assert not _same_page(None, "https://a.example.com/p/1")

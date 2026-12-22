@@ -161,7 +161,7 @@ class SqlIngestService:
             try:
                 result = self.ingest(posting)
             except Exception as exc:  # one bad row must not stop the inbox; log the type, never the content
-                attempts = row.attempts + 1
+                attempts = row.attempts  # already counted when the row was claimed
                 log.error("ingest failed for inbox row %s (attempt %s): %s", row.id, attempts, type(exc).__name__)
                 if attempts < MAX_ATTEMPTS:
                     self.inbox.release(row, attempts, type(exc).__name__)
