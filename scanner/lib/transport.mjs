@@ -7,7 +7,7 @@
 //  - https only, default port only, no credentials, no IP literals, no internal names;
 //  - every dial goes through `guardedLookup`: ALL resolved addresses must be public and the
 //    address that was validated is the address that is dialled (no re-resolution gap);
-//  - redirects are never followed by the HTTP stack; `redirect: 'follow'` re-validates every hop;
+//  - redirects are never followed here (follow mode does not exist); lib/follow.mjs walks them hop by hop;
 //  - response bodies are read under a byte cap on the DECODED stream (gzip/brotli bombs abort);
 //  - content-type allowlist (json, xml, html, text);
 //  - per-request timeout plus a per-scope abort signal;
@@ -219,35 +219,26 @@ export function createTransport(options = {}) {
   }
 
   /**
-   * One HTTP exchange with manual redirect handling.
+   * One HTTP exchange. Redirects are never followed here: `redirect: "error"` (default) throws on a 3xx,
+   * `redirect: "manual"` returns it. Callers that must follow redirects (fetch-posting, liveness) do it hop
+   * by hop in lib/follow.mjs so each hop is URL-policy and robots checked; any other value is a bug.
    * @returns {Promise<{status: number, headers: Headers, text: string, bytes: number, finalUrl: string, statusText: string}>}
    */
   async function exchange(rawUrl, opts = {}) {
     const redirect = opts.redirect ?? "error";
+    if (redirect !== "error" && redirect !== "manual") throw new TypeError(`redirect must be "error" or "manual", got ${JSON.stringify(redirect)}`);
     const maxBytes = resolveMaxBytes(opts.maxBytes);
     const timeoutMs = resolveTimeout(opts.timeoutMs);
     if (opts.tlsMinVersion !== undefined && !TLS_MIN_VERSIONS.has(opts.tlsMinVersion)) {
       throw new TypeError(`tlsMinVersion must be one of ${[...TLS_MIN_VERSIONS].join(", ")}`);
     }
-    let method = opts.method ?? "GET";
-    let body = opts.body ?? null;
-    let url = checkUrl(rawUrl);
-    for (let hop = 0; ; hop++) {
-      const outcome = await pace(url.hostname.toLowerCase(), () => singleRequest(url, { ...opts, method, body, maxBytes, timeoutMs }));
-      const { res, text, bytes } = outcome;
-      const isRedirect = res.status >= 300 && res.status < 400 && res.headers.get("location");
-      if (!isRedirect || redirect === "manual") {
-        return { status: res.status, statusText: res.statusText, headers: res.headers, text, bytes, finalUrl: url.href };
-      }
-      if (redirect === "error") {
-        throw Object.assign(new TypeError("redirect refused"), { code: "redirect_refused", status: undefined, location: res.headers.get("location") });
-      }
-      if (hop >= MAX_REDIRECTS) throw codedError("too_many_redirects", `redirected more than ${MAX_REDIRECTS} times`);
-      const next = checkUrl(new URL(res.headers.get("location"), url));
-      if (url.protocol === "https:" && next.protocol !== "https:") throw blockedError(next.hostname, "https_downgrade");
-      if (res.status === 303 || ((res.status === 301 || res.status === 302) && method === "POST")) { method = "GET"; body = null; }
-      url = next;
+    const url = checkUrl(rawUrl);
+    const { res, text, bytes } = await pace(url.hostname.toLowerCase(), () => singleRequest(url, { ...opts, method: opts.method ?? "GET", body: opts.body ?? null, maxBytes, timeoutMs }));
+    const isRedirect = res.status >= 300 && res.status < 400 && res.headers.get("location");
+    if (isRedirect && redirect === "error") {
+      throw Object.assign(new TypeError("redirect refused"), { code: "redirect_refused", status: undefined, location: res.headers.get("location") });
     }
+    return { status: res.status, statusText: res.statusText, headers: res.headers, text, bytes, finalUrl: url.href };
   }
 
   async function singleRequest(url, { method, body, headers, maxBytes, timeoutMs, tlsMinVersion }) {

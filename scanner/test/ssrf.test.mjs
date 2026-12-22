@@ -105,22 +105,26 @@ test("redirects: redirect:'error' refuses any 3xx, 'manual' returns it", async (
   await new Promise((r) => server.close(r));
 });
 
-test("redirects: follow re-validates every hop (public -> loopback is refused)", async () => {
-  // Strict transport; the first hop is served by a stubbed fetch layer through a real server in test mode,
-  // so here we validate checkUrl on the Location the server would send.
-  const t = strict({ "jobs.example.com": PUBLIC });
-  for (const location of ["http://127.0.0.1/admin", "https://169.254.169.254/", "https://localhost/", "https://[::1]/", "https://api/", "file:///etc/passwd"]) {
-    assert.throws(() => t.checkUrl(new URL(location, "https://jobs.example.com/a")), (e) => e.code === "SCANNER_BLOCKED_ADDRESS", location);
+test("redirects: there is no follow mode, any value but error/manual is refused", async () => {
+  const t = localTransport();
+  for (const redirect of ["follow", "FOLLOW", true, 1, "x"]) {
+    await assert.rejects(() => t.request("http://127.0.0.1:9/", { redirect }), TypeError, String(redirect));
   }
-  assert.doesNotThrow(() => t.checkUrl(new URL("/b", "https://jobs.example.com/a")));
   await t.close();
 });
 
-test("redirects: follow stops after the hop limit", async () => {
-  const server = createServer((req, res) => { res.writeHead(302, { location: `/n${Math.random()}` }); res.end(); });
-  await new Promise((r) => server.listen(0, "127.0.0.1", r));
-  const t = localTransport();
-  await assert.rejects(() => t.request(`http://127.0.0.1:${server.address().port}/`, { redirect: "follow" }), (e) => e.code === "too_many_redirects");
+test("redirects: the hop-by-hop walker re-validates every hop and stops at the hop limit", async () => {
+  const { getFollowingRobots } = await import("../lib/follow.mjs");
+  const allow = async () => ({ allowed: true, code: "robots_allowed", reason: "" });
+  const hop = (location) => ({ status: 302, headers: new Headers({ location }), text: "", bytes: 0 });
+  const t = strict({ "jobs.example.com": PUBLIC });
+  for (const location of ["http://127.0.0.1/admin", "https://169.254.169.254/", "https://localhost/", "https://[::1]/", "https://api/", "file:///etc/passwd", "http://jobs.example.com/x"]) {
+    const fake = { checkUrl: t.checkUrl, exchange: async () => hop(location) };
+    await assert.rejects(() => getFollowingRobots(fake, allow, "https://jobs.example.com/a"), (e) => e.code === "SCANNER_BLOCKED_ADDRESS", location);
+  }
+  let calls = 0;
+  const loop = { checkUrl: t.checkUrl, exchange: async () => { calls++; return hop(`/n${calls}`); } };
+  await assert.rejects(() => getFollowingRobots(loop, allow, "https://jobs.example.com/a"), (e) => e.code === "too_many_redirects");
+  assert.equal(calls, 6);
   await t.close();
-  await new Promise((r) => server.close(r));
 });
