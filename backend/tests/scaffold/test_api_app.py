@@ -10,7 +10,12 @@ import importlib
 import pytest
 
 fastapi = pytest.importorskip("fastapi")
-TestClient = pytest.importorskip("fastapi.testclient").TestClient
+_TestClient = pytest.importorskip("fastapi.testclient").TestClient
+BASE = "http://127.0.0.1:8765"  # the Host guard (WP1) only admits the app's own host
+
+
+def TestClient(app):
+    return _TestClient(app, base_url=BASE)
 
 
 @pytest.fixture
@@ -36,7 +41,7 @@ def test_discover_routers_includes_modules_exposing_router(app_module, tmp_path,
     package_dir.mkdir()
     (package_dir / "__init__.py").write_text("", encoding="utf-8")
     (package_dir / "b_mod.py").write_text(
-        "from fastapi import APIRouter\nrouter = APIRouter()\n@router.get('/api/b')\ndef b():\n    return {'b': 1}\n",
+        "from fastapi import APIRouter\nrouter = APIRouter()\n@router.get('/probe-b')\ndef b():\n    return {'b': 1}\n",
         encoding="utf-8",
     )
     (package_dir / "a_helpers.py").write_text("VALUE = 1\n", encoding="utf-8")
@@ -45,7 +50,7 @@ def test_discover_routers_includes_modules_exposing_router(app_module, tmp_path,
     found = app_module.discover_routers(package)
     assert len(found) == 1 and isinstance(found[0], fastapi.APIRouter)
     monkeypatch.setattr(app_module, "discover_routers", lambda pkg=package: found)
-    assert TestClient(app_module.create_app()).get("/api/b").json() == {"b": 1}
+    assert TestClient(app_module.create_app()).get("/probe-b").json() == {"b": 1}
 
 
 def test_shipped_routers_are_all_api_routers(app_module):
