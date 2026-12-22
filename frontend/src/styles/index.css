@@ -1,0 +1,159 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Self-hosted variable fonts (SIL OFL 1.1, see src/assets/fonts/OFL-Geist.txt). No runtime font requests leave the app. */
+@font-face {
+  font-family: "Geist Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("../assets/fonts/geist-latin-wght-normal.woff2") format("woff2-variations");
+}
+@font-face {
+  font-family: "Geist Mono Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("../assets/fonts/geist-mono-latin-wght-normal.woff2") format("woff2-variations");
+}
+
+/* Design tokens: UI design brief 5.1 (contrast ratios verified in tests/tokens.test.ts). */
+:root {
+  --bg: #f7f7f5;
+  --surface: #ffffff;
+  --surface-2: #efefeb;
+  --border: rgba(26, 26, 24, 0.1);
+  --border-strong: rgba(26, 26, 24, 0.28);
+  --text: #1a1a18;
+  --text-secondary: #4a4a45;
+  --text-muted: #66665f;
+  --accent: #0b6b6b;
+  --on-accent: #ffffff;
+  --accent-subtle: #e2f0ef;
+  --accent-text: #095858;
+  --success: #1b7447;
+  --success-bg: #e3f3ea;
+  --warning: #8a5700;
+  --warning-bg: #fbefd5;
+  --danger: #b3261e;
+  --danger-bg: #fbe4e2;
+  --chart-1: #0b6b6b;
+  --chart-2: #b4561b;
+  --chart-3: #5b5fa8;
+  --chart-4: #8a7a00;
+  --chart-5: #6b6b64;
+  --chart-grid: var(--border);
+  --shadow-pop: 0 4px 16px rgba(26, 26, 24, 0.12);
+  --radius-chip: 4px;
+  --radius-control: 6px;
+  --radius-card: 10px;
+  --radius-dialog: 14px;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #121211;
+  --surface: #1b1b19;
+  --surface-2: #242421;
+  --border: rgba(237, 237, 233, 0.09);
+  --border-strong: rgba(237, 237, 233, 0.3);
+  --text: #ededE9;
+  --text-secondary: #b9b9b2;
+  --text-muted: #92928b;
+  --accent: #5cc0bc;
+  --on-accent: #06201f;
+  --accent-subtle: #12302f;
+  --accent-text: #7ed3cf;
+  --success: #62c68f;
+  --success-bg: #12301f;
+  --warning: #e5ae45;
+  --warning-bg: #352708;
+  --danger: #f28077;
+  --danger-bg: #3a1713;
+  --chart-1: #5cc0bc;
+  --chart-2: #e8895a;
+  --chart-3: #9ea2e8;
+  --chart-4: #d6c34a;
+  --chart-5: #a3a39b;
+  --shadow-pop: none;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-text: var(--text);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-accent-subtle: var(--accent-subtle);
+  --color-accent-text: var(--accent-text);
+  --color-success: var(--success);
+  --color-success-bg: var(--success-bg);
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-bg);
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+  --color-muted: var(--surface-2);
+  --radius-chip: var(--radius-chip);
+  --radius-control: var(--radius-control);
+  --radius-card: var(--radius-card);
+  --radius-dialog: var(--radius-dialog);
+  --shadow-pop: var(--shadow-pop);
+  --text-meta: 12px;
+  --text-meta--line-height: 16px;
+  --text-dense: 13px;
+  --text-dense--line-height: 20px;
+}
+
+@layer base {
+  html {
+    scroll-padding-top: 72px; /* WCAG 2.4.11: sticky header must not hide focused elements */
+  }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 20px;
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Motion tokens (brief 5.3). Only transform and opacity are animated; never `transition: all`. */
+:root {
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+html[data-motion="reduce"] *,
+html[data-motion="reduce"] *::before,
+html[data-motion="reduce"] *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}
