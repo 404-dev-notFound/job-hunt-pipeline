@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import re
 import unicodedata
+from decimal import Decimal
 from collections.abc import Iterable, Sequence
 from datetime import datetime
 from typing import Any
@@ -18,6 +19,8 @@ from contracts.llm_outputs import FactKey, FactValue, ParsedCv
 from contracts.models import FactCard, FactPatch
 from pydantic import TypeAdapter, ValidationError
 from sqlalchemy import Engine, select, update
+
+from jhp.cv.claims import numeric_claims
 
 _DATA = TypeAdapter(dict[FactKey, FactValue])
 _FOLD = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-", " ": " "})
@@ -73,14 +76,20 @@ def _scalars(value: Any) -> Iterable[Any]:
         yield value
 
 
+def _token_in(text: str, haystack: str) -> bool:
+    """`text` appears as WHOLE tokens: not inside another word (Java in JavaScript, Rust in Trust, SQL in NoSQL)."""
+    left = r"(?<![a-z0-9+#&])" if text.startswith(".") else r"(?<![a-z0-9+#&.])"
+    return re.search(rf"{left}{re.escape(text)}(?![a-z0-9+#&])", haystack) is not None
+
+
 def _number_in(quote: str, number: float | int) -> bool:
-    text = str(int(number)) if float(number).is_integer() else str(number)
-    shapes = {text, f"{int(number):,}" if float(number).is_integer() else text}
-    return any(re.search(rf"(?<![\w.]){re.escape(shape)}(?![\w])", quote) for shape in shapes)
+    """The number is a whole numeric token of the quote (3 is not in 3.5 or 1,300; 'three' counts, 40 matches 40%)."""
+    wanted = format(Decimal(str(number)).normalize(), "f")
+    return wanted in {claim.rstrip("%") for claim in numeric_claims(quote)}
 
 
 def value_in_quote(value: Any, quote: str) -> bool:
-    """True when a data value is visible in the quote (dates may be written 'Mar 2021' for '2021-03')."""
+    """True when a data value is visible in the quote as whole tokens (dates may be written 'Mar 2021' for '2021-03')."""
     folded = normalize_for_quote(quote).casefold()
     if isinstance(value, (int, float)):
         return _number_in(folded, value)
@@ -90,10 +99,9 @@ def value_in_quote(value: Any, quote: str) -> bool:
     ym = _YM.match(text)
     if ym:
         month = _MONTHS[int(ym.group(2)) - 1] if 1 <= int(ym.group(2)) <= 12 else None
-        return month is not None and ym.group(1) in folded and (month in folded or ym.group(2) in folded)
-    if _YEAR.match(text):
-        return text in folded
-    return text in folded
+        return (month is not None and _token_in(ym.group(1), folded)
+                and (re.search(rf"\b{month}[a-z]*\b", folded) is not None or _token_in(ym.group(2), folded)))
+    return _token_in(text, folded)
 
 
 def data_supported_by_quote(data: dict[str, Any], quote: str) -> bool:

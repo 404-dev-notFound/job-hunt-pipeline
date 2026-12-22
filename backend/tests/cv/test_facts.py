@@ -117,3 +117,53 @@ def test_invented_data_never_reaches_confirm_all_or_bootstrap(tmp_path):
 def test_value_in_quote(value, quote, ok):
     from jhp.cv.facts import value_in_quote
     assert value_in_quote(value, quote) is ok
+
+
+# Blocker 1 (re-review): a value must be a WHOLE token of the quote, not part of another word or number.
+SUBSTRING_CASES = [
+    ("Java", "JavaScript"), ("SQL", "NoSQL"), ("Rust", "Trust and safety"), ("Go", "Google"), ("C", "Python and Kafka"), ("R", "Airflow and Kafka"),
+]
+
+
+@pytest.mark.parametrize(("value", "quote"), SUBSTRING_CASES)
+def test_value_inside_another_word_is_not_visible(value, quote):
+    from jhp.cv.facts import value_in_quote
+    assert value_in_quote(value, quote) is False
+
+
+def test_number_inside_another_number_is_not_visible():
+    from jhp.cv.facts import value_in_quote
+    assert value_in_quote(3, "GPA 3.5") is False
+    assert value_in_quote(3, "1,300 users") is False
+    assert value_in_quote(5, "GPA 3.5") is False
+
+
+@pytest.mark.parametrize(("value", "quote"), [
+    ("Java", "Java, SQL and Go"), ("SQL", "Java, SQL and Go"), ("Go", "Java, SQL and Go"), ("Rust", "Rust."), ("Rust", "(Rust)"),
+    ("C++", "C++ and C#"), ("C#", "C++ and C#"), (".NET", "ASP.NET and .NET 8"), ("Node.js", "Node.js services"), ("scikit-learn", "uses scikit-learn daily"),
+    ("machine learning", "Machine Learning engineer"), ("C", "C, R and Python"), ("R", "C, R and Python"),
+    ("2021-03", "Mar 2021 - present"), ("2021-03", "March 2021 to now"), ("2015-2018", "2015-2018 at Acme"), (10000, "10,000 articles"),
+    (40, "cut by 40%"), (3, "Kafka (3+ years)"), (3, "three years of Kafka"), (3, "Kafka (3 years)"), (2021, "since 2021"), ("40%", "cut by 40%"),
+])
+def test_real_tokens_still_pass(value, quote):
+    from jhp.cv.facts import value_in_quote
+    assert value_in_quote(value, quote) is True
+
+
+def test_substring_values_are_never_cv_quote_or_confirmed_end_to_end(tmp_path):
+    from jhp.cv.bootstrap import bootstrap_base_tex
+
+    cv = "Alex Rivera\nJavaScript, NoSQL. Trust and safety tooling\n"
+    store = FactStore(create_test_engine(tmp_path / "t.sqlite"))
+    store.add_many(build_cards(parsed(
+        {"kind": "contact", "data": {"name": "Alex Rivera"}, "source_quote": "Alex Rivera"},
+        {"kind": "skill", "data": {"name": "Java"}, "source_quote": "JavaScript, NoSQL. Trust and safety tooling"},
+        {"kind": "skill", "data": {"name": "Rust"}, "source_quote": "Trust and safety tooling"},
+        {"kind": "skill", "data": {"name": "SQL"}, "source_quote": "JavaScript, NoSQL"},
+        {"kind": "skill", "data": {"name": "JavaScript"}, "source_quote": "JavaScript, NoSQL"}), cv, None))
+    provenance = {c.data["name"]: c.provenance for c in store.list()}
+    assert provenance == {"Alex Rivera": "cv_quote", "Java": "derived_unverified", "Rust": "derived_unverified",
+                          "SQL": "derived_unverified", "JavaScript": "cv_quote"}
+    assert store.confirm_all(NOW) == 2
+    tex = bootstrap_base_tex(store.confirmed())
+    assert "Java," not in tex and "Rust" not in tex and "SQL" not in tex and "JavaScript" in tex
