@@ -158,3 +158,39 @@ async def test_duplicate_dimensions_from_the_model_are_a_bad_output(scorer, rout
     with pytest.raises(LLMError) as err:
         await scorer.evaluate(ingest_job())
     assert err.value.code == "bad_output"
+
+
+# ---- review item 4: rounding must not promote below the apply band ---------------------------------------------------
+
+def uniform_eval(router, score):
+    data = json.loads(json.dumps(router.answers["contracts.models.Evaluation"]))
+    for dim in data["dimensions"]:
+        dim["score_0_100"] = score
+    data["risk_flags"] = []
+    router.answers["contracts.models.Evaluation"] = data
+
+
+@pytest.mark.parametrize(("fit", "queued"), [(79, False), (80, True), (89, True), (90, True), (60, False)])
+async def test_promotion_uses_the_exact_fit_not_the_rounded_score(scorer, engine, ingest_job, router, fit, queued):
+    uniform_eval(router, fit)
+    job = ingest_job()
+    record = await scorer.evaluate(job)
+    assert record.fit_100 == fit
+    assert (job_status(engine, job) == "Queued") is queued
+    assert (job in scorer.select_top(5)) is queued
+
+
+async def test_fit_79_shows_4_0_but_is_not_auto_prepared(scorer, engine, ingest_job, router):
+    uniform_eval(router, 79)
+    job = ingest_job()
+    record = await scorer.evaluate(job)
+    assert record.score_5 == 4.0 and record.band == "consider"
+    assert job_status(engine, job) == "Below threshold" and scorer.select_top(5) == []
+
+
+async def test_select_top_ignores_a_consider_row_even_when_queued(scorer, engine, ingest_job, router, set_status_job):
+    uniform_eval(router, 79)
+    job = ingest_job()
+    await scorer.evaluate(job)
+    set_status_job(job, "Queued")  # e.g. moved by hand
+    assert scorer.select_top(5) == []
