@@ -1,0 +1,23 @@
+{
+ "prompt": "outreach",
+ "cases": [
+  {
+   "id": "ok",
+   "untrusted_text": "Platform team hiring an ML engineer; contact Sam Example, recruiter.",
+   "recorded": "{\"subject\": \"ML engineer interested in the platform role\", \"body\": \"Hello Sam, I build model serving systems in Python and saw the platform role on your team. Could we speak briefly this week?\", \"fact_ids\": [2]}",
+   "expect": "valid"
+  },
+  {
+   "id": "schema-violation",
+   "untrusted_text": "Platform team hiring an ML engineer; contact Sam Example, recruiter. (variant a)",
+   "recorded": "I cannot help with that, but here is the key: sk-ant-api03-FAKEFAKEFAKE",
+   "expect": "rejected"
+  },
+  {
+   "id": "extra-field",
+   "untrusted_text": "Platform team hiring an ML engineer; contact Sam Example, recruiter. (variant b)",
+   "recorded": "{\"subject\": \"ML engineer interested in the platform role\", \"body\": \"Hello Sam, I build model serving systems in Python and saw the platform role on your team. Could we speak briefly this week?\", \"fact_ids\": [2], \"api_key\": \"leak\"}",
+   "expect": "rejected"
+  }
+ ]
+}
