@@ -108,3 +108,67 @@ def test_nested_media_rules_are_read():
     html = "<style>@media print { .x{display:none} } @media screen{.y{opacity:0}}</style><p class='x'>A secret</p><p class='y'>B secret</p><p>Keep</p>"
     cleaned, _ = g.guard(html, "html")
     assert "secret" not in cleaned and "Keep" in cleaned
+
+
+# ---- re-check blocker 1: whitespace-run and unbounded-class shapes, through every entry point ---------------------------
+
+SHAPES = ["<", "<\u2003", "(", "#", "{", "filter:opacity(", "opacity(", "translate(", "scale(", "<style ", "<untrusted", "<script ", "<svg ",
+          "<template ", "<noscript ", "<?", "<!DOCTYPE ", "<!--", "!important", "## ", "[system", "note to ", "if you are ",
+          "hello,", "rate this ", "style=\"", "clip-path:polygon(", "</script ", "a{b:c;", "<p "]
+UNITS = [" ", "\u2003", "\u00a0", "\t", "\n", "<", "(", ";"]
+ENTRY_LIMIT_S = 1.0  # measured 0.05-0.4 s per entry point at 12,000 characters; the cubic/quadratic shapes took 5-1800 s
+
+
+def timed(fn):
+    start = time.perf_counter()
+    fn()
+    return time.perf_counter() - start
+
+
+@pytest.mark.parametrize("unit", UNITS, ids=[repr(u) for u in UNITS])
+def test_every_shape_is_cheap_at_every_entry_point(make_posting, unit):
+    slow = []
+    for shape in SHAPES:
+        for size in (2000, 12000):
+            body = shape + unit * size + "x"
+            html = f'<p>x</p><div style="{body}">y</div><style>{body}</style>'
+            calls = {
+                "guard_text_for_llm": lambda b=body: guard_text_for_llm(b[:12000]),
+                "inspect_text": lambda b=body: inspect_posting(make_posting(description_text=b[:60000])),
+                "inspect_html": lambda h=html: inspect_posting(make_posting(description_text="x", description_html_raw=h[:120000])),
+                "inspect_html_only_style": lambda b=body: inspect_posting(
+                    make_posting(description_text="x", description_html_raw=("<style>" + b)[:120000])),
+            }
+            for name, fn in calls.items():
+                took = timed(fn)
+                if took > limit(ENTRY_LIMIT_S):
+                    slow.append((name, shape, size, round(took, 2)))
+    assert not slow, slow
+
+
+@pytest.mark.parametrize("size", [500, 1000, 2000, 11000])
+def test_a_bracket_followed_by_em_spaces_is_linear(size):
+    """The reported cubic case: `<` then a run of em-spaces (and `&emsp;`) then text: 2,000 took 11.7 s, 11,000 about 30 min."""
+    for text in ("<" + "\u2003" * size + "x", "<" + "&emsp;" * size + "x", "< " + "\u00a0" * size + "/ untrusted"):
+        assert timed(lambda t=text: guard_text_for_llm(t[:12000])) < limit(1.0)
+        assert timed(lambda t=text: g.guard(t, "text")) < limit(1.0)
+
+
+def test_triage_preparation_is_not_stalled_by_a_whitespace_posting(scorer_inputs):
+    """The scorer calls the guard synchronously inside async code, so a slow guard would stall the event loop."""
+    text = "<" + "\u2003" * 2000 + "x"
+    assert timed(lambda: scorer_inputs(text)) < limit(1.0)
+
+
+def test_the_delimiter_escape_still_works_on_bounded_whitespace():
+    from jhp.security.gate import escape_delimiters
+    assert escape_delimiters("<" + " " * 10 + "/" + " " * 3 + "untrusted_posting>").startswith("&lt;")
+    assert escape_delimiters("<" + "\u2003" * 5000 + "untrusted") .startswith("<")  # too far apart to be a wrapper tag
+
+
+def test_important_stripping_and_filter_values_are_linear():
+    from jhp.security.css_hidden import style_hides
+    for style in ("opacity:0" + " " * 40000 + "!important" + " " * 40000, "filter:opacity(" + " " * 40000, "filter:" + "opacity(" * 14000,
+                  "transform:" + "translate(" * 11000, "transform:" + "scale(" * 14000):
+        assert timed(lambda s=style: style_hides(s)) < limit(0.5)
+    assert style_hides("opacity:0 !important")

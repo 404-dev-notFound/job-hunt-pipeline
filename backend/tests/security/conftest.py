@@ -16,3 +16,15 @@ def make_posting():
         return NormalizedPosting.model_validate({**base, **overrides})
 
     return _make
+
+
+@pytest.fixture
+def scorer_inputs():
+    """What the scorer does with stored text before a model call (guard + delimiter escape + header)."""
+    from jhp.security.gate import escape_delimiters, guard_text_for_llm
+
+    def prepare(text):
+        guarded = guard_text_for_llm(text)
+        return escape_delimiters("Company: x\nRole: y\n\n") + guarded.text
+
+    return prepare

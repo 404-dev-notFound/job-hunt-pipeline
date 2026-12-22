@@ -213,7 +213,7 @@ def inspect_posting(p: NormalizedPosting) -> GuardOutcome:
 
 
 WRAPPER_TAG_WORD = "untrusted"  # WP4's wrapper tag (including any per-request nonce variant) MUST contain this word
-_DELIMITER = re.compile("[<\uFF1C\u2039\u27E8\u3008\uFE64]\\s*\\\\*\\s*/?\\s*" + WRAPPER_TAG_WORD, re.I)
+_DELIMITER = re.compile("[<\uFF1C\u2039\u27E8\u3008\uFE64][\\s\\\\/]{0,16}" + WRAPPER_TAG_WORD, re.I)  # one bounded class: no nested \s*
 
 
 def escape_delimiters(text: str) -> str:

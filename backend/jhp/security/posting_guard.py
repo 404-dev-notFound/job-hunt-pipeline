@@ -60,9 +60,11 @@ RGI_TAG_FLAG = re.compile(
 VARIATION = re.compile("[\ufe00-\ufe0f\U000E0100-\U000E01EF]")
 VARIATION_RUN = re.compile("[\ufe00-\ufe0f\U000E0100-\U000E01EF]{2,}")
 
-PRESTRIP = re.compile(r"<!DOCTYPE[^>]*>|<\?[^>]*\?>", re.I)
+INNER_TAG = re.compile(r"<[^<>]{1,2000}>")  # tags inside removed content; bounded and never spans another `<`
+PRESTRIP = re.compile(r"<!DOCTYPE[^>]{0,500}>|<\?[^>]{0,500}\?>", re.I)  # bounded: no scan to the end per opener
 COMMENT = re.compile(r"<!--.*?(?:--!?>|\Z)", re.S)  # browsers also end a comment at "--!>"
-DROP_BLOCKS = re.compile(r"<(script|style|noscript|svg|template)\b[^>]*>.*?(?:</\1\s*>|\Z)", re.I | re.S)
+BLOCK_OPEN = re.compile(r"<(script|style|noscript|svg|template)\b", re.I)
+MAX_BLOCK_OPENER = 2000  # a block opener longer than this is not a tag; the same bound as TAG
 # Bounded and possessive so hostile markup cannot make the scan quadratic: a tag longer than
 # MAX_TAG_ATTR_CHARS (or a quoted value longer than MAX_QUOTED_CHARS) falls back to _iter_tags' tolerant
 # parse (up to the first '>') instead of being shown: padding an attribute must not un-hide a hidden element.
@@ -122,8 +124,8 @@ CONFUSABLE = re.compile("[\u0400-\u04ff\u0370-\u03ff]")
 
 def _fold(text: str) -> str:
     text = text.replace("\r\n", "\n").replace("\r", "\n")
-    text = re.sub(r"[ \t\xa0\f\v]+", " ", text)
-    text = re.sub(r" *\n *", "\n", text)
+    text = re.sub(r"[^\S\n]+", " ", text)  # every Unicode space (em-space, NBSP, tab, ...) except newline, one pass
+    text = text.replace(" \n", "\n").replace("\n ", "\n")
     text = re.sub(r"\n{3,}", "\n\n", text)
     return text.strip()
 
@@ -215,17 +217,72 @@ def _is_hidden(raw_attrs: str, tag: str = "", rules: HiddenRules | None = None) 
     return bool(rules and rules.hides(tag, attrs))
 
 
-STYLE_BLOCK = re.compile(r"<style\b[^>]*>(.*?)(?:</style\s*>|\Z)", re.I | re.S)
 MAX_STYLE_BLOCKS = 20
+
+
+def _closing_search(name: str) -> "re.Pattern[str]":
+    return re.compile(rf"</{name}\s{{0,16}}>", re.I)
+
+
+def _drop_blocks(markup: str, collect) -> str:
+    """Replace every script/style/noscript/svg/template block (opener to its closer, or to the end when unclosed) with a
+    space, handing each removed block to `collect`. Linear: openers are found once, '>' and closers by forward search."""
+    out: list[str] = []
+    pos = 0
+    gt = -2  # next '>' index at or after the search start; -1 = none left
+    for m in BLOCK_OPEN.finditer(markup):
+        if m.start() < pos:
+            continue
+        if gt != -1 and gt < m.end():
+            gt = markup.find(">", m.end())
+        if gt == -1 or gt - m.end() > MAX_BLOCK_OPENER:
+            continue  # not a tag opener: stays text
+        closer = _closing_search(m.group(1)).search(markup, gt + 1)
+        end = closer.end() if closer else len(markup)
+        out.append(markup[pos:m.start()])
+        out.append(collect(_BlockMatch(markup[m.start():end])))
+        pos = end
+    out.append(markup[pos:])
+    return "".join(out)
+
+
+class _BlockMatch:
+    """What `collect` receives: the removed text as group(0), like the re.Match the callback used before."""
+
+    def __init__(self, text: str) -> None:
+        self._text = text
+
+    def group(self, _n: int = 0) -> str:
+        return self._text
+
+
+def _style_blocks(markup: str):
+    """Contents of <style> blocks, found with forward searches only (no `[^>]*` scan per opener)."""
+    pos = 0
+    opener = re.compile(r"<style\b", re.I)
+    closer = _closing_search("style")
+    while True:
+        m = opener.search(markup, pos)
+        if not m:
+            return
+        gt = markup.find(">", m.end())
+        if gt == -1 or gt - m.end() > MAX_BLOCK_OPENER:
+            pos = m.end()
+            if gt == -1:
+                return
+            continue
+        end = closer.search(markup, gt + 1)
+        yield markup[gt + 1:end.start() if end else len(markup)]
+        pos = end.end() if end else len(markup)
 
 
 def _page_rules(markup: str) -> HiddenRules:
     """Hiding rules declared in the page's own <style> blocks (class, id and tag selectors)."""
     rules = HiddenRules()
-    for count, m in enumerate(STYLE_BLOCK.finditer(markup)):
+    for count, block in enumerate(_style_blocks(markup)):
         if count >= MAX_STYLE_BLOCKS:
             break
-        rules.add_css(strip_css_comments(html.unescape(m.group(1)[:MAX_CSS_CHARS])))
+        rules.add_css(strip_css_comments(html.unescape(block[:MAX_CSS_CHARS])))
     return rules
 
 
@@ -278,14 +335,14 @@ def clean_html(markup: str):
 
     def collect(match):
         inner = re.sub(r"<!--|--!?>", " ", match.group(0))
-        inner = re.sub(r"<[^>]+>", " ", inner)
+        inner = INNER_TAG.sub(" ", inner)
         hidden_parts.append(html.unescape(inner))
         return " "
 
     markup = PRESTRIP.sub(" ", markup)
     rules = _page_rules(markup)
     markup = COMMENT.sub(collect, markup)
-    markup = DROP_BLOCKS.sub(collect, markup)
+    markup = _drop_blocks(markup, collect)
 
     visible = []
     hidden_buf = []

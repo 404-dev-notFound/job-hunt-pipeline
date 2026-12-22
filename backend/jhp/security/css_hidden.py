@@ -54,14 +54,27 @@ def unescape_css(text: str) -> str:
     return _ESCAPE.sub(repl, text)
 
 
+MAX_STYLE_CHARS = 4000  # one inline style or one rule body; longer text is cut before any regex sees it
+MAX_VALUE_CHARS = 300  # one declaration value (a hiding value is a few characters)
+
+
+def _strip_important(value: str) -> str:
+    value = value.strip()
+    if value.endswith("important"):
+        head = value[: -len("important")].rstrip()
+        if head.endswith("!"):
+            return head[:-1].rstrip()
+    return value
+
+
 def _declarations(style: str) -> dict[str, str]:
     decls: dict[str, str] = {}
-    for part in unescape_css(style).split(";"):
+    for part in unescape_css(style[:MAX_STYLE_CHARS]).split(";"):
         name, sep, value = part.partition(":")
         name = name.strip().lower()
         if not sep or not name or name.startswith("--"):
             continue
-        decls[name] = re.sub(r"\s*!important\s*$", "", value.strip().lower())  # the last declaration wins
+        decls[name] = _strip_important(value.lower()[:MAX_VALUE_CHARS])  # the last declaration wins
     return decls
 
 
