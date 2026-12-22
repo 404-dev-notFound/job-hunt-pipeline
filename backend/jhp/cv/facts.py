@@ -57,6 +57,50 @@ def looks_unsafe(data: dict[str, Any], quote: str | None) -> bool:
     return any(_UNSAFE.search(s) for s in [*_strings(data), quote or ""])
 
 
+_MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+_YM = re.compile(r"^(\d{4})-(\d{2})$")
+_YEAR = re.compile(r"^(?:19|20)\d{2}$")
+
+
+def _scalars(value: Any) -> Iterable[Any]:
+    if isinstance(value, dict):
+        for v in value.values():
+            yield from _scalars(v)
+    elif isinstance(value, (list, tuple)):
+        for v in value:
+            yield from _scalars(v)
+    elif value is not None and not isinstance(value, bool):
+        yield value
+
+
+def _number_in(quote: str, number: float | int) -> bool:
+    text = str(int(number)) if float(number).is_integer() else str(number)
+    shapes = {text, f"{int(number):,}" if float(number).is_integer() else text}
+    return any(re.search(rf"(?<![\w.]){re.escape(shape)}(?![\w])", quote) for shape in shapes)
+
+
+def value_in_quote(value: Any, quote: str) -> bool:
+    """True when a data value is visible in the quote (dates may be written 'Mar 2021' for '2021-03')."""
+    folded = normalize_for_quote(quote).casefold()
+    if isinstance(value, (int, float)):
+        return _number_in(folded, value)
+    text = normalize_for_quote(str(value)).casefold()
+    if not text:
+        return True
+    ym = _YM.match(text)
+    if ym:
+        month = _MONTHS[int(ym.group(2)) - 1] if 1 <= int(ym.group(2)) <= 12 else None
+        return month is not None and ym.group(1) in folded and (month in folded or ym.group(2) in folded)
+    if _YEAR.match(text):
+        return text in folded
+    return text in folded
+
+
+def data_supported_by_quote(data: dict[str, Any], quote: str) -> bool:
+    """Every scalar in `data` must be visible in the quote: the quote is the evidence, not just a label on the card."""
+    return all(value_in_quote(v, quote) for v in _scalars(data))
+
+
 def canonical(kind: str, data: dict[str, Any]) -> str:
     return kind + "|" + json.dumps(data, sort_keys=True, ensure_ascii=False).casefold()
 
@@ -73,7 +117,7 @@ def build_cards(parsed: ParsedCv, cv_text: str, document_id: int | None, start_o
         data = dict(fact.data)
         if looks_unsafe(data, fact.source_quote):
             provenance, quote = "user_cannot_confirm", None
-        elif quote_is_substring(fact.source_quote, cv_text):
+        elif quote_is_substring(fact.source_quote, cv_text) and data_supported_by_quote(data, fact.source_quote):
             provenance, quote = "cv_quote", fact.source_quote
         else:
             provenance, quote = "derived_unverified", None

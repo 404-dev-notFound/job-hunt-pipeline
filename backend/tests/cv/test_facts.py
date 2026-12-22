@@ -82,3 +82,38 @@ def test_patch_rules():
 def test_bullet_cards_require_text_in_cv():
     cards = bullet_cards([("Data Engineer", "Kafka (3 years)"), ("x", "not in the cv")], CV_TEXT, 1)
     assert [c.data["text"] for c in cards] == ["Kafka (3 years)"] and cards[0].kind == "bullet"
+
+
+def test_data_must_be_visible_in_the_quote_review_repros():
+    cv = "Alex Rivera\nData Engineer, Northwind Freight Ltd, Mar 2021 - present\nPython, SQL and Airflow\n"
+    invented_job = {"kind": "experience", "data": {"employer": "Globex Corporation", "title": "Principal Architect", "start": "2015-01", "team_size": 50},
+                    "source_quote": "Data Engineer"}
+    invented_skill = {"kind": "skill", "data": {"name": "Kubernetes"}, "source_quote": "Python"}
+    honest = {"kind": "experience", "data": {"employer": "Northwind Freight Ltd", "title": "Data Engineer", "start": "2021-03", "end": None},
+              "source_quote": "Data Engineer, Northwind Freight Ltd, Mar 2021 - present"}
+    cards = build_cards(parsed(invented_job, invented_skill, honest), cv, 1)
+    assert [c.provenance for c in cards] == ["derived_unverified", "derived_unverified", "cv_quote"]
+    assert cards[0].source_quote is None
+
+
+def test_invented_data_never_reaches_confirm_all_or_bootstrap(tmp_path):
+    from jhp.cv.bootstrap import bootstrap_base_tex
+
+    cv = "Alex Rivera alex.rivera@example.com\nData Engineer\nPython\n"
+    store = FactStore(create_test_engine(tmp_path / "t.sqlite"))
+    store.add_many(build_cards(parsed(
+        {"kind": "contact", "data": {"name": "Alex Rivera"}, "source_quote": "Alex Rivera alex.rivera@example.com"},
+        {"kind": "experience", "data": {"employer": "Globex Corporation", "title": "x"}, "source_quote": "Data Engineer"},
+        {"kind": "skill", "data": {"name": "Kubernetes"}, "source_quote": "Python"}), cv, None))
+    assert store.confirm_all(NOW) == 1
+    tex = bootstrap_base_tex(store.confirmed())
+    assert "Globex" not in tex and "Kubernetes" not in tex and "Alex Rivera" in tex
+
+
+@pytest.mark.parametrize(("value", "quote", "ok"), [
+    (3, "Kafka (3 years)", True), (4, "Kafka (3 years)", False), (12000, "12,000 articles", True), ("2021-03", "Mar 2021 - present", True),
+    ("2021-03", "Apr 2021", False), ("2021", "since 2021", True), ("Rust", "rust expert", True), (2.5, "2.5 years", True),
+])
+def test_value_in_quote(value, quote, ok):
+    from jhp.cv.facts import value_in_quote
+    assert value_in_quote(value, quote) is ok
