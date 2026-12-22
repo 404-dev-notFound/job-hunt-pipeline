@@ -204,11 +204,15 @@ test("contract: /healthz keeps answering while hostile 2 MiB pages are processed
   }
   await withService(routes, {}, async (base) => {
     let worstHealthMs = 0;
-    const ticker = setInterval(async () => {
+    const pending = new Set();
+    const ticker = setInterval(() => {
       const t0 = performance.now();
-      const res = await fetch(`${base}/healthz`);
-      assert.equal(res.status, 200);
-      worstHealthMs = Math.max(worstHealthMs, performance.now() - t0);
+      const probe = fetch(`${base}/healthz`).then((res) => {
+        assert.equal(res.status, 200);
+        worstHealthMs = Math.max(worstHealthMs, performance.now() - t0);
+      });
+      pending.add(probe);
+      probe.finally(() => pending.delete(probe)).catch(() => {});
     }, 25);
     const started = performance.now();
     for (let i = 0; i < hostile.length; i++) {
@@ -216,6 +220,7 @@ test("contract: /healthz keeps answering while hostile 2 MiB pages are processed
     }
     await post(base, "/v1/liveness", { items: hostile.map((_, i) => ({ url: `https://jobs.example.com/p${i}` })) });
     clearInterval(ticker);
+    await Promise.all([...pending]);
     assert.ok(performance.now() - started < 20_000, "hostile pages are processed in bounded time");
     assert.ok(worstHealthMs < 1000, `/healthz was delayed ${Math.round(worstHealthMs)} ms`);
   });
