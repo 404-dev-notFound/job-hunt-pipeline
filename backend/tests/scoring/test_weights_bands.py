@@ -198,3 +198,9 @@ def test_fit_properties_over_random_scores():
         assert band_for_fit(result.fit_100) in {"strong_apply", "apply", "consider", "skip"}
         better = {d: (min(100, s + 5), lvl) for d, (s, lvl) in scores.items()}
         assert compute_fit(better, DEFAULT_WEIGHTS, drop=drop, soft_flags=flags).fit_100 >= result.fit_100
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), float("-inf")])
+def test_non_finite_profile_weights_raise_score_input_error(bad):
+    with pytest.raises(ScoreInputError):
+        resolve_weights({"skills_match": bad})

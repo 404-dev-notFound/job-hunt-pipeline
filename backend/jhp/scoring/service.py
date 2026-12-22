@@ -29,7 +29,7 @@ from sqlalchemy import Engine, func, insert, select
 from jhp.scoring.bands import NOT_AUTO_PREPARED, band_for_fit, triage_verdict
 from jhp.scoring.evaluate import EvalContext, EvaluationResult, cap_requirements, sanitize_model_text, score_evaluation
 from jhp.scoring.triage import TRIAGE_WEIGHTS, compute_triage_5
-from jhp.scoring.weights import RUBRIC_VERSION
+from jhp.scoring.weights import RUBRIC_VERSION, ScoreInputError
 from jhp.security.gate import UNTRUSTED_TEXT_MAX_CHARS, GuardedText, guard_text_for_llm
 
 PROFILE_BRIEF_MAX = 6000
@@ -192,10 +192,14 @@ class SqlScorer:
         evaluation: Evaluation = self._parse(Evaluation, result.parsed)
         filters_failed = [f for f in report.get("filters") or [] if f.startswith("skipped_location")]
         severity = _max_severity(guarded.severity, str(report.get("severity", "none")))
-        outcome = score_evaluation(evaluation, EvalContext(
+        context = EvalContext(
             posting_text=guarded.text, profile=profile, profile_brief=profile_brief(profile),
             location_reason=filters_failed[0] if filters_failed else None,
-            visa_signal=report.get("visa_signal", "none"), guard_severity=severity))
+            visa_signal=report.get("visa_signal", "none"), guard_severity=severity)
+        try:
+            outcome = score_evaluation(evaluation, context)
+        except ScoreInputError as exc:
+            raise LLMError("bad_output", "evaluation rejected: " + str(exc)[:100]) from exc
         self._store(job_id, "evaluate", outcome.record, result=result, spec=spec, profile=profile, outcome=outcome,
                     input_hash=self._hash(untrusted, profile), requirements=cap_requirements(evaluation))
         self.jobs.set_score(job_id, outcome.record.score_5, outcome.fit_summary or None, outcome.gaps or None)

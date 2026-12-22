@@ -72,7 +72,7 @@ async def test_evaluate_computes_the_number_in_code_and_queues(scorer, engine, i
 async def test_below_threshold_evaluation_is_parked(scorer, engine, ingest_job):
     job = ingest_job()
     record = await scorer.evaluate(job)  # fixture evaluation lands at 68
-    assert record.fit_100 == 68 and job_status(engine, job) == "Below threshold"
+    assert record.fit_100 == 69 and job_status(engine, job) == "Below threshold"
 
 
 async def test_user_owned_status_is_never_rescored_into_another_status(scorer, engine, ingest_job, set_status_job):
@@ -88,7 +88,7 @@ async def test_gate_fail_skip_number_unchanged_end_to_end(scorer, engine, ingest
     router.answers["contracts.models.Evaluation"] = answers
     job = ingest_job(description_text="Python, PyTorch, SQL. Dubai office. Fluent Polish is required for the Warsaw team.")
     record = await scorer.evaluate(job)
-    assert record.verdict == "Skip (gate)" and record.fit_100 == 68
+    assert record.verdict == "Skip (gate)" and record.fit_100 == 69
     assert job_status(engine, job) == "Below threshold"
 
 
@@ -149,3 +149,12 @@ async def test_select_top_orders_by_score_and_excludes_review_and_gate_fails(sco
 def test_profile_brief_holds_only_profile_text(profile):
     brief = profile_brief(profile)
     assert "ML engineer" in brief and "Dubai" in brief and len(brief) <= 6000
+
+
+async def test_duplicate_dimensions_from_the_model_are_a_bad_output(scorer, router, ingest_job):
+    data = json.loads(json.dumps(router.answers["contracts.models.Evaluation"]))
+    data["dimensions"] = [dict(data["dimensions"][0], score_0_100=0), dict(data["dimensions"][0], score_0_100=100)]
+    router.answers["contracts.models.Evaluation"] = data
+    with pytest.raises(LLMError) as err:
+        await scorer.evaluate(ingest_job())
+    assert err.value.code == "bad_output"

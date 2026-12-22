@@ -18,6 +18,17 @@ def _fixture(name):
     return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
 
 
+QUOTE = "Python, PyTorch, SQL"  # occurs in POSTING_TEXT and in the default ingested posting
+
+
+def evidenced(data, quote=QUOTE):
+    """Give every dimension a quote that occurs in the posting, as an honest model would."""
+    for dim in data["dimensions"]:
+        dim["evidence_level"] = "supported" if dim["evidence_level"] == "unknown" else dim["evidence_level"]
+        dim["evidence"] = [{"quote": quote, "source": "jd"}]
+    return data
+
+
 @pytest.fixture
 def make_eval():
     """An Evaluation built from the contract fixture; `patch` is applied as nested overrides (dicts merge)."""
@@ -30,9 +41,11 @@ def make_eval():
             else:
                 dst[key] = value
 
-    def _make(**patch):
+    def _make(bare=False, **patch):
         data = copy.deepcopy(base)
         merge(data, patch)
+        if not bare:
+            evidenced(data)
         return Evaluation.model_validate(data)
 
     return _make
@@ -84,7 +97,7 @@ class FakeRouter:
                 "archetype_fit": 5, "comp_fit": 4, "location_fit": 5, "cv_match": 4, "soft_flags": [], "hard_dq": None,
                 "reason": "Direct archetype hit.",
             },
-            "contracts.models.Evaluation": _fixture("evaluation.json"),
+            "contracts.models.Evaluation": evidenced(_fixture("evaluation.json")),
         }
         self.error = None
 

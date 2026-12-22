@@ -7,6 +7,7 @@ Fraction arithmetic, round half up. Dimensions, default weights and the renormal
 """
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from fractions import Fraction
@@ -43,7 +44,7 @@ def resolve_weights(profile_weights: Mapping[DimensionId, float] | None = None) 
     for key, value in profile_weights.items():
         if key not in DEFAULT_WEIGHTS:
             raise ScoreInputError(f"unknown dimension {key!r}")
-        if isinstance(value, bool) or value < 0:
+        if isinstance(value, bool) or not math.isfinite(value) or value < 0:
             raise ScoreInputError(f"weight for {key} must be a non-negative number")
         weights[key] = Fraction(str(value))
     if sum(weights.values()) <= 0:
@@ -51,12 +52,19 @@ def resolve_weights(profile_weights: Mapping[DimensionId, float] | None = None) 
     return weights
 
 
-def comp_is_known(evaluation: Evaluation) -> bool:
-    """Compensation counts only when the posting advertises pay and the model found evidence for the score."""
+def comp_is_known(evaluation: Evaluation, levels: Mapping[str, str] | None = None) -> bool:
+    """Compensation counts only when the posting advertises pay AND the compensation score has verified evidence.
+
+    `levels` are the code-computed evidence levels (evaluate.verify_dimensions); the model's own claim is not used.
+    """
     advertised = evaluation.posting.advertised_comp
     stated = advertised is not None and (advertised.min is not None or advertised.max is not None)
-    dim = next((d for d in evaluation.dimensions if d.id == "compensation"), None)
-    return stated and dim is not None and dim.evidence_level != "unknown"
+    if levels is None:
+        dim = next((d for d in evaluation.dimensions if d.id == "compensation"), None)
+        level = dim.evidence_level if dim else "unknown"
+    else:
+        level = levels.get("compensation", "unknown")
+    return stated and level != "unknown"
 
 
 @dataclass(frozen=True)

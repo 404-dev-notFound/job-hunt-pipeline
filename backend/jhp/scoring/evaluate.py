@@ -23,7 +23,15 @@ from contracts.models import Evaluation, Profile, RiskFlag, ScoreRecord
 from jhp.scoring.bands import band_for_fit, score_5, verdict_for
 from jhp.scoring.gates import ResolvedGates, resolve_gates
 from jhp.scoring.schema import quote_in
-from jhp.scoring.weights import RUBRIC_VERSION, compute_fit, comp_is_known, resolve_weights
+from jhp.scoring.weights import (
+    DIMENSIONS,
+    RUBRIC_VERSION,
+    UNKNOWN_EVIDENCE_CAP,
+    ScoreInputError,
+    comp_is_known,
+    compute_fit,
+    resolve_weights,
+)
 from jhp.security import posting_guard
 
 # Gate FLAGs that hold a job back for the user's review. work_auth is excluded on purpose: sponsorship is
@@ -64,19 +72,30 @@ def sanitize_model_text(text: str, limit: int = SUMMARY_MAX) -> str:
 
 
 def verify_dimensions(evaluation: Evaluation, posting_text: str, profile_brief: str) -> tuple[dict[str, tuple[int, str]], int]:
-    """dimension -> (score, evidence_level) after dropping quotes that do not occur in their stated source."""
+    """dimension -> (score, evidence level), the level computed HERE from verified quotes, never taken from the model.
+
+    * a dimension with no quote that occurs in its stated source is `unknown` (score capped, never rewarded);
+    * a dimension with a verified quote is `supported` or `partial` as the model says (`unknown` claims count as partial);
+    * a dimension the model left out counts as `unknown` at the cap, it is not renormalised away (compensation is
+      handled separately: it is dropped only when the posting advertises no pay);
+    * two entries for one dimension are rejected (ScoreInputError, the caller reports bad_output).
+    """
     dropped_total = 0
     out: dict[str, tuple[int, str]] = {}
     for dim in evaluation.dimensions:
+        if dim.id in out:
+            raise ScoreInputError(f"duplicate dimension {dim.id!r}")
         kept = [e for e in dim.evidence if quote_in(e.quote, posting_text if e.source == "jd" else profile_brief)]
-        dropped = len(dim.evidence) - len(kept)
-        dropped_total += dropped
-        level = dim.evidence_level
-        if dropped and not kept:
+        dropped_total += len(dim.evidence) - len(kept)
+        if not kept:
             level = "unknown"
-        elif dropped and level == "supported":
-            level = "partial"
+        else:
+            level = dim.evidence_level if dim.evidence_level in ("supported", "partial") else "partial"
+            if len(kept) < len(dim.evidence) and level == "supported":
+                level = "partial"
         out[dim.id] = (dim.score_0_100, level)
+    for dim_id in DIMENSIONS:
+        out.setdefault(dim_id, (UNKNOWN_EVIDENCE_CAP, "unknown"))
     return out, dropped_total
 
 
@@ -120,7 +139,7 @@ def score_evaluation(evaluation: Evaluation, ctx: EvalContext) -> EvaluationResu
     flags = verify_flags(evaluation, ctx.posting_text)
     soft = len({f.code for f in flags if f.severity == "soft"})
     weights = resolve_weights(ctx.profile.rubric_weights)
-    drop = frozenset() if comp_is_known(evaluation) else frozenset({"compensation"})
+    drop = frozenset() if comp_is_known(evaluation, {k: v[1] for k, v in dimensions.items()}) else frozenset({"compensation"})
     fit = compute_fit(dimensions, weights, drop=drop, soft_flags=soft)
     gates = resolve_gates(evaluation, posting_text=ctx.posting_text, profile=ctx.profile,
                           location_reason=ctx.location_reason, visa_signal=ctx.visa_signal)

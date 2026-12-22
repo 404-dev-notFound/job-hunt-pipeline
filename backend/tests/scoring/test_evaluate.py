@@ -11,10 +11,10 @@ def ctx(make_profile, **kw):
 
 def test_fixture_scores_in_code(make_eval, make_profile):
     result = score_evaluation(make_eval(), ctx(make_profile))
-    # skills 84, experience 75, culture 70 (unknown, capped to 60), career 88, comp 72 -> 78.19 -> 78, minus one
-    # soft flag (10) = 68, all computed by code
-    assert result.record.fit_100 == 68 and result.record.penalties == 10
-    assert result.record.band == "consider" and result.record.score_5 == 3.4
+    # skills 84, experience 75, culture 70 (verified quote, kept), career 88, comp 72 -> 79.49 -> 79, minus one
+    # soft flag (10) = 69, all computed by code
+    assert result.record.fit_100 == 69 and result.record.penalties == 10
+    assert result.record.band == "consider" and result.record.score_5 == 3.5
     assert result.record.verdict in {"Consider", "Review"}
 
 
@@ -125,3 +125,50 @@ def test_model_prose_loses_links_emails_and_invisible_characters():
     clean = sanitize_model_text(dirty)
     assert "evil.example" not in clean and "\u200b" not in clean and len(clean) <= 600
     assert "[link removed]" in clean and "[address removed]" in clean
+
+
+# ---- review item 1: the evidence level is computed in code ------------------------------------------------------
+
+def bare_dims(make_eval, **scores):
+    """Evaluation whose dimensions the model claims `supported` with NO evidence at all."""
+    from contracts.models import Evaluation
+    data = make_eval(bare=True).model_dump(mode="json")
+    data["risk_flags"] = []
+    data["dimensions"] = [{"id": d, "score_0_100": scores.get(d, 100), "evidence_level": "supported", "rationale": "x", "evidence": []}
+                          for d in ("skills_match", "experience_level", "culture_behavioral", "career_direction", "compensation")]
+    return Evaluation.model_validate(data)
+
+
+def test_supported_without_a_quote_is_capped_not_rewarded(make_eval, make_profile):
+    result = score_evaluation(bare_dims(make_eval), ctx(make_profile))
+    assert all(level == "unknown" for _, level in result.dimensions.values())
+    assert result.record.fit_100 <= 60 and result.record.band in {"consider", "skip"}
+    assert result.record.verdict != "Strong apply" and result.record.confidence == "low"
+
+
+def test_duplicate_dimension_ids_are_rejected(make_eval, make_profile):
+    from contracts.models import Evaluation
+    from jhp.scoring.weights import ScoreInputError
+    data = make_eval().model_dump(mode="json")
+    data["dimensions"] = [dict(data["dimensions"][0], score_0_100=0), dict(data["dimensions"][0], score_0_100=100)]
+    with pytest.raises(ScoreInputError, match="duplicate"):
+        score_evaluation(Evaluation.model_validate(data), ctx(make_profile))
+
+
+def test_a_missing_dimension_is_unknown_and_capped_not_renormalised_away(make_eval, make_profile):
+    from contracts.models import Evaluation
+    data = make_eval().model_dump(mode="json")
+    data["dimensions"] = [d for d in data["dimensions"] if d["id"] == "skills_match"]
+    data["dimensions"][0]["score_0_100"] = 100
+    result = score_evaluation(Evaluation.model_validate(data), ctx(make_profile))
+    assert result.dimensions["career_direction"] == (60, "unknown")
+    assert set(result.record.weights_used) >= {"skills_match", "experience_level", "culture_behavioral", "career_direction"}
+    assert result.record.fit_100 < 80  # one perfect dimension cannot carry the score
+
+
+def test_a_posting_that_advertises_no_pay_still_drops_only_compensation(make_eval, make_profile):
+    from contracts.models import Evaluation
+    data = make_eval().model_dump(mode="json")
+    data["posting"]["advertised_comp"] = None
+    result = score_evaluation(Evaluation.model_validate(data), ctx(make_profile))
+    assert "compensation" not in result.record.weights_used and "career_direction" in result.record.weights_used
