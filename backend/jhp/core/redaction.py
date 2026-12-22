@@ -87,6 +87,21 @@ class RedactingFilter(logging.Filter):
         return True
 
 
+class RedactingFormatter(logging.Formatter):
+    """Wrap any formatter (for example the worker's JSON formatter, which overrides `format` completely and so is not
+    covered by the global hook) so its final line also passes through `redact`, registry included.
+
+        handler.setFormatter(RedactingFormatter(JsonFormatter()))   # WP11 wires this in jhp/worker/logsetup.py
+    """
+
+    def __init__(self, inner: logging.Formatter) -> None:
+        super().__init__()
+        self._inner = inner
+
+    def format(self, record: logging.LogRecord) -> str:
+        return redact(self._inner.format(record))
+
+
 _INSTALLED = False
 
 

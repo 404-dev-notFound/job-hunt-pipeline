@@ -130,3 +130,32 @@ def test_registering_a_value_again_as_pinned_upgrades_it():
     for index in range(redaction.MAX_KNOWN_SECRETS + 5):
         redaction.register_secret(f"flood-value-{index:06d}")
     assert "upgrade-me-12345" not in redaction.redact("upgrade-me-12345")
+
+
+def test_redacting_formatter_wraps_the_worker_json_formatter():
+    import io
+    import json
+    import logging
+
+    from jhp.core.redaction import RedactingFormatter, register_secret
+    from jhp.worker.logsetup import JsonFormatter
+    register_secret("worker-plain-secret-4321", pinned=True)
+    stream = io.StringIO()
+    handler = logging.StreamHandler(stream)
+    logger = logging.getLogger("jhp.test.json")
+    logger.propagate = False
+    logger.addHandler(handler)
+    logger.setLevel(logging.INFO)
+    try:
+        handler.setFormatter(JsonFormatter())
+        logger.info("provider echoed worker-plain-secret-4321", extra={"detail": "again worker-plain-secret-4321"})
+        unwrapped = stream.getvalue()
+        stream.truncate(0)
+        stream.seek(0)
+        handler.setFormatter(RedactingFormatter(JsonFormatter()))
+        logger.info("provider echoed worker-plain-secret-4321", extra={"detail": "again worker-plain-secret-4321"})
+    finally:
+        logger.removeHandler(handler)
+    assert "worker-plain-secret-4321" in unwrapped  # the worker formatter alone does not know the registry
+    wrapped = stream.getvalue()
+    assert "worker-plain-secret-4321" not in wrapped and json.loads(wrapped)["msg"] == "provider echoed [REDACTED]"
