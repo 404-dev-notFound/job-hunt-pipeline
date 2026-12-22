@@ -8,7 +8,7 @@ from jhp.security import posting_guard as g
 from jhp.security.css_hidden import MAX_CSS_CHARS, strip_css_comments
 from jhp.security.gate import guard_text_for_llm, inspect_posting
 
-LIMIT_S = 1.5  # generous for CI; the measured cost is a few tens of milliseconds
+LIMIT_S = 3.0  # generous for loaded CI; measured cost is 0.1-0.3 s (quadratic parsing took 4 s to 100 s)
 N = 100_000
 
 

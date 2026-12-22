@@ -17,6 +17,7 @@ from pydantic import ValidationError
 from sqlalchemy import Engine, and_, bindparam, or_, select, update
 
 from jhp.domain.url_key import normalize_url
+from jhp.security.gate import severity_rank
 from jhp.domain.dedup import KnownJob, Sighting, source_host, to_date
 
 
@@ -225,7 +226,6 @@ class SqlJobIndex:
 
 
 
-_SEVERITY_RANK = {"none": 0, "low": 1, "medium": 2, "high": 3}
 
 
 def _same_page(stored_url: str | None, new_url: str) -> bool:
@@ -244,20 +244,22 @@ def _loads_dict(raw: str | None) -> dict:
 
 
 def _refresh_values(row, p: PostingWrite) -> dict:
-    """Column values for a re-sighting of the same page: sticky guard result unless the description changed."""
+    """Column values for a re-sighting of the same page.
+
+    The guard result is sticky for the life of the row: the highest severity ever seen (with the counts and excerpts
+    that justified it), the union of trust flags and the lowest trust score are kept, so editing one character of a
+    description cannot launder a flagged posting. A changed description is stored (it is re-guarded before every
+    model call anyway); its filters and signals replace the old ones."""
     values: dict = {"last_seen_at": p.seen_at.isoformat(), "closed_at": None}
-    stored_report = _loads_dict(row["guard_report"])
-    changed = row["description_hash"] != p.description_hash
-    if changed:
+    if row["description_hash"] != p.description_hash:
         values.update(description_text=p.description_text, description_hash=p.description_hash)
-        report, flags, score = p.guard_report, p.trust_flags, p.trust_score
-    else:
-        stored_rank = _SEVERITY_RANK.get(str(stored_report.get("severity", "none")), 0)
-        new_rank = _SEVERITY_RANK.get(str(p.guard_report.get("severity", "none")), 0)
-        report = {**p.guard_report, **({"severity": stored_report["severity"], "verdict": stored_report.get("verdict"),
-                                        "counts": stored_report.get("counts"), "excerpts": stored_report.get("excerpts")}
-                                       if stored_rank > new_rank else {})}
-        flags = list(dict.fromkeys([*json.loads(row["trust_flags"] or "[]"), *p.trust_flags]))
-        score = min(p.trust_score, row["trust_score"] if row["trust_score"] is not None else 1.0)
+    stored_report = _loads_dict(row["guard_report"])
+    report = dict(p.guard_report)
+    if severity_rank(stored_report.get("severity")) > severity_rank(report.get("severity")):
+        for key in ("severity", "verdict", "counts", "excerpts"):
+            if key in stored_report:
+                report[key] = stored_report[key]
+    flags = list(dict.fromkeys([*json.loads(row["trust_flags"] or "[]"), *p.trust_flags]))
+    score = min(p.trust_score, row["trust_score"] if row["trust_score"] is not None else 1.0)
     values.update(trust_score=score, trust_flags=json.dumps(flags[:20]), guard_report=json.dumps(report))
     return values

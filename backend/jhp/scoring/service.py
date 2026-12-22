@@ -30,7 +30,7 @@ from jhp.scoring.bands import NOT_AUTO_PREPARED, band_for_fit, triage_verdict
 from jhp.scoring.evaluate import EvalContext, EvaluationResult, cap_requirements, sanitize_model_text, score_evaluation
 from jhp.scoring.triage import TRIAGE_WEIGHTS, compute_triage_5
 from jhp.scoring.weights import RUBRIC_VERSION, ScoreInputError
-from jhp.security.gate import UNTRUSTED_TEXT_MAX_CHARS, GuardedText, escape_delimiters, guard_text_for_llm
+from jhp.security.gate import UNTRUSTED_TEXT_MAX_CHARS, GuardedText, escape_delimiters, guard_text_for_llm, max_severity
 
 PROFILE_BRIEF_MAX = 6000
 TRIAGE_MAX_OUTPUT_TOKENS = 300
@@ -195,7 +195,7 @@ class SqlScorer:
         result = await self._call(spec, Tier.SCORE, _EVALUATE_MODEL, profile, untrusted)
         evaluation: Evaluation = self._parse(Evaluation, result.parsed)
         filters_failed = [f for f in report.get("filters") or [] if f.startswith("skipped_location")]
-        severity = _max_severity(guarded.severity, str(report.get("severity", "none")))
+        severity = max_severity(guarded.severity, str(report.get("severity", "none")))
         context = EvalContext(
             posting_text=guarded.text, profile=profile, profile_brief=profile_brief(profile),
             location_reason=filters_failed[0] if filters_failed else None,
@@ -267,10 +267,3 @@ def _min_fit(profile: Profile) -> int:
 
 def _clears_threshold(fit_100: int, band: str, profile: Profile) -> bool:
     return fit_100 >= _min_fit(profile) and band in APPLY_BANDS
-
-
-_SEVERITY_RANK = {"none": 0, "low": 1, "medium": 2, "high": 3}
-
-
-def _max_severity(a: str, b: str) -> str:
-    return max((a, b), key=lambda s: _SEVERITY_RANK.get(s, 0))

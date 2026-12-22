@@ -254,3 +254,26 @@ def test_user_owned_matches_never_reach_the_repo(service, repo, engine, make_pos
         row = conn.execute(select(tables.jobs).where(tables.jobs.c.job_id == job)).mappings().one()
         assert (row["company"], row["role"], row["posting_id"], row["status"]) == ("Acme Example Ltd", "Machine Learning Engineer", 1, status)
         assert conn.execute(select(func.count()).select_from(tables.job_sources).where(tables.job_sources.c.job_id == job)).scalar_one() == 1
+
+
+# ---- re-review S-a: the guard result is sticky for the life of the row -------------------------------------------------
+
+def test_editing_one_character_cannot_launder_a_flagged_posting(service, engine, make_posting):
+    url = "https://jobs.example.com/p/9"
+    kw = dict(url=url, apply_url=None, listing_identity=None)
+    hostile = make_posting(**kw, description_text="Python role.", description_html_raw=HOSTILE_HTML)
+    service.ingest(hostile)                                       # A: high
+    service.ingest(make_posting(**kw, description_text="Python role!"))   # B: one character edited, clean text
+    service.ingest(hostile)                                       # A again
+    row = posting_row(engine, 1)
+    report, flags = json.loads(row["guard_report"]), json.loads(row["trust_flags"])
+    assert report["severity"] == "high" and "injection_attempt" in flags and "hidden_content" in flags
+    assert row["trust_score"] < 0.6 and count(engine, tables.postings) == 1
+
+
+def test_the_edited_text_is_stored_and_the_flags_stay(service, engine, make_posting):
+    kw = dict(url="https://jobs.example.com/p/10", apply_url=None, listing_identity=None)
+    service.ingest(make_posting(**kw, description_text="Python role.", description_html_raw=HOSTILE_HTML))
+    service.ingest(make_posting(**kw, description_text="Python role, edited."))
+    row = posting_row(engine, 1)
+    assert row["description_text"] == "Python role, edited." and json.loads(row["guard_report"])["severity"] == "high"

@@ -100,6 +100,17 @@ def _merge(parts: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+SEVERITY_RANK = {"none": 0, "low": 1, "medium": 2, "high": 3}
+
+
+def severity_rank(severity: object) -> int:
+    return SEVERITY_RANK.get(str(severity), 0)
+
+
+def max_severity(*severities: str) -> str:
+    return max(severities, key=severity_rank)
+
+
 def classify(findings: dict[str, Any], hidden_instruction_like: bool) -> Severity:
     """high = targeting that no reader can see; medium = visible targeting; low = hidden context only."""
     if (
