@@ -6,6 +6,7 @@
 // copy — same rationale that produced _html-entities when entity decoders
 // drifted across four files (#1555/#1639/#2623).
 import { decodeEntities } from './_html-entities.mjs';
+import { clip, stripTags, removeActiveContent } from '../../lib/safe-html.mjs';
 
 // Capped like greenhouse/alibaba full-text JDs: a 10 KB/posting body is
 // normal on these boards, and scan payloads must stay sane.
@@ -23,12 +24,14 @@ export const DESCRIPTION_CAP = 12000; // scanner patch: contract allows 12000 ch
 // next `>` (a `&gt;150k` paragraphs later) was deleted, sponsorship sentence
 // included. `<script`, `</p`, `<!--` still match, so double-encoded active
 // markup stays inert.
-export const HTML_TAG_RE = /<(?=[a-z/!?])(?:[^>"']|"[^"]*"|'[^']*')+>/gi;
-const HTML_MEDIA_RE = /<(script|style)\b(?:[^>"']|"[^"]*"|'[^']*')*>[\s\S]*?<\/\1\s*>/gi;
 
-/** @param {string} content */
+/**
+ * Scanner patch: linear-time (lib/safe-html.mjs). The upstream regexes backtrack quadratically on hostile
+ * input ('<!--' or '<a ' repeated), which freezes the single event loop.
+ * @param {string} content
+ */
 function stripMarkup(content) {
-  return content.replace(HTML_MEDIA_RE, ' ').replace(HTML_TAG_RE, ' ');
+  return stripTags(removeActiveContent(content));
 }
 
 /**
@@ -51,6 +54,7 @@ function stripMarkup(content) {
  */
 export function htmlToText(content, { cap = DESCRIPTION_CAP } = {}) {
   if (typeof content !== 'string' || !content) return '';
+  content = clip(content);
   // Strip literal markup before decoding: quote entities inside a quoted
   // attribute are data, and decoding them first would turn them into false
   // delimiters. Each decode is followed by a strip so double-encoded active
@@ -76,9 +80,7 @@ export function htmlToText(content, { cap = DESCRIPTION_CAP } = {}) {
  */
 export function visibleText(fragment) {
   return decodeEntities(
-    String(fragment ?? '')
-      .replace(/<!--[\s\S]*?-->/g, ' ')
-      .replace(/<[^>]+>/g, ' '),
+    stripTags(String(fragment ?? '')),
   )
     .replace(/\s+/g, ' ')
     .trim();

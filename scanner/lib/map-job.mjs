@@ -7,6 +7,7 @@
 // the contract is dropped or nulled rather than sent.
 
 import { dropLoneSurrogates, truncateUnits } from "./ndjson.mjs";
+import { clip, stripTags, defuseOpeners, removeActiveContent } from "./safe-html.mjs";
 import { remoteScopeOf } from "./remote-scope.mjs";
 import { buildTrustValidator } from "../vendor/providers/_trust-validator.mjs";
 import { REMOTE_REGION_POLICY } from "../vendor/lib/remote-region.mjs";
@@ -18,7 +19,7 @@ export const CAPS = Object.freeze({
 });
 
 // Same tag grammar the contract's PlainText validator rejects (models.py _HTML_TAG).
-const TAG_LIKE = /<\s*(?:[A-Za-z][A-Za-z0-9-]*(?:\s[^<>]*)?|\/\s*[A-Za-z][A-Za-z0-9-]*\s*|!--.*?--|![A-Za-z][^<>]*)>/gs;
+const INPUT_CEILING = 128 * 1024;
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
 const HTTPS_URL = /^https:\/\/[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::\d{1,5})?(?:[/?#]\S*)?$/;
 const ISO_COUNTRY = /^[A-Z]{2}$/;
@@ -28,10 +29,14 @@ const WORKPLACE = new Set(["remote", "hybrid", "onsite"]);
 const PROVIDER_ID = /^[a-z][a-z0-9_-]*$/;
 const trustOf = buildTrustValidator({});
 
-/** Plain, bounded text: no tag-like sequences, no control characters, no lone surrogates. */
+/**
+ * Plain, bounded text: no tag-like sequences, no control characters, no lone surrogates. The input is
+ * clipped BEFORE any scan (a few times the output cap, so a tag stripped from the middle cannot shorten
+ * the result below the cap), and every step is linear (see lib/safe-html.mjs).
+ */
 export function cleanText(value, max, { multiline = false } = {}) {
   if (typeof value !== "string") return "";
-  let s = dropLoneSurrogates(value).replace(CONTROL, " ").replace(TAG_LIKE, " ");
+  let s = defuseOpeners(stripTags(dropLoneSurrogates(clip(value, Math.min(Math.max(max * 4, 4096), INPUT_CEILING)))).replace(CONTROL, " "));
   s = multiline ? s.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n") : s.replace(/\s+/g, " ");
   return truncateUnits(s.trim(), max);
 }
@@ -89,19 +94,13 @@ function identityOf(raw) {
   return { ats_provider: provider, board_slug: board, posting_id: id };
 }
 
-/** Light removal of active content from raw HTML; the downstream guard treats the rest as hostile data. */
+/**
+ * Removal of active content from raw HTML (scripts, styles, frames, handlers) in one linear pass. NOT a
+ * sanitizer: the result is still untrusted text and downstream code must keep treating it as hostile.
+ */
 export function stripActiveHtml(html, max = CAPS.descriptionHtmlRaw) {
   if (typeof html !== "string" || !html) return null;
-  let s = dropLoneSurrogates(html).replace(CONTROL, " ");
-  for (let i = 0; i < 10; i++) {
-    const next = s
-      .replace(/<(script|style|iframe|object|embed|noscript|template)\b[\s\S]*?<\/\1\s*>/gi, " ")
-      .replace(/<(?:script|style|iframe|object|embed|noscript|template)\b[^>]*>/gi, " ")
-      .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "");
-    if (next === s) break;
-    s = next;
-  }
-  s = truncateUnits(s.trim(), max);
+  const s = truncateUnits(removeActiveContent(dropLoneSurrogates(html)).replace(CONTROL, " ").trim(), max);
   return s || null;
 }
 

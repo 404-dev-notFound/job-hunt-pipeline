@@ -3,31 +3,35 @@
 
 import { htmlToText } from "../vendor/providers/_html-to-text.mjs";
 import { decodeEntities } from "../vendor/providers/_html-entities.mjs";
+import { clip, stripTags, defuseOpeners, elementInner, metaContent } from "./safe-html.mjs";
 
-/** Remove tag-like sequences until none are left (a single pass can re-form a tag from what remains). */
-export function stripTags(text) {
-  let s = String(text);
-  for (let i = 0; i < 10; i++) {
-    const next = s.replace(/<[^>]*>/g, " ");
-    if (next === s) break;
-    s = next;
-  }
-  return s.replace(/[<>]/g, " ");
-}
+export { stripTags };
 
 const MAX_LD_BLOCKS = 20;
+const MAX_CONTROL_SCAN = 5000;
 const MAX_LD_BYTES = 512 * 1024;
-const LD_BLOCK = /<script\b[^>]*\btype\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script\s*>/gi;
-
+/** Largest page prefix any scan below looks at (the transport already caps bodies at 2 MiB). */
+const MAX_PAGE_SCAN = 2 * 1024 * 1024;
 /** Parsed JSON-LD nodes (flattening @graph and arrays). */
 export function extractJsonLd(html) {
   const nodes = [];
+  const s = clip(html, MAX_PAGE_SCAN);
+  const lower = s.toLowerCase();
   let blocks = 0;
-  for (const m of String(html).matchAll(LD_BLOCK)) {
+  let from = 0;
+  for (;;) {
+    const open = lower.indexOf("<script", from);
+    if (open === -1) break;
+    const gt = s.indexOf(">", open);
+    if (gt === -1) break;
+    const close = lower.indexOf("</script", gt + 1);
+    if (close === -1) break;
+    from = close + 1;
+    if (!/\btype\s*=\s*["']?application\/ld\+json/i.test(s.slice(open, Math.min(gt + 1, open + 2048)))) continue;
     if (++blocks > MAX_LD_BLOCKS) break;
-    if (m[1].length > MAX_LD_BYTES) continue;
+    if (close - gt > MAX_LD_BYTES) continue;
     let parsed;
-    try { parsed = JSON.parse(m[1].trim()); } catch { continue; }
+    try { parsed = JSON.parse(s.slice(gt + 1, close).trim()); } catch { continue; }
     const stack = [parsed];
     while (stack.length && nodes.length < 200) {
       const n = stack.pop();
@@ -95,30 +99,44 @@ function decodeIfEncoded(html) {
   return /<[a-z/]/i.test(html) || !/&lt;/i.test(html) ? html : decodeEntities(html);
 }
 
-const meta = (html, key) => {
-  const re = new RegExp(`<meta\\b[^>]*\\b(?:property|name)\\s*=\\s*["']${key}["'][^>]*>`, "i");
-  const tag = re.exec(html)?.[0];
-  const content = tag && /\bcontent\s*=\s*"([^"]*)"|\bcontent\s*=\s*'([^']*)'/i.exec(tag);
-  return content ? decodeEntities(content[1] ?? content[2] ?? "") : "";
-};
-
 /** Fallback when a page has no JobPosting JSON-LD: title and visible text only. */
 export function jobFromPage(html, pageUrl) {
-  const title = meta(html, "og:title") || decodeEntities(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? "").trim() || stripTags(decodeEntities(/<h1[^>]*>([\s\S]*?)<\/h1>/i.exec(html)?.[1] ?? "")).trim();
-  const company = meta(html, "og:site_name") || new URL(pageUrl).hostname.replace(/^www\./, "");
-  const body = /<main\b[\s\S]*?<\/main>/i.exec(html)?.[0] ?? /<body\b[\s\S]*<\/body>/i.exec(html)?.[0] ?? html;
+  const page = clip(html, MAX_PAGE_SCAN);
+  const title = decodeEntities(metaContent(page, "og:title")).trim()
+    || decodeEntities(stripTags(elementInner(page, "title"))).replace(/\s+/g, " ").trim()
+    || decodeEntities(stripTags(elementInner(page, "h1"))).replace(/\s+/g, " ").trim();
+  const company = decodeEntities(metaContent(page, "og:site_name")) || new URL(pageUrl).hostname.replace(/^www\./, "");
+  const body = elementInner(page, "main") || elementInner(page, "body") || page;
   return { title, url: pageUrl, company, description: htmlToText(body, { cap: 12000 }), location: "" };
 }
 
-/** Link and button texts, the "apply control" evidence the liveness classifier reads. */
+/** Link and button texts, the "apply control" evidence the liveness classifier reads. One linear pass. */
 export function applyControls(html, max = 100) {
+  const s = clip(html, MAX_PAGE_SCAN);
+  const lower = s.toLowerCase();
   const out = [];
-  for (const m of String(html).matchAll(/<(a|button)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi)) {
-    const t = stripTags(decodeEntities(stripTags(m[2]))).replace(/\s+/g, " ").trim();
+  let from = 0;
+  let attempts = 0;
+  while (out.length < max && attempts++ < MAX_CONTROL_SCAN) {
+    const a = lower.indexOf("<a", from);
+    const b = lower.indexOf("<button", from);
+    const open = a === -1 ? b : b === -1 ? a : Math.min(a, b);
+    if (open === -1) break;
+    const name = open === b ? "button" : "a";
+    const next = lower.charCodeAt(open + 1 + name.length);
+    from = open + 1;
+    if (!(next === 62 || next === 32 || next === 10 || next === 9 || next === 13 || next === 47)) continue;
+    const gt = s.indexOf(">", open);
+    if (gt === -1) break;
+    // Apply controls are short: only a bounded window after the opener is read.
+    const window = s.slice(gt + 1, gt + 400);
+    const close = window.toLowerCase().indexOf(`</${name}`);
+    if (close === -1) continue;
+    const t = decodeEntities(stripTags(window.slice(0, close))).replace(/\s+/g, " ").trim();
     if (t && t.length <= 80) out.push(t);
-    if (out.length >= max) break;
+    from = gt + 1;
   }
   return out;
 }
 
-export const pageText = (html, cap = 20000) => htmlToText(html, { cap });
+export const pageText = (html, cap = 20000) => htmlToText(clip(html, MAX_PAGE_SCAN), { cap });
