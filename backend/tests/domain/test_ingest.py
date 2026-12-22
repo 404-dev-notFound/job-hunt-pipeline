@@ -1,4 +1,5 @@
 import json
+from urllib.parse import urlsplit
 
 import pytest
 from contracts import tables
@@ -226,7 +227,7 @@ def test_a_hostile_page_sharing_a_canonical_key_cannot_overwrite_the_real_postin
     second = service.ingest(evil)
     after = posting_row(engine, 1)
     assert (before["trust_score"], before["trust_flags"], before["guard_report"]) == (after["trust_score"], after["trust_flags"], after["guard_report"])
-    assert count(engine, tables.postings) == 2 and posting_row(engine, 2)["url"].startswith("https://evil.example")
+    assert count(engine, tables.postings) == 2 and urlsplit(posting_row(engine, 2)["url"]).hostname == "evil.example"
     assert second.job_id != first.job_id  # the hostile page does not become a source of the real job
 
 
