@@ -51,3 +51,8 @@ def test_discover_routers_includes_modules_exposing_router(app_module, tmp_path,
     assert len(found) == 1 and isinstance(found[0], fastapi.APIRouter)
     monkeypatch.setattr(app_module, "discover_routers", lambda pkg=package: found)
     assert TestClient(app_module.create_app()).get("/probe-b").json() == {"b": 1}
+
+
+def test_shipped_routers_are_all_api_routers(app_module):
+    # Packages add router modules over time (WP6: runs, schedule, tasks, events), so this no longer expects an empty list.
+    assert all(isinstance(r, fastapi.APIRouter) for r in app_module.discover_routers())
