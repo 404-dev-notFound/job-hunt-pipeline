@@ -45,3 +45,12 @@ test("hostnames: internal names, compose service names and ip literals are refus
     assert.equal(blockedHostnameReason(h), null, h);
   }
 });
+
+test("additional special-use ranges: SIIT, local-use NAT64, AS112, AMT", () => {
+  for (const a of ["::ffff:0:127.0.0.1", "::ffff:0:7f00:1", "::ffff:0:10.1.2.3", "64:ff9b:1::1", "64:ff9b:1:ffff::1", "192.31.196.5", "192.52.193.9", "192.175.48.1"]) {
+    assert.equal(isBlockedAddress(a), true, a);
+  }
+  assert.equal(isBlockedAddress("::ffff:0:8.8.8.8"), false);
+  assert.equal(isBlockedAddress("192.31.197.1"), false);
+  assert.equal(isBlockedAddress("192.175.49.1"), false);
+});

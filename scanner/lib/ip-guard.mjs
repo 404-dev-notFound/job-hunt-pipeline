@@ -18,7 +18,10 @@ const V4_BLOCKED = [
   [0xac100000, 12], // 172.16.0.0/12 RFC1918
   [0xc0000000, 24], // 192.0.0.0/24 IETF protocol assignments
   [0xc0000200, 24], // 192.0.2.0/24 TEST-NET-1
+  [0xc01fc400, 24], // 192.31.196.0/24 AS112-v4
+  [0xc034c100, 24], // 192.52.193.0/24 AMT
   [0xc0586300, 24], // 192.88.99.0/24 6to4 relay anycast
+  [0xc0af3000, 24], // 192.175.48.0/24 AS112 direct delegation
   [0xc0a80000, 16], // 192.168.0.0/16 RFC1918
   [0xc6120000, 15], // 198.18.0.0/15 benchmarking
   [0xc6336400, 24], // 198.51.100.0/24 TEST-NET-2
@@ -104,6 +107,8 @@ export function isBlockedAddress(address) {
   if (allZeroTo(7) && (g[7] === 0 || g[7] === 1)) return true; // :: and ::1
   if (allZeroTo(5) && (g[5] === 0xffff || g[5] === 0)) return v4Blocked(embeddedV4(g[6], g[7])); // mapped, compatible
   if (g[0] === 0x64 && g[1] === 0xff9b && g.slice(2, 6).every((x) => x === 0)) return v4Blocked(embeddedV4(g[6], g[7])); // NAT64
+  if (g[0] === 0x64 && g[1] === 0xff9b && g[2] === 1) return true; // 64:ff9b:1::/48 local-use NAT64
+  if (g[0] === 0 && g[1] === 0 && g[2] === 0 && g[3] === 0 && g[4] === 0xffff && g[5] === 0) return v4Blocked(embeddedV4(g[6], g[7])); // ::ffff:0:a.b.c.d (SIIT)
   if (g[0] === 0x2002) return v4Blocked(embeddedV4(g[1], g[2])); // 6to4
   if (g[0] === 0x2001 && g[1] === 0) return true; // Teredo
   if (g[0] === 0x2001 && g[1] === 0xdb8) return true; // documentation
