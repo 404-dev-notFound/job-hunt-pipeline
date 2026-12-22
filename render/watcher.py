@@ -244,10 +244,14 @@ def do_compile(work: Path, req: dict, scratch: Path) -> dict:
            "-silent", main]
     env = sandbox_env(scratch)
     timeout = req["limits"]["timeout_s"]
-    code, out = run_limited(cmd, work, env, timeout)
-    pdf = work / (main[:-4] + ".pdf")
+    build = scratch / "build"  # TeX writes here (tmpfs in the container), so \openout cannot fill the spool volume
+    build.mkdir(exist_ok=True)
+    for name in req["inputs"]:
+        shutil.copyfile(work / name, build / name)
+    code, out = run_limited(cmd, build, env, timeout)
+    pdf = build / (main[:-4] + ".pdf")
     if code != 0 or not pdf.is_file():
-        log = work / (main[:-4] + ".log")
+        log = build / (main[:-4] + ".log")
         tail = log.read_bytes()[-LOG_TAIL * 2:] if log.is_file() else out[-LOG_TAIL * 2:]
         raise Reject("latex_error", tail.decode("utf-8", "replace"))
     if pdf.stat().st_size > MAX_OUTPUT_PDF_BYTES:
@@ -329,15 +333,17 @@ def do_extract(work: Path, req: dict, scratch: Path) -> dict:
 # --------------------------------------------------------------------------- spool processing
 
 def write_result(spool: Path, request_id: str, ok: bool, code: str | None, outputs: dict[str, bytes], pages: int | None, log: str) -> None:
-    tmp = spool / "out" / f"{request_id}.tmp"
-    shutil.rmtree(tmp, ignore_errors=True)
+    out_dir = spool / "out"
+    tmp, final = out_dir / f"{request_id}.tmp", out_dir / request_id
+    _remove(tmp)  # a symlink, file or directory pre-created by anyone is removed, never followed
+    _remove(final)
     tmp.mkdir(mode=0o700)
     for name, data in outputs.items():
         (tmp / name).write_bytes(data)
     result = {"schema": 1, "id": request_id, "ok": ok, "error_code": code, "outputs": sorted(outputs), "pages": pages,
               "log_tail": _strip_paths(log)[-LOG_TAIL:]}
     (tmp / "result.json").write_text(json.dumps(result), encoding="utf-8")
-    os.rename(tmp, spool / "out" / request_id)
+    os.rename(tmp, final)
 
 
 def process_one(spool: Path, request_id: str) -> None:
@@ -406,7 +412,10 @@ def process_pending(spool: Path = SPOOL) -> int:
     for entry in sorted((spool / "in").iterdir(), key=lambda p: p.name):
         request_id = claim(spool, entry.name)
         if request_id:
-            process_one(spool, request_id)
+            try:
+                process_one(spool, request_id)
+            except Exception:  # one bad request must never stop the queue (e.g. an unwritable out/<id>)
+                shutil.rmtree(spool / "work" / request_id, ignore_errors=True)
             handled += 1
     return handled
 

@@ -133,3 +133,25 @@ def test_good_result_returns_files_and_pages(spool):
 
     out = SpoolRenderClient(spool, sleep=_answer(spool, good)).compile({"main.tex": b"x"}, RenderLimits())
     assert out.ok and out.files == {"cv.pdf": b"%PDF-1.5 x"} and out.pages == 2
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="symlinks need privileges on Windows")
+def test_symlinked_result_directory_or_file_is_never_read(spool, tmp_path_factory):
+    elsewhere = tmp_path_factory.mktemp("elsewhere")
+    (elsewhere / "result.json").write_text(json.dumps({"schema": 1, "id": "x", "ok": True, "error_code": None, "outputs": ["cv.pdf"]}))
+    (elsewhere / "cv.pdf").write_bytes(b"%PDF-1 stolen")
+
+    def link_dir(rid, out):
+        out.rmdir()
+        out.symlink_to(elsewhere, target_is_directory=True)
+
+    def link_file(rid, out):
+        (out / "result.json").symlink_to(elsewhere / "result.json")
+
+    for build in (link_dir, link_file):
+        ticks = iter(range(0, 10000, 30))
+        c = SpoolRenderClient(spool, wait_s=90, sleep=_answer(spool, build), clock=lambda: next(ticks))
+        assert c.compile({"main.tex": b"x"}, RenderLimits()).error_code == "timeout", build.__name__
+        for leftover in (spool / "in").iterdir():
+            import shutil
+            shutil.rmtree(leftover)

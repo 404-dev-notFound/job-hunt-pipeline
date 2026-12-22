@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import stat
 import time
 import uuid
 from collections.abc import Callable
@@ -27,6 +28,28 @@ MAX_OUTPUT_BYTES = 25 * 1024 * 1024
 
 class RenderUnavailable(RuntimeError):
     """The spool is unusable or the sidecar never answered (callers fall back to the base CV)."""
+
+
+def _is_plain(path: Path) -> bool:
+    """A regular file that is not a symlink (lstat: never follow what the spool points at)."""
+    try:
+        return stat.S_ISREG(path.lstat().st_mode)
+    except OSError:
+        return False
+
+
+def _is_plain_dir(path: Path) -> bool:
+    try:
+        return stat.S_ISDIR(path.lstat().st_mode)
+    except OSError:
+        return False
+
+
+def _discard(path: Path) -> None:
+    if path.is_symlink():
+        path.unlink(missing_ok=True)
+    else:
+        shutil.rmtree(path, ignore_errors=True)
 
 
 class SpoolRenderClient:
@@ -82,7 +105,7 @@ class SpoolRenderClient:
     def _await(self, rid: str, queued: Path) -> RenderOutcome:
         out = self._spool / "out" / rid
         deadline = self._clock() + self._wait_s
-        while not (out / "result.json").is_file():
+        while not _is_plain(out / "result.json") or not _is_plain_dir(out):
             if self._clock() >= deadline:
                 shutil.rmtree(queued, ignore_errors=True)
                 return RenderOutcome(ok=False, error_code="timeout", log_tail="the render service did not answer in time")
@@ -90,7 +113,7 @@ class SpoolRenderClient:
         try:
             return self._read(rid, out)
         finally:
-            shutil.rmtree(out, ignore_errors=True)
+            _discard(out)
 
     @staticmethod
     def _read(rid: str, out: Path) -> RenderOutcome:

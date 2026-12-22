@@ -271,3 +271,57 @@ def test_hyperref_cv_passes_the_pdf_screen(watcher, spool):
     rid = submit(spool, {"main.tex": sample_cv().encode()})
     data = result(watcher, spool, rid)
     assert data["ok"], data
+
+
+# Review item 9: spool robustness.
+def test_precreated_out_entries_fail_only_their_request(watcher, spool):
+    rid = str(uuid.uuid4())
+    (spool / "out" / f"{rid}.tmp").write_text("squatter")  # a file where the staging directory goes
+    (spool / "out" / rid).mkdir()
+    (spool / "out" / rid / "junk").write_text("x")
+    first = submit(spool, {"cv.tex": b"first request"}, op="extract", main="cv.tex", rid=rid)
+    second = submit(spool, {"cv.tex": b"second request"}, op="extract", main="cv.tex")
+    assert watcher.process_pending(spool) == 2  # the queue kept going
+    assert json.loads((spool / "out" / first / "result.json").read_text())["ok"]
+    assert not (spool / "out" / first / "junk").exists()
+    assert json.loads((spool / "out" / second / "result.json").read_text())["ok"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="symlinks need privileges on Windows")
+def test_precreated_out_symlinks_are_replaced_not_followed(watcher, spool, tmp_path_factory):
+    victim = tmp_path_factory.mktemp("victim")
+    rid = str(uuid.uuid4())
+    (spool / "out" / f"{rid}.tmp").symlink_to(victim, target_is_directory=True)
+    (spool / "out" / rid).symlink_to(victim, target_is_directory=True)
+    submit(spool, {"cv.tex": b"hello world"}, op="extract", main="cv.tex", rid=rid)
+    assert result(watcher, spool, rid)["ok"]
+    assert list(victim.iterdir()) == []
+
+
+def test_a_crashing_request_does_not_stop_the_queue(watcher, spool, monkeypatch):
+    first = submit(spool, {"cv.tex": b"one"}, op="extract", main="cv.tex")
+    second = submit(spool, {"cv.tex": b"two"}, op="extract", main="cv.tex")
+    real = watcher.process_one
+
+    def flaky(sp, request_id):
+        if request_id == first:
+            raise OSError("disk full")
+        return real(sp, request_id)
+
+    monkeypatch.setattr(watcher, "process_one", flaky)
+    assert watcher.process_pending(spool) == 2
+    assert (spool / "out" / second / "result.json").exists()
+    assert not (spool / "work" / first).exists()
+
+
+def test_latex_runs_in_scratch_not_in_the_spool_volume(watcher, spool, monkeypatch):
+    seen = {}
+
+    def spy(cmd, cwd, env, timeout):
+        seen.update(cmd=cmd, cwd=Path(cwd), env=env)
+        raise watcher.Reject("latex_error", "spy")
+
+    monkeypatch.setattr(watcher, "run_limited", spy)
+    rid = submit(spool, {"main.tex": MINIMAL.encode()})
+    assert result(watcher, spool, rid)["error_code"] == "latex_error"
+    assert spool not in seen["cwd"].parents and seen["cwd"].name == "build"
