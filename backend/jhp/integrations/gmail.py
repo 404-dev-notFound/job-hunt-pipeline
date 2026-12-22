@@ -252,11 +252,14 @@ class GmailIntegration(GmailAuthorization):
         """Download and parse the allow-listed senders' new mails; returns the postings (nothing is queued here)."""
         result = GmailPollResult()
         postings: list[NormalizedPosting] = []
-        self.prune_expired()
         config = self._config()
         allow = self._allowlist()
         if not config.get("enabled") or not allow or not self._svc.secrets.get("gmail:refresh_token"):
-            return postings, result
+            return postings, result  # not connected: nothing else is touched (no pending-state housekeeping either)
+        try:
+            self.prune_expired()
+        except GmailError:
+            log.warning("gmail pending-state cleanup skipped")  # housekeeping must never stop the sync
         access = self._access_token()
         state_row = self._store.get("gmail_state")
         history_id = state_row.config.get("history_id") if state_row else None

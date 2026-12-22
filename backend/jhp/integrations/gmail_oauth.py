@@ -71,18 +71,29 @@ class GmailAuthorization:
 
     # The pending secret: {state_hash: {"verifier": str, "code": str | None}}
     def _secret_entries(self) -> dict[str, dict]:
-        raw = self._svc.secrets.get(PENDING_SECRET)
+        try:
+            raw = self._svc.secrets.get(PENDING_SECRET)
+        except ValueError as error:
+            raise self._unsupported() from error
         try:
             data = json.loads(raw) if raw else {}
         except ValueError:
             data = {}
         return data if isinstance(data, dict) else {}
 
+    @staticmethod
+    def _unsupported() -> GmailError:
+        return GmailError("Gmail sign-in needs a newer version of the app: its secret storage does not know "
+                          f"{PENDING_SECRET!r} yet. Nothing was changed.")
+
     def _write_secret_entries(self, entries: dict[str, dict]) -> None:
-        if entries:
-            self._svc.secrets.put(PENDING_SECRET, json.dumps(entries))
-        else:
-            self._svc.secrets.delete(PENDING_SECRET)
+        try:
+            if entries:
+                self._svc.secrets.put(PENDING_SECRET, json.dumps(entries))
+            else:
+                self._svc.secrets.delete(PENDING_SECRET)
+        except ValueError as error:
+            raise self._unsupported() from error
 
     def _change_secret_entries(self, change) -> None:
         with _SECRET_LOCK:
@@ -143,6 +154,8 @@ class GmailAuthorization:
     def receive_callback(self, state: str, code: str | None, error: str | None) -> CallbackOutcome:
         state_id = _state_id(state)
         now = self._svc.clock.now()
+        if state_id not in self._pending():
+            return CallbackOutcome("invalid")  # unknown state (this route needs no token): write nothing at all
         verdict = {"result": "invalid"}
 
         def claim(raw: dict) -> dict:
@@ -167,10 +180,17 @@ class GmailAuthorization:
 
         self._store.update_atomic("gmail_oauth", claim)
         if verdict["result"] != "ok":
-            self.prune_expired()
-            self._change_secret_entries(lambda entries: entries.pop(state_id, None) if state_id not in self._pending() else None)
+            try:
+                self.prune_expired()
+                self._change_secret_entries(lambda entries: entries.pop(state_id, None) if state_id not in self._pending() else None)
+            except GmailError:
+                pass  # the entry's secret could not be cleaned up; the state itself is already spent
             return CallbackOutcome(verdict["result"])
-        self._change_secret_entries(lambda entries: entries.get(state_id, {}).__setitem__("code", code))
+        try:
+            self._change_secret_entries(lambda entries: entries.get(state_id, {}).__setitem__("code", code))
+        except GmailError:
+            self._drop_pending(state_id)
+            return CallbackOutcome("invalid")
         task_id = self._tasks.enqueue(TaskKind.GMAIL_EXCHANGE.value, {"state_id": state_id})
         return CallbackOutcome("ok", task_id=task_id, state_id=state_id)
 

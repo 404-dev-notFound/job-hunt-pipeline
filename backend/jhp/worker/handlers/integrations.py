@@ -7,6 +7,7 @@ context builds per purpose (worker egress only) or through the ScannerClient (fe
 """
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -25,6 +26,9 @@ from jhp.worker.registry import TaskContext, TaskFailed
 
 GOOGLE_HOSTS = frozenset({"oauth2.googleapis.com", "gmail.googleapis.com"})
 APOLLO_HOSTS = frozenset({"api.apollo.io"})
+
+
+log = logging.getLogger("jhp.worker")
 
 
 class IntegrationTaskError(TaskFailed):
@@ -162,6 +166,8 @@ def poll_alerts(ctx: HandlerContext) -> AlertsPollResult:
         result.gmail_queued = _gmail(ctx).poll().queued
     except (GmailError, FetchError) as error:
         result.gmail_error = str(error)
+    except Exception as error:
+        result.gmail_error = type(error).__name__
     return result
 
 
@@ -178,14 +184,19 @@ class AlertsSourceImpl:
     def poll(self) -> list[NormalizedPosting]:
         ctx = self._ctx
         postings: list[NormalizedPosting] = []
-        alerts = IntegrationsStore(ctx.services.engine, ctx.services.clock).get("alerts")
-        if alerts and alerts.config.get("enabled") and alerts.config.get("feeds"):
-            source = AlertsRssSource(ctx.fetcher_for("rss"), InboxWriter(ctx.services.engine, ctx.services.clock))
-            postings.extend(source.poll(list(alerts.config["feeds"])))
+        # One source failing, for any reason, must never take the other down: each is isolated and only the
+        # exception class is logged (messages can carry URLs or response text).
+        try:
+            alerts = IntegrationsStore(ctx.services.engine, ctx.services.clock).get("alerts")
+            if alerts and alerts.config.get("enabled") and alerts.config.get("feeds"):
+                source = AlertsRssSource(ctx.fetcher_for("rss"), InboxWriter(ctx.services.engine, ctx.services.clock))
+                postings.extend(source.poll(list(alerts.config["feeds"])))
+        except Exception as error:
+            log.warning("alerts: RSS source failed (%s)", type(error).__name__)
         try:
             postings.extend(_gmail(ctx).read_new_postings()[0])
-        except (GmailError, FetchError):
-            pass
+        except Exception as error:
+            log.warning("alerts: Gmail source failed (%s)", type(error).__name__)
         return postings
 
 
