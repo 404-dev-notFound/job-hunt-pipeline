@@ -27,6 +27,8 @@ jhp.security.gate for the pipeline policy).
 import html
 import re
 
+from jhp.security.css_hidden import HiddenRules, style_hides
+
 EXCERPT = 120
 LINE_MAX = 200
 
@@ -57,17 +59,6 @@ RGI_TAG_FLAG = re.compile(
 VARIATION = re.compile("[\ufe00-\ufe0f\U000E0100-\U000E01EF]")
 VARIATION_RUN = re.compile("[\ufe00-\ufe0f\U000E0100-\U000E01EF]{2,}")
 
-HIDDEN_STYLE = re.compile(
-    r"(?:^|;)\s*(?:display\s*:\s*none"
-    r"|visibility\s*:\s*hidden"
-    r"|opacity\s*:\s*0(?![.\d]*[1-9])"
-    r"|font-size\s*:\s*0(?:\.0+)?(?:px|pt|em|rem|%)?(?![\d.])"
-    r"|color\s*:\s*transparent"
-    r"|clip\s*:\s*rect\(\s*0"
-    r"|clip-path\s*:\s*inset\(\s*100%"
-    r"|(?:(?:margin-)?(?:left|top)|text-indent)\s*:\s*-\d{4,}px)",
-    re.I,
-)
 PRESTRIP = re.compile(r"<!DOCTYPE[^>]*>|<\?[^>]*\?>", re.I)
 COMMENT = re.compile(r"<!--.*?(?:--!?>|\Z)", re.S)  # browsers also end a comment at "--!>"
 DROP_BLOCKS = re.compile(r"<(script|style|noscript|svg|template)\b[^>]*>.*?(?:</\1\s*>|\Z)", re.I | re.S)
@@ -200,18 +191,11 @@ def _attrs(raw: str) -> dict:
     out = {}
     for m in ATTR.finditer(raw):
         value = m.group(2) if m.group(2) is not None else m.group(3) if m.group(3) is not None else (m.group(4) or "")
-        out[m.group(1).lower()] = value
+        out.setdefault(m.group(1).lower(), value)  # a browser keeps the FIRST duplicate attribute
     return out
 
 
 CSS_COMMENT = re.compile(r"/\*.*?\*/", re.S)
-# A box collapsed to nothing with its overflow clipped hides its content as
-# surely as display:none. Either half alone is everyday layout CSS (overflow:
-# hidden is on most cards; height:0 is a spacer), so both must be present.
-COLLAPSED_BOX = re.compile(r"\b(?:max-)?(?:height|width)\s*:\s*0(?:\.0+)?(?:px|em|rem|%|pt)?(?![\d.])", re.I)
-CLIPPED = re.compile(r"\boverflow(?:-[xy])?\s*:\s*hidden\b", re.I)
-
-
 def _style(attrs: dict) -> str:
     """The style attribute as a browser reads it: entities decoded, CSS comments gone.
 
@@ -222,14 +206,28 @@ def _style(attrs: dict) -> str:
     return CSS_COMMENT.sub("", html.unescape(attrs.get("style", "")))
 
 
-def _is_hidden(raw_attrs: str) -> bool:
+def _is_hidden(raw_attrs: str, tag: str = "", rules: HiddenRules | None = None) -> bool:
     attrs = _attrs(raw_attrs)
     if "hidden" in attrs or attrs.get("aria-hidden", "").strip().lower() == "true":
         return True
-    style = _style(attrs)
-    if HIDDEN_STYLE.search(style):
+    if style_hides(_style(attrs)):
         return True
-    return bool(COLLAPSED_BOX.search(style) and CLIPPED.search(style))
+    return bool(rules and rules.hides(tag, attrs))
+
+
+STYLE_BLOCK = re.compile(r"<style\b[^>]*>(.*?)(?:</style\s*>|\Z)", re.I | re.S)
+MAX_STYLE_BLOCKS = 20
+MAX_STYLE_CHARS = 100000
+
+
+def _page_rules(markup: str) -> HiddenRules:
+    """Hiding rules declared in the page's own <style> blocks (class, id and tag selectors)."""
+    rules = HiddenRules()
+    for count, m in enumerate(STYLE_BLOCK.finditer(markup)):
+        if count >= MAX_STYLE_BLOCKS:
+            break
+        rules.add_css(CSS_COMMENT.sub("", html.unescape(m.group(1)[:MAX_STYLE_CHARS])))
+    return rules
 
 
 TAG_OPEN = re.compile(r"<(?=/?[a-zA-Z])")
@@ -286,6 +284,7 @@ def clean_html(markup: str):
         return " "
 
     markup = PRESTRIP.sub(" ", markup)
+    rules = _page_rules(markup)
     markup = COMMENT.sub(collect, markup)
     markup = DROP_BLOCKS.sub(collect, markup)
 
@@ -337,7 +336,7 @@ def clean_html(markup: str):
                 pop_to(index)
             continue  # a closer with no matching opener is ignored
         is_nav = bool(nav_at) or name == "nav" or _attrs(raw_attrs).get("role", "").strip().lower() == "navigation"
-        is_hidden = (hidden_at is not None) or _is_hidden(raw_attrs)
+        is_hidden = (hidden_at is not None) or _is_hidden(raw_attrs, name, rules)
         if is_hidden and not is_nav:
             for u in URL.findall(html.unescape(raw_attrs)):
                 hidden_parts.append(u)
@@ -356,7 +355,7 @@ def clean_html(markup: str):
         idx = len(stack) - 1
         if is_nav:
             nav_at.add(idx)
-        if hidden_at is None and _is_hidden(raw_attrs):
+        if hidden_at is None and _is_hidden(raw_attrs, name, rules):
             hidden_at = idx
     emit(markup[pos:])
     if hidden_at is not None:
