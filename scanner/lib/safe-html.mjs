@@ -47,9 +47,27 @@ export function stripTags(input, max = INPUT_BUDGET) {
   return out;
 }
 
-/** Break any `<` that still opens something tag-like (`<`, optional spaces, letter, slash or bang). */
+/**
+ * Break every `<` that could still open a tag: one followed, after any run of whitespace and further `<`
+ * (which become spaces themselves), by a letter, `/` or `!`. Walks right to left carrying "an opener follows",
+ * so a cascade ('<<<a') is resolved in one linear pass instead of repeated rescans.
+ */
 export function defuseOpeners(text) {
-  return String(text).replace(/<(?=\s*[A-Za-z/!])/g, " ");
+  const s = String(text);
+  const out = new Array(s.length);
+  let openerFollows = false;
+  for (let i = s.length - 1; i >= 0; i--) {
+    const c = s.charCodeAt(i);
+    if (c === 60) { // '<'
+      if (openerFollows) out[i] = " ";
+      else { out[i] = "<"; }
+    } else {
+      out[i] = s[i];
+      if (c === 32 || (c >= 9 && c <= 13) || c === 0xa0 || c === 0x2028 || c === 0x2029 || c === 0xfeff || (c >= 0x2000 && c <= 0x200a) || c === 0x1680 || c === 0x202f || c === 0x205f || c === 0x3000) continue;
+      openerFollows = isTagStart(c);
+    }
+  }
+  return out.join("");
 }
 
 const ACTIVE = new Set(["script", "style", "iframe", "object", "embed", "noscript", "template"]);

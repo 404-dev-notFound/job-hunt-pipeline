@@ -96,3 +96,31 @@ test("remote scope is only emitted for remote-region sources", () => {
   const plain = ok({ title: "t", url: "https://a.example.com/x", company: "c", location: "Remote (US only)" });
   assert.equal("remoteScope" in plain, false);
 });
+
+// The contract rejects text matching this grammar (backend/contracts/models.py _HTML_TAG); the Python client then
+// skips the whole line although the scanner already counted it. cleanText must therefore never emit a match.
+const CONTRACT_TAG = /<\s*(?:[A-Za-z][A-Za-z0-9-]*(?:\s[^<>]*)?|\/\s*[A-Za-z][A-Za-z0-9-]*\s*|!--.*?--|![A-Za-z][^<>]*)>/s;
+
+test("cleanText: nested and split tags cannot re-form a contract tag", () => {
+  for (const input of ["<<a>b>", "<scr<a>ipt>", "<<<b>>>", "< <a>b>", "<!<!-- x -->- y -->", "<a<b>c>", "x<<script>script>y", "<</a>/b>"]) {
+    const out = cleanText(input, 300);
+    assert.doesNotMatch(out, CONTRACT_TAG, `${JSON.stringify(input)} -> ${JSON.stringify(out)}`);
+  }
+});
+
+test("cleanText: fuzzed markup never yields a contract tag (and ordinary text survives)", () => {
+  let seed = 7;
+  const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+  const alphabet = ["<", ">", "/", "a", "b", "!", "-", " ", "\n", "\"", "'", "=", "s", "c", "r", "i", "p", "t"];
+  for (let n = 0; n < 20000; n++) {
+    let s = "";
+    for (let k = 0; k < 14; k++) s += alphabet[Math.floor(rnd() * alphabet.length)];
+    const out = cleanText(s, 300, { multiline: true });
+    assert.doesNotMatch(out, CONTRACT_TAG, `${JSON.stringify(s)} -> ${JSON.stringify(out)}`);
+  }
+  assert.equal(cleanText("Senior engineer, 5+ years; salary > 100k and team of <10", 300), "Senior engineer, 5+ years; salary > 100k and team of <10");
+});
+
+test("toScannerJob: a title that was only markup is dropped, so the source count never includes a line the client would skip", () => {
+  assert.equal(toScannerJob({ title: "<b></b>", url: "https://a.example.com/x", company: "c" }, {}).dropped, "no_title");
+});
