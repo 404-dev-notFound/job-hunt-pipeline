@@ -25,4 +25,6 @@ def union_grounding(confirmed: Sequence[FactCard], base_cv_tex: str | None, prof
     if base_cv_tex:
         sources.append(latex_to_text(base_cv_tex))
     sources.append(profile_text(profile))
-    return Grounding("\n".join(sources), entity_text=f"{company} {role} {extra_entities}", posting_text=posting_text)
+    names = tuple(t for t in extra_entities.split() if len(t) > 1)  # the contact's own name and title words
+    return Grounding("\n".join(sources), entity_phrases=(company, role, extra_entities.strip(), *names), posting_text=posting_text,
+                     allow_posting_numbers=True)

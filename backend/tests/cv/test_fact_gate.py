@@ -66,7 +66,7 @@ def test_delegated_authorship_blocked():
 
 
 def test_requirement_citation_number_allowed_only_for_posting():
-    ground = Grounding("Python SQL", posting_text="The role asks for 8 years of Python.")
+    ground = Grounding("Python SQL", posting_text="The role asks for 8 years of Python.", allow_posting_numbers=True)
     assert not blocked(check_text("The role asks for 8 years of Python.", ground))
     assert blocked(check_text("I have 8 years of Python.", ground))
 
@@ -136,3 +136,32 @@ def test_scope_inflation_blocked_when_verb_tier_rises():
     checks = check_text("Led the weekly sales dashboard used by 12 store managers.", GROUND, base_text=base)
     assert "scope_inflation" in {c.code for c in checks if c.severity == "block"}
     assert not blocked(check_text("Supported the weekly sales dashboard used by 12 store managers.", GROUND, base_text=base))
+
+
+# Review item 2: nothing from the posting may ground a claim in a CV slot (all five repros must now block).
+POSTING_REPROS = [
+    ("Ran Kubernetes clusters for batch jobs.", "Acme", "Senior Kubernetes Engineer", "invented_skill"),
+    ("Moved jobs onto Snowflake.", "Snowflake", "Data Engineer", "invented_skill"),
+    ("Built Airflow pipelines for Acme Robotics.", "Acme Robotics", "Data Engineer", "invented_employer"),
+    ("Worked as Staff Platform Architect.", "Acme", "Staff Platform Architect", "invented_title"),
+    ("Brought the 10 years of Airflow work the role requires.", "Acme", "Data Engineer", "invented_metric"),
+]
+
+
+@pytest.mark.parametrize(("text", "company", "role", "code"), POSTING_REPROS, ids=[r[0][:30] for r in POSTING_REPROS])
+def test_posting_text_never_grounds_cv_slots(text, company, role, code):
+    from jhp.cv.slots import parse_slots
+    smap = parse_slots(sample_cv())
+    posting = f"{company} needs a {role}. The role requires 10 years of Airflow."
+    payload = TailoredCV(summary=None, skills=[], entries=[EntryEdit(entry_id="exp-0", dropped_slot_ids=[], bullets=[
+        SlotText(slot_id="exp-0-b2", text=text, fact_ids=[2])])])
+    out = gate_payload(payload, smap, FACTS, company=company, role=role, posting_text=posting)
+    assert out.fallbacks == 1, out.checks
+    assert code in {c.code for c in out.checks if c.severity == "block"}, out.checks
+
+
+def test_drafts_may_mention_company_and_role_but_not_as_a_past_title():
+    ground = Grounding("Python SQL", entity_phrases=("Acme Robotics", "Staff Platform Architect"))
+    assert not blocked(check_text("I would love to join Acme Robotics as a team member.", ground))
+    assert not blocked(check_text("I am applying for the Staff Platform Architect role.", ground))
+    assert "invented_title" in {c.code for c in check_text("I worked as Staff Platform Architect.", ground)}

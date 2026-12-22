@@ -55,15 +55,29 @@ def fact_text(card: FactCard) -> str:
 
 @dataclass(frozen=True)
 class Grounding:
-    """What a piece of wording may rely on: the text of its cited facts, extra allowed text, entity-only text."""
+    """What a piece of wording may rely on.
+
+    allowed_text: the only source of claims about the candidate (cited facts, base CV, profile).
+    entity_phrases: verbatim names that may be MENTIONED (the target company, role, contact): they are masked out
+        before tool/entity checks, never added to the vocabulary, and never when written as a past title ("as ...").
+    posting_text: its numbers count only inside a requirement citation, and only where the caller sets
+        `allow_posting_numbers` (drafts). CV slots pass neither entity phrases nor posting text.
+    """
 
     allowed_text: str
-    entity_text: str = ""  # posting company/role: may be named, never counted as a candidate claim
-    posting_text: str = ""  # numbers here are allowed only inside a requirement citation
+    entity_phrases: tuple[str, ...] = ()
+    posting_text: str = ""
+    allow_posting_numbers: bool = False
 
     @property
     def vocab(self) -> set[str]:
-        return cl.vocabulary(self.allowed_text) | cl.vocabulary(self.entity_text)
+        return cl.vocabulary(self.allowed_text)
+
+
+def _mask_entities(text: str, phrases: Sequence[str]) -> str:
+    for phrase in sorted({p.strip() for p in phrases if p and len(p.strip()) > 1}, key=len, reverse=True):
+        text = re.sub(rf"(?<!\bas )(?<!\bas a )(?<!\bas an )(?<!\bas the ){re.escape(phrase)}", " ", text, flags=re.IGNORECASE)
+    return text
 
 
 def check_text(text: str, grounding: Grounding, cfg: GateConfig = GateConfig(), *, slot_id: str | None = None,
@@ -85,18 +99,20 @@ def check_text(text: str, grounding: Grounding, cfg: GateConfig = GateConfig(), 
     except ValueError:
         out.append(hit("unrenderable", "block", "wording contains a character that cannot be set in the CV"))
     allowed_nums = cl.numeric_claims(grounding.allowed_text) | {c for m in cfg.allow_metrics for c in cl.numeric_claims(m)}
-    allowed_nums |= cl.requirement_cited_numbers(text) & cl.numeric_claims(grounding.posting_text)
+    if grounding.allow_posting_numbers:
+        allowed_nums |= cl.requirement_cited_numbers(text) & cl.numeric_claims(grounding.posting_text)
     for claim in sorted(cl.numeric_claims(text) - allowed_nums):
         code = "invented_date" if cl.is_year(claim) else "invented_metric"
         out.append(hit(code, "block", f"number {claim} is not in the cited facts"))
     vocab = grounding.vocab
     waived = {w.casefold() for w in cfg.allow_facts}
-    for tool in sorted(cl.tool_claims(text)):
+    scan = _mask_entities(text, grounding.entity_phrases)
+    for tool in sorted(cl.tool_claims(scan)):
         if tool not in vocab and tool not in waived:
             out.append(hit("invented_skill", "block", f"'{tool}' is not in the cited facts"))
-    for entity in sorted(cl.entity_claims(text)):
+    for entity in sorted(cl.entity_claims(scan)):
         words = [w.rstrip(".") for w in entity.split()]
-        if entity not in waived and not all(w in vocab or w in _all_words(grounding) for w in words):
+        if entity not in waived and not all(w in vocab for w in words):
             code = "invented_title" if _after_as(text, entity) else "invented_employer"
             out.append(hit(code, "block", f"'{entity}' is not in the cited facts"))
     sources = [t for t in (grounding.allowed_text, base_text) if t]
@@ -112,10 +128,6 @@ def check_text(text: str, grounding: Grounding, cfg: GateConfig = GateConfig(), 
     out.extend(hit("forbidden_phrase", "block", f"forbidden phrase '{p}'") for p in cfg.forbidden_phrases if p and p.casefold() in low)
     out.extend(hit("warn_phrase", "warn", f"cliche phrase '{p}'") for p in cfg.warn_phrases if p and p.casefold() in low)
     return out
-
-
-def _all_words(grounding: Grounding) -> set[str]:
-    return cl.vocabulary(grounding.allowed_text)
 
 
 def _after_as(text: str, entity: str) -> bool:
@@ -183,7 +195,7 @@ class _Run:
             self.fallbacks += 1
             return False
         allowed = "\n".join([fact_text(c) for c in cards] + ([base.text] if base else []) + ([extra] if extra else []))
-        grounding = Grounding(allowed, entity_text=f"{self.company} {self.role}", posting_text=self.posting_text)
+        grounding = Grounding(allowed)  # nothing from the posting counts as grounding for a CV slot
         found = check_text(text, grounding, self.cfg, slot_id=slot_id, base_text=base.text if base else None)
         self.checks.extend(found)
         if blocked(found):
