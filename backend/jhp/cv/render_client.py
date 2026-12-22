@@ -92,7 +92,7 @@ class SpoolRenderClient:
         except OSError as exc:
             shutil.rmtree(staging, ignore_errors=True)
             raise RenderUnavailable("the render spool is not writable") from exc
-        return self._await(rid, queued)
+        return self._await(rid, queued, self._wait_s + limits.timeout_s * self._ahead(rid))
 
     @staticmethod
     def _validate_names(files: dict[str, bytes]) -> None:
@@ -102,9 +102,17 @@ class SpoolRenderClient:
             if not is_safe_spool_name(name):
                 raise ValueError("file name is not allowed in the render spool")
 
-    def _await(self, rid: str, queued: Path) -> RenderOutcome:
+    def _ahead(self, rid: str) -> int:
+        """Requests queued or running before ours: the watcher handles one at a time."""
+        try:
+            queued = [p for p in (self._spool / "in").iterdir() if not p.name.endswith(".tmp") and p.name != rid]
+            return min(len(queued) + len(list((self._spool / "work").iterdir())), 20)
+        except OSError:
+            return 0
+
+    def _await(self, rid: str, queued: Path, wait_s: float) -> RenderOutcome:
         out = self._spool / "out" / rid
-        deadline = self._clock() + self._wait_s
+        deadline = self._clock() + wait_s
         while not _is_plain(out / "result.json") or not _is_plain_dir(out):
             if self._clock() >= deadline:
                 shutil.rmtree(queued, ignore_errors=True)

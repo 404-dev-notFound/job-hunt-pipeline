@@ -64,12 +64,18 @@ def _kind(cards: Sequence[FactCard], kind: str) -> list[FactCard]:
     return [c for c in cards if c.kind == kind and c.status == "confirmed"]
 
 
+def _norm(value: Any) -> str:
+    return " ".join(_s(value).casefold().split())
+
+
 def _bullets_for(cards: Sequence[FactCard], *names: str) -> list[str]:
-    keys = [n.casefold() for n in names if n]
+    """Bullet facts whose employer/entry/name IS one of `names` (normalised equality, or one `a | b` segment of an entry)."""
+    keys = {_norm(n) for n in names if _norm(n)}
     out = []
     for c in _kind(cards, "bullet"):
-        owner = f"{_s(c.data.get('employer'))} {_s(c.data.get('entry'))} {_s(c.data.get('name'))}".casefold()
-        if keys and any(k in owner for k in keys) and _s(c.data.get("text")):
+        owners = {_norm(c.data.get("employer")), _norm(c.data.get("name"))}
+        owners |= {_norm(part) for part in _s(c.data.get("entry")).split("|")}
+        if keys & (owners - {""}) and _s(c.data.get("text")):
             out.append(_s(c.data["text"]))
     return out
 

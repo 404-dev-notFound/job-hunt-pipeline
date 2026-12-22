@@ -51,7 +51,7 @@ def escape_latex(text: str) -> str:
             out.append(_TYPOGRAPHY[ch])
         elif ch in "\n\r\t":
             out.append(" ")
-        elif ord(ch) < 0x20 or ord(ch) == 0x7F or ord(ch) > MAX_CODEPOINT:
+        elif ord(ch) < 0x20 or 0x7F <= ord(ch) <= 0x9F or ord(ch) > MAX_CODEPOINT:
             raise UnrenderableText(f"character U+{ord(ch):04X} cannot be written to the CV")
         else:
             out.append(ch)
