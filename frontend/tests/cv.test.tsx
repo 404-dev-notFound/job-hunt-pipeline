@@ -41,6 +41,7 @@ describe("CV editor", () => {
     expect(accept).toBeEnabled();
     await userEvent.click(accept);
     expect(await within(hunk("exp1-b1")).findByText("Accepted")).toBeInTheDocument();
+    expect(JSON.parse(window.localStorage.getItem("jhp.cv-decisions") ?? "{}")["J-0043"]).toEqual({ "exp1-b1": "accepted" });
   });
 
   it("needs the backing fact confirmed before Accept works", async () => {

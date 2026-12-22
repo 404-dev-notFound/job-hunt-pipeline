@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { CvChange, FactCard, GuardCheck } from "@/api/generated/types";
 import { useCvDiff, useFacts, useGuardReport, usePatchFact } from "@/api/hooks";
 import { EvidenceLine } from "@/components/app/primitives";
@@ -73,11 +73,39 @@ function Hunk({ change, state, decision, onDecide }: { change: CvChange; state: 
   );
 }
 
+type Decisions = Record<string, "accepted" | "dismissed">;
+const DECISIONS_KEY = "jhp.cv-decisions";
+
+/** Accept/dismiss choices are review marks kept in this browser only (no API stores them yet); no secrets involved. */
+function useDecisions(jobId: string | undefined): [Decisions, (next: Decisions) => void] {
+  const read = (): Decisions => {
+    try {
+      const all = JSON.parse(window.localStorage.getItem(DECISIONS_KEY) ?? "{}") as Record<string, Decisions>;
+      return (jobId && all[jobId]) || {};
+    } catch {
+      return {};
+    }
+  };
+  const [decisions, setState] = useState<Decisions>(read);
+  useEffect(() => setState(read()), [jobId]);
+  const set = (next: Decisions) => {
+    setState(next);
+    if (!jobId) return;
+    try {
+      const all = JSON.parse(window.localStorage.getItem(DECISIONS_KEY) ?? "{}") as Record<string, Decisions>;
+      window.localStorage.setItem(DECISIONS_KEY, JSON.stringify({ ...all, [jobId]: next }));
+    } catch {
+      /* storage unavailable: the choice still applies for this visit */
+    }
+  };
+  return [decisions, set];
+}
+
 export function Suggestions({ jobId }: { jobId: string | undefined }) {
   const diff = useCvDiff(jobId);
   const guard = useGuardReport(jobId ?? "");
   const facts = useFacts();
-  const [decisions, setDecisions] = useState<Record<string, "accepted" | "dismissed">>({});
+  const [decisions, setDecisions] = useDecisions(jobId);
   if (!jobId) return <Card><p className="text-text-secondary">Choose a job to see the suggested CV changes.</p></Card>;
   const changes = diff.data?.changes ?? [];
   const checks = guard.data?.checks ?? [];
