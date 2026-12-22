@@ -34,7 +34,7 @@ from jhp.db._time import to_text, utc_now
 from jhp.db.bootstrap import Services
 from jhp.db.documents_repo import locate
 from jhp.db.engine import read_connection, write_transaction
-from jhp.db.integration_secrets import safe_config, safe_error
+from jhp.db.integration_secrets import is_public_integration, safe_config, safe_error
 from jhp.export.runs import active_run_count
 from jhp.export.tables import EXPORT_EXCLUDED, EXPORT_TABLES
 from jhp.export.workbook import build_workbook
@@ -133,6 +133,8 @@ def _write_table(bundle: zipfile.ZipFile, services: Services, table_name: str) -
     with read_connection(services.engine) as conn, bundle.open(f"tables/{table_name}.jsonl", "w") as handle:
         for row in conn.execute(select(table)):
             record = dict(row._mapping)
+            if table_name == "integrations" and not is_public_integration(record["name"]):
+                continue  # WP9's internal rows (oauth, state, token meta, wall/apollo state) are never exported
             if table_name == "integrations":
                 record["config"] = json.dumps(safe_config(record.get("config")), sort_keys=True)
                 record["last_error"] = safe_error(record.get("last_error"))

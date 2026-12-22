@@ -23,7 +23,7 @@ from collections.abc import Awaitable, Callable, MutableMapping
 from http.cookies import CookieError, SimpleCookie
 from typing import Any
 
-from contracts.models import MAX_INGEST_BODY_BYTES
+from contracts.models import INTEGRATION_NAMES, MAX_INGEST_BODY_BYTES
 from jhp.core.config import AppConfig
 
 log = logging.getLogger("jhp.api")
@@ -34,6 +34,7 @@ Send = Callable[[MutableMapping[str, Any]], Awaitable[None]]
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 INGEST_PREFIX = "/api/ingest/v1/"
 SESSION_PATH = "/api/session"
+INTEGRATIONS_PREFIX = "/api/integrations/"
 # Gmail OAuth return: a cross-site navigation from Google, so the SameSite=Strict cookie is not sent. This one GET path
 # skips the access token only; it authenticates by the server-stored single-use `state` (WP9) and its query is validated
 # here: known keys only, each once, with a strict character set and length.
@@ -121,6 +122,8 @@ class GuardMiddleware:
         if _is_api(path) and not (method == "POST" and path == SESSION_PATH):
             if not self._token_ok(scope, headers):
                 return _reply(401, "access token required")
+            if path.startswith(INTEGRATIONS_PREFIX) and path[len(INTEGRATIONS_PREFIX):].split("/")[0] not in INTEGRATION_NAMES:
+                return _reply(404, "not found")  # WP9's internal integration rows are not addressable
         return None
 
     def _check_ingest(self, headers: _Headers, method: str) -> tuple[int, list, bytes] | None:

@@ -422,3 +422,37 @@ def test_secretish_integration_values_join_the_redaction_registry(services):
     assert "CANARY-registry-token-0002" not in redact("log: CANARY-registry-token-0002")
     assert "CANARY-state-value-0003" not in redact("CANARY-state-value-0003")
     assert "harmless-label-text" in redact("harmless-label-text")
+
+
+# ------------------------------------------------------------------ WP9 internal integration rows
+
+INTERNAL = {"gmail_oauth": {"enabled": True, "refresh_token": "CANARY-internal-refresh-0001"},
+            "gmail_state": {"enabled": True, "state": "CANARY-internal-state-00002"},
+            "ingest_token_meta": {"label": "CANARY-internal-label-00003"},
+            "wall_state": {"enabled": True, "seen": "CANARY-internal-wall-00004"},
+            "apollo_state": {"enabled": True, "history_id": "CANARY-internal-apollo-5"}}
+
+
+def test_internal_integration_rows_are_never_exported_only_public_names_are(services):
+    for name, config in INTERNAL.items():
+        _put_integration(services, name, config)
+    _put_integration(services, "unknown_row", {"enabled": True})
+    for name in ("alerts", "gmail", "apollo", "tiers"):
+        _put_integration(services, name, {"enabled": True})
+    result = run_export(services)
+    with zipfile.ZipFile(services.config.blobs_dir / "exports" / result.file_name) as bundle:
+        everything = b"".join(bundle.read(n) for n in bundle.namelist() if not n.endswith(".xlsx")).decode("utf-8", "ignore")
+        names = {json.loads(line)["name"] for line in bundle.read("tables/integrations.jsonl").splitlines()}
+    assert names == {"alerts", "gmail", "apollo", "tiers"}
+    assert "CANARY-internal" not in everything and "unknown_row" not in everything
+    assert result.rows["integrations"] == 4
+
+
+def test_every_string_of_an_internal_row_is_registered_for_redaction(services):
+    from jhp.core.redaction import redact
+    from jhp.db.integration_secrets import INTERNAL_INTEGRATION_ROWS, is_public_integration, register_integration_secrets
+    _put_integration(services, "wall_state", {"seen": "CANARY-wall-value-12345", "harmless": "CANARY-other-value-6789"})
+    register_integration_secrets(services.engine)
+    assert "CANARY-wall-value-12345" not in redact("CANARY-wall-value-12345")
+    assert "CANARY-other-value-6789" not in redact("CANARY-other-value-6789")  # internal rows: every string is secret
+    assert INTERNAL_INTEGRATION_ROWS == set(INTERNAL) and not any(is_public_integration(n) for n in INTERNAL)

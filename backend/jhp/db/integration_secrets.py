@@ -13,8 +13,21 @@ from typing import Any
 from sqlalchemy import Engine, select
 
 from contracts import tables
+from contracts.models import INTEGRATION_NAMES
 from jhp.core.redaction import redact, register_secret
 from jhp.db.engine import read_connection
+
+# `integrations` also holds WP9's internal rows. They are never exported, never reachable through the generic
+# /api/integrations/{name} endpoints (those accept only INTEGRATION_NAMES; the guard 404s anything else), and every
+# string in them is treated as a secret for redaction.
+PUBLIC_INTEGRATION_NAMES: frozenset[str] = frozenset(INTEGRATION_NAMES)
+INTERNAL_INTEGRATION_ROWS: frozenset[str] = frozenset({
+    "gmail_oauth", "gmail_state", "ingest_token_meta", "wall_state", "apollo_state"})
+
+
+def is_public_integration(name: str) -> bool:
+    return name in PUBLIC_INTEGRATION_NAMES
+
 
 SAFE_CONFIG_KEYS = frozenset({
     "name", "enabled", "sender_allowlist", "credits_per_run", "credits_per_day", "max_per_company",
@@ -41,16 +54,16 @@ def safe_error(text: str | None) -> str | None:
     return redact(text)[:200] if text else text
 
 
-def _walk(value: Any, key: str, depth: int) -> None:
+def _walk(value: Any, key: str, depth: int, everything: bool = False) -> None:
     if depth > MAX_DEPTH:
         return
     if isinstance(value, dict):
         for child_key, child in value.items():
-            _walk(child, str(child_key), depth + 1)
+            _walk(child, str(child_key), depth + 1, everything)
     elif isinstance(value, list):
         for child in value:
-            _walk(child, key, depth + 1)
-    elif isinstance(value, str) and _SECRETISH.search(key):
+            _walk(child, key, depth + 1, everything)
+    elif isinstance(value, str) and (everything or _SECRETISH.search(key)):
         register_secret(value)
 
 
@@ -58,10 +71,10 @@ def register_integration_secrets(engine: Engine) -> int:
     """Register every string stored under a secret-looking key of any integration config. Call again after WP9 writes."""
     before = 0
     with read_connection(engine) as conn:
-        rows = conn.execute(select(tables.integrations.c.config)).all()
-    for (raw,) in rows:
+        rows = conn.execute(select(tables.integrations.c.name, tables.integrations.c.config)).all()
+    for name, raw in rows:
         try:
-            _walk(json.loads(raw or "{}"), "", 0)
+            _walk(json.loads(raw or "{}"), "", 0, everything=not is_public_integration(name))
             before += 1
         except ValueError:
             continue

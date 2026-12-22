@@ -348,3 +348,17 @@ def test_oauth_callback_exemption_is_one_get_path_only(env):
     assert env.bare.post(f"{CALLBACK}?state={STATE}").status_code == 403
     assert env.bare.get(f"{CALLBACK}?state={STATE}", headers={"Host": "evil.example"}).status_code == 403
     assert env.bare.get("/api/jobs?state=" + STATE).status_code == 401
+
+
+@pytest.mark.parametrize("name", ["gmail_oauth", "gmail_state", "ingest_token_meta", "wall_state", "apollo_state", "other", "gmail_oauth/x"])
+def test_internal_integration_rows_are_not_addressable_through_the_generic_endpoints(env, name):
+    for method in ("GET", "PUT", "DELETE", "PATCH"):
+        response = env.client.request(method, f"/api/integrations/{name}", json={"name": "gmail", "enabled": True}
+                                      if method in ("PUT", "PATCH") else None)
+        assert response.status_code == 404, (method, name)
+    assert env.bare.get(f"/api/integrations/{name}").status_code == 401  # and the token still comes first
+
+
+def test_public_integration_names_pass_the_guard(env):
+    for name in ("alerts", "gmail", "apollo", "tiers"):
+        assert env.client.get(f"/api/integrations/{name}").status_code in (200, 404, 405)  # routed by WP9, not blocked by WP1
