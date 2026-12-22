@@ -15,7 +15,7 @@ from contracts.ports import LLMRequest
 from google import genai
 from google.genai import errors, types
 
-from jhp.llm.catalog import Usage
+from jhp.llm.catalog import Usage, load_catalog
 from jhp.llm.errors import ProviderError
 from jhp.llm.providers.base import BaseProvider, KeyHolder, Prepared, Reply, Repair, repair_text
 
@@ -92,10 +92,13 @@ class GeminiProvider(BaseProvider):
         except Exception as exc:
             return classify(exc)
 
-    def build_config(self, req: LLMRequest, prepared: Prepared, schema: dict[str, Any]) -> types.GenerateContentConfig:
+    def build_config(self, model: str, req: LLMRequest, prepared: Prepared,
+                     schema: dict[str, Any]) -> types.GenerateContentConfig:
+        """max_output_tokens includes thinking tokens on Gemini 3, so thinking headroom is added to the request cap."""
         system = "\n\n".join([prepared.system, *prepared.prefix_blocks])
         return types.GenerateContentConfig(
-            system_instruction=system, max_output_tokens=req.max_output_tokens, temperature=0,
+            system_instruction=system, max_output_tokens=req.max_output_tokens + load_catalog().thinking_headroom(model, req.tier),
+            temperature=0,
             response_mime_type="application/json", response_json_schema=inline_refs(schema),
             thinking_config=types.ThinkingConfig(thinking_level=THINKING_LEVEL[req.tier]),
         )
@@ -108,7 +111,7 @@ class GeminiProvider(BaseProvider):
 
     async def _send(self, secret: KeyHolder | None, model: str, req: LLMRequest, prepared: Prepared,
                     schema: dict[str, Any], repair: Repair | None) -> Reply:
-        contents, config = self.build_contents(prepared, repair), self.build_config(req, prepared, schema)
+        contents, config = self.build_contents(prepared, repair), self.build_config(model, req, prepared, schema)
 
         async def work(client: genai.Client) -> types.GenerateContentResponse:
             return await client.aio.models.generate_content(model=model, contents=contents, config=config)

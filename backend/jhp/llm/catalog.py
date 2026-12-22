@@ -66,7 +66,7 @@ class Catalog:
 
     def thinking_headroom(self, model: str, tier: Tier) -> int:
         """Extra output tokens reserved for thinking on models that think by default."""
-        if not self.supports_effort(model):
+        if not (self.supports_effort(model) or self._data["models"].get(model, {}).get("thinks", False)):
             return 0
         return int(self._data["thinking_headroom_tokens"][self.default_effort(tier)])
 

@@ -47,7 +47,7 @@ def test_structured_json_request_without_tools_and_key_in_header_only(gsecrets):
     body = rec.bodies()[0]
     cfg = body["generationConfig"]
     assert cfg["responseMimeType"] == "application/json" and "$defs" not in json.dumps(cfg["responseJsonSchema"])
-    assert cfg["maxOutputTokens"] == 600 and "tools" not in body
+    assert cfg["maxOutputTokens"] == 600 + 1024 and "tools" not in body  # request cap plus thinking headroom
     assert "gemini-3.1-flash-lite" in str(rec.requests[0].url)
     assert rec.requests[0].headers["x-goog-api-key"] == CANARY_GEMINI
     assert CANARY_GEMINI not in rec.requests[0].content.decode() and CANARY_GEMINI not in str(rec.requests[0].url)
@@ -108,3 +108,20 @@ def test_inline_refs_removes_defs():
     schema = {"$defs": {"A": {"type": "string", "title": "A"}}, "type": "object",
               "properties": {"a": {"$ref": "#/$defs/A"}}}
     assert inline_refs(schema) == {"type": "object", "properties": {"a": {"type": "string"}}}
+
+
+def test_headroom_is_part_of_the_budget_estimate_and_scales_with_tier(gsecrets):
+    from jhp.llm.budget import estimate_call
+
+    triage = estimate_call(make_request(), "gemini-3.1-flash-lite", "gemini")
+    assert triage.tokens_out == (600 + 1024) * 2
+    rec = rec_of(gen(json.dumps(GOOD_TRIAGE)))
+    run(make(rec, gsecrets).complete(make_request(tier=Tier.SCORE, prompt_name="triage")))
+    assert rec.bodies()[0]["generationConfig"]["maxOutputTokens"] == 600 + 4096
+
+
+def test_truncation_by_thinking_fails_closed_not_silently(gsecrets):
+    rec = rec_of(gen("", finish="MAX_TOKENS"))
+    with pytest.raises(LLMError) as err:
+        run(make(rec, gsecrets).complete(make_request()))
+    assert err.value.code == "bad_output"

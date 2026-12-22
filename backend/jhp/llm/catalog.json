@@ -15,8 +15,8 @@
       "long_threshold": 100000, "in_long": 0.50, "out_long": 2.50, "effort": true},
     "claude-sonnet-5-5": {"provider": "anthropic", "in": 2.00, "out": 10.00, "cache_read": 0.10, "effort": true},
     "claude-opus-5-5": {"provider": "anthropic", "in": 4.00, "out": 20.00, "cache_read": 0.20, "effort": true},
-    "gemini-3.1-flash-lite": {"provider": "gemini", "in": 0.25, "out": 1.50, "cache_read": 0.025},
-    "gemini-3.8-flash": {"provider": "gemini", "in": 1.50, "out": 7.50, "cache_read": 0.15}
+    "gemini-3.1-flash-lite": {"provider": "gemini", "in": 0.25, "out": 1.50, "cache_read": 0.025, "thinks": true},
+    "gemini-3.8-flash": {"provider": "gemini", "in": 1.50, "out": 7.50, "cache_read": 0.15, "thinks": true}
   },
   "unknown_model_price": {
     "anthropic": {"in": 8.00, "out": 40.00, "cache_read": 0.80},
