@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "url": "https://react.dev/errors/",
+      "context": "var \\w+=`https://react\\.dev/errors/`\\+\\w+;",
+      "files": ["assets/index-*.js"],
+      "library": "react-dom",
+      "reason": "Prefix of the minified-error message text built by string concatenation (React 19); the app never opens it."
+    },
+    {
+      "url": "http://localhost",
+      "context": "let \\w+=`http://localhost`;",
+      "files": ["assets/index-*.js"],
+      "library": "react-router",
+      "reason": "Dummy base so `new URL(path, base)` can parse a relative path (createURL); no request is made to it."
+    },
+    {
+      "url": "http://localhost",
+      "context": "new URL\\(`http://localhost`\\)",
+      "files": ["assets/index-*.js"],
+      "library": "react-router",
+      "reason": "Dummy base URL object (DEFAULT_NAVIGATION_URL) used to resolve relative navigations; never fetched."
+    },
+    {
+      "url": "//i.test(e",
+      "context": "/\\^https\\?:\\\\/\\\\//i\\.test\\(\\w+\\)",
+      "files": ["assets/index-*.js"],
+      "library": "react-router",
+      "reason": "Not a URL: the end of the regex literal /^https?:\\/\\//i that tests whether a string is an absolute URL."
+    },
+    {
+      "url": "https://reactrouter.com/en/main/routers/picking-a-router.",
+      "context": "must be used within a data router\\.\\s+See https://reactrouter\\.com/en/main/routers/picking-a-router\\.",
+      "files": ["assets/index-*.js"],
+      "library": "react-router",
+      "reason": "Documentation link inside an error message string (data-router hook used outside a data router)."
+    },
+    {
+      "url": "https://github.com/ungap/url-search-params.",
+      "context": "load a polyfill such as https://github\\.com/ungap/url-search-params\\.",
+      "files": ["assets/index-*.js"],
+      "library": "react-router",
+      "reason": "Polyfill suggestion inside a warning message string (useSearchParams); text only, never fetched."
+    },
+    {
+      "url": "https://tailwindcss.com",
+      "context": "/\\*! tailwindcss v[\\d.]+ \\| MIT License \\| https://tailwindcss\\.com \\*/",
+      "files": ["assets/*.css"],
+      "library": "tailwindcss",
+      "reason": "Licence banner comment at the top of the generated stylesheet; a CSS comment, not a resource."
+    }
+  ]
+}
