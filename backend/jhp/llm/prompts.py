@@ -1,6 +1,18 @@
 """Prompt library: versioned Jinja templates, one per contract prompt, each carrying the shared
 "Untrusted External Content" block. Templates render trusted text only (instructions, rubric); posting
 text always travels in LLMRequest.untrusted_text and is wrapped by the provider layer.
+
+Context values land in the system/prefix blocks, which the model treats as operator-trusted. Each prompt
+therefore accepts only the keys in CONTEXT_PROVENANCE, and every one is data the user confirmed or owns:
+
+- profile_summary: the user's own profile fields (targets, keywords, locations, visa) as saved by the wizard.
+- facts_block: confirmed fact cards only (status "confirmed"), each line `[id] text`; never raw CV text.
+- slots_block: slot ids and current text of the user's own base CV (.tex).
+- rubric_version: a constant label.
+
+Anything derived from a posting, a scraped page, an email, Apollo or any other third party (a recruiter's name or
+title, a company blurb, a salary line) is untrusted and goes in `untrusted_text`, never in a context value.
+Values are cleaned (invisible characters, wrapper tags) and size-capped before they are rendered.
 """
 from __future__ import annotations
 
@@ -16,11 +28,24 @@ from contracts.ports import PROMPT_OUTPUT_MODELS, LLMRequest
 from jinja2 import FileSystemLoader, StrictUndefined
 from jinja2.sandbox import SandboxedEnvironment
 
+from jhp.llm.untrusted import sanitize_trusted
+
 PROMPT_DIR = Path(__file__).with_name("prompts")
 UNTRUSTED_PARTIAL = "_untrusted.j2"
 VERSION_RE = re.compile(r"\{#\s*prompt_version:\s*([a-z_]+-v\d+)\s*#\}")
 DEFAULT_RUBRIC_VERSION = "rubric-v1"
 MAX_PREFIX_BLOCKS = 4
+CONTEXT_PROVENANCE: dict[str, frozenset[str]] = {
+    "triage": frozenset({"profile_summary"}),
+    "evaluate": frozenset({"profile_summary", "rubric_version"}),
+    "tailor": frozenset({"facts_block", "slots_block"}),
+    "parse_cv": frozenset(),
+    "propose_template": frozenset(),
+    "answers": frozenset({"facts_block"}),
+    "outreach": frozenset({"facts_block"}),
+    "cover": frozenset({"facts_block"}),
+}
+MAX_CONTEXT_CHARS = 20_000
 RESERVED = frozenset({"flag_codes", "dimension_ids", "fact_kinds", "outreach_max_words", "cover_max_words",
                       "prompt_version"})
 
@@ -83,9 +108,13 @@ class PromptLibrary:
         clash = RESERVED & context.keys() - {"prompt_version"}
         if clash:
             raise ValueError(f"reserved template variables: {sorted(clash)}")
+        unknown = context.keys() - CONTEXT_PROVENANCE[name] - {"prompt_version"}
+        if unknown:
+            raise ValueError(f"prompt {name!r} does not accept context {sorted(unknown)}: untrusted data belongs in untrusted_text")
         version = self.version(name)
         template = self._env.get_template(f"{name}.j2")
-        ctx = template.new_context({"rubric_version": DEFAULT_RUBRIC_VERSION, **context, "prompt_version": version})
+        clean = {k: _clean_value(k, v) for k, v in context.items()}
+        ctx = template.new_context({"rubric_version": DEFAULT_RUBRIC_VERSION, **clean, "prompt_version": version})
         system = "".join(template.blocks["system"](ctx)).strip()
         rubric = "".join(template.blocks["rubric"](ctx)).strip() if "rubric" in template.blocks else ""
         return RenderedPrompt(name, version, system, (rubric,) if rubric else ())
@@ -95,7 +124,7 @@ class PromptLibrary:
                       context: Mapping[str, Any] | None = None) -> LLMRequest:
         rendered = self.render(name, **dict(context or {}))
         spec = SPECS[name]
-        blocks = [*rendered.prefix_blocks, *extra_prefix_blocks]
+        blocks = [*rendered.prefix_blocks, *(sanitize_trusted(b) for b in extra_prefix_blocks)]
         if len(blocks) > MAX_PREFIX_BLOCKS:
             raise ValueError(f"at most {MAX_PREFIX_BLOCKS} prefix blocks are supported")
         return LLMRequest(tier=tier or spec.tier, prompt_name=name, prompt_version=rendered.version,
@@ -121,3 +150,11 @@ class _Undefined(StrictUndefined):
 
     def __iter__(self):
         return iter(())
+
+
+def _clean_value(key: str, value: Any) -> str:
+    if not isinstance(value, str):
+        raise ValueError(f"context value {key!r} must be a string")
+    if len(value) > MAX_CONTEXT_CHARS:
+        raise ValueError(f"context value {key!r} is longer than {MAX_CONTEXT_CHARS} characters")
+    return sanitize_trusted(value)

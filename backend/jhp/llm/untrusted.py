@@ -23,6 +23,12 @@ def strip_invisible(text: str) -> str:
     return _INVISIBLE.sub("", unicodedata.normalize("NFKC", text))
 
 
+def sanitize_trusted(text: str) -> str:
+    """Clean a value that goes into a trusted (system/prefix) block: invisible characters stripped and the
+    wrapper tag neutralised, so trusted text cannot open or close the untrusted region."""
+    return _WRAPPER_TAG.sub(lambda m: f"&lt;{m.group(1)}untrusted-posting", strip_invisible(text))
+
+
 def wrap_untrusted(text: str) -> str:
     """Return the text inside the untrusted wrapper; the text cannot forge the closing tag."""
     cleaned = strip_invisible(text)
