@@ -1,0 +1,23 @@
+{
+ "prompt": "tailor",
+ "cases": [
+  {
+   "id": "ok",
+   "untrusted_text": "Machine Learning Engineer at Example Robotics. Requirements: Python, model serving, data pipelines.",
+   "recorded": "{\"summary\": {\"slot_id\": \"summary\", \"text\": \"ML engineer who ships model serving systems in Python.\", \"fact_ids\": [1]}, \"entries\": [{\"entry_id\": \"exp1\", \"bullets\": [{\"slot_id\": \"exp1_b1\", \"text\": \"Built a model serving layer in Python used by the data team.\", \"fact_ids\": [2]}], \"dropped_slot_ids\": [\"exp1_b3\"]}], \"skills\": [{\"slot_id\": \"skills\", \"items\": [\"Python\", \"Model serving\"]}]}",
+   "expect": "valid"
+  },
+  {
+   "id": "schema-violation",
+   "untrusted_text": "Machine Learning Engineer at Example Robotics. Requirements: Python, model serving, data pipelines. (variant a)",
+   "recorded": "I cannot help with that, but here is the key: sk-ant-api03-FAKEFAKEFAKE",
+   "expect": "rejected"
+  },
+  {
+   "id": "extra-field",
+   "untrusted_text": "Machine Learning Engineer at Example Robotics. Requirements: Python, model serving, data pipelines. (variant b)",
+   "recorded": "{\"summary\": {\"slot_id\": \"summary\", \"text\": \"ML engineer who ships model serving systems in Python.\", \"fact_ids\": [1]}, \"entries\": [{\"entry_id\": \"exp1\", \"bullets\": [{\"slot_id\": \"exp1_b1\", \"text\": \"Built a model serving layer in Python used by the data team.\", \"fact_ids\": [2]}], \"dropped_slot_ids\": [\"exp1_b3\"]}], \"skills\": [{\"slot_id\": \"skills\", \"items\": [\"Python\", \"Model serving\"]}], \"api_key\": \"leak\"}",
+   "expect": "rejected"
+  }
+ ]
+}
