@@ -11,6 +11,9 @@ import { parseResultsPage } from "../../vendor/providers/google.mjs";
 import { parseYcPage } from "../../vendor/providers/yc-jobs.mjs";
 import { parseHnPost } from "../../vendor/providers/hn-whoishiring.mjs";
 import { parseFeed, resolveRssConfig } from "../../vendor/providers/rss.mjs";
+import { parseListingPage, resolveHtmlListConfig } from "../../vendor/providers/html-list.mjs";
+import { parseEmbedAppData } from "../../vendor/providers/ashby.mjs";
+import { parseHtml } from "../../vendor/providers/_html-select.mjs";
 import { parseWorkableMarkdown } from "../../vendor/providers/workable.mjs";
 import { parseTeamtailorFeed } from "../../vendor/providers/teamtailor.mjs";
 
@@ -61,5 +64,8 @@ export const CASES = [
   ["hn.parseHnPost", (x) => parseHnPost({ id: 1, created_at: "2026-12-01T00:00:00Z", text: x })],
   ["rss.parseFeed", (x) => { try { parseFeed(x, resolveRssConfig({ name: "n", rss: { url: "https://a.example.com/f" } })); } catch { /* not a feed */ } }],
   ["workable.parseWorkableMarkdown", (x) => parseWorkableMarkdown(x, "Acme")],
-  ["teamtailor.parseTeamtailorFeed", (x) => parseTeamtailorFeed(x, "Acme")]
+  ["teamtailor.parseTeamtailorFeed", (x) => parseTeamtailorFeed(x, "Acme")],
+  ["html-select.parseHtml", (x) => parseHtml(x)],
+  ["html-list.parseListingPage", (x) => { try { parseListingPage(x, resolveHtmlListConfig({ name: "n", careers_url: "https://www.example.org/jobs", html_list: { item: "li.job", title: "a", link_pattern: "/jobs/" } })); } catch { /* a markup change is an error, not a hang */ } }],
+  ["ashby.parseEmbedAppData", (x) => { try { parseEmbedAppData(x); } catch { /* not an embed page */ } }]
 ];
