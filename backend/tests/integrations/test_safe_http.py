@@ -20,7 +20,7 @@ def resolver(mapping):
 
 
 @pytest.mark.parametrize("ip", ["127.0.0.1", "10.1.2.3", "192.168.0.9", "172.16.5.5", "169.254.169.254", "0.0.0.0",
-                                "::1", "fe80::1", "fc00::1", "::ffff:127.0.0.1", "100.64.0.1", "224.0.0.1", "192.0.2.1"])
+                                "::1", "fe80::1", "fc00::1", "::ffff:127.0.0.1", "64:ff9b::7f00:1", "64:ff9b::a00:1", "64:ff9b:1::7f00:1", "100.64.0.1", "224.0.0.1", "192.0.2.1"])
 def test_non_public_addresses_are_refused(ip):
     with pytest.raises(FetchError) as caught:
         assert_public_ip(ip)

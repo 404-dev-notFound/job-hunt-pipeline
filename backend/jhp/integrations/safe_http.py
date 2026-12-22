@@ -50,6 +50,10 @@ class FetchResult:
         return json.loads(self.body.decode("utf-8"))
 
 
+# NAT64 prefixes embed an IPv4 address (64:ff9b::7f00:1 would reach 127.0.0.1 on a NAT64 network).
+_NAT64 = (ipaddress.ip_network("64:ff9b::/96"), ipaddress.ip_network("64:ff9b:1::/48"))
+
+
 def assert_public_ip(address: str) -> None:
     try:
         ip = ipaddress.ip_address(address)
@@ -59,8 +63,8 @@ def assert_public_ip(address: str) -> None:
         ip = ip.ipv4_mapped
     if not ip.is_global or ip.is_multicast:
         raise FetchError("blocked", "address is not public")
-    if isinstance(ip, ipaddress.IPv6Address) and (ip.sixtofour is not None or ip.teredo is not None):
-        raise FetchError("blocked", "tunnel address")
+    if isinstance(ip, ipaddress.IPv6Address) and (ip.sixtofour is not None or ip.teredo is not None or any(ip in net for net in _NAT64)):
+        raise FetchError("blocked", "tunnel or translation address")
 
 
 def system_resolver(host: str) -> list[str]:

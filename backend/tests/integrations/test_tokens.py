@@ -90,3 +90,21 @@ def test_active_token_cap(store):
         store.issue("one too many", "contrib", None)
     store.revoke(store.list()[0].id)
     store.issue("fits again", "contrib", None)
+
+
+def test_contrib_tokens_expire_after_90_days_unless_told_otherwise_and_extension_tokens_do_not(store, clock):
+    contrib = store.issue("c", "contrib", None)
+    assert contrib.expires_at == clock.now() + timedelta(days=90)
+    assert store.issue("e", "extension", None).expires_at is None
+    explicit = store.issue("c2", "contrib", clock.now() + timedelta(days=1))
+    assert explicit.expires_at == clock.now() + timedelta(days=1)
+    clock.advance(days=91)
+    assert store.authenticate(contrib.token) is None
+
+
+def test_a_naive_expiry_is_read_as_utc(store, clock):
+    naive = (clock.now() + timedelta(hours=2)).replace(tzinfo=None)
+    created = store.issue("n", "extension", naive)
+    assert created.expires_at.utcoffset() == timedelta(0)
+    with pytest.raises(ValueError):
+        store.issue("old", "extension", (clock.now() - timedelta(hours=1)).replace(tzinfo=None))

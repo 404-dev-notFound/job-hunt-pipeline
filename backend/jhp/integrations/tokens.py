@@ -17,7 +17,7 @@ import json
 import re
 import secrets
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import Engine, insert, select, update
 
@@ -29,6 +29,7 @@ from jhp.integrations.store import SystemClock, iso, parse_iso
 
 META_ROW = "ingest_token_meta"
 MAX_ACTIVE_TOKENS = 20
+CONTRIB_DEFAULT_LIFETIME = timedelta(days=90)  # contrib tokens sit in shell environments: they expire unless told otherwise
 _PATTERN = re.compile(INGEST_TOKEN_PATTERN)
 _DUMMY_DIGEST = hashlib.sha256(b"jhp-dummy-token").hexdigest()
 
@@ -69,8 +70,13 @@ class IngestTokenStore:
     # ----------------------------------------------------------------- operations
     def issue(self, label: str, client: IngestClient, expires_at: datetime | None) -> IngestTokenCreated:
         now = self._clock.now()
-        if expires_at is not None and expires_at <= now:
-            raise ValueError("expires_at must be in the future")
+        if expires_at is None and client == "contrib":
+            expires_at = now + CONTRIB_DEFAULT_LIFETIME
+        if expires_at is not None:
+            if expires_at.tzinfo is None:
+                expires_at = expires_at.replace(tzinfo=timezone.utc)  # a naive time is read as UTC, never a 500
+            if expires_at <= now:
+                raise ValueError("expires_at must be in the future")
         token = INGEST_TOKEN_PREFIX + base64.urlsafe_b64encode(secrets.token_bytes(INGEST_TOKEN_BYTES)).decode().rstrip("=")
         with self._engine.begin() as conn:
             active = conn.execute(select(tables.ingest_tokens.c.id).where(tables.ingest_tokens.c.revoked_at.is_(None))).all()

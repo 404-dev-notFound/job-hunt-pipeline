@@ -438,3 +438,12 @@ def test_a_body_exactly_at_the_cap_is_read():
 
     request = _FakeRequest({"content-length": str(MAX_INGEST_BODY_BYTES)}, lambda: iter([b"x" * MAX_INGEST_BODY_BYTES]))
     assert len(asyncio.run(ingest_router._read_body(request))) == MAX_INGEST_BODY_BYTES
+
+
+def test_token_endpoint_accepts_a_naive_expiry_and_refuses_a_past_one_without_a_500(client):
+    ok = client.post("/api/ingest-tokens", json={"label": "x", "client": "extension", "expires_at": "2026-12-30T10:00:00"})
+    assert ok.status_code == 201 and ok.json()["expires_at"].startswith("2026-12-30T10:00:00")
+    past = client.post("/api/ingest-tokens", json={"label": "x", "client": "extension", "expires_at": "2020-01-01T00:00:00"})
+    assert past.status_code == 422
+    contrib = client.post("/api/ingest-tokens", json={"label": "cli", "client": "contrib"})
+    assert contrib.status_code == 201 and contrib.json()["expires_at"] is not None
