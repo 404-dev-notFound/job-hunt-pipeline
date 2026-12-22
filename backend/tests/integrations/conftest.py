@@ -22,6 +22,10 @@ class FakeClock:
         self._now = self._now + timedelta(**kwargs)
 
 
+# Names the contract does not list yet (a contract request is open for them); the real store must accept them.
+EXTRA_SECRET_NAMES = ("gmail:oauth_pending",)
+
+
 class FakeSecretStore:
     """In-memory SecretStore (contracts.ports.SecretStore)."""
 
@@ -30,7 +34,7 @@ class FakeSecretStore:
         self.statuses: dict[str, tuple[str, str | None]] = {}
 
     def put(self, name, plaintext):
-        assert name in SECRET_NAMES
+        assert name in SECRET_NAMES or name in EXTRA_SECRET_NAMES
         self.values[name] = plaintext
 
     def get(self, name):

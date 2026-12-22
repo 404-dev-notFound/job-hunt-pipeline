@@ -1,12 +1,19 @@
 """Gmail OAuth authorisation step (API process): builds the Google consent URL with `state` and PKCE and
 validates the loopback callback. No network access and no HTTP client import: the code exchange, sync and
 revoke live in jhp.integrations.gmail and run in the worker.
+
+Pending authorisations are split by sensitivity:
+- the `gmail_oauth` integrations row holds only {sha256(state): {expires_at, code: bool}} (no secret, safe to export);
+- the SecretStore secret `gmail:oauth_pending` holds the random PKCE verifier and, after the callback, the one-time
+  authorisation code, keyed by the same hash, and is deleted when the last entry is used up.
+The state is single use: the callback claims it with a compare-and-swap on the row.
 """
 from __future__ import annotations
 
 import base64
 import hashlib
-import hmac
+import json
+import threading
 import secrets as token_source
 from dataclasses import dataclass
 from datetime import timedelta
@@ -21,6 +28,8 @@ AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 CALLBACK_PATH = "/api/oauth/gmail/callback"
 STATE_TTL = timedelta(minutes=10)
 MAX_PENDING = 5
+PENDING_SECRET = "gmail:oauth_pending"
+_SECRET_LOCK = threading.Lock()  # serialises read-modify-write of the pending secret inside one process
 
 
 class GmailError(Exception):
@@ -36,16 +45,6 @@ class CallbackOutcome:
 
 def _state_id(state: str) -> str:
     return hashlib.sha256(state.encode("utf-8")).hexdigest()
-
-
-def pkce_verifier(client_secret: str, state_id: str) -> str:
-    """PKCE code_verifier for one authorisation: HMAC-SHA256 keyed by the OAuth client secret over the state hash.
-
-    Nothing secret is stored in `integrations` (which the export lists by an allowlist): the verifier is
-    re-derived in the worker from the client secret held by the SecretStore. 43 base64url characters (RFC 7636).
-    """
-    digest = hmac.new(client_secret.encode("utf-8"), b"jhp-gmail-pkce|" + state_id.encode("ascii"), hashlib.sha256).digest()
-    return base64.urlsafe_b64encode(digest).decode().rstrip("=")
 
 
 def _challenge(verifier: str) -> str:
@@ -70,8 +69,41 @@ class GmailAuthorization:
         row = self._store.get("gmail_oauth")
         return dict(row.config.get("pending", {})) if row else {}
 
-    def _save_pending(self, pending: dict[str, dict]) -> None:
-        self._store.put("gmail_oauth", {"pending": pending}, status="internal")
+    # The pending secret: {state_hash: {"verifier": str, "code": str | None}}
+    def _secret_entries(self) -> dict[str, dict]:
+        raw = self._svc.secrets.get(PENDING_SECRET)
+        try:
+            data = json.loads(raw) if raw else {}
+        except ValueError:
+            data = {}
+        return data if isinstance(data, dict) else {}
+
+    def _write_secret_entries(self, entries: dict[str, dict]) -> None:
+        if entries:
+            self._svc.secrets.put(PENDING_SECRET, json.dumps(entries))
+        else:
+            self._svc.secrets.delete(PENDING_SECRET)
+
+    def _change_secret_entries(self, change) -> None:
+        with _SECRET_LOCK:
+            entries = self._secret_entries()
+            change(entries)
+            self._write_secret_entries(entries)
+
+    def prune_expired(self) -> None:
+        """Forget expired authorisations (row and secret) without waiting for a new start."""
+        now = self._svc.clock.now()
+        kept: dict[str, dict] = {}
+
+        def prune(raw: dict) -> dict:
+            pending = {k: v for k, v in raw.get("pending", {}).items() if parse_iso(v["expires_at"]) > now}
+            kept.clear()
+            kept.update(pending)
+            return {"pending": pending}
+
+        if self._store.get("gmail_oauth") is not None:
+            self._store.update_atomic("gmail_oauth", prune)
+            self._change_secret_entries(lambda entries: [entries.pop(k) for k in list(entries) if k not in kept])
 
     def _client_credentials(self) -> tuple[str, str]:
         client_id, client_secret = self._svc.secrets.get("gmail:client_id"), self._svc.secrets.get("gmail:client_secret")
@@ -81,22 +113,29 @@ class GmailAuthorization:
 
     # ----------------------------------------------------------------- authorization (API process, no network)
     def start_authorization(self) -> str:
-        client_id, client_secret = self._client_credentials()
+        client_id, _ = self._client_credentials()
         now = self._svc.clock.now()
+        self.prune_expired()
         state = token_source.token_urlsafe(32)
         state_id = _state_id(state)
+        verifier = token_source.token_urlsafe(32)  # 43 characters, random: independent of the state and of any secret
+        self._change_secret_entries(lambda entries: entries.__setitem__(state_id, {"verifier": verifier, "code": None}))
+        kept: dict[str, dict] = {}
 
         def add(raw: dict) -> dict:
             pending = {k: v for k, v in raw.get("pending", {}).items() if parse_iso(v["expires_at"]) > now}
             while len(pending) >= MAX_PENDING:
                 pending.pop(min(pending, key=lambda k: pending[k]["expires_at"]))
-            pending[state_id] = {"expires_at": iso(now + STATE_TTL), "code": None}
+            pending[state_id] = {"expires_at": iso(now + STATE_TTL), "code": False}
+            kept.clear()
+            kept.update(pending)
             return {"pending": pending}
 
         self._store.update_atomic("gmail_oauth", add)
+        self._change_secret_entries(lambda entries: [entries.pop(k) for k in list(entries) if k not in kept])
         query = urlencode({
             "client_id": client_id, "redirect_uri": self._svc.public_origin + CALLBACK_PATH, "response_type": "code",
-            "scope": GMAIL_SCOPE, "state": state, "code_challenge": _challenge(pkce_verifier(client_secret, state_id)), "code_challenge_method": "S256",
+            "scope": GMAIL_SCOPE, "state": state, "code_challenge": _challenge(verifier), "code_challenge_method": "S256",
             "access_type": "offline", "prompt": "consent", "include_granted_scopes": "false",
         })
         return f"{AUTH_URL}?{query}"
@@ -117,18 +156,21 @@ class GmailAuthorization:
                 pending.pop(state_id)
                 return {"pending": pending}
             if entry.get("code"):
-                return raw  # already claimed by an earlier callback
+                return raw  # already claimed by an earlier callback (the code itself is in the SecretStore)
             if error or not code:
                 pending.pop(state_id)
                 verdict["result"] = "denied" if error else "invalid"
                 return {"pending": pending}
-            pending[state_id] = {**entry, "code": code}
+            pending[state_id] = {**entry, "code": True}
             verdict["result"] = "ok"
             return {"pending": pending}
 
         self._store.update_atomic("gmail_oauth", claim)
         if verdict["result"] != "ok":
+            self.prune_expired()
+            self._change_secret_entries(lambda entries: entries.pop(state_id, None) if state_id not in self._pending() else None)
             return CallbackOutcome(verdict["result"])
+        self._change_secret_entries(lambda entries: entries.get(state_id, {}).__setitem__("code", code))
         task_id = self._tasks.enqueue(TaskKind.GMAIL_EXCHANGE.value, {"state_id": state_id})
         return CallbackOutcome("ok", task_id=task_id, state_id=state_id)
 
@@ -139,4 +181,4 @@ class GmailAuthorization:
             return {"pending": pending}
 
         self._store.update_atomic("gmail_oauth", drop)
-
+        self._change_secret_entries(lambda entries: entries.pop(state_id, None))

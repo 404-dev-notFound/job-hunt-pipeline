@@ -8,8 +8,8 @@ into postings in memory and discarded. `revoke` revokes at Google and deletes ev
 
 Internal `integrations` rows: `gmail` (public config + status), `gmail_state` ({history_id}),
 `gmail_oauth` ({pending: {sha256(state): {expires_at, code}}}, entries live 10 minutes, single use). The PKCE verifier is
-never stored: it is re-derived from the client secret (see pkce_verifier). The one-time authorisation code waits in
-that row only until the worker exchanges it (contract request: a SecretStore name for it).
+never in this row: the random verifier and the one-time authorisation code wait in the SecretStore secret
+`gmail:oauth_pending` until the worker exchanges them.
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ from jhp.integrations.eml import EmlRejected, parse_eml
 from jhp.integrations.postings import client_id_for
 from jhp.integrations.safe_http import FetchError, SafeFetcher
 from jhp.integrations.gmail_oauth import (
-    CALLBACK_PATH, GMAIL_SCOPE, CallbackOutcome, GmailAuthorization, GmailError, pkce_verifier,
+    CALLBACK_PATH, GMAIL_SCOPE, CallbackOutcome, GmailAuthorization, GmailError,
 )
 from jhp.integrations.store import InboxWriter
 from jhp.integrations.wiring import IntegrationServices
@@ -74,11 +74,13 @@ class GmailIntegration(GmailAuthorization):
 
     # ----------------------------------------------------------------- worker: exchange, poll, revoke
     def exchange(self, state_id: str) -> None:
+        self.prune_expired()
         entry = self._pending().get(state_id)
-        if entry is None or not entry.get("code"):
+        secret = self._secret_entries().get(state_id)
+        if entry is None or not entry.get("code") or not secret or not secret.get("code") or not secret.get("verifier"):
             raise GmailError("The Gmail sign-in expired; start again.")
         client_id, client_secret = self._client_credentials()
-        form = {"grant_type": "authorization_code", "code": entry["code"], "code_verifier": pkce_verifier(client_secret, state_id),
+        form = {"grant_type": "authorization_code", "code": secret["code"], "code_verifier": secret["verifier"],
                 "client_id": client_id, "client_secret": client_secret,
                 "redirect_uri": self._svc.public_origin + CALLBACK_PATH}
         try:
@@ -192,6 +194,7 @@ class GmailIntegration(GmailAuthorization):
         """Download and parse the allow-listed senders' new mails; returns the postings (nothing is queued here)."""
         result = GmailPollResult()
         postings: list[NormalizedPosting] = []
+        self.prune_expired()
         config = self._config()
         allow = self._allowlist()
         if not config.get("enabled") or not allow or not self._svc.secrets.get("gmail:refresh_token"):

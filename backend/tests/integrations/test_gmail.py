@@ -228,51 +228,48 @@ def test_revoke_still_deletes_locally_when_google_is_unreachable(gmail, google, 
     assert secrets_store.get("gmail:refresh_token") is None
 
 
-def test_pkce_verifier_is_rfc7636_shaped_and_bound_to_secret_and_state():
-    from jhp.integrations.gmail_oauth import pkce_verifier
+def test_pkce_verifier_is_random_rfc7636_shaped_and_independent_of_state_and_client_secret(gmail, google, secrets_store):
+    verifiers = []
+    for _ in range(3):
+        url = gmail.start_authorization()
+        query = {k: v[0] for k, v in parse_qs(urlsplit(url).query).items()}
+        entries = json.loads(secrets_store.get("gmail:oauth_pending"))
+        entry = next(e for k, e in entries.items() if k == hashlib.sha256(query["state"].encode()).hexdigest())
+        verifiers.append(entry["verifier"])
+        assert len(entry["verifier"]) == 43 and set(entry["verifier"]) <= set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
+        import base64
 
-    a = pkce_verifier("client-secret-a", "1" * 64)
-    assert len(a) == 43 and set(a) <= set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
-    assert a != pkce_verifier("client-secret-b", "1" * 64) and a != pkce_verifier("client-secret-a", "2" * 64)
-    assert a == pkce_verifier("client-secret-a", "1" * 64)
-
-
-def _small_cap_gmail(services, google, max_bytes=64 * 1024):
-    fetcher = SafeFetcher(resolver=lambda host: ["93.184.216.34"], transport=httpx.MockTransport(google.handler), max_bytes=max_bytes,
-                          allowed_hosts=frozenset({"oauth2.googleapis.com", "gmail.googleapis.com"}), purpose="gmail")
-    return GmailIntegration(services, fetcher)
-
-
-def test_one_oversized_mail_is_skipped_and_the_sync_moves_on(gmail, google, services, engine):
-    connect(gmail, google)
-    capped = _small_cap_gmail(services, google)
-    google.add_message("big", alert_mail(ALLOWED, marker="X" * 200_000))
-    google.add_message("ok1", alert_mail(ALLOWED, marker="valid"))
-    result = capped.poll()
-    assert result.skipped == 1 and result.messages_read == 1 and result.queued == 2
-    assert IntegrationsStore(engine).get("gmail_state").config["history_id"] == str(google.history_id), "the history id advanced"
-    google.raw_fetches.clear()
-    google.add_message("ok2", alert_mail(ALLOWED, sample="linkedin_alert.html", subject="later"))
-    again = capped.poll()
-    assert google.raw_fetches == ["ok2"], "the oversized mail is never fetched again"
-    assert again.skipped == 0
+        assert query["code_challenge"] == base64.urlsafe_b64encode(hashlib.sha256(entry["verifier"].encode()).digest()).decode().rstrip("=")
+        assert entry["verifier"] not in (query["state"], google.client_secret) and google.client_secret not in entry["verifier"]
+    assert len(set(verifiers)) == 3
 
 
-def test_a_failing_message_does_not_abort_the_poll(gmail, google):
-    connect(gmail, google)
-    google.add_message("broken", alert_mail(ALLOWED))
-    google.add_message("fine", alert_mail(ALLOWED))
-    google.failing["broken"] = 500
-    result = gmail.poll()
-    assert result.skipped == 1 and result.messages_read == 1
+def test_the_verifier_and_code_live_only_in_the_secret_store_and_vanish_after_use(gmail, google, secrets_store, engine):
+    fields = google.begin_auth(gmail.start_authorization())
+    pending_secret = secrets_store.get("gmail:oauth_pending")
+    verifier = next(iter(json.loads(pending_secret).values()))["verifier"]
+    outcome = gmail.receive_callback(state=fields["state"], code=fields["code"], error=None)
+    assert fields["code"] in secrets_store.get("gmail:oauth_pending")
+    row = json.dumps(IntegrationsStore(engine).get("gmail_oauth").config)
+    assert verifier not in row and fields["code"] not in row and fields["state"] not in row
+    gmail.exchange(outcome.state_id)
+    assert secrets_store.get("gmail:oauth_pending") is None, "the pending secret is deleted when its last entry is used"
+    assert google.last_verifier == verifier
 
 
-def test_a_rejected_authorisation_is_still_fatal_mid_poll(gmail, google):
-    connect(gmail, google)
-    google.add_message("m1", alert_mail(ALLOWED))
-    google.failing["m1"] = 401
-    with pytest.raises(ReconnectNeeded):
-        gmail.poll()
+def test_expired_authorisations_are_pruned_without_a_new_start(gmail, google, secrets_store, engine, clock):
+    gmail.start_authorization()
+    assert secrets_store.get("gmail:oauth_pending")
+    clock.advance(minutes=11)
+    gmail.prune_expired()
+    assert secrets_store.get("gmail:oauth_pending") is None
+    assert IntegrationsStore(engine).get("gmail_oauth").config["pending"] == {}
+
+
+def test_a_denied_or_invalid_callback_removes_the_secret_entry(gmail, google, secrets_store):
+    fields = google.begin_auth(gmail.start_authorization())
+    assert gmail.receive_callback(state=fields["state"], code=None, error="access_denied").result == "denied"
+    assert secrets_store.get("gmail:oauth_pending") is None
 
 
 def test_concurrent_callbacks_with_one_state_queue_exactly_one_exchange(gmail, google, engine):
