@@ -21,6 +21,7 @@ Base: career-ops `f71ce045`. Files that exist only in the maintainer's working t
 | `providers/{rss,json-api,html-list,hn-whoishiring,yc-jobs}.mjs` | maintainer working tree | `ctx.maxPages` is the source's page cap (upstream: health-probe flag); `hn-whoishiring` carries the post text as description with emails and phone numbers removed |
 | `lib/robots-check.mjs` | upstream `robots-check.mjs` | no default transport (the scanner injects its guarded one), product token is the scanner's, SSRF address check uses `lib/ip-guard.mjs` |
 | `lib/liveness-core.mjs` | upstream `liveness-core.mjs` | only the pure `classifyLiveness` and `isClosureEvidence` are kept |
+| `lib/url-key.mjs`, `lib/linkedin-url.mjs`, `lib/himalayas-posting.mjs` | upstream | no file or env access: the shared aggregator domain list is inlined; only the pure Himalayas URL resolver is kept; the fragment marker param is `_fragment_job_id` (was named after the upstream product). Pinned to the Python port (`backend/jhp/domain/url_key.py`) by `test/fixtures/url_key_golden.json` (200 URLs, copied from `backend/tests/domain/fixtures/`) |
 | `lib/remote-region.mjs`, `lib/board-truncation.mjs`, `lib/ascii-fold.mjs`, `lib/ats-vendor.mjs` | upstream / working tree | none |
 
 ## Deliberately not vendored

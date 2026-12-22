@@ -9,6 +9,7 @@ import { toScannerJob } from "./map-job.mjs";
 import { fitJobLine, fitSmallLine } from "./ndjson.mjs";
 import { makeRobotsGate, BoundedPolicyCache } from "./robots.mjs";
 import { boardTruncation } from "../vendor/lib/board-truncation.mjs";
+import { canonicalJobKey } from "../vendor/lib/url-key.mjs";
 
 export const MAX_SOURCES = 1000;
 export const MAX_JOBS_PER_SOURCE = 2000;
@@ -173,8 +174,9 @@ export async function runScan(request, deps) {
         if (!mapped.job) continue;
         const postedMs = mapped.job.postedAt ? Date.parse(mapped.job.postedAt) : null;
         if (postedMs !== null && postedMs < sinceCutoff) continue;
-        if (seen.has(mapped.job.url)) continue;
-        seen.add(mapped.job.url);
+        const dedupKey = canonicalJobKey(mapped.job.url) ?? mapped.job.url;
+        if (seen.has(dedupKey)) continue;
+        seen.add(dedupKey);
         const line = fitJobLine({ type: "job", source_id: src.source_id, job: mapped.job });
         if (!line) continue;
         await emit(line);
