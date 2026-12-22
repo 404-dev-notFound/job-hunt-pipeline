@@ -26,9 +26,11 @@ export function assertAllowedUrl(url) {
   } catch {
     throw new Error("refusing a malformed URL");
   }
-  if (!url.startsWith(ALLOWED_PREFIX) || parsed.protocol !== "https:" || parsed.hostname !== "www.linkedin.com" || parsed.username || parsed.password || parsed.port) {
+  // Judge the NORMALISED URL (dot segments resolved, host lower-cased), and request exactly that string.
+  if (!parsed.href.startsWith(ALLOWED_PREFIX) || parsed.protocol !== "https:" || parsed.hostname !== "www.linkedin.com" || parsed.username || parsed.password || parsed.port) {
     throw new Error("refusing a URL outside LinkedIn's jobs-guest API");
   }
+  return parsed.href;
 }
 
 const WALL_BY_STATUS = { 401: "login", 403: "blocked", 429: "rate_limited", 999: "blocked" };
@@ -38,22 +40,35 @@ const WALL_BODY = [
   ["login", /authwall|checkpoint\/challenge|sign in to (?:view|continue)|join linkedin to see/i],
 ];
 
+// The body is read chunk by chunk and the download is cancelled the moment it passes the cap.
 async function readCapped(response) {
   const declared = Number(response.headers.get("content-length"));
   if (declared > MAX_BODY_BYTES) throw new WallError("blocked", "response too large");
-  const buffer = Buffer.from(await response.arrayBuffer());
-  if (buffer.length > MAX_BODY_BYTES) throw new WallError("blocked", "response too large");
-  return buffer.toString("utf8");
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > MAX_BODY_BYTES) {
+      await reader.cancel();
+      throw new WallError("blocked", "response too large");
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString("utf8");
 }
 
 /** @returns {Promise<string>} the response HTML, or "" for a 404. Throws WallError to stop the run. */
 export async function guardedGet(url, { fetchFn = fetch, pacer }) {
-  assertAllowedUrl(url);
+  const target = assertAllowedUrl(url);
   for (let attempt = 0; attempt < 2; attempt++) {
     await pacer.beforeRequest();
     let response;
     try {
-      response = await fetchFn(url, {
+      response = await fetchFn(target, {
         method: "GET",
         redirect: "manual",
         credentials: "omit",

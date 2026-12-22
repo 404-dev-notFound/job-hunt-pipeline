@@ -119,7 +119,12 @@ function clean(html) {
   return decodeHtmlEntities(stripTags(html));
 }
 
+// Parsers look at the first 300 KB only: real guest pages are far smaller, and a hostile or broken 2 MB page must not
+// make the regular expressions below run for minutes.
+export const MAX_PARSE_CHARS = 300_000;
+
 export function parseJobCards(html) {
+  html = html.slice(0, MAX_PARSE_CHARS);
   const results = [];
   for (const chunk of html.split(/data-entity-urn="urn:li:jobPosting:/).slice(1)) {
     const idMatch = chunk.match(/^(\d+)/);
@@ -150,6 +155,7 @@ export function parseJobCards(html) {
 }
 
 export function parseJobDetail(html, id) {
+  html = html.slice(0, MAX_PARSE_CHARS);
   const title = html.match(/class="(?:top-card-layout__title|topcard__title)[^"]*"[^>]*>([\s\S]*?)<\/h[12]>/i)?.[1];
   const org = html.match(/class="topcard__org-name-link[^"]*"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/i);
   const loc = html.match(/class="topcard__flavor topcard__flavor--bullet"[^>]*>([\s\S]*?)<\/span>/i);
@@ -162,7 +168,7 @@ export function parseJobDetail(html, id) {
       .replace(/<\/(p|li|ul|ol|div|h\d)>/gi, "\n");
     description = withBreaks.split("\n").map(clean).join("\n").replace(/\n{3,}/g, "\n\n").trim() || null;
   }
-  const criteria = {};
+  const criteria = Object.create(null);
   const itemRe =
     /class="description__job-criteria-subheader"[^>]*>([\s\S]*?)<\/h3>[\s\S]*?class="description__job-criteria-text[^"]*"[^>]*>([\s\S]*?)<\/span>/gi;
   let cm;

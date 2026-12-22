@@ -5,11 +5,20 @@ export const fixture = (name) => readFileSync(new URL(`./fixtures/${name}`, impo
 export class FakeResponse {
   constructor(status, body = "", headers = {}) {
     this.status = status;
-    this.body = body;
+    this.text = body;
     this.headers = { get: (name) => headers[name.toLowerCase()] ?? null };
   }
-  async arrayBuffer() {
-    return new TextEncoder().encode(this.body).buffer;
+  /** A real ReadableStream in 64 KB chunks, like fetch's response.body. */
+  get body() {
+    const bytes = new TextEncoder().encode(this.text);
+    let offset = 0;
+    return new ReadableStream({
+      pull(controller) {
+        if (offset >= bytes.length) return controller.close();
+        controller.enqueue(bytes.slice(offset, offset + 65536));
+        offset += 65536;
+      },
+    });
   }
 }
 

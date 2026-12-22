@@ -55,3 +55,18 @@ test("garbage input never throws", () => {
 test("entities are decoded exactly once", () => {
   assert.equal(decodeHtmlEntities("&amp;lt;b&amp;gt; &lt;i&gt; &#65; &amp;amp;"), "&lt;b&gt; <i> A &amp;");
 });
+
+test("hostile pages cannot make the parsers run for long (input is capped)", () => {
+  const started = Date.now();
+  parseJobDetail('class="top-card-layout__title">'.repeat(70000), "1");
+  parseJobCards('data-entity-urn="urn:li:jobPosting:1" class="base-search-card__title"'.repeat(30000));
+  assert.ok(Date.now() - started < 5000, `took ${Date.now() - started} ms`);
+});
+
+test("job criteria keys from the page cannot touch object prototypes", () => {
+  const html = '<h3 class="description__job-criteria-subheader">__proto__</h3><span class="description__job-criteria-text">polluted</span>' +
+    '<h3 class="description__job-criteria-subheader">constructor</h3><span class="description__job-criteria-text">x</span>';
+  parseJobDetail(html, "1");
+  assert.equal({}.polluted, undefined);
+  assert.equal(Object.getPrototypeOf({}), Object.prototype);
+});

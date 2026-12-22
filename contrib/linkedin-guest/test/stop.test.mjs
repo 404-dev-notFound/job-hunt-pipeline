@@ -203,3 +203,36 @@ test("oversized responses end the run", async () => {
   assert.equal(result.exit, EXIT.WALL);
   assert.ok(new WallError("blocked", "x") instanceof Error);
 });
+
+test("the body is streamed and the download is cancelled once it passes the 2 MB cap", async () => {
+  let pulled = 0;
+  let cancelled = false;
+  const endless = new FakeResponse(200, "");
+  Object.defineProperty(endless, "body", {
+    get: () => new ReadableStream({
+      pull(controller) {
+        pulled += 1;
+        controller.enqueue(new Uint8Array(65536));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    }),
+  });
+  const f = fakes({ linkedin: () => endless });
+  const result = await exec(options(), f);
+  assert.equal(result.exit, EXIT.WALL);
+  assert.equal(cancelled, true);
+  assert.ok(pulled <= 40, `pulled ${pulled} chunks`);
+});
+
+test("a declared Content-Length over the cap ends the run before reading", async () => {
+  const f = fakes({ linkedin: () => new FakeResponse(200, "x", { "content-length": String(3 * 1024 * 1024) }) });
+  assert.equal((await exec(options(), f)).exit, EXIT.WALL);
+});
+
+test("the request URL is the normalised one: dot segments cannot leave the jobs-guest API", () => {
+  assert.throws(() => assertAllowedUrl("https://www.linkedin.com/jobs-guest/jobs/api/../../../feed/"));
+  assert.throws(() => assertAllowedUrl("https://WWW.LINKEDIN.COM:443@evil.example/jobs-guest/jobs/api/x"));
+  assert.equal(assertAllowedUrl("https://WWW.LinkedIn.com/jobs-guest/jobs/api/jobPosting/1"), "https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/1");
+});
