@@ -11,6 +11,7 @@ from jhp.core.config import load_config
 
 BASE = "http://127.0.0.1:8765"
 EXTENSION_ID = "abcdefghijklmnopabcdefghijklmnop"
+WP9_PREFIXES = ("/api/ingest", "/api/integrations/", "/api/oauth/", "/api/import/", "/api/paste")
 
 
 @dataclass
@@ -34,7 +35,12 @@ def make_env(tmp_path, extension_id=EXTENSION_ID):
         "JHP_DATA_DIR": str(tmp_path / "data"), "JHP_SECRETS_DIR": str(secrets_dir),
         "JHP_WORKSPACE_DIR": str(tmp_path / "workspace"), "JHP_ENV": "test", "JHP_EXTENSION_ID": extension_id,
     })
-    return config, create_app(config)
+    app = create_app(config)
+    # These tests exercise the guards and WP1's own routes against probe routes. WP9's routers (ingest, integrations,
+    # OAuth, imports) need `app.state.integration_services` (wired by WP11) and have their own tests in
+    # tests/integrations, so they are taken out of the app built here.
+    app.router.routes[:] = [route for route in app.router.routes if not str(getattr(route, "path", "")).startswith(WP9_PREFIXES)]
+    return config, app
 
 
 @pytest.fixture
