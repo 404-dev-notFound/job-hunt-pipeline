@@ -83,7 +83,7 @@ def test_oversized_input_is_refused_before_writing(spool):
 
 def test_timeout_removes_the_unclaimed_request(spool):
     ticks = iter(range(0, 1000, 50))
-    c = SpoolRenderClient(spool, wait_s=90, sleep=lambda _s: None, clock=lambda: next(ticks))
+    c = SpoolRenderClient(spool, wait_s=90, sleep=lambda _s: None, clock=lambda t=ticks: next(t))
     out = c.compile({"main.tex": b"x"}, RenderLimits())
     assert out.error_code == "timeout" and list((spool / "in").iterdir()) == []
 
@@ -150,7 +150,7 @@ def test_symlinked_result_directory_or_file_is_never_read(spool, tmp_path_factor
 
     for build in (link_dir, link_file):
         ticks = iter(range(0, 10000, 30))
-        c = SpoolRenderClient(spool, wait_s=90, sleep=_answer(spool, build), clock=lambda: next(ticks))
+        c = SpoolRenderClient(spool, wait_s=90, sleep=_answer(spool, build), clock=lambda t=ticks: next(t))
         assert c.compile({"main.tex": b"x"}, RenderLimits()).error_code == "timeout", build.__name__
         for leftover in (spool / "in").iterdir():
             import shutil
