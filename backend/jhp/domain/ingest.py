@@ -14,6 +14,7 @@ import logging
 from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Literal
+from urllib.parse import urlsplit
 
 from contracts.models import IngestResult, NormalizedPosting, Profile, parse_inbox_payload
 from contracts.ports import Clock, JobsRepo, JobSourceRef, JobUpsert
@@ -46,16 +47,31 @@ class SystemClock:
         return datetime.now(timezone.utc)
 
 
-def posting_url_keys(p: NormalizedPosting) -> list[str]:
-    """Every key under which this posting may already be known: canonical, normalised, apply link, ATS identity."""
-    keys: list[str] = []
-    for url in (p.url, p.apply_url):
-        if url:
-            keys += [canonical_job_key(url), normalize_url(url)]
+def _host(url: str | None) -> str:
+    return (urlsplit(url).hostname or "").lower() if url else ""
+
+
+def _page_keys(url: str) -> list[str]:
+    return [canonical_job_key(url), normalize_url(url)]
+
+
+def posting_url_keys(p: NormalizedPosting) -> tuple[list[str], list[str]]:
+    """(own keys, claim keys).
+
+    Own keys are the ones this posting's page and listing identity vouch for: they are matched against known jobs and
+    recorded for the job. The keys of an apply link that points to ANOTHER host are only a claim made by this page
+    (a hostile page can link to any real posting): they are returned separately, may match an existing job only when
+    the company agrees (see dedup.find_match), and are never recorded as the job's own key. The apply link itself stays
+    in JobUpsert.apply_url as a plain field."""
+    own: list[str] = _page_keys(p.url)
+    claims: list[str] = []
+    if p.apply_url:
+        (own if _host(p.apply_url) == _host(p.url) else claims).extend(_page_keys(p.apply_url))
     if p.listing_identity:
         li = p.listing_identity
-        keys.append(f"{li.ats_provider}:{li.board_slug}:{li.posting_id}".lower())
-    return list(dict.fromkeys(k for k in keys if k))[:MAX_URL_KEYS]
+        own.append(f"{li.ats_provider}:{li.board_slug}:{li.posting_id}".lower())
+    keep_own = list(dict.fromkeys(k for k in own if k))[:MAX_URL_KEYS]
+    return keep_own, [k for k in dict.fromkeys(claims) if k and k not in keep_own][:MAX_URL_KEYS]
 
 
 class SqlIngestService:
@@ -77,7 +93,7 @@ class SqlIngestService:
         now = self.clock.now()
         outcome = inspect_posting(p)  # 1. guard first: nothing below sees raw HTML or uncleaned text
         ckey, rkey, city = company_key(p.company), role_key(p.title), city_key(p.location or "")
-        keys = posting_url_keys(p)
+        keys, claim_keys = posting_url_keys(p)
         primary_key = canonical_job_key(p.url) or normalize_url(p.url)
         reqs = requisition_ids(p.requisition_id, outcome.description_text)
 
@@ -106,7 +122,7 @@ class SqlIngestService:
             description_hash=outcome.description_hash, trust_score=outcome.trust_score,
             trust_flags=list(dict.fromkeys(flags)), guard_report=report, is_agency=p.is_agency, seen_at=now))
 
-        match = find_match(Candidate(ckey, rkey, p.title, city, keys, reqs), self.index)
+        match = find_match(Candidate(ckey, rkey, p.title, city, keys, reqs, claim_keys), self.index)
         known = match.job
         # A job that already exists is updated with this sighting whatever the filters say today.
         if verdict.passed is False and known is None:

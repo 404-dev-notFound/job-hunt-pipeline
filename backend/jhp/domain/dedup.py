@@ -69,8 +69,9 @@ class Candidate:
     role_key: str
     role: str
     city_key: str
-    url_keys: Sequence[str]
+    url_keys: Sequence[str]  # keys the posting's OWN page and listing identity vouch for
     requisition_ids: frozenset[str] = frozenset()
+    claim_keys: Sequence[str] = ()  # keys of an apply link on ANOTHER host: a claim, not an identity
 
 
 @dataclass(frozen=True)
@@ -124,6 +125,12 @@ def find_match(candidate: Candidate, index: JobIndex) -> Match:
     by_url = index.find_by_url_keys(list(candidate.url_keys))
     if by_url is not None:
         return Match(by_url, "exact", by_url=True)
+    # An apply link pointing at another site is only what this page claims. It counts when the company agrees (an
+    # aggregator listing that links to the employer's own posting); a different company's page cannot take the job over.
+    if candidate.claim_keys:
+        claimed = index.find_by_url_keys(list(candidate.claim_keys))
+        if claimed is not None and claimed.company_key == candidate.company_key:
+            return Match(claimed, "exact", by_url=True)
     jobs = [
         j for j in index.jobs_for_company(candidate.company_key)
         if _same_city(j, candidate.city_key) and not is_distinct_requisition(j.requisition_ids, candidate.requisition_ids)
