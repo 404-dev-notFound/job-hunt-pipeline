@@ -22,7 +22,7 @@ from jhp.cv import prompts
 from jhp.cv.documents import BlobStore, DocumentStore, StorageError
 from jhp.cv.fact_gate import GateConfig, Grounding, blocked, check_text
 from jhp.cv.facts import FactStore, prompt_block
-from jhp.cv.ports import ContactProvider, JobContext, JobContextProvider
+from jhp.cv.ports import ContactContext, ContactProvider, JobContext, JobContextProvider
 from jhp.cv.workspace import application_folder
 from jhp.drafts.grounding import union_grounding
 
@@ -78,7 +78,7 @@ class DraftService:
         if contact is None or contact.job_id != job_id:
             raise DraftError("unknown_contact", "the contact does not belong to this job")
         ctx, grounding, block, ids = self._prepare(job_id, extra_entities=f"{contact.name or ''} {contact.title or ''}")
-        draft = await self._ask("outreach", prompts.OUTREACH_SYSTEM, OutreachDraft, block, ctx, Tier.TAILOR)
+        draft = await self._ask("outreach", prompts.OUTREACH_SYSTEM, OutreachDraft, block, ctx, Tier.TAILOR, contact)
         found = self._check(draft.subject, draft.fact_ids, grounding, ids, "subject") + self._check(draft.body, draft.fact_ids, grounding, ids, "body")
         if blocked(found):
             raise DraftError("all_rejected", "the outreach draft failed the fact check")
@@ -116,9 +116,11 @@ class DraftService:
                                     posting_text=ctx.posting_text, extra_entities=extra_entities)
         return ctx, grounding, prompt_block(confirmed), {c.id for c in confirmed}
 
-    async def _ask(self, name: str, system: str, model: type[BaseModel], block: str, ctx: JobContext, tier: Tier):
+    async def _ask(self, name: str, system: str, model: type[BaseModel], block: str, ctx: JobContext, tier: Tier, contact: ContactContext | None = None):
+        untrusted = prompts.untrusted_bundle(ctx.posting_text, company=ctx.company, role=ctx.role,
+                                             contact_name=contact.name if contact else None, contact_title=contact.title if contact else None)
         try:
-            result = await self.llm.complete(prompts.request(name, system, [block], ctx.posting_text, tier, 3000))
+            result = await self.llm.complete(prompts.request(name, system, [block], untrusted, tier, 3000))
         except LLMError as err:
             if err.code in FATAL_LLM:
                 raise

@@ -5,6 +5,8 @@ structure of the user's own file) go in `prefix_blocks`. Models are asked for JS
 """
 from __future__ import annotations
 
+import unicodedata
+
 from contracts.models import Tier
 from contracts.ports import PROMPT_OUTPUT_MODELS, LLMRequest
 
@@ -39,6 +41,21 @@ COVER_SYSTEM = (
     "No invented claims; no em or en dashes. " + UNTRUSTED_NOTICE
 )
 MAX_UNTRUSTED = 12000
+FIELD_MAX = 120
+
+
+def clean_field(value: str | None) -> str:
+    """One short line of posting-derived text: no control, invisible or tag characters, clipped."""
+    kept = "".join(" " if c in "\r\n\t" else c for c in (value or "") if unicodedata.category(c) not in {"Cc", "Cf", "Co", "Cs"} or c in "\r\n\t")
+    return " ".join(kept.split())[:FIELD_MAX]
+
+
+def untrusted_bundle(posting_text: str, *, company: str, role: str, contact_name: str | None = None, contact_title: str | None = None) -> str:
+    """Everything derived from a posting or contact record goes here, never into the trusted prefix blocks."""
+    lines = [f"Company: {clean_field(company)}", f"Role: {clean_field(role)}"]
+    if contact_name or contact_title:
+        lines += [f"Contact name: {clean_field(contact_name)}", f"Contact title: {clean_field(contact_title)}"]
+    return clip("\n".join(lines) + "\n\n" + posting_text)
 
 
 def clip(text: str) -> str:
@@ -66,5 +83,6 @@ def slots_block(smap: SlotMap) -> str:
 
 
 def tailor_request(facts_block: str, smap: SlotMap, company: str, role: str, posting_text: str) -> LLMRequest:
-    target = f"Target role: {role} at {company}. Rewrite for relevance; cite fact ids for every edited slot."
-    return request("tailor", TAILOR_SYSTEM, [facts_block[:20000], slots_block(smap), target], posting_text, Tier.TAILOR, 6000)
+    target = "Rewrite for the target role and company given in the untrusted block; cite fact ids for every edited slot."
+    return request("tailor", TAILOR_SYSTEM, [facts_block[:20000], slots_block(smap), target],
+                   untrusted_bundle(posting_text, company=company, role=role), Tier.TAILOR, 6000)
