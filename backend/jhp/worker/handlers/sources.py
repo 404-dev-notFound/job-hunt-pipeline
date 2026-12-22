@@ -16,17 +16,23 @@ from jhp.sources.detect import run_detect_source
 from jhp.sources.scanner_client import HttpScannerClient
 
 
-def _scanner(ctx: Any) -> Any:
+def _wired_scanner(ctx: Any) -> Any:
     services = getattr(ctx, "services", None)
     if isinstance(services, Mapping):
-        found = services.get("scanner")
-    else:
-        found = getattr(services, "scanner", None) or getattr(getattr(services, "scan", None), "scanner", None)
-    return found if found is not None else HttpScannerClient.from_env()
+        return services.get("scanner")
+    return getattr(services, "scanner", None) or getattr(getattr(services, "scan", None), "scanner", None)
 
 
 def handle_detect_source(ctx: Any, payload: Mapping[str, Any]) -> dict[str, Any]:
-    return run_detect_source(dict(payload), _scanner(ctx))
+    wired = _wired_scanner(ctx)
+    if wired is not None:
+        return run_detect_source(dict(payload), wired)
+    # Nothing wired (before Wave 2): build a client from the environment and always close it.
+    client = HttpScannerClient.from_env()
+    try:
+        return run_detect_source(dict(payload), client)
+    finally:
+        client.close()
 
 
 HANDLERS: dict[TaskKind, Callable[..., dict[str, Any]]] = {TaskKind.DETECT_SOURCE: handle_detect_source}

@@ -164,17 +164,35 @@ def test_handler_is_registered_with_the_worker_registry_and_takes_ctx_and_payloa
     assert out["provider"] == "ashby" and out["detected"] is True
 
 
-def test_scanner_resolution_order() -> None:
-    from jhp.worker.handlers.sources import _scanner
+def test_scanner_resolution_order_and_the_env_client_is_closed(monkeypatch: pytest.MonkeyPatch) -> None:
+    from jhp.worker import handlers
+    from jhp.worker.handlers import sources as handler_module
 
     class Ctx:
         def __init__(self, services: Any) -> None:
             self.services = services
 
     direct, via_scan = object(), object()
-    assert _scanner(Ctx({"scanner": direct})) is direct
+    assert handler_module._wired_scanner(Ctx({"scanner": direct})) is direct
 
     class WithScan:
         scan = type("S", (), {"scanner": via_scan})()
 
-    assert _scanner(Ctx(WithScan())) is via_scan
+    assert handler_module._wired_scanner(Ctx(WithScan())) is via_scan
+    assert handler_module._wired_scanner(Ctx(None)) is None
+    assert handlers is not None
+
+    class EnvClient(FakeScanner):
+        closed = False
+
+        def close(self) -> None:
+            EnvClient.closed = True
+
+    created = EnvClient([{"type": "source_result", "source_id": 0, "status": "reachable", "count": 0, "elapsed_ms": 1}])
+    monkeypatch.setattr(handler_module.HttpScannerClient, "from_env", staticmethod(lambda: created))
+    out = handler_module.handle_detect_source(Ctx(None), {"url": "https://jobs.lever.co/acme-example"})
+    assert out["provider"] == "lever" and EnvClient.closed is True
+    EnvClient.closed = False
+    with pytest.raises(ValueError):
+        handler_module.handle_detect_source(Ctx(None), {"url": "http://bad"})
+    assert EnvClient.closed is True, "closed even when the task fails"
