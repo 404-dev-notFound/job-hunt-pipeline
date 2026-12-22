@@ -61,3 +61,35 @@ test("generic sources: off-site links, private hosts and non-https source URLs a
     await assert.rejects(() => runProvider("rss", { name: "X", rss: { url } }, []), /feed URL|rss/i, url);
   }
 });
+
+import { ROBOTS_MODE, HTML_PROVIDERS, gateHtmlFetches } from "../lib/scan.mjs";
+
+test("robots: every shipped provider declares how it honours robots.txt", async () => {
+  const ids = [...(await providers()).keys()].sort();
+  assert.deepEqual(Object.keys(ROBOTS_MODE).sort(), ids, "add new providers to ROBOTS_MODE in lib/scan.mjs");
+  assert.deepEqual([...HTML_PROVIDERS].sort(), ids.filter((id) => ROBOTS_MODE[id] === "gated").sort());
+});
+
+const DENY = async () => ({ allowed: false, code: "robots_disallowed", reason: "disallows /" });
+
+for (const id of Object.keys(ROBOTS_MODE).filter((i) => ROBOTS_MODE[i] === "self")) {
+  const all = { ...fx.CONFIG_DRIVEN };
+  test(`robots: ${id} checks robots.txt itself and stops when it is disallowed`, async () => {
+    const c = all[id];
+    await assert.rejects(() => runProvider(id, c.entry, c.routes, { robots: DENY }), (e) => e.code === "robots_disallow", id);
+    const { calls } = await runProvider(id, c.entry, c.routes);
+    assert.ok(calls.length > 0);
+  });
+}
+
+for (const id of ["google", "avature", "successfactors", "teamtailor"]) {
+  test(`robots: ${id} page fetches go through the scanner's robots gate`, async () => {
+    const c = fx.HEAVY[id] ?? fx.SIMPLE[id];
+    const provider = (await providers()).get(id);
+    const { routedContext } = await import("./helpers/provider-harness.mjs");
+    const ctx = routedContext(c.routes);
+    gateHtmlFetches(ctx, DENY);
+    await assert.rejects(() => provider.fetch({ provider: id, ...c.entry }, ctx), (e) => e.code === "robots_disallow", id);
+    assert.equal(ctx.calls.length, 0, "no page was requested");
+  });
+}

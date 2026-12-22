@@ -17,8 +17,21 @@ export const SOURCE_TIME_LIMIT_MS = 120_000;
 export const CONCURRENCY = 6;
 export const MAX_ENTRY_BYTES = 16 * 1024;
 
-/** Providers that read HTML pages (not a vendor's published JSON API): robots.txt is checked before every page fetch. */
-export const HTML_PROVIDERS = new Set(["google", "avature", "successfactors", "radancy", "phenom", "teamtailor"]);
+/**
+ * How each shipped provider honours robots.txt. Every provider must be listed (a test enforces it):
+ *   "gated": reads HTML pages through ctx.fetchText/fetchResponse; the scanner checks robots.txt before every page;
+ *   "self":  config-driven or community source that checks robots.txt itself before every request;
+ *   "api":   reads a vendor's published JSON/XML API (no page scraping), so there is no page policy to check.
+ */
+export const ROBOTS_MODE = Object.freeze({
+  google: "gated", avature: "gated", successfactors: "gated", radancy: "gated", teamtailor: "gated",
+  rss: "self", "json-api": "self", "html-list": "self", "hn-whoishiring": "self", "yc-jobs": "self",
+  greenhouse: "api", lever: "api", ashby: "api", workable: "api", smartrecruiters: "api", recruitee: "api", pinpoint: "api",
+  oraclecloud: "api", workday: "api", phenom: "api", eightfold: "api", amazon: "api",
+});
+
+/** Providers whose page fetches the scanner robots-gates. */
+export const HTML_PROVIDERS = new Set(Object.entries(ROBOTS_MODE).filter(([, mode]) => mode === "gated").map(([id]) => id));
 
 const PROVIDER_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const SLUG = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
