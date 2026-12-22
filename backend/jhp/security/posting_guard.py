@@ -28,6 +28,7 @@ import html
 import re
 
 from jhp.security.css_hidden import HiddenRules, style_hides
+from jhp.security.injection_patterns import match_line
 
 EXCERPT = 120
 LINE_MAX = 200
@@ -392,10 +393,11 @@ def scan(visible: str, hidden: str) -> dict:
         stripped = line.strip()
         if not stripped or stripped in seen:
             continue
-        match = next((m for m in (p.search(stripped) for p in INSTRUCTION_PATTERNS) if m), None)
-        if match:
+        found = match_line(stripped, INSTRUCTION_PATTERNS)
+        if found:
             seen.add(stripped)
-            instruction_like.append(_excerpt(stripped, match.start()))
+            quoted, at = found
+            instruction_like.append(_excerpt(quoted, at))
     hidden_urls = []
     for url in URL.findall(hidden):
         if url not in hidden_urls:
