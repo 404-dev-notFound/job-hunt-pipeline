@@ -81,3 +81,20 @@ def test_bad_charset_and_header_injection_do_not_raise():
 def test_sender_is_the_bare_lowercase_address():
     assert parse_eml(_mail(sender='"Evil <x@evil.example>" <Jobs@Example.COM>')).sender == "jobs@example.com"
     assert parse_eml(_mail(sender="not an address")).sender == ""
+
+
+def _nested(levels: int, deepest_text: str) -> bytes:
+    lines = ["From: a@example.com", "MIME-Version: 1.0"]
+    for level in range(levels):
+        lines += [f'Content-Type: multipart/mixed; boundary="b{level}"', "", f"--b{level}"]
+    lines += ["Content-Type: text/plain", "", deepest_text]
+    for level in reversed(range(levels)):
+        lines += ["", f"--b{level}--"]
+    return "\r\n".join(lines).encode()
+
+
+def test_nesting_deeper_than_the_limit_is_not_read_but_shallow_nesting_is():
+    from jhp.integrations.eml import MAX_DEPTH
+
+    assert "SHALLOW" in parse_eml(_nested(MAX_DEPTH - 1, "SHALLOW")).text
+    assert "TOO-DEEP" not in parse_eml(_nested(MAX_DEPTH + 3, "TOO-DEEP")).text

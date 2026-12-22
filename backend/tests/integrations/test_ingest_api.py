@@ -400,3 +400,41 @@ def test_fuzzed_bodies_never_cause_a_5xx_or_a_stored_row_that_violates_the_contr
 def test_deeply_nested_json_is_422_not_500(client, ext_token):
     raw = b"[" * 100000 + b"]" * 100000
     assert post(client, ext_headers(ext_token), raw=raw).status_code == 422
+
+
+# ------------------------------------------------------------------------------------------------ body reading cap (unit)
+
+class _FakeRequest:
+    def __init__(self, headers, chunks):
+        self.headers = headers
+        self.pulled = 0
+        self._chunks = chunks
+
+    async def stream(self):
+        for chunk in self._chunks():
+            self.pulled += 1
+            yield chunk
+
+
+def test_streamed_body_without_content_length_stops_at_the_cap_instead_of_being_read_to_the_end():
+    import asyncio
+
+    request = _FakeRequest({}, lambda: (b"x" * 10000 for _ in range(100000)))
+    assert asyncio.run(ingest_router._read_body(request)) is None
+    assert request.pulled * 10000 <= MAX_INGEST_BODY_BYTES + 10000, "memory stays bounded by the cap"
+
+
+def test_declared_content_length_over_the_cap_is_refused_without_reading_anything():
+    import asyncio
+
+    request = _FakeRequest({"content-length": str(MAX_INGEST_BODY_BYTES + 1)}, lambda: iter([b"x"]))
+    assert asyncio.run(ingest_router._read_body(request)) is None and request.pulled == 0
+    bad = _FakeRequest({"content-length": "abc"}, lambda: iter([b"x"]))
+    assert asyncio.run(ingest_router._read_body(bad)) is None and bad.pulled == 0
+
+
+def test_a_body_exactly_at_the_cap_is_read():
+    import asyncio
+
+    request = _FakeRequest({"content-length": str(MAX_INGEST_BODY_BYTES)}, lambda: iter([b"x" * MAX_INGEST_BODY_BYTES]))
+    assert len(asyncio.run(ingest_router._read_body(request))) == MAX_INGEST_BODY_BYTES
