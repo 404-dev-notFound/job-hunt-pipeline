@@ -105,7 +105,7 @@ def test_handler_end_to_end_over_recorded_http_never_echoes_the_key():
         factory=lambda pid, models: AnthropicProvider(models=dict(models), secrets=secrets, transport=rec.transport, sleep=no_sleep),
         secrets=secrets, settings=settings, clock=FixedClock()))
     try:
-        result = handler.HANDLERS[handler.TaskKind.TEST_AI_KEY]({"provider": "anthropic"})
+        result = asyncio.run(handler.HANDLERS[handler.TaskKind.TEST_AI_KEY]({"provider": "anthropic"}))
     finally:
         handler.configure(None)
     assert result["ok"] and result["gate"]["passed"] == 3
@@ -117,15 +117,23 @@ def test_handler_end_to_end_over_recorded_http_never_echoes_the_key():
 def test_handler_refuses_to_run_unwired_and_rejects_bad_payloads():
     handler.configure(None)
     with pytest.raises(RuntimeError):
-        handler.handle_test_ai_key({})
+        asyncio.run(handler.handle_test_ai_key({}))
     handler.configure(handler.AiHandlerDeps(factory=lambda p, m: ScriptedProvider(OK), secrets=FakeSecrets(),
                                             settings=FakeSettings(), clock=FixedClock()))
     try:
         with pytest.raises(ValidationError):
-            handler.handle_test_ai_key({"api_key": CANARY_KEY})
+            asyncio.run(handler.handle_test_ai_key({"api_key": CANARY_KEY}))
     finally:
         handler.configure(None)
 
 
 def test_default_models_are_the_documented_defaults():
     assert DEFAULT_MODELS[Tier.TRIAGE] == "claude-haiku-5-5"
+
+
+def test_registry_discovers_and_invokes_the_async_handler():
+    from jhp.worker.registry import load_handlers
+
+    registry = load_handlers()
+    assert registry.errors == []
+    assert registry.get("test_ai_key") is handler.handle_test_ai_key
