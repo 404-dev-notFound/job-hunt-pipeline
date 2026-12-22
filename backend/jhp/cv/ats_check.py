@@ -159,7 +159,7 @@ def _range_keys(line: str, dash: str) -> set[str]:
     """The words around each occurrence of `dash`: layout-mode text puts other columns on the same line, so whole
     lines differ between the base and the tailored layer while the date range itself is unchanged."""
     parts = line.split(dash)
-    return {" ".join(parts[i].split()[-2:] + [dash] + parts[i + 1].split()[:2]) for i in range(len(parts) - 1)}
+    return {" ".join(parts[i].split()[-2:] + [dash] + parts[i + 1].split()[:1]) for i in range(len(parts) - 1)}
 
 
 def _check(code: str, severity: str, message: str) -> GuardCheck:
