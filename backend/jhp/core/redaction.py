@@ -28,28 +28,41 @@ _KEY_VALUE = re.compile(
 
 
 # Plaintext values the process has handled (API keys without a recognisable prefix, OAuth secrets, the access
-# token). Memory only, bounded, cleared by a wipe. Values shorter than MIN_SECRET_LENGTH are not tracked: masking
-# every occurrence of a short string would shred ordinary log text.
+# token). Memory only, cleared by a wipe. Values shorter than MIN_SECRET_LENGTH are not tracked: masking every
+# occurrence of a short string would shred ordinary log text. Pinned values (everything the SecretStore handles and
+# the access token) are never evicted; the rest (integration config strings) are bounded and the oldest is evicted.
 MIN_SECRET_LENGTH = 8
 MAX_KNOWN_SECRETS = 256
-_known_secrets: dict[str, None] = {}
+MAX_PINNED_SECRETS = 1024
+_known_secrets: dict[str, bool] = {}  # value -> pinned
 _known_pattern: re.Pattern[str] | None = None
 
 
-def register_secret(value: str) -> None:
+def _rebuild() -> None:
     global _known_pattern
-    if len(value) < MIN_SECRET_LENGTH or value in _known_secrets:
+    _known_pattern = (re.compile("|".join(re.escape(v) for v in sorted(_known_secrets, key=len, reverse=True)))
+                      if _known_secrets else None)
+
+
+def register_secret(value: str, pinned: bool = False) -> None:
+    if len(value) < MIN_SECRET_LENGTH:
         return
-    if len(_known_secrets) >= MAX_KNOWN_SECRETS:
-        _known_secrets.pop(next(iter(_known_secrets)))
-    _known_secrets[value] = None
-    _known_pattern = re.compile("|".join(re.escape(v) for v in sorted(_known_secrets, key=len, reverse=True)))
+    if value in _known_secrets:
+        if pinned and not _known_secrets[value]:
+            _known_secrets[value] = True
+        return
+    unpinned = [v for v, is_pinned in _known_secrets.items() if not is_pinned]
+    if not pinned and len(unpinned) >= MAX_KNOWN_SECRETS:
+        del _known_secrets[unpinned[0]]
+    elif pinned and len(_known_secrets) - len(unpinned) >= MAX_PINNED_SECRETS:
+        return
+    _known_secrets[value] = pinned
+    _rebuild()
 
 
 def forget_all_secrets() -> None:
-    global _known_pattern
     _known_secrets.clear()
-    _known_pattern = None
+    _rebuild()
 
 
 def redact(text: str) -> str:

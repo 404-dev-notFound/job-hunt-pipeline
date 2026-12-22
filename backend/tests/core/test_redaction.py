@@ -111,3 +111,22 @@ def test_log_lines_with_a_registered_secret_are_masked(caplog):
     logger.warning("request failed for key %s", "apollo-key-without-prefix-9988")
     logger.removeHandler(handler)
     assert "9988" not in stream.getvalue() and "REDACTED" in stream.getvalue()
+
+
+def test_pinned_secrets_are_never_evicted_by_a_flood_of_other_values():
+    from jhp.core import redaction
+    redaction.register_secret("pinned-secret-value-1", pinned=True)
+    for index in range(redaction.MAX_KNOWN_SECRETS * 3):
+        redaction.register_secret(f"flood-value-{index:06d}")
+    assert "pinned-secret-value-1" not in redaction.redact("pinned-secret-value-1")
+    assert sum(1 for pinned in redaction._known_secrets.values() if not pinned) == redaction.MAX_KNOWN_SECRETS
+    assert "flood-value-000000" in redaction.redact("flood-value-000000")  # the oldest unpinned one was evicted
+
+
+def test_registering_a_value_again_as_pinned_upgrades_it():
+    from jhp.core import redaction
+    redaction.register_secret("upgrade-me-12345")
+    redaction.register_secret("upgrade-me-12345", pinned=True)
+    for index in range(redaction.MAX_KNOWN_SECRETS + 5):
+        redaction.register_secret(f"flood-value-{index:06d}")
+    assert "upgrade-me-12345" not in redaction.redact("upgrade-me-12345")

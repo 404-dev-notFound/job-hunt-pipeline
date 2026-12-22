@@ -56,7 +56,7 @@ def open_services(config: AppConfig, *, migrate: bool = True) -> Services:
         engine.dispose()
         raise
     access_token = crypto.access_token(master_key, secrets.access_generation())
-    register_secret(access_token)
+    register_secret(access_token, pinned=True)
     register_integration_secrets(engine)
     status = inspect_workspace(config.workspace_dir)
     if status.hint:
