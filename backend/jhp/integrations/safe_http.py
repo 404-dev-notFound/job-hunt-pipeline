@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import ipaddress
 import socket
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from urllib.parse import urljoin, urlsplit
@@ -23,6 +24,7 @@ from jhp.integrations.urls import clean_https_url
 MAX_REDIRECTS = 3
 DEFAULT_MAX_BYTES = 2 * 1024 * 1024
 DEFAULT_TIMEOUT_S = 15.0
+DEFAULT_DEADLINE_S = 30.0  # total time for one call including redirects and a slow-dripping body
 USER_AGENT = "jhp-worker/0.1 (+local job-hunt app)"
 _REDIRECT_CODES = frozenset({301, 302, 303, 307, 308})
 
@@ -76,7 +78,11 @@ class SafeFetcher:
         allowed_hosts: frozenset[str] | None = None,
         netlog: NetworkLog | None = None,
         purpose: str = "rss",
+        deadline_s: float = DEFAULT_DEADLINE_S,
+        monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
+        self._deadline_s = deadline_s
+        self._monotonic = monotonic
         self._resolve = resolver
         self._transport = transport
         self._max_bytes = max_bytes
@@ -121,8 +127,16 @@ class SafeFetcher:
     def _request(self, method: str, url: str, headers: dict[str, str], json: object | None,
                  form: dict[str, str] | None) -> FetchResult:
         current = url
+        started = self._monotonic()
+
+        def check_deadline(host: str) -> None:
+            if self._monotonic() - started > self._deadline_s:
+                self._log(host, "timeout", 0)
+                raise FetchError("timeout", "the call took too long overall")
+
         for _ in range(MAX_REDIRECTS + 1):
             host, pinned_url, clean = self._validated_target(current)
+            check_deadline(host)
             request_headers = {"Host": host, "User-Agent": USER_AGENT, "Accept-Encoding": "identity", **headers}
             try:
                 with httpx.Client(transport=self._transport, timeout=self._timeout, follow_redirects=False,
@@ -141,6 +155,7 @@ class SafeFetcher:
                             continue
                         body = bytearray()
                         for chunk in response.iter_bytes():
+                            check_deadline(host)
                             body.extend(chunk)
                             if len(body) > self._max_bytes:
                                 self._log(host, "too_large", len(body))
