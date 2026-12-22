@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
+import { localTransport } from "./helpers/local-transport.mjs";
 import { createTransport } from "../lib/transport.mjs";
 
 const PUBLIC = [{ address: "93.184.216.34", family: 4 }];
@@ -88,10 +89,7 @@ test("ssrf: guardedLookup supports both the callback and the all:true calling co
   await t.close();
 });
 
-// Redirect handling uses the test-only loopback switch so a real local server can answer.
-function localTransport() {
-  return createTransport({ minIntervalMs: 0, unsafeForTests: { allowLoopback: true, allowHttp: true } });
-}
+// Redirect handling uses the test-only local transport so a real local server can answer.
 
 test("redirects: redirect:'error' refuses any 3xx, 'manual' returns it", async () => {
   const server = createServer((_req, res) => { res.writeHead(302, { location: "http://127.0.0.1:1/x" }); res.end(); });

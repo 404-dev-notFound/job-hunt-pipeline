@@ -21,6 +21,7 @@ const FORBIDDEN_IN_SHIPPED = [
   [/rejectUnauthorized\s*:\s*false|NODE_TLS_REJECT_UNAUTHORIZED/, "disables TLS verification"],
   [/\bprocess\.env\b/, "reads the environment"],
   [/\bplaywright\b|\bpuppeteer\b/i, "pulls in a browser driver"],
+  [/\bbuildTransport\b/, "builds a transport with a loosened policy (test helpers only)"],
 ];
 
 export function walk(dir, out = []) {
@@ -43,6 +44,7 @@ export function lintFile(file, text, { shipped }) {
     const code = stripComments(text);
     for (const [re, why] of FORBIDDEN_IN_SHIPPED) {
       if (file.endsWith("service.mjs") && why === "reads the environment") continue;
+      if (file.endsWith("lib/transport.mjs") && why.startsWith("builds a transport")) continue;
       if (re.test(code)) problems.push(`${file}: ${why}`);
     }
   }

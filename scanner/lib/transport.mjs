@@ -156,21 +156,34 @@ export async function readBodyCapped(res, maxBytes, { truncate = false } = {}) {
  * @property {number} [minIntervalMs]
  * @property {() => number} [now]
  * @property {(ms: number) => Promise<void>} [sleep]
- * @property {{allowLoopback?: boolean, allowHttp?: boolean}} [unsafeForTests] ONLY for unit tests against a local server
+ * @property {Function} [pacer] replaces the per-host pacer (tests)
  */
 
-/** @param {TransportOptions} [options] */
+/** What the strict transport the service uses allows: nothing beyond public https. */
+const STRICT_POLICY = Object.freeze({ allowLoopback: false, allowHttp: false });
+
+/** The only transport the service creates: public https on port 443, nothing else. */
 export function createTransport(options = {}) {
+  return buildTransport(options, STRICT_POLICY);
+}
+
+/**
+ * Build a transport with an explicit policy. Production code must use `createTransport`; only test helpers pass
+ * a looser policy (loopback and plain http, to talk to a local server). tools/lint.mjs fails the build if any
+ * shipped file other than this one mentions `buildTransport`.
+ * @param {TransportOptions} options
+ * @param {{allowLoopback: boolean, allowHttp: boolean}} policy
+ */
+export function buildTransport(options, policy) {
   const {
     lookup = (hostname) => dnsLookup(hostname, { all: true, verbatim: true }),
     userAgent = USER_AGENT,
     minIntervalMs = DEFAULT_MIN_INTERVAL_MS,
     now = Date.now,
     sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
-    unsafeForTests = {},
   } = options;
-  const allowLoopback = unsafeForTests.allowLoopback === true;
-  const allowHttp = unsafeForTests.allowHttp === true;
+  const allowLoopback = policy.allowLoopback === true;
+  const allowHttp = policy.allowHttp === true;
   const pace = options.pacer ?? makeHostPacer({ minMs: minIntervalMs, now, sleep });
   /** @type {Map<string, Agent>} */
   const agents = new Map();

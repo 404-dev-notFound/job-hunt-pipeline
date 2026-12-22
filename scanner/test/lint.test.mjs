@@ -26,3 +26,9 @@ test("lint: suppression comments are rejected everywhere", () => {
 test("lint: the service reads its token file only (process.env is allowed in service.mjs alone)", () => {
   assert.equal(lintFile("service.mjs", "const x = process.env.A;", { shipped: true }).length, 0);
 });
+
+test("lint: shipped code other than the transport may not build a loosened transport", () => {
+  assert.equal(lintFile("lib/scan.mjs", "import { buildTransport } from './transport.mjs';", { shipped: true }).length, 1);
+  assert.equal(lintFile("lib/transport.mjs", "export function buildTransport() {}", { shipped: true }).length, 0);
+  assert.equal(lintFile("test/helpers/x.mjs", "buildTransport()", { shipped: false }).length, 0);
+});

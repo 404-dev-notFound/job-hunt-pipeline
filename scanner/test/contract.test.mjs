@@ -70,7 +70,10 @@ test("contract: malformed and oversized requests are refused without running any
     assert.equal((await post(base, "/v1/scan", "{not json")).status, 400);
     assert.equal((await post(base, "/v1/scan", { scan_id: "x", sources: [] })).status, 422);
     assert.equal((await post(base, "/v1/scan", "{}", { "x-scanner-token": TOKEN })).status, 415);
-    assert.equal((await post(base, "/v1/scan", JSON.stringify({ pad: "x".repeat(5 * 1024 * 1024) }))).status, 413);
+    // The server answers 413 from the declared length and drops the connection, so a client that is still
+    // uploading may see the reset before the status: both mean "refused without reading the body".
+    const oversized = await post(base, "/v1/scan", JSON.stringify({ pad: "x".repeat(5 * 1024 * 1024) })).then((r) => r.status, () => "reset");
+    assert.ok(oversized === 413 || oversized === "reset", String(oversized));
     assert.equal((await post(base, "/v1/fetch-posting", { url: "https://a.example.com/", extra: 1 })).status, 422);
     assert.equal((await post(base, "/v1/liveness", { items: Array(201).fill({ url: "https://a.example.com/x" }) })).status, 422);
     assert.equal((await fetch(`${base}/v1/scan`, { method: "GET", headers: { "x-scanner-token": TOKEN } })).status, 405);

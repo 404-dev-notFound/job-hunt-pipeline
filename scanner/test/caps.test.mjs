@@ -2,12 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { gzipSync, brotliCompressSync } from "node:zlib";
+import { localTransport } from "./helpers/local-transport.mjs";
 import { createTransport, makeHostPacer, contentTypeAllowed, resolveMaxBytes, HARD_MAX_BODY_BYTES } from "../lib/transport.mjs";
 
 async function withServer(handler, fn) {
   const server = createServer(handler);
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
-  const t = createTransport({ minIntervalMs: 0, unsafeForTests: { allowLoopback: true, allowHttp: true } });
+  const t = localTransport();
   try {
     await fn(t, `http://127.0.0.1:${server.address().port}`);
   } finally {
@@ -154,7 +155,7 @@ test("pacing: the transport paces every request under the platform key", async (
   const keys = [];
   const pacer = async (key, fn) => { keys.push(key); return fn(); };
   await withServer((_req, res) => { res.writeHead(200, { "content-type": "text/plain" }); res.end("ok"); }, async (_t, base) => {
-    const t = createTransport({ pacer, unsafeForTests: { allowLoopback: true, allowHttp: true } });
+    const t = localTransport({ pacer });
     await t.request(`${base}/a`);
     await t.close();
   });
