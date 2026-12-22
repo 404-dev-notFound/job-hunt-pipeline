@@ -10,6 +10,7 @@ import { classifyLiveness, isClosureEvidence } from "../vendor/lib/liveness-core
 import { applyControls, pageText } from "./html-extract.mjs";
 import { httpsUrl } from "./map-job.mjs";
 import { makeRobotsGate } from "./robots.mjs";
+import { getFollowingRobots } from "./follow.mjs";
 
 export const MAX_ITEMS = 200;
 export const MAX_HOSTS = 1000;
@@ -47,18 +48,18 @@ async function checkOne(query, { transport, gate }) {
     }
   }
 
-  const verdict = await gate(url);
-  if (!verdict.allowed) return item(url, "uncertain", verdict.code === "robots_disallowed" ? "robots_disallowed" : "robots_unreadable");
-  let page;
+  let walk;
   try {
-    page = await transport.request(url, { redirect: "follow", maxBytes: MAX_PAGE_BYTES, headers: { accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5" } });
+    walk = await getFollowingRobots(transport, gate, url, { maxBytes: MAX_PAGE_BYTES, headers: { accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5" } });
   } catch (err) {
-    if (err.status === 404 || err.status === 410) return item(url, "expired", `http_${err.status}`);
-    if (err.status === 429) return item(url, "uncertain", "rate_limited");
-    if (Number.isInteger(err.status)) return item(url, "uncertain", `http_${err.status}`);
     if (err.code === "SCANNER_BLOCKED_ADDRESS") return item(url, "uncertain", "blocked_url");
     return item(url, "uncertain", err.timedOut ? "timeout" : "unreachable");
   }
+  if (!walk.robots.allowed) return item(url, "uncertain", walk.robots.code === "robots_disallowed" ? "robots_disallowed" : "robots_unreadable");
+  const page = walk.page;
+  if (page.status === 404 || page.status === 410) return item(url, "expired", `http_${page.status}`);
+  if (page.status === 429) return item(url, "uncertain", "rate_limited");
+  if (page.status < 200 || page.status >= 300) return item(url, "uncertain", `http_${page.status}`);
   const result = classifyLiveness({
     status: page.status, requestedUrl: url, finalUrl: page.finalUrl, bodyText: pageText(page.text), applyControls: applyControls(page.text),
   });

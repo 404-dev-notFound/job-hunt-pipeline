@@ -147,3 +147,11 @@ test("scan: JSON API providers are not robots gated (vendor APIs are published f
   await runScan(REQ([{ source_id: 3, provider: "greenhouse", entry: { name: "Acme" } }]), { transport, providers: new Map([["greenhouse", provider]]), emit: (l) => { lines.push(JSON.parse(l)); } });
   assert.equal(lines.find((l) => l.type === "source_result").status, "reachable");
 });
+
+test("scan: a provider that ignores the abort signal cannot hold the scan hostage", async () => {
+  const stubborn = { id: "s", fetch: () => new Promise(() => {}) };
+  const t0 = Date.now();
+  const { lines } = await collect([{ source_id: 1, provider: "s", entry: {} }], { s: stubborn }, {}, { sourceTimeLimitMs: 60 });
+  assert.equal(lines.find((l) => l.type === "source_result").status, "timeout");
+  assert.ok(Date.now() - t0 < 2000);
+});

@@ -5,6 +5,7 @@
 import { toScannerJob, httpsUrl } from "./map-job.mjs";
 import { extractJsonLd, findJobPosting, jobFromJsonLd, jobFromPage } from "./html-extract.mjs";
 import { makeRobotsGate, robotsState } from "./robots.mjs";
+import { getFollowingRobots } from "./follow.mjs";
 
 export class FetchPostingError extends Error {
   constructor(status, code, extra = {}) {
@@ -32,20 +33,20 @@ export async function fetchPosting(url, { transport }) {
   const ctx = transport.makeContext();
   const gate = makeRobotsGate(ctx);
   return transport.withScope({ onHit, robots: gate }, async () => {
-    const verdict = await gate(target);
-    const robots = robotsState(verdict);
-    const meta = (finalUrl, jsonld) => ({ final_url: finalUrl, robots, jsonld, hosts: hosts.slice(0, MAX_META_HOSTS) });
-    if (!verdict.allowed) {
-      throw new FetchPostingError(403, robots === "disallowed" ? "robots_disallowed" : "robots_unreadable", { fetch_meta: meta(target, false) });
-    }
-    let page;
+    let walk;
     try {
-      page = await transport.exchange(target, { redirect: "follow", maxBytes: MAX_PAGE_BYTES, headers: { accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5" } });
+      walk = await getFollowingRobots(transport, gate, target, { maxBytes: MAX_PAGE_BYTES, headers: { accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5" } });
     } catch (err) {
       if (err.code === "SCANNER_BLOCKED_ADDRESS") throw new FetchPostingError(400, "blocked_url");
       if (err.code === "response_too_large" || err.code === "unsupported_content_type") throw new FetchPostingError(422, err.code);
       throw new FetchPostingError(502, err.timedOut ? "upstream_timeout" : "upstream_unreachable");
     }
+    const robots = robotsState(walk.robots);
+    const meta = (finalUrl, jsonld) => ({ final_url: finalUrl, robots, jsonld, hosts: hosts.slice(0, MAX_META_HOSTS) });
+    if (!walk.robots.allowed) {
+      throw new FetchPostingError(403, robots === "disallowed" ? "robots_disallowed" : "robots_unreadable", { fetch_meta: meta(httpsUrl(walk.stoppedAt) ?? target, false) });
+    }
+    const page = walk.page;
     if (page.status < 200 || page.status >= 300) throw new FetchPostingError(502, `upstream_http_${page.status}`);
     const finalUrl = httpsUrl(page.finalUrl) ?? target;
     const posting = findJobPosting(extractJsonLd(page.text));

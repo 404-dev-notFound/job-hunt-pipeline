@@ -164,3 +164,34 @@ test("contract: liveness is expired only on explicit evidence; everything else i
 test("contract: the validator itself rejects a mutated scanner line", () => {
   assert.notDeepEqual(validate({ type: "summary", sources_ok: -1, sources_failed: [], elapsed_s: 1 }, schema.$defs.ScannerLine), []);
 });
+
+test("contract: a redirect to a host whose robots.txt disallows the path is never fetched (fetch-posting and liveness)", async () => {
+  const start = "https://jobs.example.com/go/1";
+  const target = "https://other.example.net/private/role";
+  const routes = {
+    "https://jobs.example.com/robots.txt": { status: 404 },
+    [start]: { status: 302, headers: { location: target } },
+    "https://other.example.net/robots.txt": { status: 200, text: "User-agent: *\nDisallow: /private\n" },
+    [target]: { status: 200, headers: { "content-type": "text/html" }, text: "<html><body>secret</body></html>" },
+  };
+  await withService(routes, {}, async (base, transport) => {
+    const res = await post(base, "/v1/fetch-posting", { url: start });
+    assert.equal(res.status, 403);
+    assert.equal((await res.json()).error, "robots_disallowed");
+    const live = await (await post(base, "/v1/liveness", { items: [{ url: start }] })).json();
+    assert.equal(live.items[0].state, "uncertain");
+    assert.equal(live.items[0].reason_code, "robots_disallowed");
+    assert.equal(transport.calls.filter((u) => u === target).length, 0);
+  });
+});
+
+test("contract: a redirect that downgrades to http or points at a private host is refused", async () => {
+  const start = "https://jobs.example.com/go/2";
+  for (const location of ["http://jobs.example.com/x", "https://127.0.0.1/admin", "https://169.254.169.254/latest", "https://localhost/x"]) {
+    await withService({ "https://jobs.example.com/robots.txt": { status: 404 }, [start]: { status: 302, headers: { location } } }, {}, async (base) => {
+      assert.equal((await post(base, "/v1/fetch-posting", { url: start })).status, 400, location);
+      const live = await (await post(base, "/v1/liveness", { items: [{ url: start }] })).json();
+      assert.equal(live.items[0].state, "uncertain", location);
+    });
+  }
+});

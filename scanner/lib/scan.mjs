@@ -166,7 +166,11 @@ export async function runScan(request, deps) {
       const entry = prepareEntry(src.provider, src.entry);
       const ctx = { ...ctxBase, maxPages: src.max_pages };
       if (HTML_PROVIDERS.has(src.provider)) gateHtmlFetches(ctx, gate);
-      const jobs = await transport.withScope({ signal: controller.signal, onHit, robots: gate }, () => provider.fetch(entry, ctx));
+      // A provider that ignores the abort signal must not hold the scan hostage: race it against the abort.
+      const aborted = new Promise((_, reject) => controller.signal.addEventListener("abort", () => reject(Object.assign(new Error("source aborted"), { name: "AbortError", timedOut: true })), { once: true }));
+      const run = transport.withScope({ signal: controller.signal, onHit, robots: gate }, () => provider.fetch(entry, ctx));
+      run.catch(() => {});
+      const jobs = await Promise.race([run, aborted]);
       if (!Array.isArray(jobs)) throw new TypeError("provider returned a non-array");
       const seen = new Set();
       for (const raw of jobs.slice(0, MAX_JOBS_PER_SOURCE)) {
