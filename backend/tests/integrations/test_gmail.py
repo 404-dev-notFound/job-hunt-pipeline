@@ -311,3 +311,40 @@ def test_a_concurrent_start_cannot_wipe_a_just_stored_code(gmail, google, engine
         t.join()
     pending = IntegrationsStore(engine).get("gmail_oauth").config["pending"]
     assert len(pending) <= 5 and any(entry.get("code") for entry in pending.values()), "the claimed code survived the starts"
+
+
+def test_spam_and_trash_are_never_ingested_even_from_an_allow_listed_sender(gmail, google):
+    connect(gmail, google)
+    google.add_message("spam1", alert_mail(ALLOWED))
+    google.add_message("trash1", alert_mail(ALLOWED))
+    google.add_message("fine1", alert_mail(ALLOWED))
+    google.meta["spam1"] = {"labels": ["SPAM"]}
+    google.meta["trash1"] = {"labels": ["INBOX", "TRASH"]}
+    result = gmail.poll()
+    assert google.raw_fetches == ["fine1"], "filtered messages are not even downloaded"
+    assert result.untrusted == 2 and result.messages_read == 1
+
+
+def test_dmarc_must_pass_in_the_receiving_servers_result(gmail, google):
+    connect(gmail, google)
+    cases = {
+        "passes": "mx.google.com; spf=pass; dmarc=pass (p=NONE) header.from=linkedin.com",
+        "fails": "mx.google.com; spf=fail; dmarc=fail (p=REJECT) header.from=linkedin.com",
+        "none": "mx.google.com; dmarc=none header.from=linkedin.com",
+        "unparsable": "garbage without any verdict",
+        "absent": None,
+        "forgedsecond": ["mx.google.com; dmarc=fail header.from=linkedin.com", "evil.example.net; dmarc=pass"],
+    }
+    for name, auth in cases.items():
+        google.add_message(name, alert_mail(ALLOWED))
+        google.meta[name] = {"auth": auth}
+    result = gmail.poll()
+    assert google.raw_fetches == ["passes"], "only the topmost dmarc=pass is trusted; a sender-supplied pass further down is not"
+    assert result.untrusted == 5
+
+
+def test_a_spoofed_display_name_or_other_sender_is_still_ignored_before_any_trust_check(gmail, google):
+    connect(gmail, google)
+    google.add_message("other", alert_mail("scammer@example.net"))
+    result = gmail.poll()
+    assert google.raw_fetches == [] and result.untrusted == 0 and result.messages_read == 0

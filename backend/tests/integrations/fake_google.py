@@ -37,6 +37,7 @@ class FakeGoogle:
         self.history_404 = False
         self.invalid_grant = False
         self.raw_fetches: list[str] = []
+        self.meta: dict[str, dict] = {}  # message id -> {labels, auth, from}: overrides for the metadata answer
         self.failing: dict[str, int] = {}  # message id -> HTTP status to answer instead of the message
         self.requests: list[tuple[str, str]] = []
         self.revoked: list[str] = []
@@ -113,7 +114,11 @@ class FakeGoogle:
             from email import message_from_bytes
 
             sender = message_from_bytes(raw)["From"]
-            return httpx.Response(200, json={"id": message_id, "payload": {"headers": [{"name": "From", "value": sender}]}})
+            override = self.meta.get(message_id, {})
+            headers = [{"name": "From", "value": override.get("from", sender)}]
+            auth = override.get("auth", "mx.google.com; dkim=pass header.i=@example.com; spf=pass; dmarc=pass (p=REJECT sp=REJECT dis=NONE) header.from=example.com")
+            headers += [{"name": "Authentication-Results", "value": a} for a in ([auth] if isinstance(auth, str) else auth or [])]
+            return httpx.Response(200, json={"id": message_id, "labelIds": override.get("labels", ["INBOX"]), "payload": {"headers": headers}})
         self.raw_fetches.append(message_id)
         return httpx.Response(200, json={"id": message_id, "raw": base64.urlsafe_b64encode(raw).decode()})
 

@@ -50,9 +50,27 @@ class GmailPollResult:
     queued: int = 0
     messages_read: int = 0
     skipped: int = 0  # messages that could not be fetched or parsed (too large, API error); never block the sync
+    untrusted: int = 0  # allow-listed sender but spam/trash or failing DMARC: never turned into postings
 
 
 log = logging.getLogger("jhp.worker")
+
+_DMARC = re.compile(r"\bdmarc\s*=\s*([a-z]+)", re.I)
+_UNTRUSTED_LABELS = frozenset({"SPAM", "TRASH"})
+
+
+def _trusted_sender(meta: dict, header_list: list[dict]) -> bool:
+    """A From address on the allow-list is only a claim. Auto-ingest requires that Gmail did not file the message
+    as SPAM or TRASH (history.list also reports those) AND that the receiving server's own Authentication-Results
+    (the topmost one: later ones come from the sender's side) says `dmarc=pass`. A missing or unparsable result
+    is treated as untrusted: the message is skipped, never guessed at."""
+    if _UNTRUSTED_LABELS & {str(label).upper() for label in meta.get("labelIds", []) if isinstance(label, str)}:
+        return False
+    results = [h.get("value", "") for h in header_list if str(h.get("name", "")).lower() == "authentication-results"]
+    if not results:
+        return False
+    match = _DMARC.search(results[0])
+    return bool(match) and match.group(1).lower() == "pass"
 
 
 class _OfflineFetcher:
@@ -147,7 +165,7 @@ class GmailIntegration(GmailAuthorization):
         return str(data["access_token"])
 
     def _api(self, access: str, path: str, **query: str) -> dict:
-        url = f"{API}{path}" + (f"?{urlencode(query)}" if query else "")
+        url = f"{API}{path}" + (f"?{urlencode(query, doseq=True)}" if query else "")
         response = self._fetcher.get(url, headers={"Authorization": f"Bearer {access}"})
         if response.status == 401:
             self._set_status("needs_reconnect", RECONNECT_MESSAGE)
@@ -223,9 +241,13 @@ class GmailIntegration(GmailAuthorization):
         if not re.fullmatch(r"[A-Za-z0-9]{1,64}", message_id):
             return []
         try:
-            meta = self._api(access, f"/messages/{message_id}", format="metadata", metadataHeaders="From")
-            headers = {h.get("name", "").lower(): h.get("value", "") for h in meta.get("payload", {}).get("headers", [])}
+            meta = self._api(access, f"/messages/{message_id}", format="metadata", metadataHeaders=["From", "Authentication-Results"])
+            header_list = meta.get("payload", {}).get("headers", [])
+            headers = {h.get("name", "").lower(): h.get("value", "") for h in reversed(header_list)}  # first occurrence wins
             if parseaddr(headers.get("from", ""))[1].lower() not in allow:
+                return []
+            if not _trusted_sender(meta, header_list):
+                result.untrusted += 1
                 return []
             raw = self._api(access, f"/messages/{message_id}", format="raw").get("raw", "")
             data = base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4))
