@@ -218,5 +218,8 @@ class IngestGateway:
             return _error(422, *_validation_errors(error))
         if clean_https_url(event.url) is None:
             return _error(422, "url must be a public https URL")
-        self._walls.record(event)
+        tiers = self._svc.settings.get().sources_tiers
+        if not (tiers.t2 if token.client == "extension" else tiers.t3 or tiers.t4):
+            return _error(403, "this source tier is switched off in settings")  # walls are only taken from tiers that are on
+        self._walls.record(event, token.client)
         return GatewayResponse(202)

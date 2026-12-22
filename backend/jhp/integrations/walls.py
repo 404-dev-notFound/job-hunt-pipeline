@@ -34,11 +34,14 @@ class WallLog:
         self._clock = clock or SystemClock()
         self._state = IntegrationsStore(engine, self._clock)
 
-    def record(self, event: IngestEvent) -> None:
-        """Store one wall (url without query or fragment; the evidence is already a bounded plain string)."""
+    def record(self, event: IngestEvent, client: str = "contrib") -> None:
+        """Store one wall (url without query or fragment; the evidence is already a bounded plain string).
+
+        Only contrib walls (type "wall") count toward the pause: a wall seen by the click-to-save extension is the
+        user's own browsing and is kept for the record as type "wall_extension"."""
         with self._engine.begin() as conn:
             conn.execute(insert(tables.source_events).values(
-                source=event.source, type=event.type, wall=event.wall, url=_origin_and_path(event.url),
+                source=event.source, type="wall" if client == "contrib" else "wall_extension", wall=event.wall, url=_origin_and_path(event.url),
                 evidence=event.evidence, at=iso(self._clock.now())))
             total = conn.execute(select(func.count()).select_from(tables.source_events)).scalar_one()
             if total > MAX_STORED_EVENTS:
@@ -57,7 +60,8 @@ class WallLog:
         with self._engine.connect() as conn:
             return conn.execute(
                 select(func.count()).select_from(tables.source_events)
-                .where(tables.source_events.c.source == source, tables.source_events.c.at > since)).scalar_one()
+                .where(tables.source_events.c.source == source, tables.source_events.c.type == "wall",
+                       tables.source_events.c.at > since)).scalar_one()
 
     def is_paused(self, source: str) -> bool:
         return self.recent_count(source) >= WALLS_BEFORE_PAUSE

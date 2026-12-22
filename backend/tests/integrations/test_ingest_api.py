@@ -447,3 +447,32 @@ def test_token_endpoint_accepts_a_naive_expiry_and_refuses_a_past_one_without_a_
     assert past.status_code == 422
     contrib = client.post("/api/ingest-tokens", json={"label": "cli", "client": "contrib"})
     assert contrib.status_code == 201 and contrib.json()["expires_at"] is not None
+
+
+def _wall_event(source="linkedin"):
+    return {"type": "wall", "source": source, "wall": "login", "url": f"https://www.{source}.com/login", "at": "2026-12-09T10:00:00Z", "evidence": "x"}
+
+
+def test_wall_events_are_only_accepted_from_tiers_that_are_switched_on(engine, clock, secrets_store):
+    services = IntegrationServices.create(engine, secrets_store, FakeSettingsRepo(SourceTiers(t2=True)), clock=clock, extension_id=EXT_ID)
+    app = FastAPI()
+    app.include_router(ingest_router.router)
+    app.state.integration_services = services
+    client = TestClient(app, base_url="http://127.0.0.1:8765")
+    store = IngestTokenStore(engine, clock)
+    ext, cli = store.issue("e", "extension", None).token, store.issue("c", "contrib", None).token
+    assert post(client, ext_headers(ext), _wall_event(), path=EVENTS).status_code == 202
+    assert post(client, cli_headers(cli), _wall_event(), path=EVENTS).status_code == 403, "T3 and T4 are off"
+    assert len(table_rows(engine, tables.source_events)) == 1
+
+
+def test_extension_walls_do_not_pause_the_contrib_tools(client, ext_token, cli_token):
+    for _ in range(4):
+        assert post(client, ext_headers(ext_token), _wall_event(), path=EVENTS).status_code == 202
+    cap = base_body()["capture"]
+    li = base_body(source="linkedin", capture={**cap, "method": "guest_cli", "page_url": "https://www.linkedin.com/jobs/view/5/"})
+    assert post(client, cli_headers(cli_token), li).status_code == 201
+    for _ in range(3):
+        assert post(client, cli_headers(cli_token), _wall_event(), path=EVENTS).status_code == 202
+    li2 = base_body(source="linkedin", capture={**cap, "method": "guest_cli", "page_url": "https://www.linkedin.com/jobs/view/6/"})
+    assert post(client, cli_headers(cli_token), li2).status_code == 403
