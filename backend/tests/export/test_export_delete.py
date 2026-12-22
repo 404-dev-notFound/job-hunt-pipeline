@@ -197,12 +197,19 @@ def test_unwritable_workspace_is_reported_not_hidden(services):
         target.chmod(0o700)
 
 
-def test_handlers_registered_for_both_task_kinds(services):
+def test_handlers_match_the_worker_registry_signature(services, monkeypatch):
+    from types import SimpleNamespace
+
     from contracts.models import TaskKind
+    cfg = services.config
+    monkeypatch.setenv("JHP_DATA_DIR", str(cfg.data_dir))
+    monkeypatch.setenv("JHP_SECRETS_DIR", str(cfg.secrets_dir))
+    monkeypatch.setenv("JHP_WORKSPACE_DIR", str(cfg.workspace_dir))
     assert set(HANDLERS) == {TaskKind.EXPORT, TaskKind.DELETE_EVERYTHING}
     populate(services)
-    assert HANDLERS[TaskKind.EXPORT]({}, services, 1)["rows"]["jobs"] == 1
-    assert HANDLERS[TaskKind.DELETE_EVERYTHING]({}, services, 2)["files_removed"] >= 1
+    ctx = SimpleNamespace(task_id=5)
+    assert HANDLERS[TaskKind.EXPORT](ctx, {})["rows"]["jobs"] == 1
+    assert HANDLERS[TaskKind.DELETE_EVERYTHING](ctx, {})["files_removed"] >= 1
 
 
 def test_requires_typed_confirm_through_the_api(tmp_path):
