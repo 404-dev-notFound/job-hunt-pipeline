@@ -71,6 +71,17 @@ export function defuseOpeners(text) {
 }
 
 const ACTIVE = new Set(["script", "style", "iframe", "object", "embed", "noscript", "template"]);
+/** Remove inline event-handler attributes from one tag until none are left (removal can join pieces into a new one). */
+function dropHandlers(tag) {
+  let t = tag;
+  for (let i = 0; i < 8; i++) {
+    const next = t.replace(ON_ATTR, "");
+    if (next === t) return t;
+    t = next;
+  }
+  return t.replace(/\son[a-z]+\s*=/gi, " ");
+}
+
 const ON_ATTR = /\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi;
 
 /**
@@ -117,7 +128,7 @@ export function removeActiveContent(input, max = INPUT_BUDGET) {
     }
     const gt = s.indexOf(">", lt + 1);
     if (gt === -1) { out += s.slice(lt).replace(/</g, " "); break; }
-    out += s.slice(lt, gt + 1).replace(ON_ATTR, "");
+    out += dropHandlers(s.slice(lt, gt + 1));
     i = gt + 1;
   }
   return out;

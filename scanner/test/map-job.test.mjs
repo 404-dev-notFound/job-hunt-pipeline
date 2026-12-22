@@ -124,3 +124,10 @@ test("cleanText: fuzzed markup never yields a contract tag (and ordinary text su
 test("toScannerJob: a title that was only markup is dropped, so the source count never includes a line the client would skip", () => {
   assert.equal(toScannerJob({ title: "<b></b>", url: "https://a.example.com/x", company: "c" }, {}).dropped, "no_title");
 });
+
+test("stripActiveHtml: removing one handler cannot join the rest into a new one", () => {
+  for (const html of ['<p o onclick="a"nclick="alert(1)">x</p>', '<p onon onclick=1click=2>x</p>', '<img src=x ononerror=1error=alert(1)>']) {
+    const out = stripActiveHtml(html);
+    assert.doesNotMatch(out, /\son[a-z]+\s*=/i, `${html} -> ${out}`);
+  }
+});
