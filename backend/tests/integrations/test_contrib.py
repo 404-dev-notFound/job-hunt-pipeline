@@ -40,7 +40,7 @@ def test_every_contrib_readme_opens_with_the_plain_warning():
 
 def test_contrib_has_no_credential_or_cookie_handling_code():
     source = "\n".join(p.read_text(encoding="utf-8") for p in (CONTRIB / "linkedin-guest" / "src").glob("*.js"))
-    assert not re.search(r"document\.cookie|Set-Cookie|\.cookie\b|localStorage|puppeteer|playwright|stealth|2captcha|proxy", source, re.I)
+    assert not re.search(r"document\.cookie|Set-Cookie|\.cookie\b|localStorage|puppeteer|playwright|stealth|2captcha|proxy[-_ ]?(?:rotat|pool|list)|rotating", source, re.I)
     assert "credentials: \"omit\"" in source and "redirect: \"manual\"" in source
 
 

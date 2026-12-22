@@ -11,6 +11,20 @@ env:   JHP_INGEST_TOKEN  contrib ingest token from your app (Settings, Sources)
        JHP_APP_URL       default http://127.0.0.1:8765 (loopback only)
 limits: ${LIMITS.maxQueries} queries, ${LIMITS.maxPagesPerQuery} pages per query, ${LIMITS.maxDetailsPerRun} details per run, 2 runs per day, 8-15 s between requests.`;
 
+/**
+ * Node only honours HTTP_PROXY when NODE_USE_ENV_PROXY=1. If that is on, the ingest POST to your own app (which
+ * carries the bearer token) would go through the proxy unless loopback is excluded. Returns a message or null.
+ */
+export function proxyProblem(env) {
+  const on = ["1", "true"].includes(String(env.NODE_USE_ENV_PROXY ?? "").toLowerCase());
+  const proxied = ["HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy"].some((name) => env[name]);
+  const noProxy = String(env.NO_PROXY ?? env.no_proxy ?? "");
+  if (on && proxied && !/(^|,)\s*(127\.0\.0\.1|localhost|\*)\s*(,|$)/.test(noProxy)) {
+    return "NODE_USE_ENV_PROXY is on and a proxy is set: your ingest token would travel through that proxy. Set NO_PROXY=127.0.0.1,localhost or unset the proxy.";
+  }
+  return null;
+}
+
 export function parseArgs(argv) {
   const out = { queries: [], accepted: false };
   for (let i = 0; i < argv.length; i++) {
@@ -48,6 +62,11 @@ async function main() {
     return EXIT.OK;
   }
   process.stderr.write(`${WARNING}\n\n`);
+  const proxy = proxyProblem(process.env);
+  if (proxy) {
+    process.stderr.write(`${proxy}\n`);
+    return EXIT.REFUSED;
+  }
   const result = await run({
     ...args,
     token: process.env.JHP_INGEST_TOKEN ?? "",

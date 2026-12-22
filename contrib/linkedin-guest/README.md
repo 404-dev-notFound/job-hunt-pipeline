@@ -27,6 +27,9 @@ You run it on your own responsibility. It is off by default and does nothing unl
 JHP_INGEST_TOKEN=jhp_it_...  node src/cli.js --location "Dubai" --query "ml engineer" --i-accept-the-risk
 ```
 
+Do not route the tool through a proxy: if you set `NODE_USE_ENV_PROXY=1` with `HTTP_PROXY`, also set
+`NO_PROXY=127.0.0.1,localhost`, otherwise the ingest token would travel through the proxy (the tool refuses to start).
+
 In the app: switch tier T3 on (Settings, Sources) and create an ingest token with client "contrib". Node 22 or newer,
 no dependencies. Tests: `npm test`.
 
