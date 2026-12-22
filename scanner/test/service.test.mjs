@@ -59,3 +59,51 @@ test("token file must be 64 hex chars", () => {
   assert.equal(loadToken(good).toString(), TOKEN);
   assert.throws(() => loadToken(bad), /malformed/);
 });
+
+import { request as httpRequest } from "node:http";
+
+function rawPost(base, path, { chunks, delayMs = 0, headers = {} }) {
+  return new Promise((resolve) => {
+    const url = new URL(base);
+    const req = httpRequest({ hostname: url.hostname, port: url.port, path, method: "POST", headers: { "x-scanner-token": TOKEN, "content-type": "application/json", ...headers } }, (res) => {
+      res.resume();
+      res.on("end", () => resolve(res.statusCode));
+    });
+    req.on("error", () => resolve("closed"));
+    (async () => {
+      for (const c of chunks) {
+        if (req.destroyed) return;
+        req.write(c);
+        if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
+      }
+      req.end();
+    })();
+  });
+}
+
+test("body: a chunked body over the cap is refused with 413 (no content-length to check)", async () => {
+  await withServer(async (base) => {
+    const status = await rawPost(base, "/v1/fetch-posting", { chunks: ["{\"url\":\"", "x".repeat(20 * 1024), "\"}"] });
+    assert.equal(status, 413);
+  });
+});
+
+test("body: a stalled body is cut at the deadline and frees its slot (4 slow clients cannot make the service busy)", async () => {
+  const server = createScanner(Buffer.from(TOKEN), { bodyDeadlineMs: 150 });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  try {
+    const slow = Array.from({ length: 6 }, () => rawPost(base, "/v1/liveness", { chunks: ["{", " ", " ", " ", " ", " ", "\"items\":[]}"], delayMs: 100 }));
+    await new Promise((r) => setTimeout(r, 60));
+    const probe = await fetch(`${base}/v1/liveness`, { method: "POST", headers: { "x-scanner-token": TOKEN, "content-type": "application/json" }, body: JSON.stringify({ items: [] }) });
+    assert.equal(probe.status, 503, "while 4 slow bodies hold the slots the service is busy");
+    const results = await Promise.all(slow);
+    assert.ok(results.every((r) => r === 408 || r === 503), JSON.stringify(results));
+    assert.ok(results.includes(408), "slow bodies are cut with 408");
+    const after = await fetch(`${base}/v1/liveness`, { method: "POST", headers: { "x-scanner-token": TOKEN, "content-type": "application/json" }, body: JSON.stringify({ items: [] }) });
+    assert.equal(after.status, 200, "slots are free again");
+  } finally {
+    server.closeAllConnections?.();
+    await new Promise((r) => server.close(r));
+  }
+});

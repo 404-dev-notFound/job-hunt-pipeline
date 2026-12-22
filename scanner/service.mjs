@@ -24,6 +24,7 @@ export const VERSION = "0.1.0";
 const TOKEN_PATTERN = /^[0-9a-f]{64}$/;
 const MAX_BODY = { "/v1/scan": 4 * 1024 * 1024, "/v1/fetch-posting": 8 * 1024, "/v1/liveness": 256 * 1024 };
 const MAX_ACTIVE = 4;
+const BODY_DEADLINE_MS = 15_000;
 const PROVIDERS_DIR = fileURLToPath(new URL("./vendor/providers/", import.meta.url));
 
 export function loadToken(path) {
@@ -44,8 +45,8 @@ function send(res, status, body) {
   res.end(payload);
 }
 
-/** Read a JSON body under a byte cap. Rejects with {status, error}. */
-function readJson(req, max) {
+/** Read a JSON body under a byte cap and a total deadline. Rejects with {status, error}. */
+function readJson(req, max, deadlineMs) {
   return new Promise((resolve, reject) => {
     const type = String(req.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
     if (type !== "application/json") return reject({ status: 415, error: "content_type_must_be_json" });
@@ -53,14 +54,23 @@ function readJson(req, max) {
     if (Number.isFinite(declared) && declared > max) return reject({ status: 413, error: "body_too_large" });
     const chunks = [];
     let total = 0;
+    let settled = false;
+    const finish = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      fn(value);
+    };
+    // A slow or stalled body must not hold one of the few request slots: give up after the deadline.
+    const timer = setTimeout(() => { finish(reject, { status: 408, error: "body_timeout" }); }, deadlineMs);
     req.on("data", (c) => {
       total += c.length;
-      if (total > max) { req.destroy(); reject({ status: 413, error: "body_too_large" }); } else chunks.push(c);
+      if (total > max) finish(reject, { status: 413, error: "body_too_large" }); else if (!settled) chunks.push(c);
     });
     req.on("end", () => {
-      try { resolve(JSON.parse(Buffer.concat(chunks).toString("utf8"))); } catch { reject({ status: 400, error: "invalid_json" }); }
+      try { finish(resolve, JSON.parse(Buffer.concat(chunks).toString("utf8"))); } catch { finish(reject, { status: 400, error: "invalid_json" }); }
     });
-    req.on("error", () => reject({ status: 400, error: "read_error" }));
+    req.on("error", () => finish(reject, { status: 400, error: "read_error" }));
   });
 }
 
@@ -73,6 +83,7 @@ export function createScanner(token, options = {}) {
   let providersPromise = options.providers ? Promise.resolve(options.providers) : null;
   const getProviders = () => (providersPromise ??= loadProviders(PROVIDERS_DIR));
   const log = options.log ?? (() => {});
+  const bodyDeadlineMs = options.bodyDeadlineMs ?? BODY_DEADLINE_MS;
   let active = 0;
 
   const server = createServer(async (req, res) => {
@@ -91,12 +102,19 @@ export function createScanner(token, options = {}) {
     if (active >= MAX_ACTIVE) return send(res, 503, { error: "busy" });
     active++;
     try {
-      const body = await readJson(req, MAX_BODY[path]);
+      const body = await readJson(req, MAX_BODY[path], bodyDeadlineMs);
       if (path === "/v1/scan") return await handleScan(res, body);
       if (path === "/v1/fetch-posting") return await handleFetch(res, body);
       return await handleLiveness(res, body);
     } catch (err) {
-      if (err && Number.isInteger(err.status) && typeof err.error === "string") return send(res, err.status, { error: err.error });
+      if (err && Number.isInteger(err.status) && typeof err.error === "string") {
+        // The client may still be sending: answer, then drop the connection instead of reading the rest.
+        if (err.status === 408 || err.status === 413) {
+          res.setHeader("connection", "close");
+          res.once("finish", () => req.destroy());
+        }
+        return send(res, err.status, { error: err.error });
+      }
       log(`unhandled ${path}: ${err?.code ?? err?.name ?? "error"}`);
       if (!res.headersSent) return send(res, 500, { error: "internal_error" });
       res.destroy();
