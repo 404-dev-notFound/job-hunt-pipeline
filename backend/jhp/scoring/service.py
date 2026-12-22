@@ -180,6 +180,8 @@ class SqlScorer:
         if verdict == "FAIL":
             self.jobs.set_score(job_id, triage_5, sanitize_model_text(out.reason), None)
             self._move(job, "Below threshold", f"triage {triage_5}")
+        else:  # PASS and MARGINAL go on to the full evaluation (the pipeline plans `evaluate` for Queued jobs)
+            self._move(job, "Queued", f"triage {verdict} {triage_5}")
         return record
 
     # ------------------------------------------------------------------ pass 2
