@@ -10,6 +10,7 @@ Needs write access to the secrets directory (init-time context): the services mo
 """
 from __future__ import annotations
 
+import logging
 import os
 import secrets
 from collections.abc import Callable
@@ -21,6 +22,7 @@ from contracts.env import MASTER_KEY_BYTES
 from jhp.core import crypto
 from jhp.db.secret_store import DbSecretStore, KeyMismatchError
 
+log = logging.getLogger("jhp.key_rotation")
 NEW_SUFFIX = ".new"
 STEPS = ("key_written", "db_rotated", "renamed")
 
@@ -68,6 +70,26 @@ def recover_pending_rotation(engine: Engine, key_path: Path) -> str:
     raise KeyMismatchError("neither master.key nor master.key.new opens the database")
 
 
+def resolve_master_key(engine: Engine, key_path: Path, current: bytes) -> bytes:
+    """The key to start with, healing an interrupted rotation so it can never brick start.
+
+    Normal case (no `master.key.new` visible): `current` is returned untouched. With a pending file the database decides
+    which key is right: recovery renames or discards it when the directory is writable; on a read-only mount the
+    new key is used from memory when the database already switched to it. A pending file that opens nothing raises.
+    """
+    pending = _new_path(key_path)
+    if not pending.exists():
+        return current
+    try:
+        recover_pending_rotation(engine, key_path)
+        return crypto.load_master_key(key_path)
+    except OSError:
+        log.warning("master.key.new is pending and the secrets directory is read-only: finish with "
+                    "`python -m jhp.db.key_rotation recover` from a context that can write it")
+        new_key = crypto.load_master_key(pending)
+        return new_key if DbSecretStore(engine, new_key).keycheck_matches() else current
+
+
 def rotate_master_key_on_disk(engine: Engine, key_path: Path, after_step: Callable[[str], None] = lambda step: None) -> int:
     """Rotate master.key and re-wrap the database. `after_step` is a test seam that can simulate a crash."""
     recover_pending_rotation(engine, key_path)
@@ -84,3 +106,30 @@ def rotate_master_key_on_disk(engine: Engine, key_path: Path, after_step: Callab
     _fsync_dir(key_path.parent)
     after_step("renamed")
     return version
+
+
+def main(argv: list[str] | None = None) -> int:
+    """`python -m jhp.db.key_rotation recover`: finish or discard an interrupted rotation (needs a writable secrets dir)."""
+    import sys
+
+    from jhp.core.config import load_config
+    from jhp.db.engine import create_db_engine
+
+    args = list(sys.argv[1:] if argv is None else argv)
+    if args != ["recover"]:
+        sys.stderr.write("usage: python -m jhp.db.key_rotation recover\n")
+        return 2
+    config = load_config()
+    engine = create_db_engine(config.db_path)
+    try:
+        sys.stdout.write(f"rotation: {recover_pending_rotation(engine, config.master_key_file)}\n")
+    except (OSError, crypto.CryptoError, KeyMismatchError) as exc:
+        sys.stderr.write(f"rotation: {type(exc).__name__}: {exc}\n")
+        return 1
+    finally:
+        engine.dispose()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
