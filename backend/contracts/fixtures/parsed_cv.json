@@ -1,7 +1,9 @@
 {
   "facts": [
-    {"kind": "skill", "data": {"name": "PyTorch", "years": 3}, "source_quote": "PyTorch (3 years)"},
-    {"kind": "experience", "data": {"employer": "Example Analytics Co", "title": "Data Scientist", "start": "2021-03", "end": null},
+    {"kind": "skill", "data": [{"key": "name", "value": "PyTorch"}, {"key": "years", "value": 3}], "source_quote": "PyTorch (3 years)"},
+    {"kind": "experience",
+     "data": [{"key": "employer", "value": "Example Analytics Co"}, {"key": "title", "value": "Data Scientist"},
+              {"key": "start", "value": "2021-03"}, {"key": "end", "value": null}],
      "source_quote": "Data Scientist, Example Analytics Co, Mar 2021 - present"}
   ],
   "language": "en",

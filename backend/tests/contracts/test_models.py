@@ -303,13 +303,77 @@ def test_parsed_cv_facts_need_a_source_quote_and_bounded_data():
     with pytest.raises(pydantic.ValidationError):
         llm_outputs.ParsedCv.model_validate(raw)
     raw = load_fixture_json("parsed_cv.json")
-    raw["facts"][0]["data"] = {f"k{i}": i for i in range(21)}
+    raw["facts"][0]["data"] = [{"key": f"k{i}", "value": i} for i in range(21)]
     with pytest.raises(pydantic.ValidationError):
         llm_outputs.ParsedCv.model_validate(raw)
     raw = load_fixture_json("parsed_cv.json")
-    raw["facts"][0]["data"] = {"nested": {"x": 1}}
+    raw["facts"][0]["data"] = [{"key": "nested", "value": {"x": 1}}]
     with pytest.raises(pydantic.ValidationError):
         llm_outputs.ParsedCv.model_validate(raw)
+
+
+def test_parsed_fact_data_is_a_list_of_key_value_pairs_not_an_object():
+    raw = load_fixture_json("parsed_cv.json")
+    assert isinstance(raw["facts"][0]["data"], list)
+    raw["facts"][0]["data"] = {"name": "PyTorch"}  # the old shape: an object has no declared properties
+    with pytest.raises(pydantic.ValidationError):
+        llm_outputs.ParsedCv.model_validate(raw)
+
+
+@pytest.mark.parametrize("key", ["Name", "1st", "has space", "", "x" * 41, "a-b"])
+def test_parsed_fact_rejects_malformed_keys(key):
+    with pytest.raises(pydantic.ValidationError):
+        llm_outputs.FactDatum.model_validate({"key": key, "value": 1})
+
+
+def test_parsed_fact_rejects_duplicate_keys():
+    raw = load_fixture_json("parsed_cv.json")
+    raw["facts"][0]["data"] = [{"key": "name", "value": "A"}, {"key": "name", "value": "B"}]
+    with pytest.raises(pydantic.ValidationError, match="duplicate"):
+        llm_outputs.ParsedCv.model_validate(raw)
+
+
+def test_fact_data_converts_between_pairs_and_dict_both_ways():
+    fact = llm_outputs.ParsedCv.model_validate(load_fixture_json("parsed_cv.json")).facts[1]
+    as_dict = llm_outputs.fact_data_to_dict(fact.data)
+    assert as_dict == {"employer": "Example Analytics Co", "title": "Data Scientist", "start": "2021-03", "end": None}
+    pairs = llm_outputs.fact_data_from_dict(as_dict)
+    assert llm_outputs.fact_data_to_dict(pairs) == as_dict
+    assert [p.key for p in pairs] == list(as_dict)
+    with pytest.raises(pydantic.ValidationError):
+        llm_outputs.fact_data_from_dict({"Bad Key": 1})
+
+
+def test_proposed_template_rubric_weights_is_a_list_of_dimension_weights():
+    raw = load_fixture_json("proposed_template.json")
+    assert isinstance(raw["rubric_weights"], list)
+    template = llm_outputs.ProposedTemplate.model_validate(raw)
+    weights = llm_outputs.rubric_weights_to_dict(template.rubric_weights)
+    assert weights == {
+        "skills_match": 0.35, "experience_level": 0.25, "culture_behavioral": 0.1, "career_direction": 0.15,
+        "compensation": 0.15,
+    }
+    assert llm_outputs.rubric_weights_to_dict(None) is None
+    assert llm_outputs.rubric_weights_from_dict(None) is None
+    assert llm_outputs.rubric_weights_to_dict(llm_outputs.rubric_weights_from_dict(weights)) == weights
+    raw["rubric_weights"] = {"skills_match": 1.0}
+    with pytest.raises(pydantic.ValidationError):
+        llm_outputs.ProposedTemplate.model_validate(raw)
+    raw["rubric_weights"] = None
+    assert llm_outputs.ProposedTemplate.model_validate(raw).rubric_weights is None
+
+
+@pytest.mark.parametrize("pairs", [
+    [{"key": "skills_match", "value": 0.5}, {"key": "skills_match", "value": 0.5}],  # duplicate
+    [{"key": "unknown_dimension", "value": 0.5}],
+    [{"key": "skills_match", "value": -0.1}],
+    [{"key": "skills_match", "value": float("inf")}],
+])
+def test_proposed_template_rejects_bad_rubric_weights(pairs):
+    raw = load_fixture_json("proposed_template.json")
+    raw["rubric_weights"] = pairs
+    with pytest.raises(pydantic.ValidationError):
+        llm_outputs.ProposedTemplate.model_validate(raw)
 
 
 def test_proposed_template_and_answers_are_capped():
