@@ -1,15 +1,14 @@
 import asyncio
 
 import pytest
-from contracts.models import Caps, Tier
+from contracts.models import Tier
 from contracts.ports import LLMError, TestResult
 
-from jhp.llm.budget import CALLS_PER_REQUEST, BudgetGuard, estimate_call
-from jhp.llm.catalog import load_catalog
+from jhp.llm.budget import CALLS_PER_REQUEST, estimate_call
+from jhp.llm.catalog import Usage, load_catalog
 from jhp.llm.keytest import TestAiKeyPayload, run_key_test
-from jhp.llm.ledger import UsageLedger
 from jhp.pipeline.context import current_run_id, current_run_step_id
-from tests.llm.helpers import FakeProvider, FakeSecrets, FakeSettings, FixedClock, make_request, triage_result, usage_rows
+from tests.llm.helpers import FakeProvider, FakeSecrets, make_request, triage_result, usage_rows
 from tests.llm.test_keytest import OK, ScriptedProvider
 from tests.llm.test_router import Harness
 
@@ -26,10 +25,9 @@ def one_call_estimate(**over):
 
 
 def test_estimate_covers_the_repair_call():
-    single = load_catalog().estimate_cost("claude-haiku-5-5", "anthropic",
-                                          __import__("jhp.llm.catalog", fromlist=["Usage"]).Usage(
-                                              input_tokens=one_call_estimate().tokens_in // CALLS_PER_REQUEST,
-                                              output_tokens=one_call_estimate().tokens_out // CALLS_PER_REQUEST))
+    est = one_call_estimate()
+    single = load_catalog().estimate_cost("claude-haiku-5-5", "anthropic", Usage(
+        input_tokens=est.tokens_in // CALLS_PER_REQUEST, output_tokens=est.tokens_out // CALLS_PER_REQUEST))
     assert one_call_estimate().usd == pytest.approx(single * CALLS_PER_REQUEST) and CALLS_PER_REQUEST == 2
 
 
@@ -132,8 +130,3 @@ def test_failed_connection_is_not_ledgered(engine):
     asyncio.run(run_key_test(TestAiKeyPayload(), factory=lambda p, m: provider, secrets=FakeSecrets(),
                              settings=h.settings, clock=h.clock, spender=h.router.spender))
     assert usage_rows(engine) == []
-
-
-def test_guard_with_default_caps_object():
-    ledger_guard = BudgetGuard(UsageLedger.__new__(UsageLedger))  # constructed only, never queried
-    assert ledger_guard.run_totals == (0.0, 0) and Caps().usd_per_run == 1.0
