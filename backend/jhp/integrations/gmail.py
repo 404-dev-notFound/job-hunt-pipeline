@@ -14,6 +14,7 @@ that row only until the worker exchanges it (contract request: a SecretStore nam
 from __future__ import annotations
 
 import base64
+import logging
 import re
 from dataclasses import dataclass
 from email.utils import parseaddr
@@ -48,6 +49,10 @@ class ReconnectNeeded(GmailError):
 class GmailPollResult:
     queued: int = 0
     messages_read: int = 0
+    skipped: int = 0  # messages that could not be fetched or parsed (too large, API error); never block the sync
+
+
+log = logging.getLogger("jhp.worker")
 
 
 class _OfflineFetcher:
@@ -222,6 +227,13 @@ class GmailIntegration(GmailAuthorization):
             raw = self._api(access, f"/messages/{message_id}", format="raw").get("raw", "")
             data = base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4))
             mail = parse_eml(data)
+        except ReconnectNeeded:
+            raise  # a rejected authorisation is fatal for the whole poll
+        except (FetchError, GmailError) as error:
+            # One oversized, slow or failing message must not stall the sync forever: skip it, count it, log the class only.
+            result.skipped += 1
+            log.warning("gmail message skipped: %s", getattr(error, "code", type(error).__name__))
+            return []
         except (LookupError, EmlRejected, ValueError):
             return []
         if mail.sender not in allow:

@@ -37,6 +37,7 @@ class FakeGoogle:
         self.history_404 = False
         self.invalid_grant = False
         self.raw_fetches: list[str] = []
+        self.failing: dict[str, int] = {}  # message id -> HTTP status to answer instead of the message
         self.requests: list[tuple[str, str]] = []
         self.revoked: list[str] = []
         self.revoke_status = 200
@@ -104,6 +105,8 @@ class FakeGoogle:
 
     def _message(self, message_id: str, query: dict[str, str], raw_query: str) -> httpx.Response:
         raw = self.messages.get(message_id)
+        if message_id in self.failing:
+            return httpx.Response(self.failing[message_id], json={})
         if raw is None:
             return httpx.Response(404, json={})
         if query.get("format") == "metadata":

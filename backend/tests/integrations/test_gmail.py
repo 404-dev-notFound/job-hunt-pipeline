@@ -235,3 +235,41 @@ def test_pkce_verifier_is_rfc7636_shaped_and_bound_to_secret_and_state():
     assert len(a) == 43 and set(a) <= set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
     assert a != pkce_verifier("client-secret-b", "1" * 64) and a != pkce_verifier("client-secret-a", "2" * 64)
     assert a == pkce_verifier("client-secret-a", "1" * 64)
+
+
+def _small_cap_gmail(services, google, max_bytes=64 * 1024):
+    fetcher = SafeFetcher(resolver=lambda host: ["93.184.216.34"], transport=httpx.MockTransport(google.handler), max_bytes=max_bytes,
+                          allowed_hosts=frozenset({"oauth2.googleapis.com", "gmail.googleapis.com"}), purpose="gmail")
+    return GmailIntegration(services, fetcher)
+
+
+def test_one_oversized_mail_is_skipped_and_the_sync_moves_on(gmail, google, services, engine):
+    connect(gmail, google)
+    capped = _small_cap_gmail(services, google)
+    google.add_message("big", alert_mail(ALLOWED, marker="X" * 200_000))
+    google.add_message("ok1", alert_mail(ALLOWED, marker="valid"))
+    result = capped.poll()
+    assert result.skipped == 1 and result.messages_read == 1 and result.queued == 2
+    assert IntegrationsStore(engine).get("gmail_state").config["history_id"] == str(google.history_id), "the history id advanced"
+    google.raw_fetches.clear()
+    google.add_message("ok2", alert_mail(ALLOWED, sample="linkedin_alert.html", subject="later"))
+    again = capped.poll()
+    assert google.raw_fetches == ["ok2"], "the oversized mail is never fetched again"
+    assert again.skipped == 0
+
+
+def test_a_failing_message_does_not_abort_the_poll(gmail, google):
+    connect(gmail, google)
+    google.add_message("broken", alert_mail(ALLOWED))
+    google.add_message("fine", alert_mail(ALLOWED))
+    google.failing["broken"] = 500
+    result = gmail.poll()
+    assert result.skipped == 1 and result.messages_read == 1
+
+
+def test_a_rejected_authorisation_is_still_fatal_mid_poll(gmail, google):
+    connect(gmail, google)
+    google.add_message("m1", alert_mail(ALLOWED))
+    google.failing["m1"] = 401
+    with pytest.raises(ReconnectNeeded):
+        gmail.poll()
