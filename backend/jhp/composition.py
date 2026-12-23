@@ -10,7 +10,15 @@ from sqlalchemy import Engine, func, select
 
 from contracts import tables
 from contracts.api_models import ScheduleUpdate
-from contracts.ports import Clock, SecretStore, SettingsRepo
+from contracts.models import Job
+from contracts.ports import Clock, JobsRepo, SecretStore, SettingsRepo
+from jhp.core.config import AppConfig
+from jhp.cv.deps import CvApiServices
+from jhp.cv.documents import BlobStore, DocumentStore
+from jhp.cv.facts import FactStore
+from jhp.cv.ports import ContactContext, JobContext
+from jhp.cv.tasks import TaskQueue as CvTaskQueue
+from jhp.db.jobs_repo import SqlJobsRepo
 from jhp.db.logs import TaskQueue
 from jhp.onboarding.ports import SeedEntry
 from jhp.onboarding.store import SqlProfileRepo
@@ -54,3 +62,51 @@ def build_wizard_service(engine: Engine, settings: SettingsRepo, secrets: Secret
         settings=settings, profiles=SqlProfileRepo(engine), secrets=secrets, tasks=TaskQueue(engine, clock.now),
         schedule=SqlScheduleWriter(RunStore(engine), clock), facts=facts or SqlFactsReader(engine),
         seed=seed or NoSeed(), clock=clock)
+
+
+class SqlJobContexts:
+    """Read-only view over jobs + postings for tailoring and drafts. The posting text is untrusted DATA."""
+
+    def __init__(self, engine: Engine) -> None:
+        self._engine = engine
+
+    def get(self, job_id: str) -> JobContext | None:
+        jobs, postings = tables.jobs, tables.postings
+        query = (select(jobs.c.company, jobs.c.role, jobs.c.location, postings.c.description_text)
+                 .select_from(jobs.outerjoin(postings, postings.c.id == jobs.c.posting_id)).where(jobs.c.job_id == job_id))
+        with self._engine.connect() as conn:
+            row = conn.execute(query).first()
+        if row is None:
+            return None
+        return JobContext(job_id=job_id, company=row.company or "", role=row.role or "", location=row.location,
+                          posting_text=row.description_text or "")
+
+
+class SqlContactLookup:
+    def __init__(self, engine: Engine) -> None:
+        self._engine = engine
+
+    def get(self, contact_id: int) -> ContactContext | None:
+        contacts = tables.contacts
+        with self._engine.connect() as conn:
+            row = conn.execute(select(contacts.c.id, contacts.c.job_id, contacts.c.name, contacts.c.title)
+                               .where(contacts.c.id == contact_id)).first()
+        return None if row is None else ContactContext(contact_id=row.id, job_id=row.job_id, name=row.name, title=row.title)
+
+
+class JobsAsReader:
+    """The CV routes ask for `get_job`; the jobs repository calls it `get`."""
+
+    def __init__(self, jobs: JobsRepo | SqlJobsRepo) -> None:
+        self._jobs = jobs
+
+    def get_job(self, job_id: str) -> Job | None:
+        return self._jobs.get(job_id)
+
+
+def build_cv_api_services(engine: Engine, config: AppConfig, clock: Clock) -> CvApiServices:
+    profiles = SqlProfileRepo(engine)
+    jobs = SqlJobsRepo(engine)
+    return CvApiServices(
+        facts=FactStore(engine), docs=DocumentStore(engine, clock.now), blobs=BlobStore(config.data_dir, config.workspace_dir),
+        profile=profiles, jobs=jobs, job_reader=JobsAsReader(jobs), tasks=CvTaskQueue(engine, clock.now), now=clock.now)

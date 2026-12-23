@@ -50,18 +50,56 @@ def test_the_worker_reads_the_key_the_api_stored(worker_env):
 def test_a_missing_port_leaves_the_pipeline_unwired_with_a_named_warning(worker_env, caplog):
     _, wired = worker_env
     with caplog.at_level(logging.WARNING, logger="jhp.wiring"):
-        assert assemble_services(wired, scorer=Port(), ingest=Port(), cv=None, drafts=Port()) is None
-    assert "cv" in caplog.text and "scorer" not in caplog.text
+        assert assemble_services(wired, scorer=Port(), ingest=None) is None
+    assert "ingest" in caplog.text and "scorer" not in caplog.text
 
 
 def test_all_ports_bound_gives_services_over_the_real_repositories(worker_env):
     services, wired = worker_env
-    built = assemble_services(wired, scorer=Port(), ingest=Port(), cv=Port(), drafts=Port())
+    built = assemble_services(wired, scorer=Port(), ingest=Port())
     assert isinstance(built, Services)
     assert built.budget is wired.budget and isinstance(built.budget, BudgetPort)
     assert built.settings is wired.settings and built.engine is wired.engine
     assert type(built.jobs).__name__ == "SqlJobsRepo" and type(built.reads).__name__ == "SqlPipelineReads"
+    assert built.cv is wired.cv and built.drafts is wired.drafts and built.documents is wired.documents
     assert type(built.events).__name__ == "DbEventSink" and built.workspace == wired.config.workspace_dir
+
+
+def test_the_cv_stack_shares_one_router_and_one_render_client_and_parse_cv_is_configured(worker_env):
+    from jhp.cv.builder import CvPipeline
+    from jhp.cv.parse import CvParser
+    from jhp.drafts.service import DraftService
+    from jhp.worker.handlers import cv as cv_handlers
+
+    _, wired = worker_env
+    assert isinstance(wired.cv, CvPipeline) and isinstance(wired.drafts, DraftService)
+    assert wired.cv.llm is wired.router and wired.drafts.llm is wired.router
+    assert wired.cv.render is not None and wired.cv.facts is wired.drafts.facts
+    parser = cv_handlers._factory(None)
+    assert isinstance(parser, CvParser) and parser.llm is wired.router and parser.render is wired.cv.render
+
+
+def test_job_context_reads_the_posting_text_and_contact_lookup_reads_the_job(worker_env):
+    from sqlalchemy import insert
+
+    from jhp.composition import SqlContactLookup, SqlJobContexts
+
+    services, wired = worker_env
+    with wired.engine.begin() as conn:
+        posting = conn.execute(insert(tables.postings).values(
+            url_key="example.com/jobs/1", description_text="Build data pipelines.")).inserted_primary_key[0]
+        conn.execute(insert(tables.jobs).values(job_id="J-0001", posting_id=posting, status="Queued", company="Example Corp",
+                                                role="Data Engineer", location="Dubai", created_at="2026-12-09T06:00:00Z"))
+        conn.execute(insert(tables.jobs).values(job_id="J-0002", status="Queued", created_at="2026-12-09T06:00:00Z"))
+        contact = conn.execute(insert(tables.contacts).values(job_id="J-0001", name="Alex Example", title="Recruiter",
+                                                              created_at="2026-12-09T06:00:00Z")).inserted_primary_key[0]
+    contexts = SqlJobContexts(wired.engine)
+    ctx = contexts.get("J-0001")
+    assert (ctx.company, ctx.role, ctx.location, ctx.posting_text) == ("Example Corp", "Data Engineer", "Dubai", "Build data pipelines.")
+    assert contexts.get("J-0002").posting_text == "" and contexts.get("J-9999") is None
+    found = SqlContactLookup(wired.engine).get(contact)
+    assert (found.job_id, found.name, found.title) == ("J-0001", "Alex Example", "Recruiter")
+    assert SqlContactLookup(wired.engine).get(999) is None
 
 
 def add_run_step(engine, run_id):

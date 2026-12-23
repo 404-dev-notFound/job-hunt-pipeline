@@ -11,20 +11,28 @@ here is a test double; the doubles of the end-to-end test live in tests/ only.
 from __future__ import annotations
 
 import logging
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
 from sqlalchemy import Engine, func, select
 
 from contracts import tables
+from contracts.env import ENV_VARS
 from contracts.ports import Clock, SettingsRepo
-from jhp.composition import build_wizard_service
+from jhp.composition import SqlContactLookup, SqlJobContexts, build_wizard_service
 from jhp.core import crypto
 from jhp.core.config import AppConfig, load_config
-from jhp.db.documents_repo import SqlDocumentsRepo
+from jhp.cv.builder import CvPipeline
+from jhp.cv.documents import BlobStore, DocumentStore
+from jhp.cv.facts import FactStore
+from jhp.cv.parse import CvParser
+from jhp.cv.render_client import SpoolRenderClient
+from jhp.db.contacts_repo import SqlContactsRepo
 from jhp.db.jobs_repo import SqlJobsRepo
 from jhp.db.secret_store import DbSecretStore
 from jhp.db.settings_repo import SqlSettingsRepo
+from jhp.drafts.service import DraftService
 from jhp.llm.breaker import BLOCKING_STATUSES, CircuitBreaker
 from jhp.llm.budget import BudgetGuard
 from jhp.llm.factory import default_factory
@@ -39,6 +47,7 @@ from jhp.pipeline.ports import BudgetCheck, RunUsage
 from jhp.pipeline.reads import SqlPipelineReads
 from jhp.pipeline.services import Services
 from jhp.worker.handlers import ai as ai_handlers
+from jhp.worker.handlers import cv as cv_handlers
 
 log = logging.getLogger("jhp.wiring")
 
@@ -87,6 +96,31 @@ class WorkerWiring:
     router: Router
     library: PromptLibrary
     budget: LlmBudget
+    cv: CvPipeline
+    drafts: DraftService
+    documents: DocumentStore
+
+
+@dataclass
+class _CvStack:
+    cv: CvPipeline
+    drafts: DraftService
+    parser: CvParser
+    docs: DocumentStore
+
+
+def _cv_stack(engine: Engine, config: AppConfig, clock: Clock, router: Router, settings: SqlSettingsRepo) -> _CvStack:
+    """WP5: the CV builder, the drafts service and the parse_cv parser share one fact store, one document store and the
+    spool render client (the render sidecar has no network; the worker talks to it through the spool volume)."""
+    facts, docs = FactStore(engine), DocumentStore(engine, clock.now)
+    blobs = BlobStore(config.data_dir, config.workspace_dir)
+    render = SpoolRenderClient(os.environ.get("JHP_SPOOL_DIR", ENV_VARS["JHP_SPOOL_DIR"].default))
+    contexts, profiles, jobs = SqlJobContexts(engine), SqlProfileRepo(engine), SqlJobsRepo(engine)
+    cv = CvPipeline(llm=router, render=render, facts=facts, docs=docs, blobs=blobs, jobs=jobs, contexts=contexts,
+                    profile=profiles, now=clock.now)
+    drafts = DraftService(llm=router, facts=facts, docs=docs, blobs=blobs, contexts=contexts, profile=profiles,
+                          contacts=SqlContactsRepo(engine), contact_lookup=SqlContactLookup(engine), now=clock.now)
+    return _CvStack(cv, drafts, CvParser(llm=router, render=render, facts=facts, docs=docs, blobs=blobs), docs)
 
 
 def wire_worker(engine: Engine, config: AppConfig | None = None, master_key: bytes | None = None) -> WorkerWiring:
@@ -105,13 +139,16 @@ def wire_worker(engine: Engine, config: AppConfig | None = None, master_key: byt
         library=library, spender=router.spender))
     onboarding_deps.configure(lambda: build_wizard_service(engine, settings, secrets, clock))
     onboarding_deps.configure_llm(lambda: router)
+    stack = _cv_stack(engine, config, clock, router, settings)
+    cv_handlers.configure(lambda _ctx: stack.parser)
     return WorkerWiring(config=config, engine=engine, clock=clock, secrets=secrets, settings=settings, router=router,
-                        library=library, budget=LlmBudget(engine, ledger, settings))
+                        library=library, budget=LlmBudget(engine, ledger, settings), cv=stack.cv, drafts=stack.drafts,
+                        documents=stack.docs)
 
 
-def assemble_services(wired: WorkerWiring, *, scorer=None, ingest=None, cv=None, drafts=None, **optional) -> Services | None:
+def assemble_services(wired: WorkerWiring, *, scorer=None, ingest=None, **optional) -> Services | None:
     """The pipeline's ports over the real repositories. None (and a warning) while a required port is unbound."""
-    required = {"scorer": scorer, "ingest": ingest, "cv": cv, "drafts": drafts}
+    required = {"scorer": scorer, "ingest": ingest}
     missing = sorted(name for name, port in required.items() if port is None)
     if missing:
         log.warning("pipeline services are not fully wired (missing: %s); queued runs wait", ", ".join(missing))
@@ -119,7 +156,7 @@ def assemble_services(wired: WorkerWiring, *, scorer=None, ingest=None, cv=None,
     engine, clock = wired.engine, wired.clock
     return Services(
         engine=engine, clock=clock, reads=SqlPipelineReads(engine), jobs=SqlJobsRepo(engine), scorer=scorer, ingest=ingest,
-        cv=cv, drafts=drafts, documents=SqlDocumentsRepo(engine), settings=wired.settings, profile=SqlProfileRepo(engine),
+        cv=wired.cv, drafts=wired.drafts, documents=wired.documents, settings=wired.settings, profile=SqlProfileRepo(engine),
         workspace=Path(wired.config.workspace_dir), events=DbEventSink(engine, clock.now), budget=wired.budget, **optional)
 
 
