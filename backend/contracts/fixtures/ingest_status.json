@@ -1,0 +1,5 @@
+{
+  "client": "contrib",
+  "tiers": {"t0": true, "t1": true, "t2": false, "t3": true, "t4": false},
+  "accepting": true
+}

@@ -28,6 +28,7 @@ from jhp.worker.handlers import cv as parse_handler
 from tests.cv.fakes import FakeContacts, FakeJobs, FakeLLM, FakeProfile, FakeRender
 from tests.cv.pdfs import pdf_files
 from tests.cv.sample_tex import EMAIL, sample_cv
+from tests.cv.pairs import pairs
 
 NOW = datetime(2026, 12, 9, 9, 0, tzinfo=timezone.utc)
 RENDER_DIR = Path(__file__).resolve().parents[3] / "render"
@@ -35,8 +36,8 @@ POSTING = "Acme Robotics hires a Data Engineer for Airflow and Kafka pipelines. 
 PAGE = f"Alex Rivera {EMAIL} Data Engineer Northwind Freight Ltd Airflow Kafka PostgreSQL logistics. " * 4
 
 PARSE_REPLY = {"facts": [
-    {"kind": "skill", "data": {"name": "Airflow"}, "source_quote": "Airflow"},
-    {"kind": "skill", "data": {"name": "Kubernetes"}, "source_quote": "Kubernetes (5 years)"},  # quote absent from the CV: never auto-confirmed
+    {"kind": "skill", "data": pairs({"name": "Airflow"}), "source_quote": "Airflow"},
+    {"kind": "skill", "data": pairs({"name": "Kubernetes"}), "source_quote": "Kubernetes (5 years)"},  # quote absent from the CV: never auto-confirmed
 ]}
 TAILOR_REPLY = {"summary": None, "skills": [{"slot_id": "skills-1", "items": ["Kafka", "Airflow"]}],
                 "entries": [{"entry_id": "exp-0", "dropped_slot_ids": ["exp-0-b3"], "bullets": [

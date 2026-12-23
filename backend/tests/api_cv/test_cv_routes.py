@@ -46,7 +46,7 @@ def upload(client, name, data, ctype="application/octet-stream"):
 
 
 def test_route_table_matches_contract():
-    mine = {(e.method, e.path) for e in ENDPOINTS if e.owner == "WP5"}
+    mine = {(e.method, e.path) for e in ENDPOINTS if e.owner == "WP5" and not e.planned}
     have = {(m, r.path) for r in cv_router.router.routes for m in r.methods}
     assert mine <= have and have <= mine
     for method, path in mine:

@@ -277,3 +277,33 @@ def test_the_edited_text_is_stored_and_the_flags_stay(service, engine, make_post
     service.ingest(make_posting(**kw, description_text="Python role, edited."))
     row = posting_row(engine, 1)
     assert row["description_text"] == "Python role, edited." and json.loads(row["guard_report"])["severity"] == "high"
+
+
+EMPTY_KEY_URLS = ["https://x..example/j", "https://example.com:99999/j", "https://" + "a" * 70 + ".example.com/j", "https://.example/j"]
+
+
+@pytest.mark.parametrize("bad", EMPTY_KEY_URLS)
+def test_a_url_with_no_derivable_key_is_rejected_and_stores_nothing(service, engine, repo, make_posting, bad):
+    from contracts.models import NormalizedPosting
+
+    posting = make_posting()
+    assert isinstance(posting, NormalizedPosting)
+    both_empty = posting.model_copy(update={"url": bad, "apply_url": bad})  # built around the contract on purpose
+    result = service.ingest(both_empty)
+    assert (result.status, result.job_id, result.reasons) == ("rejected", None, ["invalid_url"])
+    assert count(engine, tables.jobs) == 0 and count(engine, tables.postings) == 0 and repo.calls == []
+
+
+def test_two_different_empty_key_urls_never_merge_into_one_job(service, engine, make_posting):
+    first = service.ingest(make_posting())
+    for bad, company in zip(EMPTY_KEY_URLS[:2], ("Second Co", "Third Co"), strict=True):
+        posting = make_posting(company=company, title="Data Engineer").model_copy(update={"url": bad, "apply_url": None})
+        assert service.ingest(posting).status == "rejected"
+    assert first.status == "new" and count(engine, tables.jobs) == 1
+
+
+def test_a_valid_page_with_an_unusable_apply_link_is_still_ingested_without_an_empty_key(service, repo, make_posting):
+    posting = make_posting().model_copy(update={"apply_url": "https://x..example/apply"})
+    result = service.ingest(posting)
+    assert result.status == "new"
+    assert "" not in repo.calls[-1].url_keys

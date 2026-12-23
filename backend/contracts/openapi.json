@@ -30,6 +30,67 @@
         "title": "AddSourceUrl",
         "type": "object"
       },
+      "AdvertisedComp": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{3}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min"
+          },
+          "period": {
+            "anyOf": [
+              {
+                "enum": [
+                  "hour",
+                  "day",
+                  "week",
+                  "month",
+                  "year"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period"
+          }
+        },
+        "title": "AdvertisedComp",
+        "type": "object"
+      },
       "AiSettings": {
         "additionalProperties": false,
         "properties": {
@@ -51,7 +112,8 @@
             "enum": [
               "anthropic",
               "gemini",
-              "ollama"
+              "ollama",
+              "claude_cli"
             ],
             "title": "Provider",
             "type": "string"
@@ -101,7 +163,8 @@
             "enum": [
               "anthropic",
               "gemini",
-              "ollama"
+              "ollama",
+              "claude_cli"
             ],
             "title": "Provider",
             "type": "string"
@@ -177,6 +240,127 @@
           "name"
         ],
         "title": "ApolloConfig",
+        "type": "object"
+      },
+      "ApolloPerson": {
+        "additionalProperties": false,
+        "description": "A search hit: no email yet (revealing one spends a credit).",
+        "properties": {
+          "has_email": {
+            "default": false,
+            "title": "Has Email",
+            "type": "boolean"
+          },
+          "linkedin_url": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "minLength": 9,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linkedin Url"
+          },
+          "name": {
+            "maxLength": 200,
+            "title": "Name",
+            "type": "string"
+          },
+          "person_id": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Person Id",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "person_id",
+          "name"
+        ],
+        "title": "ApolloPerson",
+        "type": "object"
+      },
+      "ApolloRevealRequest": {
+        "additionalProperties": false,
+        "description": "The human click that spends a credit: `confirm` must be literally true. Never callable from the pipeline.",
+        "properties": {
+          "confirm": {
+            "const": true,
+            "title": "Confirm",
+            "type": "boolean"
+          },
+          "job_id": {
+            "pattern": "^J-\\d{4,}$",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "person_id": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Person Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "person_id",
+          "confirm"
+        ],
+        "title": "ApolloRevealRequest",
+        "type": "object"
+      },
+      "ApolloSearchRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "pattern": "^J-\\d{4,}$",
+            "title": "Job Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "title": "ApolloSearchRequest",
+        "type": "object"
+      },
+      "ApolloSearchResult": {
+        "additionalProperties": false,
+        "properties": {
+          "job_id": {
+            "pattern": "^J-\\d{4,}$",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "people": {
+            "items": {
+              "$ref": "#/components/schemas/ApolloPerson"
+            },
+            "maxItems": 25,
+            "title": "People",
+            "type": "array"
+          }
+        },
+        "required": [
+          "job_id",
+          "people"
+        ],
+        "title": "ApolloSearchResult",
         "type": "object"
       },
       "ApolloSettings": {
@@ -602,6 +786,111 @@
         "title": "CvChange",
         "type": "object"
       },
+      "CvDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "decision": {
+            "enum": [
+              "accepted",
+              "dismissed"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "slot_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Slot Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slot_id",
+          "decision"
+        ],
+        "title": "CvDecision",
+        "type": "object"
+      },
+      "CvDecisionInfo": {
+        "additionalProperties": false,
+        "properties": {
+          "decided_at": {
+            "format": "date-time",
+            "title": "Decided At",
+            "type": "string"
+          },
+          "decision": {
+            "enum": [
+              "accepted",
+              "dismissed"
+            ],
+            "title": "Decision",
+            "type": "string"
+          },
+          "slot_id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Slot Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slot_id",
+          "decision",
+          "decided_at"
+        ],
+        "title": "CvDecisionInfo",
+        "type": "object"
+      },
+      "CvDecisions": {
+        "additionalProperties": false,
+        "properties": {
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/CvDecisionInfo"
+            },
+            "maxItems": 200,
+            "title": "Decisions",
+            "type": "array"
+          },
+          "job_id": {
+            "pattern": "^J-\\d{4,}$",
+            "title": "Job Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "decisions"
+        ],
+        "title": "CvDecisions",
+        "type": "object"
+      },
+      "CvDecisionsUpdate": {
+        "additionalProperties": false,
+        "description": "PUT /api/cv/decisions: replaces every decision of one job (an empty list clears them).",
+        "properties": {
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/CvDecision"
+            },
+            "maxItems": 200,
+            "title": "Decisions",
+            "type": "array"
+          },
+          "job_id": {
+            "pattern": "^J-\\d{4,}$",
+            "title": "Job Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "decisions"
+        ],
+        "title": "CvDecisionsUpdate",
+        "type": "object"
+      },
       "CvDiff": {
         "additionalProperties": false,
         "properties": {
@@ -681,6 +970,58 @@
           "confirm"
         ],
         "title": "DeleteEverything",
+        "type": "object"
+      },
+      "Dimension": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/Evidence"
+            },
+            "maxItems": 6,
+            "title": "Evidence",
+            "type": "array"
+          },
+          "evidence_level": {
+            "enum": [
+              "supported",
+              "partial",
+              "unknown"
+            ],
+            "title": "Evidence Level",
+            "type": "string"
+          },
+          "id": {
+            "enum": [
+              "skills_match",
+              "experience_level",
+              "culture_behavioral",
+              "career_direction",
+              "compensation"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "rationale": {
+            "maxLength": 240,
+            "title": "Rationale",
+            "type": "string"
+          },
+          "score_0_100": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Score 0 100",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "score_0_100",
+          "evidence_level",
+          "rationale"
+        ],
+        "title": "Dimension",
         "type": "object"
       },
       "DocumentInfo": {
@@ -773,6 +1114,215 @@
           "errors"
         ],
         "title": "ErrorList",
+        "type": "object"
+      },
+      "Evaluation": {
+        "additionalProperties": false,
+        "description": "Model output of the evaluate step (port plan 3.3). Quotes are verified server-side; math is done in code.",
+        "properties": {
+          "archetype": {
+            "maxLength": 80,
+            "title": "Archetype",
+            "type": "string"
+          },
+          "dimensions": {
+            "items": {
+              "$ref": "#/components/schemas/Dimension"
+            },
+            "maxItems": 5,
+            "minItems": 5,
+            "title": "Dimensions",
+            "type": "array"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/StrengthGap"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Gaps",
+            "type": "array"
+          },
+          "gates": {
+            "$ref": "#/components/schemas/Gates"
+          },
+          "legitimacy": {
+            "$ref": "#/components/schemas/Legitimacy"
+          },
+          "next_action": {
+            "enum": [
+              "apply",
+              "tailor_and_apply",
+              "research_first",
+              "review",
+              "skip"
+            ],
+            "title": "Next Action",
+            "type": "string"
+          },
+          "positioning_band": {
+            "enum": [
+              "challenge",
+              "target",
+              "safety_net",
+              "out_of_scope"
+            ],
+            "title": "Positioning Band",
+            "type": "string"
+          },
+          "posting": {
+            "$ref": "#/components/schemas/PostingSummary"
+          },
+          "prompt_version": {
+            "maxLength": 40,
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "requirements": {
+            "items": {
+              "$ref": "#/components/schemas/Requirement"
+            },
+            "maxItems": 12,
+            "title": "Requirements",
+            "type": "array"
+          },
+          "risk_flags": {
+            "items": {
+              "$ref": "#/components/schemas/RiskFlag"
+            },
+            "maxItems": 12,
+            "title": "Risk Flags",
+            "type": "array"
+          },
+          "rubric_version": {
+            "maxLength": 40,
+            "title": "Rubric Version",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "strengths": {
+            "items": {
+              "$ref": "#/components/schemas/StrengthGap"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Strengths",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rubric_version",
+          "prompt_version",
+          "posting",
+          "gates",
+          "dimensions",
+          "requirements",
+          "legitimacy",
+          "strengths",
+          "gaps",
+          "archetype",
+          "positioning_band",
+          "next_action"
+        ],
+        "title": "Evaluation",
+        "type": "object"
+      },
+      "Evidence": {
+        "additionalProperties": false,
+        "properties": {
+          "quote": {
+            "maxLength": 400,
+            "title": "Quote",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "jd",
+              "profile"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "quote",
+          "source"
+        ],
+        "title": "Evidence",
+        "type": "object"
+      },
+      "ExportResult": {
+        "additionalProperties": false,
+        "description": "`Task.result` of a succeeded `export` task: the export_zip document, fetched via /api/documents/{id}/download.",
+        "properties": {
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "file_name": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "File Name"
+          },
+          "files_included": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Files Included"
+          },
+          "files_skipped": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Files Skipped"
+          },
+          "rows": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Rows"
+          }
+        },
+        "required": [
+          "document_id"
+        ],
+        "title": "ExportResult",
         "type": "object"
       },
       "FactCard": {
@@ -932,6 +1482,68 @@
           }
         },
         "title": "FactPatch",
+        "type": "object"
+      },
+      "Gate": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "maxLength": 200,
+            "title": "Note",
+            "type": "string"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "maxLength": 400,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "verdict": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "FLAG"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "verdict",
+          "note"
+        ],
+        "title": "Gate",
+        "type": "object"
+      },
+      "Gates": {
+        "additionalProperties": false,
+        "properties": {
+          "eligibility": {
+            "$ref": "#/components/schemas/Gate"
+          },
+          "language": {
+            "$ref": "#/components/schemas/LanguageGate"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Gate"
+          },
+          "work_auth": {
+            "$ref": "#/components/schemas/Gate"
+          }
+        },
+        "required": [
+          "eligibility",
+          "language",
+          "location",
+          "work_auth"
+        ],
+        "title": "Gates",
         "type": "object"
       },
       "GmailConfig": {
@@ -1464,6 +2076,34 @@
           "status"
         ],
         "title": "IngestResponse",
+        "type": "object"
+      },
+      "IngestStatus": {
+        "additionalProperties": false,
+        "description": "GET /api/ingest/v1/status (ingest bearer token): lets the contrib CLI check its tier before any LinkedIn request.\n\n`accepting` is true when the tier for the token's own client is on (extension: t2, contrib: t3); the CLI must stop\nwhen it is false. No body is read and nothing is stored.",
+        "properties": {
+          "accepting": {
+            "title": "Accepting",
+            "type": "boolean"
+          },
+          "client": {
+            "enum": [
+              "extension",
+              "contrib"
+            ],
+            "title": "Client",
+            "type": "string"
+          },
+          "tiers": {
+            "$ref": "#/components/schemas/SourceTiers"
+          }
+        },
+        "required": [
+          "client",
+          "tiers",
+          "accepting"
+        ],
+        "title": "IngestStatus",
         "type": "object"
       },
       "IngestTokenCreate": {
@@ -2008,6 +2648,274 @@
         "title": "JobPatch",
         "type": "object"
       },
+      "JobScore": {
+        "additionalProperties": false,
+        "description": "One `job_scores` row as GET /api/jobs/{id}/scores returns it (newest first). Mirrors the columns the UI may see:\n`input_hash`, `run_step_id` and the evaluation JSON (its own endpoint) stay server-side. Triage rows only carry\n`triage_5`; evaluate rows carry the computed record plus gates and flags. WP3 writes it, WP1 never edits it.",
+        "properties": {
+          "band": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "filter_fail": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filter Fail"
+          },
+          "fit_100": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit 100"
+          },
+          "gates": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gates"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "job_id": {
+            "pattern": "^J-\\d{4,}$",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "legitimacy_tier": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Legitimacy Tier"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "penalties": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Penalties"
+          },
+          "profile_version": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Version"
+          },
+          "prompt_version": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Version"
+          },
+          "risk_flags": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk Flags"
+          },
+          "rubric_version": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rubric Version"
+          },
+          "score_5": {
+            "anyOf": [
+              {
+                "maximum": 5.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score 5"
+          },
+          "scorer": {
+            "enum": [
+              "rules",
+              "triage",
+              "evaluate",
+              "import_career_ops",
+              "import_ai_job_search"
+            ],
+            "title": "Scorer",
+            "type": "string"
+          },
+          "tokens_in": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokens In"
+          },
+          "tokens_out": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokens Out"
+          },
+          "triage_5": {
+            "anyOf": [
+              {
+                "maximum": 5.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Triage 5"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          },
+          "weights": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weights"
+          }
+        },
+        "required": [
+          "id",
+          "job_id",
+          "scorer",
+          "created_at"
+        ],
+        "title": "JobScore",
+        "type": "object"
+      },
       "JobTypeTemplate": {
         "additionalProperties": false,
         "description": "GET /api/templates item (templates/job-types/*.yml, owned by WP8).",
@@ -2137,6 +3045,99 @@
         "title": "JobsPage",
         "type": "object"
       },
+      "LanguageGate": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "maxLength": 200,
+            "title": "Note",
+            "type": "string"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "maxLength": 400,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "required": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Required",
+            "type": "array"
+          },
+          "verdict": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "FLAG"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "verdict",
+          "note"
+        ],
+        "title": "LanguageGate",
+        "type": "object"
+      },
+      "Legitimacy": {
+        "additionalProperties": false,
+        "properties": {
+          "signals": {
+            "items": {
+              "$ref": "#/components/schemas/LegitimacySignal"
+            },
+            "maxItems": 8,
+            "title": "Signals",
+            "type": "array"
+          },
+          "tier": {
+            "enum": [
+              "high_confidence",
+              "proceed_with_caution",
+              "suspicious"
+            ],
+            "title": "Tier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tier"
+        ],
+        "title": "Legitimacy",
+        "type": "object"
+      },
+      "LegitimacySignal": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "pattern": "^[a-z0-9_]{1,40}$",
+            "title": "Code",
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 160,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "note"
+        ],
+        "title": "LegitimacySignal",
+        "type": "object"
+      },
       "NetworkLogEntry": {
         "additionalProperties": false,
         "description": "GET /api/network-log item: host only, never paths, queries or bodies.",
@@ -2263,6 +3264,92 @@
           }
         },
         "title": "PasteRequest",
+        "type": "object"
+      },
+      "PostingSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "advertised_comp": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdvertisedComp"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "company": {
+            "maxLength": 200,
+            "title": "Company",
+            "type": "string"
+          },
+          "deadline": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Deadline"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "posting_language": {
+            "anyOf": [
+              {
+                "maxLength": 8,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Posting Language"
+          },
+          "role": {
+            "maxLength": 300,
+            "title": "Role",
+            "type": "string"
+          },
+          "workplace_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "remote",
+                  "hybrid",
+                  "onsite"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workplace Type"
+          }
+        },
+        "required": [
+          "company",
+          "role",
+          "location",
+          "workplace_type",
+          "posting_language"
+        ],
+        "title": "PostingSummary",
         "type": "object"
       },
       "Profile": {
@@ -2715,6 +3802,67 @@
         "title": "ProfileUpdate",
         "type": "object"
       },
+      "Requirement": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence_tier": {
+            "enum": [
+              "stated",
+              "structural",
+              "inferred"
+            ],
+            "title": "Evidence Tier",
+            "type": "string"
+          },
+          "fact_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 12,
+            "title": "Fact Ids",
+            "type": "array"
+          },
+          "importance": {
+            "enum": [
+              "critical",
+              "high",
+              "meaningful",
+              "preferred",
+              "low_signal"
+            ],
+            "title": "Importance",
+            "type": "string"
+          },
+          "jd_quote": {
+            "maxLength": 400,
+            "title": "Jd Quote",
+            "type": "string"
+          },
+          "match": {
+            "enum": [
+              "yes",
+              "partial",
+              "no"
+            ],
+            "title": "Match",
+            "type": "string"
+          },
+          "requirement": {
+            "maxLength": 200,
+            "title": "Requirement",
+            "type": "string"
+          }
+        },
+        "required": [
+          "requirement",
+          "jd_quote",
+          "importance",
+          "evidence_tier",
+          "match"
+        ],
+        "title": "Requirement",
+        "type": "object"
+      },
       "RetryAfter": {
         "additionalProperties": false,
         "properties": {
@@ -2728,6 +3876,61 @@
           "retry_after"
         ],
         "title": "RetryAfter",
+        "type": "object"
+      },
+      "RiskFlag": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "enum": [
+              "visa_not_offered",
+              "language_mismatch",
+              "location_mismatch",
+              "seniority_mismatch",
+              "comp_below_floor",
+              "comp_not_disclosed",
+              "agency_posting",
+              "stale_posting",
+              "repost",
+              "vague_description",
+              "unpaid_or_commission_only",
+              "relocation_required",
+              "security_clearance",
+              "suspicious_contact",
+              "excluded_company",
+              "non_target_role",
+              "contract_only",
+              "injection_attempt"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "maxLength": 400,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quote"
+          },
+          "severity": {
+            "enum": [
+              "hard",
+              "soft"
+            ],
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "severity"
+        ],
+        "title": "RiskFlag",
         "type": "object"
       },
       "Run": {
@@ -3045,72 +4248,6 @@
         "title": "ScheduleUpdate",
         "type": "object"
       },
-      "ScoreRecord": {
-        "additionalProperties": false,
-        "description": "Computed by code (never trusted from the model) and stored in job_scores.",
-        "properties": {
-          "band": {
-            "enum": [
-              "strong_apply",
-              "apply",
-              "consider",
-              "skip"
-            ],
-            "title": "Band",
-            "type": "string"
-          },
-          "confidence": {
-            "enum": [
-              "high",
-              "medium",
-              "low"
-            ],
-            "title": "Confidence",
-            "type": "string"
-          },
-          "fit_100": {
-            "maximum": 100.0,
-            "minimum": 0.0,
-            "title": "Fit 100",
-            "type": "integer"
-          },
-          "penalties": {
-            "maximum": 30.0,
-            "minimum": 0.0,
-            "title": "Penalties",
-            "type": "integer"
-          },
-          "score_5": {
-            "maximum": 5.0,
-            "minimum": 0.0,
-            "title": "Score 5",
-            "type": "number"
-          },
-          "verdict": {
-            "maxLength": 40,
-            "title": "Verdict",
-            "type": "string"
-          },
-          "weights_used": {
-            "additionalProperties": {
-              "type": "number"
-            },
-            "title": "Weights Used",
-            "type": "object"
-          }
-        },
-        "required": [
-          "fit_100",
-          "score_5",
-          "band",
-          "verdict",
-          "confidence",
-          "penalties",
-          "weights_used"
-        ],
-        "title": "ScoreRecord",
-        "type": "object"
-      },
       "SecretInfo": {
         "additionalProperties": false,
         "properties": {
@@ -3133,7 +4270,8 @@
               "apollo",
               "gmail:client_id",
               "gmail:client_secret",
-              "gmail:refresh_token"
+              "gmail:refresh_token",
+              "claude_bridge_token"
             ],
             "title": "Name",
             "type": "string"
@@ -3177,6 +4315,25 @@
           "value"
         ],
         "title": "SecretPut",
+        "type": "object"
+      },
+      "SessionLogin": {
+        "additionalProperties": false,
+        "description": "POST /api/session: the access token from the login link fragment (`#access=...`). Answers 204 and sets the\n`jhp_access` cookie (HttpOnly, SameSite=Strict, Path=/); 401 for a wrong token.",
+        "properties": {
+          "token": {
+            "format": "password",
+            "maxLength": 200,
+            "minLength": 10,
+            "title": "Token",
+            "type": "string",
+            "writeOnly": true
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "SessionLogin",
         "type": "object"
       },
       "Settings": {
@@ -4089,6 +5246,43 @@
         "title": "StatusEvent",
         "type": "object"
       },
+      "StrengthGap": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "existing",
+              "supported_by_resume",
+              "gap"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "skill_tag": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skill Tag"
+          },
+          "text": {
+            "maxLength": 240,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "kind"
+        ],
+        "title": "StrengthGap",
+        "type": "object"
+      },
       "Task": {
         "additionalProperties": false,
         "properties": {
@@ -4424,6 +5618,25 @@
         "title": "WizardState",
         "type": "object"
       }
+    },
+    "securitySchemes": {
+      "AccessCookie": {
+        "description": "Set by POST /api/session: HttpOnly, SameSite=Strict, Path=/.",
+        "in": "cookie",
+        "name": "jhp_access",
+        "type": "apiKey"
+      },
+      "AccessToken": {
+        "description": "The access token from the one-time login link (`#access=` fragment).",
+        "in": "header",
+        "name": "X-Access-Token",
+        "type": "apiKey"
+      },
+      "IngestBearer": {
+        "description": "App-issued ingest token (`jhp_it_...`), shown once by POST /api/ingest-tokens.",
+        "scheme": "bearer",
+        "type": "http"
+      }
     }
   },
   "info": {
@@ -4432,6 +5645,112 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/apollo/reveal": {
+      "post": {
+        "operationId": "post_api_apollo_reveal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApolloRevealRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Contact"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "501": {
+            "description": "Not implemented in the contract stub"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
+        "summary": "Reveal one contact's email (spends an Apollo credit)",
+        "tags": [
+          "WP9"
+        ],
+        "x-planned": true
+      }
+    },
+    "/api/apollo/search": {
+      "post": {
+        "operationId": "post_api_apollo_search",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApolloSearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApolloSearchResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "501": {
+            "description": "Not implemented in the contract stub"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
+        "summary": "Find contacts at a job's company (no credit used)",
+        "tags": [
+          "WP9"
+        ],
+        "x-planned": true
+      }
+    },
     "/api/contacts/{id}": {
       "delete": {
         "operationId": "delete_api_contacts_id",
@@ -4465,6 +5784,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Delete a contact",
         "tags": [
           "WP1"
@@ -4489,10 +5816,124 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Base CV metadata",
         "tags": [
           "WP5"
         ]
+      }
+    },
+    "/api/cv/decisions": {
+      "get": {
+        "operationId": "get_api_cv_decisions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "job_id",
+            "required": true,
+            "schema": {
+              "pattern": "^J-\\d{4,}$",
+              "title": "Job Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvDecisions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "501": {
+            "description": "Not implemented in the contract stub"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
+        "summary": "Read the accept/dismiss decisions of one job's CV changes",
+        "tags": [
+          "WP5"
+        ],
+        "x-planned": true
+      },
+      "put": {
+        "operationId": "put_api_cv_decisions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CvDecisionsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CvDecisions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "501": {
+            "description": "Not implemented in the contract stub"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
+        "summary": "Replace the accept/dismiss decisions of one job's CV changes",
+        "tags": [
+          "WP5"
+        ],
+        "x-planned": true
       }
     },
     "/api/cv/upload": {
@@ -4533,6 +5974,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Upload a CV (multipart, at most 5 MB)",
         "tags": [
           "WP5"
@@ -4577,6 +6026,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Queue delete-everything (typed confirmation)",
         "tags": [
           "WP1"
@@ -4624,6 +6081,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Download a document as an attachment",
         "tags": [
           "WP1"
@@ -4649,6 +6114,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Server-sent events",
         "tags": [
           "WP6"
@@ -4673,6 +6146,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Queue an export task",
         "tags": [
           "WP1"
@@ -4701,6 +6182,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "List fact cards",
         "tags": [
           "WP5"
@@ -4725,6 +6214,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Confirm all verified fact cards",
         "tags": [
           "WP5"
@@ -4781,6 +6278,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Edit or confirm a fact card",
         "tags": [
           "WP5"
@@ -4825,6 +6330,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Import postings from CSV",
         "tags": [
           "WP9"
@@ -4869,6 +6382,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Import alert emails (.eml)",
         "tags": [
           "WP9"
@@ -4897,6 +6418,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "List ingest tokens",
         "tags": [
           "WP9"
@@ -4939,6 +6468,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Issue an ingest token (shown once)",
         "tags": [
           "WP9"
@@ -4978,6 +6515,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Revoke an ingest token",
         "tags": [
           "WP9"
@@ -5034,6 +6579,11 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "IngestBearer": []
+          }
+        ],
         "summary": "Wall event from the extension or contrib tools",
         "tags": [
           "WP9"
@@ -5097,10 +6647,62 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "IngestBearer": []
+          }
+        ],
         "summary": "Click-to-save / contrib posting ingest",
         "tags": [
           "WP9"
         ]
+      }
+    },
+    "/api/ingest/v1/status": {
+      "get": {
+        "description": "Guard rule: authenticated by the ingest bearer token through an EXACT-path rule (WP1 guard + WP9), never a `/api/ingest/v1/` prefix match: a new route under that prefix does not inherit the exemption. No Origin/CORS surface; answers 401/403 like the other ingest routes.",
+        "operationId": "get_api_ingest_v1_status",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "Missing, unknown, expired or revoked ingest token"
+          },
+          "403": {
+            "description": "Foreign Origin or Host, or an Origin that does not match the token's client"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RetryAfter"
+                }
+              }
+            },
+            "description": "Rate limited (shares the token's 30/min budget)"
+          },
+          "501": {
+            "description": "Not implemented in the contract stub"
+          }
+        },
+        "security": [
+          {
+            "IngestBearer": []
+          }
+        ],
+        "summary": "Token client and tier states (contrib CLI preflight)",
+        "tags": [
+          "WP9"
+        ],
+        "x-planned": true
       }
     },
     "/api/integrations/{name}": {
@@ -5148,6 +6750,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Read an integration (alerts, gmail, apollo, tiers)",
         "tags": [
           "WP9"
@@ -5230,6 +6840,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Configure an integration (alerts, gmail, apollo, tiers)",
         "tags": [
           "WP9"
@@ -5368,6 +6986,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "List jobs",
         "tags": [
           "WP1"
@@ -5414,6 +7040,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Read a job",
         "tags": [
           "WP1"
@@ -5468,6 +7102,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Update status, notes or dates",
         "tags": [
           "WP1"
@@ -5475,6 +7117,63 @@
       }
     },
     "/api/jobs/{id}/contacts": {
+      "get": {
+        "operationId": "get_api_jobs_id_contacts",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^J-\\d{4,}$",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Contact"
+                  },
+                  "title": "Response Get Api Jobs Id Contacts",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "501": {
+            "description": "Not implemented in the contract stub"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
+        "summary": "Contacts of a job",
+        "tags": [
+          "WP1"
+        ],
+        "x-planned": true
+      },
       "post": {
         "operationId": "post_api_jobs_id_contacts",
         "parameters": [
@@ -5524,6 +7223,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Add a contact",
         "tags": [
           "WP1"
@@ -5570,6 +7277,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Base vs tailored CV diff",
         "tags": [
           "WP5"
@@ -5620,9 +7335,72 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Documents of a job",
         "tags": [
           "WP1"
+        ]
+      }
+    },
+    "/api/jobs/{id}/evaluation": {
+      "get": {
+        "description": "Every text field in the response (evidence and requirement quotes, `jd_quote`, posting fields, rationales, strengths, gaps) is UNTRUSTED data derived from a posting: render it as plain text only, never as HTML, markdown or a link, and never feed it back to a model outside `untrusted_text`. 404 when the job has no evaluation.",
+        "operationId": "get_api_jobs_id_evaluation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^J-\\d{4,}$",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Evaluation"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "501": {
+            "description": "Not implemented in the contract stub"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
+        "summary": "Latest stored evaluation of a job",
+        "tags": [
+          "WP3"
         ]
       }
     },
@@ -5670,6 +7448,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Status history of a job",
         "tags": [
           "WP1"
@@ -5716,6 +7502,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "CV guard report",
         "tags": [
           "WP5"
@@ -5762,6 +7556,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Mark the launch pack reviewed",
         "tags": [
           "WP5"
@@ -5789,7 +7591,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/ScoreRecord"
+                    "$ref": "#/components/schemas/JobScore"
                   },
                   "title": "Response Get Api Jobs Id Scores",
                   "type": "array"
@@ -5812,6 +7614,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Score history of a job",
         "tags": [
           "WP3"
@@ -5881,6 +7691,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Outbound host log",
         "tags": [
           "WP1"
@@ -5955,6 +7773,7 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [],
         "summary": "Gmail OAuth loopback callback",
         "tags": [
           "WP9"
@@ -5972,6 +7791,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Start the Gmail OAuth flow",
         "tags": [
           "WP9"
@@ -6016,6 +7843,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Paste a posting or URL",
         "tags": [
           "WP9"
@@ -6040,6 +7875,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Read the profile",
         "tags": [
           "WP8"
@@ -6082,6 +7925,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Replace the profile",
         "tags": [
           "WP8"
@@ -6145,6 +7996,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "List runs",
         "tags": [
           "WP6"
@@ -6187,6 +8046,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Run now or dry run",
         "tags": [
           "WP6"
@@ -6233,6 +8100,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Read a run with its steps",
         "tags": [
           "WP6"
@@ -6257,6 +8132,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Read the schedule",
         "tags": [
           "WP6"
@@ -6299,6 +8182,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Replace the schedule",
         "tags": [
           "WP6"
@@ -6327,6 +8218,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "List secret names, last4 and status",
         "tags": [
           "WP1"
@@ -6348,7 +8247,8 @@
                 "apollo",
                 "gmail:client_id",
                 "gmail:client_secret",
-                "gmail:refresh_token"
+                "gmail:refresh_token",
+                "claude_bridge_token"
               ],
               "title": "Name",
               "type": "string"
@@ -6373,6 +8273,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Delete a secret",
         "tags": [
           "WP1"
@@ -6392,7 +8300,8 @@
                 "apollo",
                 "gmail:client_id",
                 "gmail:client_secret",
-                "gmail:refresh_token"
+                "gmail:refresh_token",
+                "claude_bridge_token"
               ],
               "title": "Name",
               "type": "string"
@@ -6434,7 +8343,87 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Store a secret (write-only)",
+        "tags": [
+          "WP1"
+        ]
+      }
+    },
+    "/api/session": {
+      "delete": {
+        "operationId": "delete_api_session",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "501": {
+            "description": "Not implemented in the contract stub"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
+        "summary": "Log out: clear the jhp_access cookie",
+        "tags": [
+          "WP1"
+        ]
+      },
+      "post": {
+        "operationId": "post_api_session",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionLogin"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Logged in: Set-Cookie jhp_access (HttpOnly, SameSite=Strict, Path=/)",
+            "headers": {
+              "Set-Cookie": {
+                "description": "jhp_access=<token>; HttpOnly; SameSite=Strict; Path=/",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Wrong access token"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "501": {
+            "description": "Not implemented in the contract stub"
+          }
+        },
+        "security": [],
+        "summary": "Log in: exchange the access token for the jhp_access cookie",
         "tags": [
           "WP1"
         ]
@@ -6458,6 +8447,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Read settings",
         "tags": [
           "WP1"
@@ -6500,6 +8497,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Replace settings",
         "tags": [
           "WP1"
@@ -6528,6 +8533,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "List sources",
         "tags": [
           "WP2"
@@ -6570,6 +8583,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Bulk enable or disable sources",
         "tags": [
           "WP2"
@@ -6614,6 +8635,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Add a source from a careers URL",
         "tags": [
           "WP2"
@@ -6658,6 +8687,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Add a custom source",
         "tags": [
           "WP2"
@@ -6686,6 +8723,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Source health",
         "tags": [
           "WP2"
@@ -6732,6 +8777,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Read a task",
         "tags": [
           "WP6"
@@ -6760,6 +8813,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Job-type templates",
         "tags": [
           "WP8"
@@ -6784,6 +8845,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Server time and timezone",
         "tags": [
           "WP1"
@@ -6808,6 +8877,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Estimated AI spend today and this month",
         "tags": [
           "WP4"
@@ -6832,6 +8909,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "App and contract version",
         "tags": [
           "WP1"
@@ -6856,6 +8941,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Wizard state",
         "tags": [
           "WP8"
@@ -6898,6 +8991,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Save wizard state",
         "tags": [
           "WP8"
@@ -6922,6 +9023,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Queue an AI key test task",
         "tags": [
           "WP8"
@@ -6946,6 +9055,14 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
         "summary": "Queue an Apollo key test task",
         "tags": [
           "WP8"
@@ -6970,11 +9087,17 @@
             "description": "Not implemented in the contract stub"
           }
         },
+        "security": [],
         "summary": "Liveness probe",
         "tags": [
           "WP1"
         ]
       }
+    }
+  },
+  "x-task-results": {
+    "export": {
+      "$ref": "#/components/schemas/ExportResult"
     }
   }
 }

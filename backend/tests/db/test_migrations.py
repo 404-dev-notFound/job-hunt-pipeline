@@ -46,8 +46,8 @@ def test_pragmas_applied_to_every_connection(engine):
 
 
 def test_upgrade_is_idempotent_and_reports_head(engine, tmp_path):
-    assert migrate.current_revision(engine) == migrate.head_revision() == "0001"
-    assert migrate.upgrade_database(engine, tmp_path / "backups") == "0001"
+    assert migrate.current_revision(engine) == migrate.head_revision() == "0004"
+    assert migrate.upgrade_database(engine, tmp_path / "backups") == "0004"
 
 
 def test_fresh_database_gets_no_backup(tmp_path):
@@ -117,4 +117,4 @@ def test_two_processes_starting_together_both_end_at_head(tmp_path):
         t.start()
     for t in threads:
         t.join()
-    assert not errors and results == ["0001"] * 4
+    assert not errors and results == ["0004"] * 4

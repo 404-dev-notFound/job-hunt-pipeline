@@ -18,7 +18,7 @@ import re
 from dataclasses import dataclass
 from typing import Literal
 
-from contracts.models import Evaluation, Profile, RiskFlag, ScoreRecord
+from contracts.models import Evaluation, Profile, Requirement, RiskFlag, ScoreRecord, StrengthGap
 
 from jhp.scoring.bands import band_for_fit, score_5, verdict_for
 from jhp.scoring.gates import ResolvedGates, resolve_gates
@@ -63,6 +63,8 @@ class EvaluationResult:
     dimensions: dict[str, tuple[int, str]]
     fit_summary: str
     gaps: str
+    posting_text: str = ""  # what the quotes were verified against (the guarded description and the profile brief)
+    profile_brief: str = ""
 
 
 def sanitize_model_text(text: str, limit: int = SUMMARY_MAX) -> str:
@@ -124,6 +126,34 @@ def cap_requirements(evaluation: Evaluation) -> list[dict[str, object]]:
     return out
 
 
+def verified_evaluation(evaluation: Evaluation, outcome: EvaluationResult) -> Evaluation:
+    """The model's Evaluation as stored and shown (GET /api/jobs/{id}/evaluation): what the code verified, not what
+    the model claimed. Evidence keeps only quotes that occur in their source, evidence levels are the ones computed in
+    verify_dimensions, risk flags and requirement importance carry the code caps, and model prose is stripped of links
+    and addresses. Quotes stay posting text: they are only ever shown as data."""
+    posting_text, profile_brief = outcome.posting_text, outcome.profile_brief
+    dimensions = []
+    for dim in evaluation.dimensions:
+        kept = [e for e in dim.evidence if quote_in(e.quote, posting_text if e.source == "jd" else profile_brief)]
+        level = outcome.dimensions[dim.id][1]
+        dimensions.append(dim.model_copy(update={
+            "evidence": kept, "evidence_level": level, "rationale": sanitize_model_text(dim.rationale, 240)}))
+    capped = cap_requirements(evaluation)
+    requirements = [Requirement.model_validate(item) for item in capped]
+    prose = [StrengthGap(text=sanitize_model_text(item.text, 240) or "n/a", kind=item.kind, skill_tag=item.skill_tag)
+             for item in evaluation.strengths], [
+        StrengthGap(text=sanitize_model_text(item.text, 240) or "n/a", kind=item.kind, skill_tag=item.skill_tag)
+        for item in evaluation.gaps]
+    return Evaluation.model_validate({
+        **evaluation.model_dump(mode="json"),
+        "dimensions": [d.model_dump(mode="json") for d in dimensions],
+        "requirements": [r.model_dump(mode="json") for r in requirements],
+        "risk_flags": [f.model_dump(mode="json") for f in outcome.risk_flags],
+        "strengths": [x.model_dump(mode="json") for x in prose[0]],
+        "gaps": [x.model_dump(mode="json") for x in prose[1]],
+    })
+
+
 def _confidence(dimensions: dict[str, tuple[int, str]], dropped: int, guard: str) -> Literal["high", "medium", "low"]:
     supported = sum(1 for _, level in dimensions.values() if level == "supported")
     rank = 2 if supported >= 4 else 1 if supported >= 2 else 0
@@ -160,7 +190,9 @@ def score_evaluation(evaluation: Evaluation, ctx: EvalContext) -> EvaluationResu
         review_required=review, dropped_quotes=dropped, dimensions=dimensions,
         fit_summary=sanitize_model_text("; ".join(s.text for s in evaluation.strengths)),
         gaps=sanitize_model_text("; ".join(g.text for g in evaluation.gaps)),
+        posting_text=ctx.posting_text, profile_brief=ctx.profile_brief,
     )
 
 
-__all__ = ["RUBRIC_VERSION", "EvalContext", "EvaluationResult", "cap_requirements", "sanitize_model_text", "score_evaluation"]
+__all__ = ["RUBRIC_VERSION", "EvalContext", "EvaluationResult", "cap_requirements", "sanitize_model_text", "score_evaluation",
+           "verified_evaluation"]

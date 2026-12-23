@@ -166,3 +166,13 @@ def test_stored_plaintext_is_registered_for_redaction_and_wipe_clears_it(store):
     forget_all_secrets()
     store.get("apollo")  # reading re-registers it
     assert value not in redact(f"provider rejected {value}")
+
+
+def test_internal_oauth_pending_secret_is_stored_encrypted_but_never_listed(store, engine):
+    store.put("gmail:oauth_pending", "pkce-verifier-for-test-only")
+    assert store.get("gmail:oauth_pending") == "pkce-verifier-for-test-only"
+    assert b"pkce-verifier" not in bytes(_raw(engine, "gmail:oauth_pending").ciphertext)
+    store.put("apollo", PLAIN)
+    assert [info.name for info in store.list_info()] == ["apollo"]
+    store.delete("gmail:oauth_pending")
+    assert store.get("gmail:oauth_pending") is None

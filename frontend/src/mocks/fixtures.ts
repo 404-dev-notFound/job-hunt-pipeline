@@ -18,7 +18,7 @@ import networkLog from "../../../backend/contracts/fixtures/network_log_entry.js
 import profile from "../../../backend/contracts/fixtures/profile.json";
 import run from "../../../backend/contracts/fixtures/run.json";
 import schedule from "../../../backend/contracts/fixtures/schedule.json";
-import scoreRecord from "../../../backend/contracts/fixtures/score_record.json";
+import jobScore from "../../../backend/contracts/fixtures/job_score.json";
 import secretInfo from "../../../backend/contracts/fixtures/secret_info.json";
 import settings from "../../../backend/contracts/fixtures/settings.json";
 import source from "../../../backend/contracts/fixtures/source.json";
@@ -48,7 +48,7 @@ export const fixtures = {
   profile: profile as T.Profile,
   run: run as T.Run,
   schedule: schedule as T.Schedule,
-  score: scoreRecord as T.ScoreRecord,
+  score: jobScore as T.JobScore,
   secret: secretInfo as T.SecretInfo,
   settings: settings as T.Settings,
   source: source as T.Source,
