@@ -32,7 +32,10 @@ from jhp.db.contacts_repo import SqlContactsRepo
 from jhp.db.jobs_repo import SqlJobsRepo
 from jhp.db.secret_store import DbSecretStore
 from jhp.db.settings_repo import SqlSettingsRepo
+from jhp.db.integration_secrets import register_integration_secrets
 from jhp.drafts.service import DraftService
+from jhp.integrations.apollo import ApolloLimits
+from jhp.integrations.wiring import IntegrationServices
 from jhp.llm.breaker import BLOCKING_STATUSES, CircuitBreaker
 from jhp.llm.budget import BudgetGuard
 from jhp.llm.factory import default_factory
@@ -45,9 +48,11 @@ from jhp.pipeline.clock import SystemClock
 from jhp.pipeline.events import DbEventSink
 from jhp.pipeline.ports import BudgetCheck, RunUsage
 from jhp.pipeline.reads import SqlPipelineReads
+from jhp.pipeline.scanner_http import HttpScannerClient
 from jhp.pipeline.services import Services
 from jhp.worker.handlers import ai as ai_handlers
 from jhp.worker.handlers import cv as cv_handlers
+from jhp.worker.handlers.integrations import AlertsSourceImpl, HandlerContext, default_fetcher_factory
 
 log = logging.getLogger("jhp.wiring")
 
@@ -99,6 +104,8 @@ class WorkerWiring:
     cv: CvPipeline
     drafts: DraftService
     documents: DocumentStore
+    parser: CvParser
+    integrations: HandlerContext
 
 
 @dataclass
@@ -123,6 +130,17 @@ def _cv_stack(engine: Engine, config: AppConfig, clock: Clock, router: Router, s
     return _CvStack(cv, drafts, CvParser(llm=router, render=render, facts=facts, docs=docs, blobs=blobs), docs)
 
 
+def _integrations(engine: Engine, config: AppConfig, secrets: DbSecretStore, settings: SqlSettingsRepo,
+                  clock: Clock) -> HandlerContext:
+    """WP9: the context its task handlers read as `ctx.services.integrations`. Outbound calls go through its SafeFetcher
+    (https/443, public addresses only, host-only network_log rows) or the scanner client (fetch_url)."""
+    register_integration_secrets(engine)
+    services = IntegrationServices.create(engine, secrets, settings, clock=clock, extension_id=config.extension_id,
+                                          public_origin=config.public_origin, contacts=SqlContactsRepo(engine))
+    return HandlerContext(services=services, fetcher_for=default_fetcher_factory(services), scanner=HttpScannerClient(),
+                          apollo_limits=ApolloLimits.load_default())
+
+
 def wire_worker(engine: Engine, config: AppConfig | None = None, master_key: bytes | None = None) -> WorkerWiring:
     """Open the stores, build the LLM router and bind the module-level handler dependencies."""
     config = config or load_config()
@@ -143,7 +161,7 @@ def wire_worker(engine: Engine, config: AppConfig | None = None, master_key: byt
     cv_handlers.configure(lambda _ctx: stack.parser)
     return WorkerWiring(config=config, engine=engine, clock=clock, secrets=secrets, settings=settings, router=router,
                         library=library, budget=LlmBudget(engine, ledger, settings), cv=stack.cv, drafts=stack.drafts,
-                        documents=stack.docs)
+                        documents=stack.docs, parser=stack.parser, integrations=_integrations(engine, config, secrets, settings, clock))
 
 
 def assemble_services(wired: WorkerWiring, *, scorer=None, ingest=None, **optional) -> Services | None:
@@ -157,10 +175,25 @@ def assemble_services(wired: WorkerWiring, *, scorer=None, ingest=None, **option
     return Services(
         engine=engine, clock=clock, reads=SqlPipelineReads(engine), jobs=SqlJobsRepo(engine), scorer=scorer, ingest=ingest,
         cv=wired.cv, drafts=wired.drafts, documents=wired.documents, settings=wired.settings, profile=SqlProfileRepo(engine),
-        workspace=Path(wired.config.workspace_dir), events=DbEventSink(engine, clock.now), budget=wired.budget, **optional)
+        workspace=Path(wired.config.workspace_dir), events=DbEventSink(engine, clock.now), budget=wired.budget,
+        alerts=AlertsSourceImpl(wired.integrations), integrations=wired.integrations, cv_parser=wired.parser, **optional)
+
+
+@dataclass(frozen=True)
+class TaskServices:
+    """What task handlers read from `ctx.services` while the pipeline Services are not complete: the WP9 context and the
+    WP5 parser. They work (paste-URL fetch, Gmail connect, CV parse) whether or not a run can start."""
+
+    integrations: HandlerContext
+    cv_parser: CvParser
+
+
+def build_runtime(engine: Engine) -> tuple[Services | None, TaskServices]:
+    """Bind everything that exists. Returns the pipeline Services (None while a port is unbound) and the task services."""
+    wired = wire_worker(engine)
+    return assemble_services(wired), TaskServices(integrations=wired.integrations, cv_parser=wired.parser)
 
 
 def build_services(engine: Engine) -> Services | None:
-    """Entry point used by jhp.worker.main: bind everything that exists, return the pipeline Services or None."""
-    wired = wire_worker(engine)
-    return assemble_services(wired)
+    """Pipeline Services only (the contract of jhp.worker.main.load_services)."""
+    return build_runtime(engine)[0]

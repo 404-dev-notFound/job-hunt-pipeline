@@ -151,11 +151,40 @@ def test_load_services_returns_none_when_the_module_is_absent(monkeypatch, caplo
     assert "not available" in caplog.text
 
 
+def worker_environment(monkeypatch, wired):
+    for name, value in (("JHP_DATA_DIR", str(wired.config.data_dir)), ("JHP_SECRETS_DIR", str(wired.config.secrets_dir)),
+                        ("JHP_WORKSPACE_DIR", str(wired.config.workspace_dir)), ("JHP_ENV", "test")):
+        monkeypatch.setenv(name, value)
+
+
 def test_build_services_without_the_other_packages_waits_instead_of_failing(worker_env, monkeypatch):
     services, wired = worker_env
     from jhp.worker import main as worker_main
 
-    for name, value in (("JHP_DATA_DIR", str(wired.config.data_dir)), ("JHP_SECRETS_DIR", str(wired.config.secrets_dir)),
-                        ("JHP_WORKSPACE_DIR", str(wired.config.workspace_dir)), ("JHP_ENV", "test")):
-        monkeypatch.setenv(name, value)
+    worker_environment(monkeypatch, wired)
     assert worker_main.load_services(services.engine) is None
+
+
+def test_task_handlers_work_before_the_pipeline_is_complete(worker_env, monkeypatch):
+    """paste-URL, Gmail and CV tasks read ctx.services even while a run cannot start (WP3 not wired yet)."""
+    from jhp.cv.parse import CvParser
+    from jhp.worker import main as worker_main
+    from jhp.worker.handlers.integrations import HandlerContext, _handler_context
+    from jhp.worker.registry import TaskContext
+
+    services, wired = worker_env
+    worker_environment(monkeypatch, wired)
+    pipeline, tasks = worker_main.load_runtime(services.engine)
+    assert pipeline is None and isinstance(tasks.integrations, HandlerContext) and isinstance(tasks.cv_parser, CvParser)
+    service = worker_main.build_service(services.engine, wired.config.data_dir, pipeline, tasks)
+    assert service.runner is None and service.queue.services is tasks
+    ctx = TaskContext(task_id=1, kind="fetch_url", engine=services.engine, clock=wired.clock.now, services=service.queue.services)
+    assert _handler_context(ctx) is tasks.integrations
+    assert tasks.integrations.services.contacts is not None and tasks.integrations.scanner is not None
+
+
+def test_complete_services_carry_the_same_task_dependencies(worker_env):
+    _, wired = worker_env
+    built = assemble_services(wired, scorer=Port(), ingest=Port())
+    assert built.integrations is wired.integrations and built.cv_parser is wired.parser
+    assert type(built.alerts).__name__ == "AlertsSourceImpl" and built.apollo is None  # Apollo is never called by the pipeline

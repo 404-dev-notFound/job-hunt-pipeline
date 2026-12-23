@@ -131,3 +131,65 @@ def test_wired_services_answer_through_the_real_app(real_app):
     templates = client.get("/api/templates", headers=headers).json()
     assert templates and any(t["id"] == "other" for t in templates)
     assert client.get("/api/schedule", headers=headers).status_code == 200
+
+
+# ---- WP9 routes: the ingest API (bearer, extension or contrib client) and the OAuth return have their own narrow rules
+
+INGEST_POSTS = ("/api/ingest/v1/postings", "/api/ingest/v1/events")
+EXTENSION_ORIGIN = "chrome-extension://abcdefghijklmnopabcdefghijklmnop"
+
+
+def issue_token(client, app, kind="contrib"):
+    response = client.post("/api/ingest-tokens", json={"label": "test", "client": kind}, headers=creds(app))
+    assert response.status_code == 201
+    return response.json()["token"]
+
+
+def test_the_ingest_posts_take_a_bearer_not_the_access_token_and_reach_the_handler(real_app):
+    app, client, _ = real_app
+    bearer = {"Authorization": "Bearer " + issue_token(client, app), "Content-Type": "application/json"}
+    bare = client.__class__(app, base_url=BASE, raise_server_exceptions=False)
+    for path in INGEST_POSTS:
+        assert bare.post(path, json={}).status_code == 401
+        assert bare.post(path, json={}, headers={"Authorization": "Bearer jhp_it_" + "A" * 43}).status_code == 401
+        reached = bare.post(path, content=b"{}", headers=bearer)
+        assert reached.status_code not in (401, 403, 500, 503), (path, reached.status_code)  # 4xx body error, not a guard refusal
+        assert bare.post(path, content=b"{}", headers={**bearer, "Host": "evil.example"}).status_code == 403
+        assert bare.post(path, content=b"{}", headers={**bearer, "Origin": "https://evil.example"}).status_code == 403
+
+
+def test_a_contrib_token_is_refused_with_an_origin_and_the_extension_origin_unlocks_nothing_else(real_app):
+    app, client, _ = real_app
+    token = issue_token(client, app, "contrib")
+    bare = client.__class__(app, base_url=BASE, raise_server_exceptions=False)
+    headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
+    assert bare.post(INGEST_POSTS[0], content=b"{}", headers={**headers, "Origin": EXTENSION_ORIGIN}).status_code == 403
+    for method, path in (("GET", "/api/jobs"), ("PUT", "/api/settings"), ("POST", "/api/runs"), ("GET", "/api/ingest-tokens")):
+        refused = bare.request(method, path, headers={**headers, "Origin": EXTENSION_ORIGIN}, content=b"{}")
+        assert refused.status_code in (401, 403), (method, path)
+
+
+def test_nothing_else_under_the_ingest_prefix_gets_the_bearer_exemption(real_app):
+    app, client, _ = real_app
+    bearer = {"Authorization": "Bearer " + issue_token(client, app), "Content-Type": "application/json"}
+    bare = client.__class__(app, base_url=BASE, raise_server_exceptions=False)
+    probes = [("GET", p) for p in ("/api/ingest/v1/postings", "/api/ingest/v1/other", "/api/ingest/v1/")]
+    probes += [("PUT", INGEST_POSTS[0]), ("DELETE", INGEST_POSTS[1]), ("POST", "/api/ingest/v1/other"),
+               ("POST", INGEST_POSTS[0] + "/"), ("POST", "/API/ingest/v1/postings")]
+    for method, path in probes:
+        refused = bare.request(method, path, headers=bearer, content=b"{}")
+        assert refused.status_code in (401, 403, 404, 405), (method, path, refused.status_code)
+        assert refused.status_code != 200
+
+
+def test_the_oauth_return_skips_only_the_token_and_only_for_a_valid_state_shaped_get(real_app):
+    app, client, _ = real_app
+    bare = client.__class__(app, base_url=BASE, raise_server_exceptions=False, follow_redirects=False)
+    callback = "/api/oauth/gmail/callback"
+    ok_shape = bare.get(callback, params={"state": "s" * 20, "code": "abc"})
+    assert ok_shape.status_code in (303, 400, 409) and ok_shape.status_code != 401  # unknown state: refused by WP9, not the guard
+    assert bare.get(callback, params={"state": "short"}).status_code == 400
+    assert bare.get(callback, params={"state": "s" * 20, "next": "https://evil.example"}).status_code == 400
+    assert bare.post(callback, content=b"{}", headers={"Content-Type": "application/json"}).status_code in (401, 403)
+    assert bare.get("/api/oauth/gmail/start").status_code == 401
+    assert bare.get(callback, headers={"Host": "evil.example"}, params={"state": "s" * 20}).status_code == 403

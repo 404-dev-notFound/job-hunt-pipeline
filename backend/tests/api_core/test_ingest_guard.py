@@ -8,7 +8,8 @@ import asyncio
 import itertools
 
 import pytest
-from fastapi import APIRouter, Request
+from fastapi import Request
+from fastapi.routing import APIRoute
 
 from tests.api_core.conftest import BASE, EXTENSION_ID, make_env
 
@@ -30,14 +31,13 @@ VARIANTS = (
 def build(tmp_path, extension_id=EXTENSION_ID):
     config, app = make_env(tmp_path, extension_id)
     reached: list[tuple[str, str]] = []
-    router = APIRouter()
 
-    @router.api_route("/api/ingest/v1/{rest:path}", methods=list(METHODS))
     async def probe(rest: str, request: Request):
         reached.append((request.method, request.url.path))
         return {"reached": True}
 
-    app.include_router(router)
+    # First in line, ahead of the real ingest router: these tests judge the guard, not WP9's handlers.
+    app.router.routes.insert(0, APIRoute("/api/ingest/v1/{rest:path}", probe, methods=list(METHODS)))
     app.state.access_token = TOKEN
     return app, reached
 
