@@ -45,14 +45,14 @@ def test_a_registered_secret_is_masked_in_the_worker_log_line_even_without_a_kno
     from jhp.core.redaction import forget_all_secrets, register_secret
     from jhp.worker.logsetup import configure_logging
 
-    secret = "plain-value-without-a-prefix-9f3a"
+    canary = "plain-value-without-a-prefix-9f3a"
     forget_all_secrets()
-    register_secret(secret)
+    register_secret(canary)
     try:
         configure_logging("info")
-        logging.getLogger("jhp.worker").error("provider said %s", secret, extra={"detail": f"echo {secret}"})
+        logging.getLogger("jhp.worker").error("provider said %s", canary, extra={"detail": f"echo {canary}"})
         line = capsys.readouterr().err
-        assert line.strip() and secret not in line
+        assert line.strip() and canary not in line
     finally:
         forget_all_secrets()
         logging.getLogger().handlers = []
