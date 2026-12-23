@@ -143,9 +143,28 @@ def _extension_id_from_public_key() -> str:
 
 def test_compose_defaults_jhp_extension_id_to_the_committed_extension_key():
     text = (ROOT / "compose.yaml").read_text(encoding="utf-8")
-    defaults = re.findall(r"^\s*JHP_EXTENSION_ID:\s*\$\{JHP_EXTENSION_ID:-([^}]*)\}\s*$", text, flags=re.MULTILINE)
+    defaults = re.findall(r"^\s*JHP_EXTENSION_ID:\s*\$\{JHP_EXTENSION_ID-([^}]*)\}\s*$", text, flags=re.MULTILINE)
     assert defaults == [_extension_id_from_public_key()], "the api service must default JHP_EXTENSION_ID to the shipped extension id"
     assert re.fullmatch(r"[a-p]{32}", defaults[0])
+    assert "${JHP_EXTENSION_ID:-" not in text, "`:-` would also replace an EMPTY value and defeat the off switch"
+
+
+def _rendered_extension_id(**env) -> str | None:
+    command = ["docker", "compose", "-f", check_compose.COMPOSE_FILE, "config", "--format", "json"]
+    result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False,
+                            env={**check_compose._clean_env(), **env})
+    assert result.returncode == 0, result.stderr[:300]
+    import json
+    return json.loads(result.stdout)["services"]["api"]["environment"].get("JHP_EXTENSION_ID")
+
+
+@pytest.mark.skipif(not check_compose.docker_available(), reason="docker compose is not available")
+def test_rendered_extension_id_is_the_shipped_id_when_unset_empty_when_empty_and_the_value_when_set():
+    shipped = _extension_id_from_public_key()
+    assert _rendered_extension_id() == shipped
+    assert _rendered_extension_id(JHP_EXTENSION_ID="") in ("", None)  # the documented off switch stays off
+    custom = "abcdefghijklmnopabcdefghijklmnop"
+    assert _rendered_extension_id(JHP_EXTENSION_ID=custom) == custom
 
 
 def test_only_the_api_service_receives_the_extension_id(services):
