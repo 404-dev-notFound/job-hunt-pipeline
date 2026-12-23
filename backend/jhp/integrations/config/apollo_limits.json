@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "note": "Apollo plan limits are data, not code: edit them when Apollo changes its plans. Values come from Apollo's published API rate-limit page for the free plan and are UNVERIFIED for any given account; a 429 from Apollo always wins over these local counters.",
+  "base_url": "https://api.apollo.io",
+  "search_path": "/api/v1/mixed_people/api_search",
+  "enrich_path": "/api/v1/people/match",
+  "default_plan": "free",
+  "plans": {
+    "free": {"per_minute": 50, "per_hour": 200, "per_day": 600}
+  },
+  "max_per_company": 2,
+  "search_per_page": 25,
+  "title_priority": [
+    "hiring manager",
+    "head of",
+    "vp",
+    "director",
+    "cto",
+    "founder",
+    "technical recruiter",
+    "talent acquisition",
+    "recruiter"
+  ]
+}

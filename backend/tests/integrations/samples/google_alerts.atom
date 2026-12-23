@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:idx="urn:atom-extension:indexing">
+  <id>tag:google.com,2005:reader/user/00000000000000000000/state/com.google/alerts/1</id>
+  <title>Google Alert - machine learning engineer</title>
+  <updated>2026-12-09T08:00:00Z</updated>
+  <entry>
+    <id>tag:google.com,2013:googlealerts/feed:111</id>
+    <title type="html">&lt;b&gt;Machine Learning Engineer&lt;/b&gt; - Acme Example Ltd</title>
+    <link href="https://www.google.com/url?rct=j&amp;sa=t&amp;url=https://jobs.example.com/acme/openings/1042&amp;ct=ga&amp;cd=abc&amp;usg=xyz"/>
+    <published>2026-12-08T07:00:00Z</published>
+    <updated>2026-12-08T07:00:00Z</updated>
+    <content type="html">Build &lt;b&gt;ranking&lt;/b&gt; models in Example City. &lt;script&gt;alert(1)&lt;/script&gt;</content>
+    <author><name></name></author>
+  </entry>
+  <entry>
+    <id>tag:google.com,2013:googlealerts/feed:112</id>
+    <title type="html">Data Engineer | Globex Sample GmbH</title>
+    <link href="https://www.google.com/url?rct=j&amp;url=http%3A%2F%2Finsecure.example.com%2Fa"/>
+    <published>2026-12-08T09:00:00Z</published>
+    <content type="html">insecure link must be dropped</content>
+  </entry>
+  <entry>
+    <id>tag:google.com,2013:googlealerts/feed:113</id>
+    <title type="html">Staff Researcher</title>
+    <link href="https://careers.example.org/jobs/77"/>
+    <published>2026-12-07T09:00:00Z</published>
+    <content type="html">Direct link, no wrapper.</content>
+  </entry>
+</feed>
