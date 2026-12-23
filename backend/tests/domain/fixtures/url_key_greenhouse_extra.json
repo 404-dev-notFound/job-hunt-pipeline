@@ -1,0 +1,72 @@
+[
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/4000001",
+  "canonical": "greenhouse:4000001",
+  "source": "scanner/vendor/lib/url-key.mjs @ 2ae97a2"
+ },
+ {
+  "url": "https://boards.eu.greenhouse.io/acme/jobs/4000001",
+  "canonical": "greenhouse:4000001",
+  "source": "scanner/vendor/lib/url-key.mjs @ 2ae97a2"
+ },
+ {
+  "url": "https://job-boards.greenhouse.io/acme/jobs/4000001",
+  "canonical": "greenhouse:4000001",
+  "source": "scanner/vendor/lib/url-key.mjs @ 2ae97a2"
+ },
+ {
+  "url": "https://job-boards.eu.greenhouse.io/acme/jobs/4000001/",
+  "canonical": "greenhouse:4000001",
+  "source": "scanner/vendor/lib/url-key.mjs @ 2ae97a2"
+ },
+ {
+  "url": "https://boards.greenhouse.io/embed/job_app?token=4000001&for=acme",
+  "canonical": "greenhouse:4000001",
+  "source": "scanner/vendor/lib/url-key.mjs @ 2ae97a2"
+ },
+ {
+  "url": "https://boards-api.greenhouse.io/v1/boards/acme/jobs/4000001",
+  "canonical": "greenhouse:4000001",
+  "source": "scanner/vendor/lib/url-key.mjs @ 2ae97a2"
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme?gh_jid=4000001",
+  "canonical": "greenhouse:4000001",
+  "source": "scanner/vendor/lib/url-key.mjs @ 2ae97a2"
+ },
+ {
+  "url": "https://BOARDS.greenhouse.io./acme/jobs/4000001?gh_src=x",
+  "canonical": "greenhouse:4000001",
+  "source": "scanner/vendor/lib/url-key.mjs @ 2ae97a2"
+ },
+ {
+  "url": "https://www.greenhouse.io/careers?gh_jid=4000001",
+  "canonical": "greenhouse:www.greenhouse.io:4000001",
+  "source": "scanner/vendor/lib/url-key.mjs @ 2ae97a2"
+ },
+ {
+  "url": "https://evil.example/apply?gh_jid=4000001",
+  "canonical": "greenhouse:evil.example:4000001",
+  "source": "scanner/vendor/lib/url-key.mjs @ 2ae97a2"
+ },
+ {
+  "url": "https://greenhouse.io.evil.example/x?gh_jid=4000001",
+  "canonical": "greenhouse:greenhouse.io.evil.example:4000001",
+  "source": "scanner/vendor/lib/url-key.mjs @ 2ae97a2"
+ },
+ {
+  "url": "https://evilgreenhouse.io/x?gh_jid=4000001",
+  "canonical": "greenhouse:evilgreenhouse.io:4000001",
+  "source": "scanner/vendor/lib/url-key.mjs @ 2ae97a2"
+ },
+ {
+  "url": "https://boards.greenhouse.io.evil.example/acme?gh_jid=4000001",
+  "canonical": "greenhouse:boards.greenhouse.io.evil.example:4000001",
+  "source": "scanner/vendor/lib/url-key.mjs @ 2ae97a2"
+ },
+ {
+  "url": "https://careers.acme.example/b?gh_jid=4000001&utm_source=x",
+  "canonical": "greenhouse:careers.acme.example:4000001",
+  "source": "scanner/vendor/lib/url-key.mjs @ 2ae97a2"
+ }
+]
