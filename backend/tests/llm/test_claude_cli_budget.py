@@ -11,7 +11,7 @@ from jhp.llm.breaker import SECRET_FOR_PROVIDER
 from jhp.llm.catalog import model_for_tier
 from jhp.llm.keytest import TestAiKeyPayload, run_key_test
 from tests.llm.helpers import FakeProvider, FakeSecrets, FakeSettings, FixedClock, triage_result, usage_rows
-from tests.llm.test_router import Harness, run
+from tests.llm.test_router import Harness
 
 
 def cli_harness(engine, provider):

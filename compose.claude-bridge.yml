@@ -1,0 +1,15 @@
+# EXPERIMENTAL and OFF BY DEFAULT: lets the worker reach the claude bridge you start on the host.
+#
+#   1. On the host:  node contrib/claude-bridge/src/cli.js        (prints a one-time token)
+#   2. Start the app: docker compose -f compose.yaml -f compose.claude-bridge.yml up
+#   3. In Settings, choose "Claude subscription (experimental bridge)" and paste the token.
+#
+# This file changes ONE thing: it gives the worker the bridge address. It opens no port, adds no network, no
+# volume and no capability, and touches no other service. The worker already resolves host.docker.internal
+# (compose.yaml, for a local Ollama); the line below repeats it so this file stands on its own.
+# Read docs/CLAUDE_BRIDGE.md first. Remove it by starting without the second -f.
+services:
+  worker:
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    environment:
+      JHP_CLAUDE_BRIDGE_URL: ${JHP_CLAUDE_BRIDGE_URL:-http://host.docker.internal:47821}
