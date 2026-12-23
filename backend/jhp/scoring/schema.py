@@ -1,13 +1,8 @@
-"""Shared scoring types: quote verification and the response model of GET /api/jobs/{id}/scores."""
+"""Shared scoring helpers: quote verification (the scores API row is contracts.models.JobScore)."""
 from __future__ import annotations
 
 import re
 import unicodedata
-from datetime import datetime
-from typing import Any, Literal
-
-from contracts.models import Contract
-from pydantic import Field
 
 MIN_QUOTE_CHARS = 8  # a model quote shorter than this never verifies anything (a common word is not evidence)
 
@@ -43,30 +38,3 @@ def quote_in(quote: str | None, haystack: str) -> bool:
             return False
         pos = found + len(fragment)
     return True
-
-
-class JobScoreOut(Contract):
-    """One job_scores row as the API returns it (the contract has no row model yet; see the report)."""
-
-    id: int
-    job_id: str
-    scorer: Literal["rules", "triage", "evaluate", "import_career_ops", "import_ai_job_search"]
-    fit_100: int | None
-    score_5: float | None
-    band: str | None
-    verdict: str | None
-    confidence: str | None
-    gates: dict[str, Any] | None
-    risk_flags: list[dict[str, Any]] | None
-    legitimacy_tier: str | None
-    triage_5: float | None
-    weights: dict[str, float] | None
-    penalties: int | None
-    rubric_version: str | None
-    prompt_version: str | None
-    profile_version: int | None
-    model: str | None
-    tokens_in: int | None = Field(None, ge=0)
-    tokens_out: int | None = Field(None, ge=0)
-    filter_fail: list[str] | None
-    created_at: datetime

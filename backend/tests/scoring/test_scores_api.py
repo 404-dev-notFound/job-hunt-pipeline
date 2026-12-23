@@ -33,3 +33,14 @@ def test_job_without_scores_is_an_empty_list(client, ingest_job):
                                              ("/api/jobs/J-1/scores", 422), ("/api/jobs/J-0001'%20OR%201=1/scores", 422)])
 def test_unknown_and_malformed_ids(client, path, status):
     assert client.get(path).status_code == status
+
+
+async def test_rows_are_contract_job_scores_without_the_server_side_columns(client, scorer, ingest_job):
+    from contracts.models import JobScore
+
+    job = ingest_job()
+    await scorer.triage(job)
+    await scorer.evaluate(job)
+    rows = client.get(f"/api/jobs/{job}/scores").json()
+    assert rows and all(JobScore.model_validate(row) for row in rows)
+    assert not ({"input_hash", "run_step_id", "evaluation"} & set(rows[0]))

@@ -11,10 +11,10 @@ from collections.abc import Callable
 from typing import Any
 
 from contracts import tables
+from contracts.models import JobScore
 from fastapi import APIRouter, HTTPException, Path
 from sqlalchemy import Engine, select
 
-from jhp.scoring.schema import JobScoreOut
 
 JOB_ID_PATTERN = r"^J-\d{4,}$"
 MAX_ROWS = 200
@@ -29,8 +29,8 @@ def _loads(value: str | None) -> Any:
         return None
 
 
-def row_to_score(row: dict[str, Any]) -> JobScoreOut:
-    return JobScoreOut(
+def row_to_score(row: dict[str, Any]) -> JobScore:
+    return JobScore(
         id=row["id"], job_id=row["job_id"], scorer=row["scorer"], fit_100=row["fit_100"], score_5=row["score_5"],
         band=row["band"], verdict=row["verdict"], confidence=row["confidence"], gates=_loads(row["gates"]),
         risk_flags=_loads(row["risk_flags"]), legitimacy_tier=row["legitimacy_tier"], triage_5=row["triage_5"],
@@ -41,7 +41,7 @@ def row_to_score(row: dict[str, Any]) -> JobScoreOut:
     )
 
 
-def list_scores(engine: Engine, job_id: str) -> list[JobScoreOut] | None:
+def list_scores(engine: Engine, job_id: str) -> list[JobScore] | None:
     """Newest first; None when the job does not exist."""
     with engine.connect() as conn:
         if conn.execute(select(tables.jobs.c.job_id).where(tables.jobs.c.job_id == job_id)).first() is None:
@@ -54,8 +54,8 @@ def list_scores(engine: Engine, job_id: str) -> list[JobScoreOut] | None:
 def build_router(get_engine: Callable[[], Engine]) -> APIRouter:
     api = APIRouter()
 
-    @api.get("/api/jobs/{job_id}/scores", response_model=list[JobScoreOut])
-    def job_scores(job_id: str = Path(pattern=JOB_ID_PATTERN)) -> list[JobScoreOut]:
+    @api.get("/api/jobs/{job_id}/scores", response_model=list[JobScore])
+    def job_scores(job_id: str = Path(pattern=JOB_ID_PATTERN)) -> list[JobScore]:
         scores = list_scores(get_engine(), job_id)
         if scores is None:
             raise HTTPException(status_code=404, detail="job not found")
