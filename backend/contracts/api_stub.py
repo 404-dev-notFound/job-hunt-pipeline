@@ -42,6 +42,8 @@ class Multipart:
 # (method, path) -> (request body model or None, response model or None, success status)
 MODELS: dict[tuple[str, str], tuple[Any, Any, int]] = {
     ("GET", "/healthz"): (None, models.Health, 200),
+    ("POST", "/api/session"): (api.SessionLogin, None, 204),
+    ("DELETE", "/api/session"): (None, None, 204),
     ("GET", "/api/time"): (None, api.TimeInfo, 200),
     ("GET", "/api/version"): (None, api.VersionInfo, 200),
     ("GET", "/api/settings"): (None, models.Settings, 200),
@@ -58,9 +60,11 @@ MODELS: dict[tuple[str, str], tuple[Any, Any, int]] = {
     ("GET", "/api/jobs/{id}/events"): (None, list[api.StatusEvent], 200),
     ("GET", "/api/jobs/{id}/documents"): (None, list[api.DocumentInfo], 200),
     ("GET", "/api/documents/{id}/download"): (None, None, 200),
+    ("GET", "/api/jobs/{id}/contacts"): (None, list[api.Contact], 200),
     ("POST", "/api/jobs/{id}/contacts"): (api.ContactCreate, api.Contact, 201),
     ("DELETE", "/api/contacts/{id}"): (None, None, 204),
     ("GET", "/api/jobs/{id}/scores"): (None, list[models.ScoreRecord], 200),
+    ("GET", "/api/jobs/{id}/evaluation"): (None, models.Evaluation, 200),
     ("GET", "/api/profile"): (None, models.Profile, 200),
     ("PUT", "/api/profile"): (models.ProfileUpdate, models.Profile, 200),
     ("GET", "/api/templates"): (None, list[api.JobTypeTemplate], 200),
@@ -76,6 +80,8 @@ MODELS: dict[tuple[str, str], tuple[Any, Any, int]] = {
     ("GET", "/api/jobs/{id}/cv/diff"): (None, api.CvDiff, 200),
     ("GET", "/api/jobs/{id}/guard-report"): (None, models.GuardReport, 200),
     ("POST", "/api/jobs/{id}/reviewed"): (None, models.Job, 200),
+    ("GET", "/api/cv/decisions"): (None, api.CvDecisions, 200),
+    ("PUT", "/api/cv/decisions"): (api.CvDecisionsUpdate, api.CvDecisions, 200),
     ("GET", "/api/schedule"): (None, api.Schedule, 200),
     ("PUT", "/api/schedule"): (api.ScheduleUpdate, api.Schedule, 200),
     ("POST", "/api/runs"): (models.RunCreate, models.Run, 202),
@@ -101,6 +107,9 @@ MODELS: dict[tuple[str, str], tuple[Any, Any, int]] = {
     ("DELETE", "/api/ingest-tokens/{id}"): (None, None, 204),
     ("POST", "/api/ingest/v1/postings"): (models.IngestPosting, models.IngestResponse, 201),
     ("POST", "/api/ingest/v1/events"): (models.IngestEvent, None, 202),
+    ("GET", "/api/ingest/v1/status"): (None, api.IngestStatus, 200),
+    ("POST", "/api/apollo/search"): (api.ApolloSearchRequest, api.ApolloSearchResult, 200),
+    ("POST", "/api/apollo/reveal"): (api.ApolloRevealRequest, api.Contact, 201),
 }
 
 # POST endpoints that take no body: the action is the whole request.
@@ -131,9 +140,52 @@ RAW_RESPONSES: dict[tuple[str, str], tuple[str, dict[int | str, dict[str, Any]]]
     ("GET", "/api/oauth/gmail/start"): ("redirect", {307: {"description": "Redirect to the Google consent page"}}),
     ("GET", "/api/oauth/gmail/callback"): ("redirect", {303: {"description": "Redirect back to the Settings screen"}}),
     ("POST", "/api/ingest/v1/events"): ("empty", {202: {"description": "Accepted; no body"}}),
+    ("POST", "/api/session"): ("empty", {
+        204: {
+            "description": "Logged in: Set-Cookie jhp_access (HttpOnly, SameSite=Strict, Path=/)",
+            "headers": {"Set-Cookie": {"description": "jhp_access=<token>; HttpOnly; SameSite=Strict; Path=/",
+                                       "schema": {"type": "string"}}},
+        },
+        401: {"description": "Wrong access token"},
+    }),
 }
 RESPONSE_CLASSES: dict[str, type[Response]] = {
     "sse": EventStream, "download": Attachment, "redirect": RedirectResponse, "empty": Response,
+}
+
+INGEST_STATUS_PATH = "/api/ingest/v1/status"
+SESSION_PATH = "/api/session"
+INGEST_PREFIX = "/api/ingest/v1/"
+OAUTH_CALLBACK_PATH = "/api/oauth/gmail/callback"
+PUBLIC_PATHS = frozenset({"/healthz"})
+
+# Authentication (WP1 guards): every /api route takes the access token as the X-Access-Token header or the HttpOnly
+# jhp_access cookie, except POST /api/session (it creates the cookie), the Gmail OAuth callback (authenticated by its
+# single-use server-stored `state`) and /api/ingest/v1/* (ingest bearer token). /healthz is open.
+SECURITY_SCHEMES: dict[str, dict[str, Any]] = {
+    "AccessToken": {"type": "apiKey", "in": "header", "name": "X-Access-Token",
+                    "description": "The access token from the one-time login link (`#access=` fragment)."},
+    "AccessCookie": {"type": "apiKey", "in": "cookie", "name": "jhp_access",
+                     "description": "Set by POST /api/session: HttpOnly, SameSite=Strict, Path=/."},
+    "IngestBearer": {"type": "http", "scheme": "bearer",
+                     "description": "App-issued ingest token (`jhp_it_...`), shown once by POST /api/ingest-tokens."},
+}
+ACCESS_SECURITY: list[dict[str, list[str]]] = [{"AccessToken": []}, {"AccessCookie": []}]
+
+
+def _security(endpoint: Endpoint) -> list[dict[str, list[str]]]:
+    if endpoint.path.startswith(INGEST_PREFIX):
+        return [{"IngestBearer": []}]
+    if endpoint.path in PUBLIC_PATHS or endpoint.path == OAUTH_CALLBACK_PATH or (
+            endpoint.method == "POST" and endpoint.path == SESSION_PATH):
+        return []
+    return ACCESS_SECURITY
+
+
+INGEST_STATUS_ERRORS: dict[int | str, dict[str, Any]] = {
+    401: {"description": "Missing, unknown, expired or revoked ingest token"},
+    403: {"description": "Foreign Origin or Host, or an Origin that does not match the token's client"},
+    429: {"model": models.RetryAfter, "description": "Rate limited (shares the token's 30/min budget)"},
 }
 
 INGEST_ERRORS: dict[int | str, dict[str, Any]] = {
@@ -176,6 +228,9 @@ QUERY_PARAMETERS: dict[tuple[str, str], list[inspect.Parameter]] = {
     ("GET", "/api/runs"): [
         _query("page", Annotated[int, Query(ge=1)], 1),
         _query("limit", Annotated[int, Query(ge=1, le=api.MAX_PAGE_LIMIT)], 20),
+    ],
+    ("GET", "/api/cv/decisions"): [
+        _query("job_id", Annotated[models.JobId, Query()], inspect.Parameter.empty),
     ],
     # OAuth loopback callback: `state` is required and must match the value bound to the start request.
     ("GET", "/api/oauth/gmail/callback"): [
@@ -220,7 +275,9 @@ def create_stub_app() -> FastAPI:
         key = (endpoint.method, endpoint.path)
         body_model, response_model, status = MODELS[key]
         responses: dict[int | str, dict[str, Any]] = {501: {"description": "Not implemented in the contract stub"}}
-        if endpoint.path.startswith("/api/ingest/v1/"):
+        if endpoint.path == INGEST_STATUS_PATH:
+            responses.update(INGEST_STATUS_ERRORS)
+        elif endpoint.path.startswith("/api/ingest/v1/"):
             responses.update(INGEST_ERRORS)
         kind, raw = RAW_RESPONSES.get(key, ("json", {}))
         responses.update(raw)
@@ -235,12 +292,24 @@ def create_stub_app() -> FastAPI:
             tags=[endpoint.owner],
             operation_id=_operation_id(endpoint),
             responses=responses,
+            openapi_extra={"security": _security(endpoint), **({"x-planned": True} if endpoint.planned else {})},
         )
     return app
 
 
 def build_openapi() -> dict[str, Any]:
-    return create_stub_app().openapi()
+    spec = create_stub_app().openapi()
+    components = spec.setdefault("components", {})
+    components["securitySchemes"] = SECURITY_SCHEMES
+    components.setdefault("schemas", {}).update(_extra_schemas())
+    spec["x-task-results"] = {"export": {"$ref": "#/components/schemas/ExportResult"}}
+    return spec
+
+
+def _extra_schemas() -> dict[str, Any]:
+    """Schemas no route references: the documented `Task.result` shapes (see `x-task-results`)."""
+    schema = api.ExportResult.model_json_schema(ref_template="#/components/schemas/{model}")
+    return {"ExportResult": schema}
 
 
 def render_openapi() -> str:

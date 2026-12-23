@@ -16,10 +16,13 @@ class Endpoint:
     path: str
     owner: str
     summary: str
+    planned: bool = False  # contract only: not implemented yet; the owner's conformance test skips it until the flag goes
 
 
 ENDPOINTS: tuple[Endpoint, ...] = (
     Endpoint("GET", "/healthz", "WP1", "Liveness probe"),
+    Endpoint("POST", "/api/session", "WP1", "Log in: exchange the access token for the jhp_access cookie"),
+    Endpoint("DELETE", "/api/session", "WP1", "Log out: clear the jhp_access cookie"),
     Endpoint("GET", "/api/time", "WP1", "Server time and timezone"),
     Endpoint("GET", "/api/version", "WP1", "App and contract version"),
     Endpoint("GET", "/api/settings", "WP1", "Read settings"),
@@ -36,9 +39,11 @@ ENDPOINTS: tuple[Endpoint, ...] = (
     Endpoint("GET", "/api/jobs/{id}/events", "WP1", "Status history of a job"),
     Endpoint("GET", "/api/jobs/{id}/documents", "WP1", "Documents of a job"),
     Endpoint("GET", "/api/documents/{id}/download", "WP1", "Download a document as an attachment"),
+    Endpoint("GET", "/api/jobs/{id}/contacts", "WP1", "Contacts of a job", planned=True),
     Endpoint("POST", "/api/jobs/{id}/contacts", "WP1", "Add a contact"),
     Endpoint("DELETE", "/api/contacts/{id}", "WP1", "Delete a contact"),
     Endpoint("GET", "/api/jobs/{id}/scores", "WP3", "Score history of a job"),
+    Endpoint("GET", "/api/jobs/{id}/evaluation", "WP3", "Latest stored evaluation of a job", planned=True),
     Endpoint("GET", "/api/profile", "WP8", "Read the profile"),
     Endpoint("PUT", "/api/profile", "WP8", "Replace the profile"),
     Endpoint("GET", "/api/templates", "WP8", "Job-type templates"),
@@ -54,6 +59,8 @@ ENDPOINTS: tuple[Endpoint, ...] = (
     Endpoint("GET", "/api/jobs/{id}/cv/diff", "WP5", "Base vs tailored CV diff"),
     Endpoint("GET", "/api/jobs/{id}/guard-report", "WP5", "CV guard report"),
     Endpoint("POST", "/api/jobs/{id}/reviewed", "WP5", "Mark the launch pack reviewed"),
+    Endpoint("GET", "/api/cv/decisions", "WP5", "Read the accept/dismiss decisions of one job's CV changes", planned=True),
+    Endpoint("PUT", "/api/cv/decisions", "WP5", "Replace the accept/dismiss decisions of one job's CV changes", planned=True),
     Endpoint("GET", "/api/schedule", "WP6", "Read the schedule"),
     Endpoint("PUT", "/api/schedule", "WP6", "Replace the schedule"),
     Endpoint("POST", "/api/runs", "WP6", "Run now or dry run"),
@@ -79,8 +86,12 @@ ENDPOINTS: tuple[Endpoint, ...] = (
     Endpoint("DELETE", "/api/ingest-tokens/{id}", "WP9", "Revoke an ingest token"),
     Endpoint("POST", "/api/ingest/v1/postings", "WP9", "Click-to-save / contrib posting ingest"),
     Endpoint("POST", "/api/ingest/v1/events", "WP9", "Wall event from the extension or contrib tools"),
+    Endpoint("GET", "/api/ingest/v1/status", "WP9", "Token client and tier states (contrib CLI preflight)", planned=True),
+    Endpoint("POST", "/api/apollo/search", "WP9", "Find contacts at a job's company (no credit used)", planned=True),
+    Endpoint("POST", "/api/apollo/reveal", "WP9", "Reveal one contact's email (spends an Apollo credit)", planned=True),
 )
 
+PLANNED_MARK = " [planned]"
 _ROW = re.compile(r"^(GET|PUT|POST|PATCH|DELETE) +(\S+) +(WP\d+) +(.+)$")
 
 
@@ -98,11 +109,13 @@ def parse_markdown(text: str) -> list[Endpoint]:
             match = _ROW.match(line.strip())
             if not match:
                 raise ValueError(f"malformed endpoint row: {line!r}")
-            rows.append(Endpoint(*match.groups()))
+            method, path, owner, summary = match.groups()
+            planned = summary.endswith(PLANNED_MARK)
+            rows.append(Endpoint(method, path, owner, summary.removesuffix(PLANNED_MARK), planned))
     return rows
 
 
 def render_markdown_block() -> str:
     width = max(len(e.path) for e in ENDPOINTS)
-    lines = [f"{e.method:<6} {e.path:<{width}} {e.owner:<4} {e.summary}" for e in ENDPOINTS]
+    lines = [f"{e.method:<6} {e.path:<{width}} {e.owner:<4} {e.summary}{PLANNED_MARK if e.planned else ''}" for e in ENDPOINTS]
     return "```endpoints\n" + "\n".join(lines) + "\n```"

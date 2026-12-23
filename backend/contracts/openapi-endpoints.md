@@ -34,8 +34,13 @@ rejected with 422). Responses: `201 {status, job_id?}`, `401`, `403`, `413`, `42
 
 ## Endpoint list (`METHOD PATH OWNER summary`)
 
+A row ending in `[planned]` is contract only: no package implements it yet and the owner's conformance test skips it
+until the marker is removed (`x-planned: true` in `openapi.json`).
+
 ```endpoints
 GET    /healthz                     WP1  Liveness probe
+POST   /api/session                 WP1  Log in: exchange the access token for the jhp_access cookie
+DELETE /api/session                 WP1  Log out: clear the jhp_access cookie
 GET    /api/time                    WP1  Server time and timezone
 GET    /api/version                 WP1  App and contract version
 GET    /api/settings                WP1  Read settings
@@ -52,9 +57,11 @@ PATCH  /api/jobs/{id}               WP1  Update status, notes or dates
 GET    /api/jobs/{id}/events        WP1  Status history of a job
 GET    /api/jobs/{id}/documents     WP1  Documents of a job
 GET    /api/documents/{id}/download WP1  Download a document as an attachment
+GET    /api/jobs/{id}/contacts      WP1  Contacts of a job [planned]
 POST   /api/jobs/{id}/contacts      WP1  Add a contact
 DELETE /api/contacts/{id}           WP1  Delete a contact
 GET    /api/jobs/{id}/scores        WP3  Score history of a job
+GET    /api/jobs/{id}/evaluation    WP3  Latest stored evaluation of a job [planned]
 GET    /api/profile                 WP8  Read the profile
 PUT    /api/profile                 WP8  Replace the profile
 GET    /api/templates               WP8  Job-type templates
@@ -70,6 +77,8 @@ GET    /api/cv/base                 WP5  Base CV metadata
 GET    /api/jobs/{id}/cv/diff       WP5  Base vs tailored CV diff
 GET    /api/jobs/{id}/guard-report  WP5  CV guard report
 POST   /api/jobs/{id}/reviewed      WP5  Mark the launch pack reviewed
+GET    /api/cv/decisions            WP5  Read the accept/dismiss decisions of one job's CV changes [planned]
+PUT    /api/cv/decisions            WP5  Replace the accept/dismiss decisions of one job's CV changes [planned]
 GET    /api/schedule                WP6  Read the schedule
 PUT    /api/schedule                WP6  Replace the schedule
 POST   /api/runs                    WP6  Run now or dry run
@@ -95,4 +104,7 @@ GET    /api/ingest-tokens           WP9  List ingest tokens
 DELETE /api/ingest-tokens/{id}      WP9  Revoke an ingest token
 POST   /api/ingest/v1/postings      WP9  Click-to-save / contrib posting ingest
 POST   /api/ingest/v1/events        WP9  Wall event from the extension or contrib tools
+GET    /api/ingest/v1/status        WP9  Token client and tier states (contrib CLI preflight) [planned]
+POST   /api/apollo/search           WP9  Find contacts at a job's company (no credit used) [planned]
+POST   /api/apollo/reveal           WP9  Reveal one contact's email (spends an Apollo credit) [planned]
 ```
