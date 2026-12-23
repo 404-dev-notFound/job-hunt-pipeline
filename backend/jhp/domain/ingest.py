@@ -48,7 +48,19 @@ class SystemClock:
 
 
 def _host(url: str | None) -> str:
-    return (urlsplit(url).hostname or "").lower() if url else ""
+    try:
+        return (urlsplit(url).hostname or "").lower() if url else ""
+    except ValueError:  # a malformed stored URL (`https://[bad`) never matches anything
+        return ""
+
+
+def _identity(url: str | None) -> str:
+    """The page's canonical identity (same posting however it is linked); '' when there is none or the URL is bad.
+    Hosts are not enough: every employer on LinkedIn, Indeed, Greenhouse or Lever shares one host."""
+    try:
+        return canonical_job_key(url) if url else ""
+    except ValueError:
+        return ""
 
 
 def _page_keys(url: str) -> list[str]:
@@ -134,18 +146,20 @@ class SqlIngestService:
             return IngestResult(status="duplicate", job_id=known.job_id, reasons=[REASON_USER_OWNED])
 
         merge_into = known.job_id if known is not None and match.mode in ("exact", "fuzzy") else None
-        owns = known is not None and _host(p.url) == _host(known.url)  # the page is on the job's own host
-        # A merge may only add a source row and this page's own URL key. Links and data are taken from a page on the
-        # job's own host; a page elsewhere that merely names the same company cannot redirect the job's apply link.
-        apply_url = p.apply_url
-        location, work_mode = p.location, p.workplace
+        job_identity = _identity(known.url) if known is not None else ""
+        owns = bool(job_identity) and _identity(p.url) == job_identity  # the same posting, not just the same host
+        # A merge may only add a source row and this page's own URL key. Links and data come from a page that IS the
+        # job's own posting; any other page that merely names the same company (even on the same shared board) cannot
+        # redirect the apply link or write the location. The exception is an apply link that points at the job's own
+        # posting (an aggregator listing linking the employer's real page).
+        apply_url, location, work_mode, city = p.apply_url, p.location, p.workplace, city or None
         if merge_into is not None and not owns:
-            if not (p.apply_url and _host(p.apply_url) == _host(known.url)):
+            if not (p.apply_url and job_identity and _identity(p.apply_url) == job_identity):
                 apply_url = None
-            location, work_mode = None, None
+            location, work_mode, city = None, None, None
         upsert = JobUpsert(
             merge_into=merge_into, posting_id=posting_id, origin=ORIGIN_TO_JOB_ORIGIN[p.origin], company=p.company,
-            company_key=ckey, role=p.title, role_key=rkey, location=location, city_key=city or None,
+            company_key=ckey, role=p.title, role_key=rkey, location=location, city_key=city,
             work_mode=work_mode, url=p.url, apply_url=apply_url,
             listing_key=make_key(p.company, p.title, p.url)[:300], url_keys=keys or [primary_key],
             possible_duplicate_of=known.job_id if known is not None and match.mode in ("fuzzy", "near") else None,
