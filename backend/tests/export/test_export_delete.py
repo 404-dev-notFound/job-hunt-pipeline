@@ -448,11 +448,26 @@ def test_internal_integration_rows_are_never_exported_only_public_names_are(serv
     assert result.rows["integrations"] == 4
 
 
-def test_every_string_of_an_internal_row_is_registered_for_redaction(services):
+def test_only_secret_looking_values_of_internal_rows_are_registered(services):
     from jhp.core.redaction import redact
     from jhp.db.integration_secrets import INTERNAL_INTEGRATION_ROWS, is_public_integration, register_integration_secrets
-    _put_integration(services, "wall_state", {"seen": "CANARY-wall-value-12345", "harmless": "CANARY-other-value-6789"})
+    _put_integration(services, "wall_state", {
+        "token": "CANARY-wall-token-12345", "state": "rate_limited", "status": "needs_reconnect", "code": "401",
+        "last_seen_token": "2026-12-01T09:00:00Z", "label": "CANARY-label-not-secret-6789"})
     register_integration_secrets(services.engine)
-    assert "CANARY-wall-value-12345" not in redact("CANARY-wall-value-12345")
-    assert "CANARY-other-value-6789" not in redact("CANARY-other-value-6789")  # internal rows: every string is secret
+    assert "CANARY-wall-token-12345" not in redact("CANARY-wall-token-12345")
+    for harmless in ("rate_limited", "needs_reconnect", "2026-12-01T09:00:00Z", "CANARY-label-not-secret-6789"):
+        assert harmless in redact(f"line {harmless} end")  # enum/timestamp values and non-secret keys stay readable
     assert INTERNAL_INTEGRATION_ROWS == set(INTERNAL) and not any(is_public_integration(n) for n in INTERNAL)
+
+
+def test_wipe_clears_the_redaction_registry_but_keeps_the_access_token_masked(services):
+    from jhp.core.redaction import redact
+    populate(services)
+    services.secrets.get("ai:anthropic")
+    services.secrets.get("apollo")
+    value = SECRETS["apollo"]
+    assert value not in redact(value)
+    delete_everything(services)
+    assert value in redact(value)  # the wiped secret is no longer tracked
+    assert services.access_token not in redact(services.access_token)
