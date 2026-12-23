@@ -1,0 +1,22 @@
+# jhp.cv, jhp.drafts and render/ (WP5)
+
+CV pipeline: the user's own `.tex` is parsed into slots; the model returns fact ids and plain wording only; a
+deterministic renderer escapes and substitutes it; the fact gate and `cv_guard` check it; the render sidecar
+(no network, no shell escape) compiles it; any failure falls back to the base CV.
+
+| Piece | Module |
+|---|---|
+| Escaping, text projection | `cv/latex_text.py` |
+| Static LaTeX policy (copied byte-for-byte to `render/texpolicy.py`) | `cv/latex_policy.py` |
+| Slots and renderer (`identity_payload` renders byte-equal) | `cv/slots.py` |
+| Fact gate and claim extraction | `cv/fact_gate.py`, `cv/claims.py` |
+| Structure guard (legacy `backend/cv_guard.py` port) | `cv/cv_guard.py` |
+| Facts: cards, quote check, confirm rules | `cv/facts.py`, `cv/parse.py` |
+| Tailoring (`CvBuilder`), bootstrap base for PDF/DOCX users | `cv/builder.py`, `cv/bootstrap.py` |
+| Drafts: answers, outreach (<=120 words), optional cover | `drafts/service.py`, `drafts/grounding.py` |
+| Spool client / render service | `cv/render_client.py` / `render/watcher.py` |
+| Routes / task handler | `api/routers/cv.py` / `worker/handlers/cv.py` |
+
+Tests (from `backend/`): `python -m pytest tests/cv tests/drafts tests/render tests/api_cv -q -p no:cacheprovider`.
+Tests marked `slow` compile real LaTeX and are skipped when `latexmk`/`pdflatex`/`pdftotext` are missing.
+All sample CVs are generated at test time (`tests/cv/sample_tex.py`, `tests/cv/pdfs.py`); the repo stores no PDFs.
