@@ -1,4 +1,4 @@
-"""EXPERIMENTAL claude CLI provider: talks to contrib/claude-bridge on the host, which runs the user's own logged-in
+"""EXPERIMENTAL claude CLI provider: talks to the claude bridge program on the host (docs/CLAUDE_BRIDGE.md), which runs the user's own logged-in
 `claude -p` with no tools, no MCP servers, no hooks, no plugins and a scrubbed environment.
 
 Off by default. Nothing here reads, stores or forwards a Claude login: the only secret is the bridge's one-time
@@ -30,7 +30,7 @@ HTTP_SLACK_S = 10.0  # the bridge's own timeout fires before ours; ours only gua
 MAX_BRIDGE_SCHEMA_BYTES = 16 * 1024  # the bridge refuses bigger schemas (they travel in an argv element)
 MAX_REPLY_BYTES = 1_048_576
 NOT_LOGGED_IN_HELP = "the claude CLI on the host is not logged in: run `claude` once on the host and log in"
-BRIDGE_DOWN_HELP = "the claude bridge is not reachable: start contrib/claude-bridge on the host and use compose.claude-bridge.yml"
+BRIDGE_DOWN_HELP = "the claude bridge is not reachable: start the claude bridge on the host (see docs/CLAUDE_BRIDGE.md) and use compose.claude-bridge.yml"
 TOKEN_HELP = "the bridge rejected the token: restart the bridge and paste its new token in Settings"
 
 
