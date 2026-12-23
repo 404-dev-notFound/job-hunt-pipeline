@@ -1,5 +1,7 @@
 """Re-check: a page on another host that merely names the same company must not redirect a real job's apply link
 (the Open button and the launch pack prefer apply_url over url). Run with the test repo and WP1's real SqlJobsRepo."""
+from urllib.parse import urlsplit
+
 import pytest
 from contracts import tables
 from jhp.db.jobs_repo import SqlJobsRepo
@@ -44,7 +46,7 @@ def test_hostile_page_first_then_the_real_posting_keeps_the_real_link_on_the_rea
     # whichever job the real page ended on, no job points the user at evil.example except the hostile page's own job
     with engine.connect() as conn:
         links = {(r.url, r.apply_url) for r in conn.execute(select(tables.jobs.c.url, tables.jobs.c.apply_url))}
-    assert again.job_id and all(not (u.startswith("https://boards.greenhouse.io") and "evil" in (a or "")) for u, a in links)
+    assert again.job_id and all(not (urlsplit(u).hostname == "boards.greenhouse.io" and "evil" in (a or "")) for u, a in links)
     assert row["url"] == "https://evil.example/j"  # the first page owns its job; the real page only merged a source
 
 
