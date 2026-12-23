@@ -19,12 +19,17 @@ class Port:
     """Stands in for a package that is not merged yet: only its presence matters to `assemble_services`."""
 
 
-def test_every_task_kind_the_product_queues_has_exactly_one_handler(worker_env):
+# Kinds whose package is not wired yet. The test pins this set in both directions: wiring one without removing it here
+# fails, and a new TaskKind without a handler fails.
+NOT_YET_HANDLED = {TaskKind.DETECT_SOURCE}  # WP2 (#27)
+
+
+def test_every_task_kind_has_exactly_one_handler(worker_env):
     registry = load_handlers()
-    assert registry.errors == []
-    for kind in (TaskKind.TEST_AI_KEY, TaskKind.PROPOSE_TEMPLATE, TaskKind.RUN_NOW, TaskKind.DRY_RUN, TaskKind.EXPORT,
-                 TaskKind.DELETE_EVERYTHING):
-        assert kind in registry.handlers, kind
+    assert registry.errors == []  # a module that fails to import, or two modules claiming one kind, is an error
+    unhandled = {kind for kind in TaskKind if kind not in registry.handlers}
+    assert unhandled == NOT_YET_HANDLED
+    assert len(set(registry.owners.values())) >= 6  # owners are distinct modules, each kind one owner
 
 
 def test_the_ai_handlers_use_the_routers_spender_so_every_call_is_capped_and_ledgered(worker_env):

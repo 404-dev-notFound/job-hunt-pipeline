@@ -355,3 +355,18 @@ def test_prefixless_secret_never_reaches_logs_after_use(env, caplog):
     logging.getLogger("jhp.test").error("provider said: invalid key %s", value)
     from jhp.core.redaction import redact
     assert value not in redact(caplog.text)
+
+
+def test_the_engine_dependency_refuses_before_the_app_started(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from jhp.api.app import create_app
+    from tests.api_core.conftest import BASE, make_env
+
+    config, _ = make_env(tmp_path)
+    app = create_app(config)
+    client = TestClient(app, base_url=BASE, raise_server_exceptions=False)  # lifespan not entered: no engine, no token
+    assert client.get("/api/tasks/1", headers={"X-Access-Token": "anything-123456"}).status_code == 401
+    app.state.access_token = "jhp_at_" + "t" * 43
+    response = client.get("/api/tasks/1", headers={"X-Access-Token": app.state.access_token})
+    assert response.status_code == 503
