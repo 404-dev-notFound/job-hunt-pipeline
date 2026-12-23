@@ -23,8 +23,10 @@ def test_list_patch_and_health_round_trip(real_app):
     app, client, _ = real_app
     seed_rows(app)
     listed = client.get("/api/sources", headers=creds(app)).json()
-    assert [s["name"] for s in listed] == ["Source 0", "Source 1", "Source 2"] and listed[0]["config"]["entry"] == {"slug": "s0"}
-    ids = [s["id"] for s in listed][:2]
+    assert len(listed) == 241 + 3  # the shipped seed (imported at start) plus the three rows above
+    mine = sorted((s for s in listed if s["name"].startswith("Source ")), key=lambda s: s["name"])
+    assert [s["name"] for s in mine] == ["Source 0", "Source 1", "Source 2"] and mine[0]["config"]["entry"] == {"slug": "s0"}
+    ids = [s["id"] for s in mine][:2]
     assert client.patch("/api/sources", json={"source_ids": ids, "enabled": False}, headers=creds(app)).json() == {"updated": 2}
     health = {h["name"]: h for h in client.get("/api/sources/health", headers=creds(app)).json()}
     assert health["Source 0"]["enabled"] is False and health["Source 2"]["enabled"] is True and health["Source 2"]["fail_count"] == 2

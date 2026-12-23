@@ -17,10 +17,12 @@ from jhp.llm.ledger import UsageLedger
 from jhp.llm.usage import UsageService
 from jhp.onboarding import deps as onboarding_deps
 from jhp.pipeline.clock import SystemClock
+from jhp.sources.seeds import import_default_seed
 
 
 def wire_api(app: FastAPI, services: Services) -> None:
     clock = SystemClock()
+    import_default_seed(services.engine)  # first run: the shipped sources; later runs: nothing changes
     app.state.engine = services.engine
     onboarding_deps.configure(lambda: build_wizard_service(services.engine, services.settings, services.secrets, clock))
     app.state.integration_services = IntegrationServices.create(

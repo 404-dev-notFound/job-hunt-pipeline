@@ -14,6 +14,7 @@ Posting text from the scanner is hostile data: nothing here reads it, WP3's inge
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from uuid import uuid4
 
 from pydantic import ValidationError
@@ -30,11 +31,14 @@ MAX_SOURCES_PER_SCAN = 1000
 
 class SourceScanStage:
     def __init__(self, scanner: ScannerClient, store: SourcesStore, sink: PostingSink, netlog: NetLogSink | None = None,
-                 budget_s: int = 600, since_days: int = 3) -> None:
+                 budget_s: int = 600, since_days: int = 3, prepare: Callable[[], object] | None = None) -> None:
         self.scanner, self.store, self.sink, self.netlog = scanner, store, sink, netlog
+        self.prepare = prepare  # runs before each scan (e.g. apply the wizard's source choices)
         self.budget_s, self.since_days = budget_s, since_days
 
     def run(self, run_id: int) -> ScanSummary:
+        if self.prepare is not None:
+            self.prepare()
         sources = self.store.scannable()[:MAX_SOURCES_PER_SCAN]
         if not sources:
             return ScanSummary(notes=("scan: no enabled sources",))

@@ -52,6 +52,7 @@ from jhp.pipeline.services import Services
 from jhp.domain.ingest import SqlIngestService
 from jhp.sources.scan_step import SourceScanStage
 from jhp.sources.scanner_client import HttpScannerClient
+from jhp.sources.seeds import apply_wizard_choices, import_default_seed
 from jhp.sources.sinks import InboxSink, NetworkLogSink
 from jhp.sources.store import SourcesStore
 from jhp.worker.handlers import ai as ai_handlers
@@ -191,6 +192,7 @@ def wire_worker(engine: Engine, config: AppConfig | None = None, master_key: byt
     onboarding_deps.configure_llm(lambda: router)
     stack = _cv_stack(engine, config, clock, router, settings)
     scanner = LazyScannerClient()
+    import_default_seed(engine)
     cv_handlers.configure(lambda _ctx: stack.parser)
     return WorkerWiring(config=config, engine=engine, clock=clock, secrets=secrets, settings=settings, router=router,
                         library=library, budget=LlmBudget(engine, ledger, settings), cv=stack.cv, drafts=stack.drafts,
@@ -211,7 +213,8 @@ def assemble_services(wired: WorkerWiring, *, scorer=None, ingest=None, **option
         cv=wired.cv, drafts=wired.drafts, documents=wired.documents, settings=wired.settings, profile=SqlProfileRepo(engine),
         workspace=Path(wired.config.workspace_dir), events=DbEventSink(engine, clock.now), budget=wired.budget,
         alerts=AlertsSourceImpl(wired.integrations), integrations=wired.integrations, cv_parser=wired.parser,
-        scan=SourceScanStage(wired.scanner, wired.sources, InboxSink(engine, clock), NetworkLogSink(engine)), **optional)
+        scan=SourceScanStage(wired.scanner, wired.sources, InboxSink(engine, clock), NetworkLogSink(engine),
+                             prepare=lambda: apply_wizard_choices(engine, wired.settings)), **optional)
 
 
 @dataclass(frozen=True)

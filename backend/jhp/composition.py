@@ -20,7 +20,7 @@ from jhp.cv.ports import ContactContext, JobContext
 from jhp.cv.tasks import TaskQueue as CvTaskQueue
 from jhp.db.jobs_repo import SqlJobsRepo
 from jhp.db.logs import TaskQueue
-from jhp.onboarding.ports import SeedEntry
+from jhp.sources.seeds import JsonSeedLoader
 from jhp.onboarding.store import SqlProfileRepo
 from jhp.onboarding.wizard import WizardService
 from jhp.pipeline.store import RunStore
@@ -49,19 +49,12 @@ class SqlFactsReader:
             return int(conn.execute(select(func.count()).select_from(facts).where(facts.c.status == "confirmed")).scalar() or 0)
 
 
-class NoSeed:
-    """Placeholder until the scanner package's seed loader is wired: the wizard shows an empty seed list."""
-
-    def load(self) -> list[SeedEntry]:
-        return []
-
-
 def build_wizard_service(engine: Engine, settings: SettingsRepo, secrets: SecretStore, clock: Clock,
                          seed=None, facts=None) -> WizardService:
     return WizardService(
         settings=settings, profiles=SqlProfileRepo(engine), secrets=secrets, tasks=TaskQueue(engine, clock.now),
         schedule=SqlScheduleWriter(RunStore(engine), clock), facts=facts or SqlFactsReader(engine),
-        seed=seed or NoSeed(), clock=clock)
+        seed=seed or JsonSeedLoader(), clock=clock)
 
 
 class SqlJobContexts:
