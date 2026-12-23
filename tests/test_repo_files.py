@@ -43,6 +43,7 @@ REQUIRED_CHECKS = [
     "frontend",
     "scanner",
     "extension",
+    "contrib-linkedin-guest",
     "notices",
 ]
 

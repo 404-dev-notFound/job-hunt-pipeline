@@ -61,6 +61,7 @@ REQUIRED_CHECKS: list[str] = [
     "frontend",
     "scanner",
     "extension",
+    "contrib-linkedin-guest",
     "notices",
 ]
 

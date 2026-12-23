@@ -35,6 +35,7 @@ A pull request can merge only when all of these pass:
 - `frontend`: UI install from the lockfile, typecheck, tests, build, no third-party URLs in the bundle
 - `scanner`: scanner sidecar tests, `npm audit`, licence allow-list
 - `extension`: browser extension lint and unit tests
+- `contrib-linkedin-guest`: unit tests of the opt-in `contrib/linkedin-guest` tool (no dependencies, no network)
 - `notices`: trademark, NOTICE and "api makes no outbound calls" checks
 
 If a check fails, fix the cause. Do not ask for the check to be skipped.
