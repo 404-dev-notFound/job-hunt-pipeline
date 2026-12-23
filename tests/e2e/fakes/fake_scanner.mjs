@@ -6,7 +6,8 @@ import { createServer } from "node:http";
 import { timingSafeEqual } from "node:crypto";
 
 const token = readFileSync(process.env.JHP_SCANNER_TOKEN_FILE ?? "/run/jhp-secrets/scanner.token", "utf8").trim();
-const fixture = (name) => readFileSync(`/fixtures/${name}`, "utf8");
+const fixtureDir = process.env.JHP_FIXTURES_DIR ?? "/fixtures";
+const fixture = (name) => readFileSync(`${fixtureDir}/${name}`, "utf8");
 const stream = fixture("scanner_stream.ndjson").trim().split("\n");
 
 function tokenOk(given) {
@@ -35,8 +36,11 @@ createServer(async (req, res) => {
   if (!tokenOk(req.headers["x-scanner-token"])) return json(res, 401, { error: "unauthorized" });
   const body = await readBody(req);
   if (path === "/v1/scan") {
-    // One healthy source with the fixture's first job, then the summary; nothing else.
-    const lines = stream.filter((l) => /"type": "(job|summary)"/.test(l)).slice(0, 1).concat(stream.slice(-1));
+    // One healthy source: the fixture's first job, its result line, then the summary; nothing else.
+    const job = stream.find((l) => /"type": "job"/.test(l));
+    const sourceId = JSON.parse(job).source_id;
+    const result = JSON.stringify({ type: "source_result", source_id: sourceId, status: "reachable", count: 1, elapsed_ms: 5 });
+    const lines = [job, result, stream.at(-1)];
     res.writeHead(200, { "content-type": "application/x-ndjson" });
     return res.end(lines.join("\n") + "\n");
   }
