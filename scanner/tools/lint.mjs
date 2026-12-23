@@ -34,6 +34,21 @@ export function walk(dir, out = []) {
   return out;
 }
 
+// Regexes that go quadratic on hostile markup froze the scanner's only event loop in review. Shipped code reads
+// untrusted text through lib/safe-html.mjs (linear helpers); a tag-stripping regex or a lazy "any character" quantifier
+// is refused unless the exact line is allow-listed here with the reason it is bounded.
+const QUADRATIC_PRONE = [
+  [/<\[\^>\]/, "tag-matching regex over untrusted markup (use lib/safe-html.mjs)"],
+  [/\[\\s\\S\]\*\?|\[\\s\\S\]\+\?|\.\*\?|\.\+\?/, "lazy any-character quantifier (quadratic on hostile input)"],
+];
+const BOUNDED_BY_BLOCK = "runs on one listing block already limited by blocksBetween (8 KiB, 400 blocks, 600 KiB in all)";
+const REGEX_ALLOWLIST = [
+  ["vendor/providers/avature.mjs", BOUNDED_BY_BLOCK],
+  ["vendor/providers/radancy.mjs", BOUNDED_BY_BLOCK],
+  ["vendor/providers/successfactors.mjs", BOUNDED_BY_BLOCK],
+  ["vendor/providers/workday.mjs", "runs on a short requisition token, not on page text"],
+];
+
 const stripComments = (text) => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1");
 
 /** @returns {string[]} problems */
@@ -46,6 +61,9 @@ export function lintFile(file, text, { shipped }) {
       if (file.endsWith("service.mjs") && why === "reads the environment") continue;
       if (file.endsWith("lib/transport.mjs") && why.startsWith("builds a transport")) continue;
       if (re.test(code)) problems.push(`${file}: ${why}`);
+    }
+    if (!REGEX_ALLOWLIST.some(([allowed]) => file === allowed)) {
+      for (const [re, why] of QUADRATIC_PRONE) if (re.test(code)) problems.push(`${file}: ${why}`);
     }
   }
   return problems;

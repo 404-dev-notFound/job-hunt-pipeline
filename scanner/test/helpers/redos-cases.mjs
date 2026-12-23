@@ -14,6 +14,9 @@ import { parseFeed, resolveRssConfig } from "../../vendor/providers/rss.mjs";
 import { parseListingPage, resolveHtmlListConfig } from "../../vendor/providers/html-list.mjs";
 import { parseEmbedAppData } from "../../vendor/providers/ashby.mjs";
 import { parseHtml } from "../../vendor/providers/_html-select.mjs";
+import { cleanCsbLocation } from "../../vendor/providers/successfactors.mjs";
+import { renderTemplate, sanitizeField } from "../../vendor/providers/_generic-source.mjs";
+import { jobLocation } from "../../vendor/providers/phenom.mjs";
 import { parseWorkableMarkdown } from "../../vendor/providers/workable.mjs";
 import { parseTeamtailorFeed } from "../../vendor/providers/teamtailor.mjs";
 
@@ -67,5 +70,9 @@ export const CASES = [
   ["teamtailor.parseTeamtailorFeed", (x) => parseTeamtailorFeed(x, "Acme")],
   ["html-select.parseHtml", (x) => parseHtml(x)],
   ["html-list.parseListingPage", (x) => { try { parseListingPage(x, resolveHtmlListConfig({ name: "n", careers_url: "https://www.example.org/jobs", html_list: { item: "li.job", title: "a", link_pattern: "/jobs/" } })); } catch { /* a markup change is an error, not a hang */ } }],
-  ["ashby.parseEmbedAppData", (x) => { try { parseEmbedAppData(x); } catch { /* not an embed page */ } }]
+  ["ashby.parseEmbedAppData", (x) => { try { parseEmbedAppData(x); } catch { /* not an embed page */ } }],
+  ["successfactors.cleanCsbLocation", (x) => cleanCsbLocation([x, x])],
+  ["generic.renderTemplate", (x) => { renderTemplate("{a}, {b}", { a: x, b: x }); renderTemplate("{a}", { a: x }); }],
+  ["generic.sanitizeField", (x) => sanitizeField(x, 200)],
+  ["phenom.jobLocation", (x) => jobLocation({ location: x })]
 ];

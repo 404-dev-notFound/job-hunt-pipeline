@@ -29,6 +29,7 @@
 import { robotsAllows } from '../../lib/robots.mjs';
 import { fetchTextWithRetry } from './_http.mjs';
 import { decodeEntities } from './_html-entities.mjs';
+import { stripTags, firstElement, elementBlocks, unwrapCdata, asciiLower } from '../../lib/safe-html.mjs';
 import { htmlToText } from './_html-to-text.mjs';
 import {
   assertSourceUrl, resolveJobUrl, requestOpts, allowHostsOf, buildJob, parseDateLoose, pacedCtx,
@@ -73,26 +74,43 @@ export function resolveRssConfig(entry) {
 }
 
 function unwrap(inner) {
-  const cdata = /^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/.exec(inner);
-  return cdata ? cdata[1] : inner;
+  return unwrapCdata(inner);
 }
 
 /** Text of a title-like field: CDATA unwrapped, entities decoded (twice for escaped HTML), tags stripped. */
 function fieldText(inner, escapedHtml = false) {
   let s = decodeEntities(unwrap(inner));
   if (escapedHtml || /&(?:[a-z]+|#\d+|#x[0-9a-f]+);/i.test(s)) s = decodeEntities(s);
-  return s.replace(/<[^>]*>/g, ' ');
+  return stripTags(s);
 }
 
+// Scanner patch: linear element lookup (lib/safe-html.mjs); the upstream regexes rescanned the item from every opener.
 function tag(block, name) {
-  const re = new RegExp(`<${name}\\b([^>]*)>([\\s\\S]*?)</${name}>`, 'i');
-  const m = re.exec(block);
-  return m ? { attrs: m[1], inner: m[2] } : null;
+  const el = firstElement(block, name);
+  return el ? { attrs: el.attrs, inner: el.inner } : null;
+}
+
+/** Attribute text of every `<link ...>` opener in an Atom entry (self-closing or not). Linear. */
+function linkOpeners(block) {
+  const lower = asciiLower(block);
+  const out = [];
+  let from = 0;
+  while (out.length < 50) {
+    const lt = lower.indexOf('<link', from);
+    if (lt === -1) break;
+    from = lt + 5;
+    if (/[a-z0-9_]/.test(lower[lt + 5] ?? '')) continue;
+    const gt = block.indexOf('>', lt);
+    if (gt === -1) break;
+    out.push(block.slice(lt + 5, gt).replace(/\/$/, ''));
+    from = gt + 1;
+  }
+  return out;
 }
 
 function linkOf(block, atom) {
   if (atom) {
-    const links = [...block.matchAll(/<link\b([^>]*)\/?>/gi)].map((m) => m[1]);
+    const links = linkOpeners(block);
     const pick = links.find((a) => /rel\s*=\s*["']alternate["']/i.test(a)) ?? links.find((a) => !/rel\s*=/i.test(a)) ?? links[0];
     const href = pick ? /href\s*=\s*"([^"]*)"|href\s*=\s*'([^']*)'/i.exec(pick) : null;
     return href ? decodeEntities(href[1] ?? href[2] ?? '') : '';
@@ -110,7 +128,7 @@ export function parseFeed(xml, cfg) {
   const isRss = /<rss\b|<rdf:RDF\b|<channel\b/i.test(text);
   const isAtom = /<feed\b[^>]*xmlns\s*=\s*["']http:\/\/www\.w3\.org\/2005\/Atom/i.test(text) || (/<feed\b/i.test(text) && /<entry\b/i.test(text));
   if (!isRss && !isAtom) throw new Error(`${ID}: ${cfg.name}: response is not an RSS or Atom feed`);
-  const blocks = (text.match(isAtom && !isRss ? /<entry\b[\s\S]*?<\/entry>/gi : /<item\b[\s\S]*?<\/item>/gi) || []).slice(0, MAX_ITEMS_PER_PAGE);
+  const blocks = elementBlocks(text, isAtom && !isRss ? 'entry' : 'item', { limit: MAX_ITEMS_PER_PAGE });
   const atom = isAtom && !isRss;
   const items = [];
   for (const block of blocks) {

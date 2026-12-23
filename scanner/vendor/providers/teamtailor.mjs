@@ -1,6 +1,7 @@
 // Derived from career-ops (c) Santiago Fernández de Valderrama, MIT. Adapted for the scanner sidecar; see vendor/VENDOR.md.
 // @ts-check
 import { decodeEntities } from './_html-entities.mjs';
+import { firstElement, elementBlocks } from '../../lib/safe-html.mjs';
 /** @typedef {import('./_types.js').Provider} Provider */
 
 // Teamtailor provider — per-tenant public RSS feed.
@@ -97,16 +98,16 @@ export default {
 
 // Resolve a tag's inner text: unwrap a CDATA section, else decode entities.
 function extractText(inner) {
-  const cdata = inner.match(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/);
-  if (cdata) return cdata[1].trim();
+  const t = inner.trim();
+  if (t.startsWith('<![CDATA[') && t.endsWith(']]>')) return t.slice(9, -3).trim();
   return decodeEntities(inner).trim();
 }
 
 // Extract the text of the first <tag>...</tag> in a block. Returns '' when
 // absent. Tag names may contain a namespace colon (e.g. tt:city).
 function tagText(block, tag) {
-  const m = block.match(new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)</${tag}>`, 'i'));
-  return m ? extractText(m[1]) : '';
+  const el = firstElement(block, tag);
+  return el ? extractText(el.inner) : '';
 }
 
 // NaN-safe Date.parse — `|| undefined` would also coerce a valid epoch 0.
@@ -156,7 +157,7 @@ export function parseTeamtailorFeed(xml, defaultCompany = 'Teamtailor') {
   if (typeof xml !== 'string') return [];
   const company = typeof defaultCompany === 'string' && defaultCompany.trim() ? defaultCompany.trim() : 'Teamtailor';
   const jobs = [];
-  const blocks = xml.match(/<item\b[^>]*>[\s\S]*?<\/item>/gi) || [];
+  const blocks = elementBlocks(xml, 'item', { limit: 5000 });
 
   for (const item of blocks) {
     const url = cleanUrl(tagText(item, 'link'));

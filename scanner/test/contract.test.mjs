@@ -228,3 +228,41 @@ test("contract: /healthz keeps answering while hostile 2 MiB pages are processed
     assert.ok(worstHealthMs < 1000, `/healthz was delayed ${Math.round(worstHealthMs)} ms`);
   });
 });
+
+test("contract: a hostile Workable description (400 KB of '<a ') goes through /v1/scan end to end without freezing /healthz", async () => {
+  const hostile = "<a ".repeat(Math.ceil((400 * 1024) / 3));
+  const routes = {
+    "https://apply.workable.com/api/v1/widget/accounts/acme-example?details=true": {
+      status: 200, headers: { "content-type": "application/json" },
+      text: JSON.stringify({ jobs: [{ title: "Analytics Engineer", shortcode: "ABC123", shortlink: "https://apply.workable.com/j/ABC123", url: "https://apply.workable.com/j/ABC123", city: "Dubai", country: "United Arab Emirates", published_on: new Date().toISOString().slice(0, 10), description: hostile }] }),
+    },
+  };
+  const transport = fakeTransport(routes);
+  const server = createScanner(Buffer.from(TOKEN), { transport });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  let worst = 0;
+  const pending = new Set();
+  const ticker = setInterval(() => {
+    const t0 = performance.now();
+    const probe = fetch(`${base}/healthz`).then(() => { worst = Math.max(worst, performance.now() - t0); }, () => {});
+    pending.add(probe);
+    probe.finally(() => pending.delete(probe));
+  }, 20);
+  try {
+    const started = performance.now();
+    const res = await post(base, "/v1/scan", { scan_id: "4f9c2c6e-2d1b-4c7e-9a51-3f0f6f0c1a11", budget_s: 5, sources: [{ source_id: 1, provider: "workable", entry: { name: "Acme", careers_url: "https://apply.workable.com/acme-example/" } }] });
+    const lines = (await res.text()).trim().split("\n").map((l) => JSON.parse(l));
+    clearInterval(ticker);
+    await Promise.all([...pending]);
+    assert.ok(performance.now() - started < 5000, "the scan finishes inside its budget");
+    assert.equal(lines.at(-1).type, "summary");
+    assert.equal(lines.find((l) => l.type === "source_result").status, "reachable");
+    assert.deepEqual(validateLine(lines.find((l) => l.type === "job")), []);
+    assert.ok(worst < 1000, `/healthz was delayed ${Math.round(worst)} ms`);
+  } finally {
+    clearInterval(ticker);
+    server.closeAllConnections?.();
+    await new Promise((r) => server.close(r));
+  }
+});

@@ -33,25 +33,18 @@ const isTagStart = (c) => (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c ===
 export function stripTags(input, max = INPUT_BUDGET) {
   const s = clip(input, max);
   let out = "";
+  let copied = 0; // everything before this index has been written to `out`
   let i = 0;
   for (;;) {
     const lt = s.indexOf("<", i);
-    if (lt === -1 || lt === s.length - 1) { out += s.slice(i); break; }
-    out += s.slice(i, lt);
-    if (!isTagStart(s.charCodeAt(lt + 1))) { out += "<"; i = lt + 1; continue; }
-    if (s.startsWith("<!--", lt)) {
-      const end = s.indexOf("-->", lt + 4);
-      if (end === -1) { out += " "; break; }
-      out += " ";
-      i = end + 3;
-      continue;
-    }
-    const gt = s.indexOf(">", lt + 1);
-    if (gt === -1) { out += " "; break; }
-    out += " ";
-    i = gt + 1;
+    if (lt === -1) break;
+    if (!isTagStart(s.charCodeAt(lt + 1))) { i = lt + 1; continue; } // plain `<` stays in the text
+    const end = s.startsWith("<!--", lt) ? s.indexOf("-->", lt + 4) : s.indexOf(">", lt + 1);
+    out += `${s.slice(copied, lt)} `;
+    if (end === -1) return out; // an unterminated comment or tag swallows the rest
+    copied = i = end + (s.startsWith("<!--", lt) ? 3 : 1);
   }
-  return out;
+  return out + s.slice(copied);
 }
 
 /**
@@ -99,52 +92,51 @@ export function removeActiveContent(input, max = INPUT_BUDGET, { dropComments = 
   const s = clip(input, max);
   const lower = asciiLower(s);
   let out = "";
+  let copied = 0; // everything before this index has been written to `out`
   let i = 0;
   let gtCache = -2;
+  const drop = (from, to) => { out += `${s.slice(copied, from)} `; copied = i = to; };
   for (;;) {
     const lt = s.indexOf("<", i);
-    if (lt === -1) { out += s.slice(i); break; }
-    out += s.slice(i, lt);
+    if (lt === -1) break;
     if (s.startsWith("<!--", lt)) {
       const end = s.indexOf("-->", lt + 4);
-      if (end === -1) break;
-      out += dropComments ? " " : s.slice(lt, end + 3);
-      i = end + 3;
+      if (end === -1) return out + s.slice(copied, lt);
+      if (dropComments) drop(lt, end + 3); else i = end + 3;
       continue;
     }
     // A `<` that cannot start a tag name is plain text: the next `<` may be a real opener (`<<script>`).
-    if (!isTagStart(s.charCodeAt(lt + 1))) { out += "<"; i = lt + 1; continue; }
+    if (!isTagStart(s.charCodeAt(lt + 1))) { i = lt + 1; continue; }
     let j = lt + 1;
     while (j < s.length && /[A-Za-z0-9]/.test(s[j])) j++;
     const name = lower.slice(lt + 1, j);
     if (name && ACTIVE.has(name)) {
       const close = lower.indexOf(`</${name}`, j);
-      if (close === -1) break; // unterminated: drop the rest
-      const gt = s.indexOf(">", close);
-      if (gt === -1) break;
-      out += " ";
-      i = gt + 1;
+      const gt = close === -1 ? -1 : s.indexOf(">", close);
+      if (gt === -1) return out + s.slice(copied, lt); // unterminated: drop the rest
+      drop(lt, gt + 1);
       continue;
     }
-    if (s[lt + 1] === "/" ) {
-      const close = lower.slice(lt + 2, lt + 12).match(/^[a-z0-9]+/)?.[0];
-      if (close && ACTIVE.has(close)) {
+    if (s[lt + 1] === "/") {
+      const closing = lower.slice(lt + 2, lt + 12).match(/^[a-z0-9]+/)?.[0];
+      if (closing && ACTIVE.has(closing)) {
         const gt = s.indexOf(">", lt);
-        if (gt === -1) break;
-        out += " ";
-        i = gt + 1;
+        if (gt === -1) return out + s.slice(copied, lt);
+        drop(lt, gt + 1);
         continue;
       }
     }
     if (gtCache !== -1 && gtCache <= lt) gtCache = s.indexOf(">", lt + 1);
-    if (gtCache === -1) { out += s.slice(lt).replace(/</g, " "); break; }
+    if (gtCache === -1) return out + s.slice(copied, lt) + s.slice(lt).replace(/</g, " ");
     // A `<` inside a tag starts a new one (`<div<script>`): the first is plain text, so nothing can hide behind it.
     const nextLt = s.indexOf("<", lt + 1);
-    if (nextLt !== -1 && nextLt < gtCache) { out += "<"; i = lt + 1; continue; }
-    out += dropHandlers(s.slice(lt, gtCache + 1));
+    if (nextLt !== -1 && nextLt < gtCache) { i = lt + 1; continue; }
+    const tag = s.slice(lt, gtCache + 1);
+    const cleaned = dropHandlers(tag);
+    if (cleaned !== tag) { out += s.slice(copied, lt) + cleaned; copied = gtCache + 1; }
     i = gtCache + 1;
   }
-  return out;
+  return out + s.slice(copied);
 }
 
 /** Text between `<name ...>` and `</name>` (first occurrence), or "". Case-insensitive, linear. */
@@ -203,6 +195,13 @@ export function normalizeMarkup(input, max = INPUT_BUDGET * 8) {
     if (lt === -1) break;
     i = lt + 1;
     if (!isTagStart(s.charCodeAt(lt + 1))) continue;
+    if (s.startsWith("<![CDATA[", lt)) {
+      // CDATA is opaque text: skip to its end (an unterminated one runs to the end of the input).
+      const end = s.indexOf("]]>", lt + 9);
+      if (end === -1) break;
+      i = end + 3;
+      continue;
+    }
     if (s.startsWith("<!--", lt)) {
       // Once one comment has no end, none after it can have one: do not search again.
       const end = noCommentEnd ? -1 : s.indexOf("-->", lt + 4);
@@ -224,22 +223,74 @@ export function normalizeMarkup(input, max = INPUT_BUDGET * 8) {
 
 /**
  * Non-overlapping blocks that start where the sticky `opener` matches and end at the first `closeStr` after
- * it. An opener with no closer ends the walk (nothing later can close either). Linear.
+ * it. An opener with no closer ends the walk (nothing later can close either). Linear; at most `limit` blocks of at
+ * most `maxBlock` each and `totalBudget` characters in all are returned, which also bounds the per-block regexes callers run.
  * @param {string} text @param {RegExp} opener global regex without lazy or nested quantifiers @param {string} closeStr
  * @returns {{index: number, text: string, match: RegExpExecArray}[]}
  */
-export function blocksBetween(text, opener, closeStr, maxBlock = 16 * 1024) {
+export function blocksBetween(text, opener, closeStr, maxBlock = 8 * 1024, { limit = 400, totalBudget = 600 * 1024 } = {}) {
   const out = [];
   let pos = 0;
-  for (;;) {
+  let total = 0;
+  while (out.length < limit && total < totalBudget) {
     opener.lastIndex = pos;
     const m = opener.exec(text);
     if (!m) break;
     const close = text.indexOf(closeStr, m.index + m[0].length);
     if (close === -1) break;
     const end = close + closeStr.length;
-    if (end - m.index <= maxBlock) out.push({ index: m.index, text: text.slice(m.index, end), match: m });
+    if (end - m.index <= maxBlock) {
+      out.push({ index: m.index, text: text.slice(m.index, end), match: m });
+      total += end - m.index;
+    }
     pos = end;
   }
   return out;
+}
+
+const isWordChar = (c) => (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || c === 95 || (c >= 97 && c <= 122);
+
+/**
+ * The first `<name ...>inner</name>` in `text` (ASCII case-insensitive, `name` may contain `:`), or null.
+ * Linear: one search for the opener, one for `>` and one for the closer; an element with no closer is null.
+ * @returns {{attrs: string, inner: string, start: number, end: number} | null}
+ */
+export function firstElement(text, name, lower = asciiLower(text), from = 0) {
+  const open = `<${asciiLower(name)}`;
+  let at = from;
+  for (;;) {
+    const lt = lower.indexOf(open, at);
+    if (lt === -1) return null;
+    const after = lower.charCodeAt(lt + open.length);
+    if (isWordChar(after)) { at = lt + 1; continue; }
+    const gt = lower.indexOf(">", lt + open.length);
+    if (gt === -1) return null;
+    const closer = `</${asciiLower(name)}>`;
+    const close = lower.indexOf(closer, gt + 1);
+    if (close === -1) return null;
+    return { attrs: text.slice(lt + open.length, gt), inner: text.slice(gt + 1, close), start: lt, end: close + closer.length };
+  }
+}
+
+/**
+ * Every non-overlapping `<name ...>...</name>` block (opener to closer, inclusive) up to `limit` blocks, each at most
+ * `maxBlock` long (longer ones are skipped). A block whose closer is missing ends the walk. Linear.
+ */
+export function elementBlocks(text, name, { limit = 5000, maxBlock = 256 * 1024 } = {}) {
+  const out = [];
+  const lower = asciiLower(text);
+  let from = 0;
+  while (out.length < limit) {
+    const el = firstElement(text, name, lower, from);
+    if (!el) break;
+    from = el.end;
+    if (el.end - el.start <= maxBlock) out.push(text.slice(el.start, el.end));
+  }
+  return out;
+}
+
+/** Text of an XML field with a CDATA wrapper removed (anything else is returned unchanged). */
+export function unwrapCdata(inner) {
+  const t = String(inner).trim();
+  return t.startsWith("<![CDATA[") && t.endsWith("]]>") ? t.slice(9, -3) : String(inner);
 }

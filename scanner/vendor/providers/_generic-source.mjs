@@ -144,12 +144,23 @@ export function getPath(obj, path) {
  * result '' (a missing id must not turn into a link to the listing root).
  * @param {string} tpl @param {any} obj @param {{ url?: boolean }} [opts]
  */
+const isSeparator = (c) => c === 44 || c === 59 || c === 124 || c === 47 || c === 45 || c === 32 || (c >= 9 && c <= 13) || c === 0xa0 || c === 0xfeff || c === 0x2028 || c === 0x2029;
+
+/** Trim spaces and , ; | / - from both ends of a string in one linear pass each. */
+function trimSeparators(text) {
+  let start = 0;
+  let end = text.length;
+  while (start < end && isSeparator(text.charCodeAt(start))) start++;
+  while (end > start && isSeparator(text.charCodeAt(end - 1))) end--;
+  return text.slice(start, end);
+}
+
 export function renderTemplate(tpl, obj, { url = false } = {}) {
   const t = String(tpl ?? '');
   const whole = /^\{([^{}]+)\}$/.exec(t.trim());
   const val = (p) => {
     const v = getPath(obj, p.trim());
-    return typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' ? String(v) : '';
+    return typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' ? String(v).slice(0, 4096) : '';
   };
   if (whole) return val(whole[1]);
   let missing = false;
@@ -161,7 +172,8 @@ export function renderTemplate(tpl, obj, { url = false } = {}) {
     return enc ?? '';
   });
   if (url && missing) return '';
-  if (!url) out = out.replace(/^[\s,;|/-]+|[\s,;|/-]+$/g, '').replace(/(,\s*){2,}/g, ', ');
+  // Scanner patch: linear trims (the upstream `[...]+$` alternation was quadratic on a long run of spaces).
+  if (!url) out = trimSeparators(out).replace(/,(?:\s*,)+\s*/g, ', ');
   return out;
 }
 

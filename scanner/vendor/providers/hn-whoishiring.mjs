@@ -37,7 +37,7 @@
 import { robotsAllows } from '../../lib/robots.mjs';
 import { fetchJsonWithRetry } from './_http.mjs';
 import { decodeEntities } from './_html-entities.mjs';
-import { blocksBetween, normalizeMarkup } from '../../lib/safe-html.mjs';
+import { blocksBetween, normalizeMarkup, stripTags } from '../../lib/safe-html.mjs';
 import { ATS_HOST_PATTERNS } from '../lib/ats-vendor.mjs';
 import { markTruncated } from '../lib/board-truncation.mjs';
 import { classifyRemote, describesWorkLocation, mentionsUae, REMOTE_REGION_POLICY } from '../lib/remote-region.mjs';
@@ -128,22 +128,11 @@ function domainLabel(href) {
   } catch { return ''; }
 }
 
-/** Remove tag-like sequences until none are left. */
-function stripTagsToFixpoint(text) {
-  let s = text;
-  for (let i = 0; i < 10; i++) {
-    const next = s.replace(/<[^>]*>/g, '');
-    if (next === s) break;
-    s = next;
-  }
-  return s.replace(/[<>]/g, ' ');
-}
-
 /** Comment HTML to plain lines: anchors become their href, block tags become line breaks. */
 function toLines(html) {
   const raw = String(html).slice(0, MAX_COMMENT_CHARS);
   // Scanner patch: linear anchor-to-href rewrite (the upstream lazy regex rescanned from every unclosed `<a`).
-  const s = stripTagsToFixpoint(anchorsToHref(normalizeMarkup(raw)).replace(/<\/?(?:p|br|div|li|ul|ol|pre|code|h[1-6])\b[^>]*>/gi, '\n'));
+  const s = stripTags(anchorsToHref(normalizeMarkup(raw)).replace(/<\/?(?:p|br|div|li|ul|ol|pre|code|h[1-6])\b[^>]*>/gi, '\n'));
   return decodeEntities(s).split('\n').map((l) => sanitizeField(l, 2000)).filter(Boolean);
 }
 

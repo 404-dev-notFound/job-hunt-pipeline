@@ -41,6 +41,7 @@
 
 import { decodeEntities } from './_html-entities.mjs';
 import { BROWSER_LIKE_USER_AGENT, fetchTextStream, isRetryableError, parseRetryAfterMs, sleep } from './_http.mjs';
+import { stripTags, removeActiveContent } from '../../lib/safe-html.mjs';
 
 const ALLOWED_WORKABLE_HOSTS = new Set(['apply.workable.com']);
 
@@ -239,13 +240,11 @@ function formatLocation(job) {
 /** Strip HTML tags/entities from the widget's rich-text description. */
 function toPlainText(html) {
   if (typeof html !== 'string' || !html) return '';
-  return decodeEntities(
-    html
-      .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
-      .replace(/<br\s*\/?>/gi, '\n')
-      .replace(/<\/(p|div|li|h[1-6])>/gi, '\n')
-      .replace(/<[^>]+>/g, ' '),
-  ).replace(/[ \t ]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  // Scanner patch: linear (lib/safe-html.mjs). Line breaks for br and block ends are kept as newline markers first.
+  const marked = removeActiveContent(html)
+    .replace(/<br[ \t\r\n]*\/?>/gi, '\n')
+    .replace(/<\/(?:p|div|li|h[1-6])>/gi, '\n');
+  return decodeEntities(stripTags(marked)).replace(/[ \t\u00a0]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
 }
 
 // Opaque board and posting ids, per docs/listing-fingerprint.md: a nonempty

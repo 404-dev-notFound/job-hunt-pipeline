@@ -2,7 +2,7 @@
 // @ts-check
 /** @typedef {import('./_types.js').Provider} Provider */
 import { decodeEntities } from './_html-entities.mjs';
-import { blocksBetween, normalizeMarkup } from '../../lib/safe-html.mjs';
+import { blocksBetween, normalizeMarkup, stripTags } from '../../lib/safe-html.mjs';
 
 // SAP SuccessFactors provider — Recruiting Marketing (RMK, ex-jobs2web) career
 // sites (Career Site Builder's branded job boards). These are the portals big
@@ -151,7 +151,7 @@ export function resolveConfig(entry) {
 
 /** @param {string} s */
 function clean(s) {
-  return decodeEntities(s.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+  return decodeEntities(stripTags(s)).replace(/\s+/g, ' ').trim();
 }
 
 // RMK job paths encode the city as the leading slug segment:
@@ -293,7 +293,9 @@ export function cleanCsbLocation(raw) {
   const parts = Array.isArray(raw) ? raw : raw == null ? [] : [raw];
   const cleaned = [];
   for (const p of parts) {
-    const s = clean(String(p)).replace(/,+$/, '').trim();
+    let s = clean(String(p).slice(0, 4096));
+    while (s.endsWith(',')) s = s.slice(0, -1);
+    s = s.trim();
     if (s && !cleaned.includes(s)) cleaned.push(s);
   }
   return cleaned.join(' / ');

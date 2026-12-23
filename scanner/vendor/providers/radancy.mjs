@@ -3,7 +3,7 @@
 /** @typedef {import('./_types.js').Provider} Provider */
 import { randomUUID } from 'node:crypto';
 import { decodeEntities } from './_html-entities.mjs';
-import { blocksBetween, normalizeMarkup } from '../../lib/safe-html.mjs';
+import { blocksBetween, normalizeMarkup, stripTags } from '../../lib/safe-html.mjs';
 import { fetchJsonWithRetry, fetchTextWithRetry, sleep } from './_http.mjs';
 
 // Radancy (TalentBrew) provider — the career sites Radancy hosts for large
@@ -124,7 +124,7 @@ const MAX_JOBS_CAP = MAX_PAGES * FRAGMENT_RECORDS_PER_PAGE;
 
 /** @param {string} s */
 function clean(s) {
-  return decodeEntities(s.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+  return decodeEntities(stripTags(s)).replace(/\s+/g, ' ').trim();
 }
 
 /** Resolve the search-jobs list URL from api:/careers_url; default /en. */
@@ -285,7 +285,7 @@ export function parseModernResults(html, origin) {
   const out = [];
   const seen = new Set();
   // Split on the stable generic list-item class; slice(0) is the page head.
-  const blocks = normalizeMarkup(html).split(/<li class="search-results-list__item/).slice(1).map((b) => b.slice(0, 16 * 1024));
+  const blocks = normalizeMarkup(html).split(/<li class="search-results-list__item/).slice(1).slice(0, 400).map((b) => b.slice(0, 8 * 1024));
   for (const block of blocks) {
     const link = block.match(/search-results-list__job-link[^"]*"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/);
     if (!link) continue;

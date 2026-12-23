@@ -2,7 +2,7 @@
 // @ts-check
 /** @typedef {import('./_types.js').Provider} Provider */
 import { decodeEntities } from './_html-entities.mjs';
-import { blocksBetween, normalizeMarkup } from '../../lib/safe-html.mjs';
+import { blocksBetween, normalizeMarkup, stripTags } from '../../lib/safe-html.mjs';
 import { sleep } from './_http.mjs';
 
 // Avature provider — parses the public Avature career-site job list.
@@ -85,7 +85,7 @@ function resolveConfig(entry) {
 
 /** @param {string} s */
 function clean(s) {
-  return decodeEntities(s.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+  return decodeEntities(stripTags(s)).replace(/\s+/g, ' ').trim();
 }
 
 // "Posted 02-May-2026" → epoch ms (UTC midnight). Undefined when absent/unparseable.
