@@ -2592,6 +2592,274 @@
         "title": "JobPatch",
         "type": "object"
       },
+      "JobScore": {
+        "additionalProperties": false,
+        "description": "One `job_scores` row as GET /api/jobs/{id}/scores returns it (newest first). Mirrors the columns the UI may see:\n`input_hash`, `run_step_id` and the evaluation JSON (its own endpoint) stay server-side. Triage rows only carry\n`triage_5`; evaluate rows carry the computed record plus gates and flags. WP3 writes it, WP1 never edits it.",
+        "properties": {
+          "band": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Band"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "filter_fail": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filter Fail"
+          },
+          "fit_100": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit 100"
+          },
+          "gates": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gates"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "job_id": {
+            "pattern": "^J-\\d{4,}$",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "legitimacy_tier": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Legitimacy Tier"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "penalties": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Penalties"
+          },
+          "profile_version": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Version"
+          },
+          "prompt_version": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prompt Version"
+          },
+          "risk_flags": {
+            "anyOf": [
+              {
+                "items": {
+                  "additionalProperties": true,
+                  "type": "object"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk Flags"
+          },
+          "rubric_version": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rubric Version"
+          },
+          "score_5": {
+            "anyOf": [
+              {
+                "maximum": 5.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score 5"
+          },
+          "scorer": {
+            "enum": [
+              "rules",
+              "triage",
+              "evaluate",
+              "import_career_ops",
+              "import_ai_job_search"
+            ],
+            "title": "Scorer",
+            "type": "string"
+          },
+          "tokens_in": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokens In"
+          },
+          "tokens_out": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tokens Out"
+          },
+          "triage_5": {
+            "anyOf": [
+              {
+                "maximum": 5.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Triage 5"
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict"
+          },
+          "weights": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weights"
+          }
+        },
+        "required": [
+          "id",
+          "job_id",
+          "scorer",
+          "created_at"
+        ],
+        "title": "JobScore",
+        "type": "object"
+      },
       "JobTypeTemplate": {
         "additionalProperties": false,
         "description": "GET /api/templates item (templates/job-types/*.yml, owned by WP8).",
@@ -3922,72 +4190,6 @@
           "slot_times"
         ],
         "title": "ScheduleUpdate",
-        "type": "object"
-      },
-      "ScoreRecord": {
-        "additionalProperties": false,
-        "description": "Computed by code (never trusted from the model) and stored in job_scores.",
-        "properties": {
-          "band": {
-            "enum": [
-              "strong_apply",
-              "apply",
-              "consider",
-              "skip"
-            ],
-            "title": "Band",
-            "type": "string"
-          },
-          "confidence": {
-            "enum": [
-              "high",
-              "medium",
-              "low"
-            ],
-            "title": "Confidence",
-            "type": "string"
-          },
-          "fit_100": {
-            "maximum": 100.0,
-            "minimum": 0.0,
-            "title": "Fit 100",
-            "type": "integer"
-          },
-          "penalties": {
-            "maximum": 30.0,
-            "minimum": 0.0,
-            "title": "Penalties",
-            "type": "integer"
-          },
-          "score_5": {
-            "maximum": 5.0,
-            "minimum": 0.0,
-            "title": "Score 5",
-            "type": "number"
-          },
-          "verdict": {
-            "maxLength": 40,
-            "title": "Verdict",
-            "type": "string"
-          },
-          "weights_used": {
-            "additionalProperties": {
-              "type": "number"
-            },
-            "title": "Weights Used",
-            "type": "object"
-          }
-        },
-        "required": [
-          "fit_100",
-          "score_5",
-          "band",
-          "verdict",
-          "confidence",
-          "penalties",
-          "weights_used"
-        ],
-        "title": "ScoreRecord",
         "type": "object"
       },
       "SecretInfo": {
@@ -7331,7 +7533,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/ScoreRecord"
+                    "$ref": "#/components/schemas/JobScore"
                   },
                   "title": "Response Get Api Jobs Id Scores",
                   "type": "array"

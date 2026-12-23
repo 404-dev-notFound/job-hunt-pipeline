@@ -119,6 +119,9 @@ def test_every_non_owner_write_named_by_the_review_is_routed():
 def test_jobs_repo_exposes_the_writes_other_packages_need():
     for method in ("create_or_merge", "set_score", "set_status", "mark_prepared", "mark_reviewed"):
         assert callable(getattr(ports.JobsRepo, method))
+    for method in ("find_by_url_keys", "jobs_for_company"):  # the read side WP3 needs for matching and cooldowns
+        assert callable(getattr(ports.JobsRepo, method))
+    assert "ONLY" in (ports.JobsRepo.create_or_merge.__doc__ or "") and "USER_OWNED" in ports.JobsRepo.create_or_merge.__doc__
     assert callable(ports.ContactsRepo.add) and callable(ports.SettingsRepo.update_section)
     assert callable(ports.SecretStore.set_status) and callable(ports.SecretStore.list_info)
     assert callable(ports.DocumentsRepo.add) and callable(ports.ProfileRepo.set_base_cv_document)

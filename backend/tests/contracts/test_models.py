@@ -431,7 +431,7 @@ def test_ports_are_protocols():
     for name in (
         "LLMProvider", "LLMRouter", "SecretStore", "ScannerClient", "IngestService", "Scorer", "CvBuilder",
         "Drafts", "RenderClient", "ApolloClient", "AlertsSource", "Clock", "JobsRepo", "ContactsRepo",
-        "SettingsRepo", "ProfileRepo", "DocumentsRepo",
+        "SettingsRepo", "ProfileRepo", "DocumentsRepo", "PromptRenderPort",
     ):
         proto = getattr(ports, name)
         assert getattr(proto, "_is_protocol", False), f"{name} is not a Protocol"
@@ -630,3 +630,32 @@ def test_maximal_ingest_body_fits_the_ingest_body_cap():
     raw["capture"]["page_title"] = char * 300
     models.IngestPosting.model_validate(raw)
     assert len(json.dumps(raw, ensure_ascii=False).encode("utf-8")) <= models.MAX_INGEST_BODY_BYTES
+
+
+def test_job_score_mirrors_the_job_scores_table_without_internal_columns():
+    from contracts import tables
+    fields = set(models.JobScore.model_fields)
+    columns = {c.name for c in tables.job_scores.columns}
+    assert fields <= columns, fields - columns
+    assert columns - fields == {"input_hash", "run_step_id", "evaluation"}  # server-side only
+
+
+def test_job_score_accepts_a_triage_row_with_only_its_own_columns_and_rejects_bad_values():
+    minimal = {"id": 1, "job_id": "J-0001", "scorer": "triage", "triage_5": 3.5, "created_at": "2026-12-09T09:00:00Z"}
+    row = models.JobScore.model_validate(minimal)
+    assert row.fit_100 is None and row.gates is None
+    for bad in ({"scorer": "magic"}, {"fit_100": 101}, {"score_5": 5.5}, {"job_id": "7"}, {"unknown": 1}):
+        with pytest.raises(pydantic.ValidationError):
+            models.JobScore.model_validate({**minimal, **bad})
+
+
+def test_scores_endpoint_returns_job_score_rows():
+    from contracts import api_stub
+    schema = api_stub.build_openapi()["paths"]["/api/jobs/{id}/scores"]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
+    assert schema["items"]["$ref"].endswith("/JobScore")
+
+
+def test_prompt_render_port_documents_that_the_untrusted_delimiter_must_be_escaped():
+    doc = ports.PromptRenderPort.__doc__ or ""
+    assert "MUST escape" in doc and "untrusted" in doc and "per-request id" in doc
+    assert callable(ports.PromptRenderPort.build_request)

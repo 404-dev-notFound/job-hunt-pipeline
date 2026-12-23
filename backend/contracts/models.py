@@ -401,6 +401,35 @@ class ScoreRecord(Contract):
     weights_used: dict[str, float]
 
 
+class JobScore(Contract):
+    """One `job_scores` row as GET /api/jobs/{id}/scores returns it (newest first). Mirrors the columns the UI may see:
+    `input_hash`, `run_step_id` and the evaluation JSON (its own endpoint) stay server-side. Triage rows only carry
+    `triage_5`; evaluate rows carry the computed record plus gates and flags. WP3 writes it, WP1 never edits it."""
+
+    id: int
+    job_id: JobId
+    scorer: Literal["rules", "triage", "evaluate", "import_career_ops", "import_ai_job_search"]
+    fit_100: int | None = Field(None, ge=0, le=100)
+    score_5: float | None = Field(None, ge=0, le=5)
+    band: str | None = Field(None, max_length=20)
+    verdict: str | None = Field(None, max_length=40)
+    confidence: str | None = Field(None, max_length=20)
+    gates: dict[str, Any] | None = None
+    risk_flags: list[dict[str, Any]] | None = Field(None, max_length=20)
+    legitimacy_tier: str | None = Field(None, max_length=40)
+    triage_5: float | None = Field(None, ge=0, le=5)
+    weights: dict[str, float] | None = None
+    penalties: int | None = Field(None, ge=0, le=100)
+    rubric_version: str | None = Field(None, max_length=40)
+    prompt_version: str | None = Field(None, max_length=40)
+    profile_version: int | None = Field(None, ge=0)
+    model: str | None = Field(None, max_length=80)
+    tokens_in: int | None = Field(None, ge=0)
+    tokens_out: int | None = Field(None, ge=0)
+    filter_fail: list[str] | None = Field(None, max_length=20)
+    created_at: datetime
+
+
 # --------------------------------------------------------------------------- CV tailoring (port plan 4, step 4)
 
 class SlotText(Contract):

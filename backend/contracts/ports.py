@@ -5,7 +5,7 @@ the real implementations in Wave 2. Nothing here performs I/O.
 """
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Any, Literal, Protocol, get_args, runtime_checkable
@@ -19,6 +19,7 @@ from contracts.models import (
     FetchPostingResponse,
     HttpsUrl,
     IngestResult,
+    Job,
     JobId,
     JobStatus,
     LivenessItem,
@@ -158,6 +159,23 @@ class LLMProvider(Protocol):
 
 
 @runtime_checkable
+class PromptRenderPort(Protocol):
+    """Who renders LLMRequest.system, prefix_blocks and the user turn from a versioned prompt (WP4 implements; WP3, WP5
+    and WP8 call it instead of writing system text themselves).
+
+    SECURITY: `untrusted_text` is attacker-controlled (postings, CVs, emails) and ends up inside the untrusted
+    delimiter (`<untrusted_posting ...>`). The renderer MUST escape that delimiter in it (the closing tag, look-alike
+    brackets and homoglyph variants, in any case or spacing) so the text can never close the block, and the tag it
+    emits must carry a per-request id the text cannot know. Context values go in the trusted part ONLY when they come
+    from confirmed or user-owned data; anything derived from a posting travels inside `untrusted_text`.
+    """
+
+    def build_request(self, name: str, *, untrusted_text: str, **context: Any) -> LLMRequest:
+        """The ready LLMRequest for prompt `name`; raises ValueError for an unknown prompt or missing context."""
+        ...
+
+
+@runtime_checkable
 class LLMRouter(Protocol):
     async def complete(self, req: LLMRequest) -> LLMResult:
         """Resolves tier -> model, enforces BudgetGuard, writes the ledger, consults llm_cache."""
@@ -250,7 +268,27 @@ class JobsRepo(Protocol):
     """WP1 implements it over jobs, job_url_keys, job_sources and status_events (callers: WP3, WP5, WP6)."""
 
     def create_or_merge(self, job: JobUpsert) -> IngestResult:
-        """Inserts or merges the job, its url keys and a job_sources row; never changes a USER_OWNED status."""
+        """Inserts or merges the job, its url keys and a job_sources row; never changes a USER_OWNED status.
+
+        Merging into a job whose status is in USER_OWNED (Applied, Skipped, Interview, Rejected, Offer) writes ONLY
+        new url keys and a job_sources row: no field is filled and possible_duplicate_of is not set, so nothing the
+        user sees or edited can change under them. The result is "merged" when a key or source row was added, else
+        "duplicate". For any other status a merge also fills empty fields (never overwrites a filled one).
+        """
+        ...
+
+    def find_by_url_keys(self, url_keys: Sequence[str]) -> dict[str, Job]:
+        """Read side for matching: {url_key: the job that owns it} for every KNOWN key; unknown keys are absent.
+
+        Any status is returned, USER_OWNED included (the caller decides what a user-owned match means). At most 50
+        keys per call (ValueError above that); duplicates in the input are fine.
+        """
+        ...
+
+    def jobs_for_company(self, company_key: str, limit: int = 100) -> list[Job]:
+        """Read side for company cooldowns and duplicate checks: jobs with this company_key, newest first
+        (created_at, then job id), any status. `limit` is 1..200 (ValueError otherwise); an unknown or empty key
+        gives []."""
         ...
 
     def set_score(self, job_id: str, score_5: float, fit_summary: str | None, gaps: str | None) -> None:
