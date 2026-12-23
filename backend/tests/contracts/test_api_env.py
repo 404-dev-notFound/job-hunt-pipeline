@@ -372,3 +372,11 @@ def test_session_login_token_is_secret_and_bounded():
     for bad in ("short", "x" * 201):
         with pytest.raises(pydantic.ValidationError):
             api_models.SessionLogin.model_validate({"token": bad})
+
+
+def test_extension_id_default_stays_empty_in_the_contract_and_is_defaulted_by_compose_and_documented():
+    """Fail-closed contract default (reviewers); compose and env.md carry the shipped id (tests/test_compose_policy.py)."""
+    assert env.ENV_VARS["JHP_EXTENSION_ID"].default == ""
+    row = next(line for line in (CONTRACTS_DIR / "env.md").read_text(encoding="utf-8").splitlines()
+               if line.startswith("| `JHP_EXTENSION_ID`"))
+    assert "empty" in row and "compose.yaml" in row and "hogeicidbjdfgomkbbgefmkfeedfdpdn" in row

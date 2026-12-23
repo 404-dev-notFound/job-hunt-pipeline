@@ -58,7 +58,9 @@ services:
       JHP_MASTER_KEY_FILE: /run/jhp-secrets/master.key
       JHP_WORKSPACE_DIR: /workspace
       JHP_PUBLIC_ORIGIN: http://127.0.0.1:8765
-      JHP_EXTENSION_ID: ${JHP_EXTENSION_ID:-}
+      # The id of the extension shipped in extension/ (derived from its committed public key). Set JHP_EXTENSION_ID=
+      # (empty) in .env to refuse every extension origin.
+      JHP_EXTENSION_ID: ${JHP_EXTENSION_ID:-hogeicidbjdfgomkbbgefmkfeedfdpdn}
     volumes:
       - jhp_data:/var/lib/jhp
       # Only the master key, never the scanner token.
