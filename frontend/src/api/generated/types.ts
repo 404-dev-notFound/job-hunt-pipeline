@@ -5,6 +5,13 @@ export interface AddSourceUrl {
   url: string;
 }
 
+export interface AdvertisedComp {
+  currency?: string | null;
+  max?: number | null;
+  min?: number | null;
+  period?: "hour" | "day" | "week" | "month" | "year" | null;
+}
+
 export interface AiSettings {
   caps?: Caps;
   models?: {
@@ -35,6 +42,29 @@ export interface ApolloConfig {
   credits_per_run?: number;
   enabled?: boolean;
   name: "apollo";
+}
+
+export interface ApolloPerson {
+  has_email?: boolean;
+  linkedin_url?: string | null;
+  name: string;
+  person_id: string;
+  title?: string | null;
+}
+
+export interface ApolloRevealRequest {
+  confirm: true;
+  job_id: string;
+  person_id: string;
+}
+
+export interface ApolloSearchRequest {
+  job_id: string;
+}
+
+export interface ApolloSearchResult {
+  job_id: string;
+  people: ApolloPerson[];
 }
 
 export interface ApolloSettings {
@@ -107,6 +137,27 @@ export interface CvChange {
   slot_id: string;
 }
 
+export interface CvDecision {
+  decision: "accepted" | "dismissed";
+  slot_id: string;
+}
+
+export interface CvDecisionInfo {
+  decided_at: string;
+  decision: "accepted" | "dismissed";
+  slot_id: string;
+}
+
+export interface CvDecisions {
+  decisions: CvDecisionInfo[];
+  job_id: string;
+}
+
+export interface CvDecisionsUpdate {
+  decisions: CvDecision[];
+  job_id: string;
+}
+
 export interface CvDiff {
   base_document_id: number;
   base_used: boolean;
@@ -124,6 +175,14 @@ export interface DeleteEverything {
   confirm: "DELETE EVERYTHING";
 }
 
+export interface Dimension {
+  evidence?: Evidence[];
+  evidence_level: "supported" | "partial" | "unknown";
+  id: "skills_match" | "experience_level" | "culture_behavioral" | "career_direction" | "compensation";
+  rationale: string;
+  score_0_100: number;
+}
+
 export interface DocumentInfo {
   created_at: string;
   file_name: string;
@@ -137,6 +196,32 @@ export interface DocumentInfo {
 
 export interface ErrorList {
   errors: string[];
+}
+
+export interface Evaluation {
+  archetype: string;
+  dimensions: Dimension[];
+  gaps: StrengthGap[];
+  gates: Gates;
+  legitimacy: Legitimacy;
+  next_action: "apply" | "tailor_and_apply" | "research_first" | "review" | "skip";
+  positioning_band: "challenge" | "target" | "safety_net" | "out_of_scope";
+  posting: PostingSummary;
+  prompt_version: string;
+  requirements: Requirement[];
+  risk_flags?: RiskFlag[];
+  rubric_version: string;
+  schema_version?: 1;
+  strengths: StrengthGap[];
+}
+
+export interface Evidence {
+  quote: string;
+  source: "jd" | "profile";
+}
+
+export interface ExportResult {
+  document_id: number;
 }
 
 export interface FactCard {
@@ -155,6 +240,19 @@ export interface FactCard {
 export interface FactPatch {
   data?: Record<string, unknown> | null;
   status?: "unverified" | "confirmed" | "rejected" | null;
+}
+
+export interface Gate {
+  note: string;
+  quote?: string | null;
+  verdict: "PASS" | "FAIL" | "FLAG";
+}
+
+export interface Gates {
+  eligibility: Gate;
+  language: LanguageGate;
+  location: Gate;
+  work_auth: Gate;
 }
 
 export interface GmailConfig {
@@ -240,6 +338,12 @@ export interface IngestResponse {
   status: "new" | "merged" | "duplicate" | "queued";
 }
 
+export interface IngestStatus {
+  accepting: boolean;
+  client: "extension" | "contrib";
+  tiers: SourceTiers;
+}
+
 export interface IngestTokenCreate {
   client: "extension" | "contrib";
   expires_at?: string | null;
@@ -302,6 +406,33 @@ export interface JobPatch {
   status?: "Applied" | "Skipped" | "Interview" | "Rejected" | "Offer" | null;
 }
 
+export interface JobScore {
+  band?: string | null;
+  confidence?: string | null;
+  created_at: string;
+  filter_fail?: string[] | null;
+  fit_100?: number | null;
+  gates?: Record<string, unknown> | null;
+  id: number;
+  job_id: string;
+  legitimacy_tier?: string | null;
+  model?: string | null;
+  penalties?: number | null;
+  profile_version?: number | null;
+  prompt_version?: string | null;
+  risk_flags?: Array<Record<string, unknown>> | null;
+  rubric_version?: string | null;
+  score_5?: number | null;
+  scorer: "rules" | "triage" | "evaluate" | "import_career_ops" | "import_ai_job_search";
+  tokens_in?: number | null;
+  tokens_out?: number | null;
+  triage_5?: number | null;
+  verdict?: string | null;
+  weights?: {
+    [key: string]: number;
+  } | null;
+}
+
 export interface JobsPage {
   items: Job[];
   limit: number;
@@ -322,6 +453,23 @@ export interface JobTypeTemplate {
   target_titles: string[];
 }
 
+export interface LanguageGate {
+  note: string;
+  quote?: string | null;
+  required?: string[];
+  verdict: "PASS" | "FAIL" | "FLAG";
+}
+
+export interface Legitimacy {
+  signals?: LegitimacySignal[];
+  tier: "high_confidence" | "proceed_with_caution" | "suspicious";
+}
+
+export interface LegitimacySignal {
+  code: string;
+  note: string;
+}
+
 export interface NetworkLogEntry {
   bytes: number;
   component: "worker" | "scanner";
@@ -340,6 +488,16 @@ export interface PasteAccepted {
 export interface PasteRequest {
   text?: string | null;
   url?: string | null;
+}
+
+export interface PostingSummary {
+  advertised_comp?: AdvertisedComp | null;
+  company: string;
+  deadline?: string | null;
+  location: string | null;
+  posting_language: string | null;
+  role: string;
+  workplace_type: "remote" | "hybrid" | "onsite" | null;
 }
 
 export interface Profile {
@@ -398,8 +556,23 @@ export interface ProfileUpdate {
   work_modes?: Array<"remote" | "hybrid" | "onsite">;
 }
 
+export interface Requirement {
+  evidence_tier: "stated" | "structural" | "inferred";
+  fact_ids?: number[];
+  importance: "critical" | "high" | "meaningful" | "preferred" | "low_signal";
+  jd_quote: string;
+  match: "yes" | "partial" | "no";
+  requirement: string;
+}
+
 export interface RetryAfter {
   retry_after: number;
+}
+
+export interface RiskFlag {
+  code: "visa_not_offered" | "language_mismatch" | "location_mismatch" | "seniority_mismatch" | "comp_below_floor" | "comp_not_disclosed" | "agency_posting" | "stale_posting" | "repost" | "vague_description" | "unpaid_or_commission_only" | "relocation_required" | "security_clearance" | "suspicious_contact" | "excluded_company" | "non_target_role" | "contract_only" | "injection_attempt";
+  quote?: string | null;
+  severity: "hard" | "soft";
 }
 
 export interface Run {
@@ -450,18 +623,6 @@ export interface ScheduleUpdate {
   tz?: string;
 }
 
-export interface ScoreRecord {
-  band: "strong_apply" | "apply" | "consider" | "skip";
-  confidence: "high" | "medium" | "low";
-  fit_100: number;
-  penalties: number;
-  score_5: number;
-  verdict: string;
-  weights_used: {
-    [key: string]: number;
-  };
-}
-
 export interface SecretInfo {
   last4: string | null;
   name: "ai:anthropic" | "ai:gemini" | "apollo" | "gmail:client_id" | "gmail:client_secret" | "gmail:refresh_token";
@@ -470,6 +631,10 @@ export interface SecretInfo {
 
 export interface SecretPut {
   value: string;
+}
+
+export interface SessionLogin {
+  token: string;
 }
 
 export interface Settings {
@@ -608,6 +773,12 @@ export interface StatusEvent {
   note?: string | null;
   source: "user" | "system" | "import";
   to_status: "Needs scoring" | "Below threshold" | "Queued" | "Ready to review" | "Applied" | "Skipped" | "Interview" | "Rejected" | "Offer";
+}
+
+export interface StrengthGap {
+  kind: "existing" | "supported_by_resume" | "gap";
+  skill_tag?: string | null;
+  text: string;
 }
 
 export interface Task {
