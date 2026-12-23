@@ -33,7 +33,7 @@ def test_schema_sql_applies(sqlite_db):
 def test_schema_sql_is_idempotent_safe_to_reapply_on_empty_db():
     connection = sqlite3.connect(":memory:")
     connection.executescript(SCHEMA_SQL.read_text(encoding="utf-8"))
-    assert len(_table_names(connection)) == 27
+    assert _table_names(connection) == set(tables.TABLE_OWNERS)
 
 
 def test_every_table_has_exactly_one_owner_comment_matching_tables_py():

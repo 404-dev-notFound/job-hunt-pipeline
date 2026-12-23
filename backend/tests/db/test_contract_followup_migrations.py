@@ -73,3 +73,39 @@ def test_ingest_tokens_scope_and_client_are_checked(engine):
 def test_ingest_tokens_scope_cannot_be_null(engine):
     with pytest.raises(IntegrityError), write_transaction(engine) as conn:
         conn.exec_driver_sql("INSERT INTO ingest_tokens(token_sha256, scope, created_at) VALUES ('n', NULL, 't')")
+
+
+def test_cv_decisions_migration_creates_the_table_on_an_existing_database(tmp_path):
+    eng = _database_at(tmp_path, "0002")
+    with write_transaction(eng) as conn:
+        conn.exec_driver_sql("INSERT INTO jobs(job_id, status, created_at) VALUES ('J-0001', 'Queued', 't')")
+    assert _upgrade(eng, tmp_path) == migrate.head_revision()
+    with eng.connect() as conn:
+        assert conn.exec_driver_sql("SELECT COUNT(*) FROM cv_decisions").scalar() == 0
+        assert conn.exec_driver_sql("SELECT status FROM jobs").scalar() == "Queued"
+    eng.dispose()
+
+
+def _decide(engine, job_id="J-0001", slot_id="summary", decision="accepted"):
+    with write_transaction(engine) as conn:
+        conn.exec_driver_sql("INSERT OR IGNORE INTO jobs(job_id, status, created_at) VALUES ('J-0001', 'Queued', 't')")
+        conn.exec_driver_sql(
+            "INSERT INTO cv_decisions(job_id, slot_id, decision, decided_at) VALUES (?, ?, ?, 't')", (job_id, slot_id, decision))
+
+
+def test_cv_decisions_one_row_per_job_and_slot_with_a_closed_decision_set(engine):
+    _decide(engine)
+    _decide(engine, slot_id="exp1.b2", decision="dismissed")
+    for args in ({"decision": "maybe"}, {"slot_id": "summary"}, {"job_id": "J-9999", "slot_id": "x"}):  # bad value, duplicate, no job
+        with pytest.raises(IntegrityError):
+            _decide(engine, **args)
+    with pytest.raises(IntegrityError), write_transaction(engine) as conn:
+        conn.exec_driver_sql("INSERT INTO cv_decisions(job_id, slot_id, decision, decided_at) VALUES ('J-0001', NULL, 'accepted', 't')")
+
+
+def test_cv_decisions_follow_their_job_when_it_is_removed(engine):
+    _decide(engine)
+    with write_transaction(engine) as conn:
+        conn.exec_driver_sql("DELETE FROM jobs WHERE job_id='J-0001'")
+    with engine.connect() as conn:
+        assert conn.exec_driver_sql("SELECT COUNT(*) FROM cv_decisions").scalar() == 0

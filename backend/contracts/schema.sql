@@ -123,6 +123,10 @@ CREATE TABLE fact_base(id INTEGER PRIMARY KEY, kind TEXT CHECK(kind IN ('contact
 CREATE TABLE documents(id INTEGER PRIMARY KEY, job_id TEXT, kind TEXT CHECK(kind IN ('cv_upload','base_cv_tex','tailored_tex',
   'tailored_pdf','answers_md','outreach_md','cover_md','launch_html','export_zip')), path TEXT NOT NULL, sha256 TEXT,
   size INTEGER, mime TEXT, guard_report TEXT CHECK(guard_report IS NULL OR json_valid(guard_report)), created_at TEXT NOT NULL);
+-- owner WP5
+CREATE TABLE cv_decisions(job_id TEXT NOT NULL REFERENCES jobs(job_id) ON DELETE CASCADE, slot_id TEXT NOT NULL,
+  decision TEXT NOT NULL CHECK(decision IN ('accepted','dismissed')), decided_at TEXT NOT NULL, PRIMARY KEY(job_id, slot_id));
+  -- the user's accept/dismiss marks on a job's suggested CV changes (CvChange.slot_id); PUT /api/cv/decisions replaces a job's rows
 
 -- owner WP6
 CREATE TABLE schedule(id INTEGER PRIMARY KEY CHECK(id=1), slot_times TEXT NOT NULL DEFAULT '09:30,13:30,17:30,21:30',

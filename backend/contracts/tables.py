@@ -41,6 +41,7 @@ TABLE_OWNERS: dict[str, str] = {
     "llm_cache": "WP4",
     "fact_base": "WP5",
     "documents": "WP5",
+    "cv_decisions": "WP5",
     "schedule": "WP6",
     "runs": "WP6",
     "run_steps": "WP6",
@@ -114,6 +115,7 @@ WRITE_PATHS: tuple[WritePath, ...] = (
     WritePath("WP5", "profile", "port:ProfileRepo.set_base_cv_document", "POST /api/cv/upload"),
     WritePath("WP9", "integrations", "owner", "PUT /api/integrations/{name}, OAuth callback"),
     WritePath("WP5", "documents", "owner", "CV, tailored tex/pdf, drafts"),
+    WritePath("WP5", "cv_decisions", "owner", "PUT /api/cv/decisions"),
     WritePath("WP6", "documents", "port:DocumentsRepo.add", "launch_html"),
     WritePath("WP1", "documents", "port:DocumentsRepo.add", "export_zip"),
     # shared INSERT-only tables
@@ -201,6 +203,7 @@ ai_usage: Table = metadata.tables["ai_usage"]
 llm_cache: Table = metadata.tables["llm_cache"]
 fact_base: Table = metadata.tables["fact_base"]
 documents: Table = metadata.tables["documents"]
+cv_decisions: Table = metadata.tables["cv_decisions"]
 schedule: Table = metadata.tables["schedule"]
 runs: Table = metadata.tables["runs"]
 run_steps: Table = metadata.tables["run_steps"]
