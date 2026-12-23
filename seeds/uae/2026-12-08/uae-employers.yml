@@ -1,0 +1,4896 @@
+# UAE employer seed: direct careers pages of employers that hire AI / ML / data engineers in the UAE
+# (government and semi-government, banks and insurers, telcos, big tech, consultancies, large
+# corporates, startups, recruiters). Public data only: company names and public URLs.
+# No personal data of anyone belongs in this file.
+#
+# Verified: 2026-12-08. Every careers_url was opened by a research pass on that date.
+# Imported by scanner/tools/seeds.mjs (validate, build). The folder date is the seed version, so
+# re-imports stay idempotent. Fields: name, sector, tier (1 AI/data-first and government, 2 banks,
+# telcos, big tech, consultancies, 3 large corporates), uae_presence, careers_url, ats, ats_ref,
+# evidence, scrape_status (ok | js_only | blocked_captcha | forbidden | empty), notes, verified_on,
+# optional `scan` hints (provider, careers_url, api, provider blocks) and `unreachable[]`.
+schema_version: 1
+verified_on: '2026-12-08'
+companies:
+  - name: Abu Dhabi Investment Council (ADIC)
+    sector: government
+    tier: 1
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://apply.workable.com/abu-dhabi-investment-council/
+    ats: workable
+    ats_ref: abu-dhabi-investment-council
+    evidence: 'unconfirmed: 3 open jobs, none data/AI'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Linked from adcouncil.ae/en/careers.
+    verified_on: '2026-12-08'
+    source_names:
+      - Abu Dhabi Investment Council (ADIC)
+  - name: AD Ports Group
+    sector: government
+    tier: 1
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://www.adportsgroup.com/careers/
+    ats: oracle_hcm
+    ats_ref: fa-ewzx-saasfaprod1.fa.ocs.oraclecloud.com/CX_1
+    evidence: 'unconfirmed: 17 open jobs, none data/AI-titled at check; group runs smart-port/digital teams'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Oracle REST works. Careers page links job pages directly.
+    verified_on: '2026-12-08'
+    source_names:
+      - AD Ports Group
+  - name: ADGM
+    sector: government
+    tier: 1
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://jobs.adgm.com/jobs
+    ats: oracle_hcm
+    ats_ref: fa-eukk-saasfaprod1.fa.ocs.oraclecloud.com/CX_1
+    evidence: 'unconfirmed: 20 open jobs; only data-titled role is Manager - Data Protection (privacy, not engineering)'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: adgm.com/careers is 403 to plain HTTP but loads via Firecrawl; Oracle REST works.
+    verified_on: '2026-12-08'
+    source_names:
+      - ADGM
+  - name: ADIA
+    sector: government
+    tier: 1
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://jobs.adia.ae/
+    ats: workable
+    ats_ref: adia
+    evidence: >-
+      https://apply.workable.com/adia/ — ADIA Lab Senior Computational Scientist - Trustworthy AI (Abu Dhabi); Quantitative Researcher & Developer - Data
+      Science
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: Workable API v3 works (10 jobs). ADIA Lab is the AI/data research unit; many early-career roles are UAE-national only.
+    verified_on: '2026-12-08'
+    source_names:
+      - ADIA
+  - name: ADNOC Group (jobs.adnoc.ae)
+    covers:
+      - ADNOC Group
+      - ADNOC Distribution
+      - ADNOC Drilling
+      - ADNOC Gas
+    sector: government
+    tier: 1
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://jobs.adnoc.ae/us/en
+    ats: custom
+    ats_ref: 'Phenom People: jobs.adnoc.ae/us/en/search-results?keywords=<q>'
+    evidence: >-
+      https://jobs.adnoc.ae/us/en/search-results?keywords=data — Scientist, Research (ADRIC), Specialist, Digital Transformation, Manager, Economics & Research
+      (31 hits for 'data')
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: >-
+      Single Phenom board for ADNOC HQ and subsidiaries (Distribution, Drilling, Gas, etc.); job JSON embedded in HTML. careers.adnoc.ae does not resolve. |
+      ADNOC Distribution: Shares board with ADNOC Group; scan once. adnocdistribution.ae also links adnocgroup.phenompro.com. | ADNOC Drilling: Shares board
+      with ADNOC Group; scan once. | ADNOC Gas: Shares board with ADNOC Group; scan once.
+    verified_on: '2026-12-08'
+    source_names:
+      - ADNOC Group
+      - ADNOC Distribution
+      - ADNOC Drilling
+      - ADNOC Gas
+  - name: ai71
+    sector: internet-startups
+    tier: 1
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://ai71.ai/careers/
+    ats: greenhouse
+    ats_ref: ai71ai
+    evidence: https://job-boards.eu.greenhouse.io/ai71ai/jobs/5054698101 — Senior MLOps Engineer, Abu Dhabi, UAE
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: >-
+      Greenhouse EU board slug is ai71ai (slug ai71 exists but is empty). API https://boards-api.greenhouse.io/v1/boards/ai71ai/jobs (3 jobs). Careers page
+      embeds Greenhouse via gh_jid.
+    verified_on: '2026-12-08'
+    source_names:
+      - ai71
+  - name: Aldar
+    covers:
+      - Aldar
+      - Aldar Properties
+    sector: government, corporates
+    tier: 1
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://www.aldar.com/en/careers
+    ats: lever
+    ats_ref: aldar
+    evidence: >-
+      https://jobs.lever.co/aldar — Vice President – Data Platforms (Abu Dhabi) | Aldar Properties:
+      https://jobs.lever.co/aldar/f6eae687-e6f1-4f5d-a375-e4baec174616 — 'Vice President - Data Platforms' (Abu Dhabi)
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: >-
+      Lever API works (44 postings). | Aldar Properties: Lever API https://api.lever.co/v0/postings/aldar?mode=json (44 postings at check). Also Dubai roles.
+      May overlap government list.
+    verified_on: '2026-12-08'
+    source_names:
+      - Aldar
+      - Aldar Properties
+  - name: Aleroy
+    sector: internet-startups
+    tier: 1
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://jobs.ashbyhq.com/aleroy
+    ats: ashby
+    ats_ref: aleroy
+    evidence: https://jobs.ashbyhq.com/aleroy/c7227256-0ea5-414d-9f5c-e4d200070972 — Backend Engineer (LLM inference), Abu Dhabi
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: 7 jobs, all Abu Dhabi/UAE (SRE Lead, Inference Platform & Agent Sandboxes, DevOps). API https://api.ashbyhq.com/posting-api/job-board/aleroy.
+    verified_on: '2026-12-08'
+    source_names:
+      - Aleroy
+  - name: Brain Co.
+    sector: internet-startups
+    tier: 1
+    uae_presence:
+      - Abu Dhabi
+      - Dubai
+    careers_url: https://jobs.ashbyhq.com/brainco
+    ats: ashby
+    ats_ref: brainco
+    evidence: https://jobs.ashbyhq.com/brainco/c5de5f45-ee53-48f0-86cf-2dfefa694ebb — Machine Learning Engineer, Applied AI, Abu Dhabi / Doha / Dubai
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: 44 jobs, 7 UAE (AI Product Engineer, AI Platform Engineer Infrastructure, AI Deployment Lead). API https://api.ashbyhq.com/posting-api/job-board/brainco.
+    verified_on: '2026-12-08'
+    source_names:
+      - Brain Co.
+  - name: Capital Market Authority (SCA / UAECMA)
+    sector: finance
+    tier: 1
+    uae_presence:
+      - Abu Dhabi
+      - Dubai
+    careers_url: https://www.uaecma.gov.ae/en/careers.aspx
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: careers page loads (title ''Careers | Capital Market Authority''); listings not extracted'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: sca.gov.ae redirects here
+    verified_on: '2026-12-08'
+    source_names:
+      - Capital Market Authority (SCA / UAECMA)
+  - name: Central Bank of the UAE (CBUAE)
+    sector: finance
+    tier: 1
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://centralbank.ae/en/careers
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: page has a ''Current Vacancies'' tab (graduate and experienced professional) rendered by JS; titles not extracted'
+    evidence_confirmed: false
+    scrape_status: js_only
+    notes: vacancies tab is client-rendered on the careers page itself
+    verified_on: '2026-12-08'
+    source_names:
+      - Central Bank of the UAE (CBUAE)
+  - name: Cerebras
+    sector: internet-startups
+    tier: 1
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://jobs.ashbyhq.com/cerebras
+    ats: ashby
+    ats_ref: cerebras
+    evidence: https://jobs.ashbyhq.com/cerebras/594d7525-be2b-4407-8649-6e4a8cd302e8 — Applied AI/ML Scientist, Abu Dhabi, UAE
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: 110 jobs, 1 UAE-tagged. Filter location Abu Dhabi.
+    verified_on: '2026-12-08'
+    source_names:
+      - Cerebras
+  - name: Cognition (Devin)
+    sector: internet-startups
+    tier: 1
+    uae_presence:
+      - Dubai
+    careers_url: https://jobs.ashbyhq.com/cognition
+    ats: ashby
+    ats_ref: cognition
+    evidence: https://jobs.ashbyhq.com/cognition/3e6e7519-b71a-45e9-a913-4a17d8741688 — Forward Deployed Engineer - Dubai
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: 126 jobs, only 1 UAE-tagged today. Filter location Dubai.
+    verified_on: '2026-12-08'
+    source_names:
+      - Cognition (Devin)
+  - name: Cohere
+    sector: telecom-tech, internet-startups
+    tier: 1
+    uae_presence:
+      - Dubai
+    careers_url: https://jobs.ashbyhq.com/cohere
+    ats: ashby
+    ats_ref: cohere
+    evidence: >-
+      https://jobs.ashbyhq.com/cohere - Forward Deployed Engineer, Agentic Platform (Middle East, Dubai) | Cohere:
+      https://jobs.ashbyhq.com/cohere/75c0032c-7200-48bf-9d6d-355880dd93d9 — Forward Deployed Engineer, Agentic Platform (Middle East: Dubai / Riyadh)
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: >-
+      API: https://api.ashbyhq.com/posting-api/job-board/cohere | Cohere: 111 jobs, 6 Dubai/UAE (FDE x2, Customer Success Manager - UAE, Account Executive META,
+      Government Affairs Lead).
+    verified_on: '2026-12-08'
+    source_names:
+      - Cohere
+  - name: Core42 (G42)
+    sector: government
+    tier: 1
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://careers.core42.ai/
+    ats: successfactors
+    ats_ref: careers.core42.ai (SAP SuccessFactors Career Site Builder)
+    evidence: 'unconfirmed: portal loads but shows ''No open positions found'' on 2026-12-08; Core42 runs sovereign AI cloud and data platform teams'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Separate SF site from jobs.g42.ai; also careers.g42.ai/core42 (fallback page). Re-check on each scan.
+    verified_on: '2026-12-08'
+    source_names:
+      - Core42 (G42)
+    scan:
+      provider: successfactors
+      sfVariant: csb
+  - name: Databricks
+    sector: telecom-tech
+    tier: 1
+    uae_presence:
+      - Dubai
+    careers_url: https://boards.greenhouse.io/databricks
+    ats: greenhouse
+    ats_ref: databricks
+    evidence: 'unconfirmed: 832 board jobs, 0 with a UAE location at check time'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: 'API: https://boards-api.greenhouse.io/v1/boards/databricks/jobs. Dubai office exists; roles appear intermittently'
+    verified_on: '2026-12-08'
+    source_names:
+      - Databricks
+  - name: DEWA
+    sector: government
+    tier: 1
+    uae_presence:
+      - Dubai
+    careers_url: https://dewa.gov.ae/en/career-portal/job-search
+    ats: custom
+    ats_ref: DEWA custom career portal (dewa.gov.ae/en/career-portal)
+    evidence: 'unconfirmed: job search is a keyword/functional-area form with no listing visible without submitting; DEWA runs smart-grid/AI teams'
+    evidence_confirmed: false
+    scrape_status: js_only
+    notes: www.dewa.gov.ae returns 403 to plain HTTP; Firecrawl reaches the page. Login (career-portal/login) only needed to apply.
+    verified_on: '2026-12-08'
+    source_names:
+      - DEWA
+  - name: Dubai Financial Services Authority (DFSA)
+    sector: finance
+    tier: 1
+    uae_presence:
+      - Dubai
+    careers_url: https://www.dfsa.ae/career
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: careers page loads with sub-pages /career/experienced-professionals and /career/uae-national-graduates; no listings extracted'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: regulator; DIFC-based
+    verified_on: '2026-12-08'
+    source_names:
+      - Dubai Financial Services Authority (DFSA)
+  - name: Dubai Future Foundation
+    sector: government
+    tier: 1
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.dubaifuture.gov.ae/
+    ats: custom
+    ats_ref: Bayt.com-hosted careers site (b8cdn.com)
+    evidence: 'unconfirmed: 5 roles listed (strategy, FP&A, graphic design intern); none data/AI'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Linked from dubaifuture.ae/about/join-our-team.
+    verified_on: '2026-12-08'
+    source_names:
+      - Dubai Future Foundation
+  - name: Dubai Government Careers (jobs.dubaicareers.ae)
+    covers:
+      - Dubai Government entities
+      - Dubai Municipality
+      - Digital Dubai
+      - Dubai Health
+    sector: government
+    tier: 1
+    uae_presence:
+      - Dubai
+    careers_url: https://jobs.dubaicareers.ae/careersection/dubaicareers/jobsearch.ftl?lang=en
+    ats: taleo
+    ats_ref: jobs.dubaicareers.ae section=dubaicareers portal=40505100456 (REST POST /careersection/rest/jobboard/searchjobs)
+    evidence: >-
+      https://jobs.dubaicareers.ae/careersection/dubaicareers/jobsearch.ftl?lang=en — AI Executive (posted 01/12/2026); also Senior Infrastructure Analyst- IT
+      Infrastructure & Services (Taleo REST search, keyword 'intelligence')
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: >-
+      Single Taleo board for many Dubai government entities (Digital Dubai, Dubai Municipality, Dubai Health, others). 71 hits for 'data'. Taleo REST search
+      works with tz headers. | Dubai Municipality: Link taken from dm.gov.ae. Shares board with the shared Dubai portal entry; scan once. | Digital Dubai (Smart
+      Dubai): Shares the Dubai Government Taleo board; scan once. digitaldubai.ae/careers is 404. | Dubai Health: Careers page loads; applications via the
+      shared Dubai Government Taleo board.
+    verified_on: '2026-12-08'
+    source_names:
+      - Dubai Government Careers portal (shared)
+      - Dubai Municipality
+      - Digital Dubai (Smart Dubai)
+      - Dubai Health
+  - name: Dubai Holding
+    sector: government, corporates
+    tier: 1
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.dubaiholding.com/en_US/newcareersmarketplace
+    ats: custom
+    ats_ref: 'Avature: careers.dubaiholding.com/en_US/newcareersmarketplace/SearchJobs/<keyword>'
+    evidence: >-
+      https://careers.dubaiholding.com/en_US/newcareersmarketplace/JobDetail/Senior-Executive-Data-Analytics/3136 — Senior Executive – Data Analytics (23
+      results for 'data', 124 total)
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: >-
+      Avature (not in standard ATS list), server-rendered search HTML scrapable. Group marketplace across Dubai Holding companies. | Dubai Holding: Covers
+      Meraas, Dubai Properties, Dubai Holding Entertainment; may overlap government list.
+    verified_on: '2026-12-08'
+    source_names:
+      - Dubai Holding
+    scan:
+      provider: avature
+      api: https://careers.dubaiholding.com/en_US/newcareersmarketplace/SearchJobs
+      public_api: true
+  - name: EDGE Group
+    sector: government
+    tier: 1
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://careers.edgegroup.ae/
+    ats: successfactors
+    ats_ref: careers.edgegroup.ae (SF Career Site Builder; sitemap https://careers.edgegroup.ae/sitemap.xml)
+    evidence: >-
+      https://careers.edgegroup.ae/job/Abu-Dhabi-Senior-AI-Engineer-Abu/733679422/ — Senior AI Engineer (open); also Principal AI Engineer, Senior Engineer
+      Analytics Modelling & Simulation, Data Analyst
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: 135 postings in sitemap; 6 data/AI-titled. Strong UAE defence/AI employer.
+    verified_on: '2026-12-08'
+    source_names:
+      - EDGE Group
+  - name: Emirates Development Bank
+    sector: government
+    tier: 1
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://edb.gov.ae/about-us/jobs-vacancies
+    ats: oracle_hcm
+    ats_ref: erwa.fa.em8.oraclecloud.com/CX_1
+    evidence: 'unconfirmed: Oracle HCM site returned 0 open jobs on 2026-12-08'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Careers page links to Oracle HCM site. Python TLS verification fails on edb.gov.ae (cert chain) but Firecrawl loads it.
+    verified_on: '2026-12-08'
+    source_names:
+      - Emirates Development Bank
+  - name: Emirates Nuclear Energy Corporation (ENEC)
+    sector: government
+    tier: 1
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://careers.enec.ae/content/Careers/
+    ats: successfactors
+    ats_ref: careers.enec.ae (SF Career Site Builder; sitemap https://careers.enec.ae/sitemap.xml)
+    evidence: 'unconfirmed: 55 postings in sitemap, none data/AI-titled at check'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Nawah (operator) has careers.nawah.ae but its certificate fails verification.
+    verified_on: '2026-12-08'
+    source_names:
+      - Emirates Nuclear Energy Corporation (ENEC)
+  - name: G42 group (jobs.g42.ai)
+    covers:
+      - G42
+      - Inception
+      - CPX
+      - AIQ
+      - Presight AI
+      - Space42 (Bayanat, Yahsat)
+    sector: government
+    tier: 1
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://jobs.g42.ai/
+    ats: successfactors
+    ats_ref: 'jobs.g42.ai (sitemap: https://jobs.g42.ai/sitemap.xml; Phenom front end: https://careers.g42.ai/global/en/search-results, 31 hits)'
+    evidence: >-
+      https://jobs.g42.ai/Inception42/job/Abu-Dhabi-Applied-Scientist-Abu/733568122/ — Applied Scientist (Inception, Abu Dhabi); also Senior Applied Scientist,
+      Senior Manager - Credit AI Platform | Inception (G42): https://jobs.g42.ai/Inception42/job/Abu-Dhabi-Senior-Manager-Credit-AI-Platform-Abu/733597622/ —
+      Senior Manager - Credit AI Platform (open at check); 17 postings incl. Applied Scientist, Director R&D | CPX (G42 cybersecurity):
+      https://jobs.g42.ai/CPX/job/MBZ-City-Senior-Analyst-Fintel-%28Data-&-Analytics%29-Abu/733525522/ — Senior Analyst - Fintel (Data & Analytics) | AIQ
+      (ADNOC/G42 AI JV): https://jobs.g42.ai/AIQ/job/Abu-Dhabi-Engineer-Artificial-Intelligence-Abu/733353822/ — Engineer - Artificial Intelligence (page loads,
+      marked filled); only open role at check: Senior Specialist - Production Engineer | Presight AI:
+      https://jobs.g42.ai/Presight/job/Abu-Dhabi-Data-Engineer-Abu/733225322/ — Data Engineer (24 Jun 2026, now marked filled); search index also showed Senior
+      Data Engineer, Engineer - Artificial Intelligence | Space42 (Bayanat + Yahsat): https://jobs.g42.ai/Space42/job/Abu-Dhabi-AI-Engineer-Abu/732290022 — AI
+      Engineer (page loads, marked filled)
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: >-
+      One group board for G42, Inception, CPX, AIQ, Presight, Space42, Core42 (per-company path prefixes /Inception42 /CPX /AIQ /Presight /Space42).
+      careers.g42.ai/g42 has 6 hits, /inception 17. Scan once; dedupe by job id. | Inception (G42): Subset of the G42 group board; 17 postings on 2026-12-08. |
+      CPX (G42 cybersecurity): Subset of the G42 group board; 7 postings in sitemap; mostly SOC/cyber with some data analytics. | AIQ (ADNOC/G42 AI JV): Subset
+      of the G42 group board; AI-first energy company, currently 1 open posting. | Presight AI: Uses the G42 group board (presight.ai/careers is 404). 0 open
+      postings at check; high-yield employer for data/AI engineers when hiring. | Space42 (Bayanat + Yahsat): Bayanat merged into Space42. Legacy iCIMS
+      careers-space42.icims.com now returns 404. 0 open postings on the group board at check.
+    verified_on: '2026-12-08'
+    source_names:
+      - G42 (group portal)
+      - Inception (G42)
+      - CPX (G42 cybersecurity)
+      - AIQ (ADNOC/G42 AI JV)
+      - Presight AI
+      - Space42 (Bayanat + Yahsat)
+    scan:
+      provider: successfactors
+      careers_url: https://jobs.g42.ai/
+  - name: Harmattan AI
+    sector: internet-startups
+    tier: 1
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://jobs.ashbyhq.com/harmattan-ai
+    ats: ashby
+    ats_ref: harmattan-ai
+    evidence: https://jobs.ashbyhq.com/harmattan-ai/9565bcc3-fbf6-4765-a166-d8fc5a08089e — Forward Deployed Software Engineer, Abu Dhabi
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: Defense AI; 206 jobs, 5 Abu Dhabi (Deployment Lead - Software Platform UAE, Flight Operations Engineer, MEA roles).
+    verified_on: '2026-12-08'
+    source_names:
+      - Harmattan AI
+  - name: Hub71 Job Board
+    kind: aggregator
+    covers:
+      - Hub71 portfolio startups (Abu Dhabi)
+      - Add Value Machine
+    sector: internet-startups, government
+    tier: 1
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://jobs.hub71.com/jobs
+    ats: custom
+    ats_ref: getro:9266
+    evidence: >-
+      https://jobs.hub71.com/jobs — 706 jobs across Hub71 portfolio, incl. Lean Technologies Senior Data Scientist and DoBrain Data Scientist | Hub71 job board
+      (Abu Dhabi startups): https://jobs.hub71.com/companies/lean-technologies-2-16bbfe41-4aa4-4262-919f-f8331e016df0/jobs/100240132-senior-data-scientist —
+      Senior Data Scientist | Add Value Machine: https://www.addvaluemachine.com/job-post/senior-generative-ai-specialist-solutions-architect — Senior
+      Generative AI Specialist Solutions Architect (also ML Engineer listed on Hub71 board)
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: >-
+      Aggregator of Hub71 startups (Getro-powered); jobs link to each employer's own ATS. Page embeds JSON in __NEXT_DATA__ and a search API at
+      https://api.getro.com/api/v2/collections/9266/search/jobs (POST, works without login). Use as a discovery source for Abu Dhabi AI startups; not an
+      employer itself. | Hub71 job board (Abu Dhabi startups): Hub71's own aggregated board of portfolio startups. hub71.com/careers is 404/403. Many startup
+      AI/data roles; server-rendered. | Add Value Machine: Hub71 GenAI/AWS company. Roles live on addvaluemachine.com/job-post/<slug> (no /careers page, 404)
+      and on its Hub71 board page.
+    verified_on: '2026-12-08'
+    source_names:
+      - Hub71 Job Board (Abu Dhabi startup ecosystem)
+      - Hub71 job board (Abu Dhabi startups)
+      - Add Value Machine
+    scan:
+      provider: getro
+      careers_url: https://jobs.hub71.com/jobs
+      getro_collection: 9266
+  - name: Khalifa University
+    sector: government
+    tier: 1
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://www.ku.ac.ae/careers-work-at-ku
+    ats: oracle_hcm
+    ats_ref: iaaibv.fa.ocs.oraclecloud29.com/CX_2002 (https://iaaibv.fa.ocs.oraclecloud29.com/hcmUI/CandidateExperience/en/sites/CX_2002/jobs)
+    evidence: https://iaaibv.fa.ocs.oraclecloud29.com/hcmUI/CandidateExperience/en/sites/CX_2002/jobs — Data and AI Analyst (Abu Dhabi); 5 postings via REST
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: Careers page links to Oracle HCM site CX_2002 (found via ku.ac.ae). Older Taleo careers.ku.ac.ae timed out.
+    verified_on: '2026-12-08'
+    source_names:
+      - Khalifa University
+  - name: Khazna Data Centers
+    sector: government
+    tier: 1
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://khaznadatacenters.com/careers/
+    ats: oracle_hcm
+    ats_ref: iaarey.fa.ocs.oraclecloud.com/CX_1001
+    evidence: 'unconfirmed: 6 open jobs (Senior Design Engineer - Electrical, Contracts, BD); none data/AI'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Oracle HCM public REST works (hcmRestApi recruitingCEJobRequisitions). Data-centre infra employer, G42 portfolio.
+    verified_on: '2026-12-08'
+    source_names:
+      - Khazna Data Centers
+  - name: M42 (Mubadala Health + G42 Healthcare)
+    sector: government
+    tier: 1
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://careers-m42.icims.com/jobs/search?ss=1
+    ats: unknown
+    ats_ref: careers-m42.icims.com (iCIMS Jibe; c-11484-20251103-careers-m42-ae.i.icims.com)
+    evidence: >-
+      https://careers-m42.icims.com/jobs/4667/senior-environmental-data-scientist/job — Senior Environmental Data Scientist (seen in search index; now 410
+      Gone); also Manager, Cloud Operations
+    evidence_confirmed: true
+    scrape_status: js_only
+    notes: Portal HTML shell is JS-rendered; iCIMS JSON endpoint did not return JSON. Covers Mubadala Health, G42 Healthcare, Biogenix, Abu Dhabi Biobank.
+    verified_on: '2026-12-08'
+    source_names:
+      - M42 (Mubadala Health + G42 Healthcare)
+    scan:
+      careers_url: https://careers-m42.icims.com/jobs/search?ss=1
+      public_api: true
+      disabled_reason: 'trial_failed: iCIMS search page returns an empty shell to plain HTTP (Jibe front end), 0 postings read (2026-12-09)'
+  - name: Masdar
+    sector: government
+    tier: 1
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://masdar.ae/en/careers
+    ats: smartrecruiters
+    ats_ref: masdar
+    evidence: >-
+      https://careers.smartrecruiters.com/masdar — Data Scientist (Abu Dhabi), Enterprise Architect & Data Governance Head (Abu Dhabi), Senior Data Scientist
+      (London)
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: SmartRecruiters public API works (42 postings).
+    verified_on: '2026-12-08'
+    source_names:
+      - Masdar
+  - name: MBZUAI (university)
+    sector: government
+    tier: 1
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://careers.mbzuai.ac.ae/vacancies/
+    ats: custom
+    ats_ref: WordPress listing pages; faculty/postdoc applications on apply.interfolio.com/<id>
+    evidence: >-
+      unconfirmed: vacancy sections (Faculty, Postdoc and Research Support, Institute of Foundation Models, Administrative) all link out; Interfolio titles not
+      read
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Faculty/postdoc go via Interfolio (no public API used). Engineering/LLM roles are on the Lever board (see next entry).
+    verified_on: '2026-12-08'
+    source_names:
+      - MBZUAI (university)
+  - name: MBZUAI Institute of Foundation Models
+    sector: government
+    tier: 1
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://careers.mbzuai.ac.ae/institute-of-foundation-models-vacancies/
+    ats: lever
+    ats_ref: ifm-us
+    evidence: https://jobs.lever.co/ifm-us — AI Engineer – LLM Data (Abu Dhabi), AI Engineer Internship – LLM Data; 47 postings, 12 in Abu Dhabi (rest Sunnyvale/Paris)
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: Lever API https://api.lever.co/v0/postings/ifm-us?mode=json works. Filter by location Abu Dhabi.
+    verified_on: '2026-12-08'
+    source_names:
+      - MBZUAI Institute of Foundation Models
+  - name: Mubadala Energy
+    sector: government
+    tier: 1
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://www.careers-page.com/mubadalaenergy
+    ats: custom
+    ats_ref: careers-page.com/mubadalaenergy (Manatal Careers Page)
+    evidence: 'unconfirmed: 55 open positions seen (e.g. Analyst, IT Application); mostly energy/engineering, global locations incl. Jakarta'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Filter by Abu Dhabi/UAE location. mubadalaenergy.com/careers links here.
+    verified_on: '2026-12-08'
+    source_names:
+      - Mubadala Energy
+  - name: Mubadala Investment Company
+    sector: government
+    tier: 1
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://www.mubadala.com/en/careers
+    ats: custom
+    ats_ref: 'Takafo candidate portal: https://mic-cand.takafo.ai/welcome'
+    evidence: 'unconfirmed: apply flow is a JS-only Takafo SPA (empty HTML shell); Mubadala runs data/digital teams'
+    evidence_confirmed: false
+    scrape_status: js_only
+    notes: No API found. Careers pages /professional, /student, /group-opportunities load fine.
+    verified_on: '2026-12-08'
+    source_names:
+      - Mubadala Investment Company
+  - name: OpenAI
+    covers:
+      - OpenAI
+      - OpenAI (Abu Dhabi)
+    sector: telecom-tech, internet-startups
+    tier: 1
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://jobs.ashbyhq.com/openai
+    ats: ashby
+    ats_ref: openai
+    evidence: >-
+      https://jobs.ashbyhq.com/openai - Forward Deployed Engineer - UAE (Abu Dhabi); also Deployment Lead - UAE | OpenAI (Abu Dhabi):
+      https://jobs.ashbyhq.com/openai/e9d435e1-1b9e-4715-84ce-75f372e5559c — Forward Deployed Engineer - UAE, Abu Dhabi
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: >-
+      API: https://api.ashbyhq.com/posting-api/job-board/openai (very large payload, ~15MB) | OpenAI (Abu Dhabi): 885 jobs, 3-4 UAE-tagged (also Deployment Lead
+      - UAE). Large board: filter location Abu Dhabi/UAE.
+    verified_on: '2026-12-08'
+    source_names:
+      - OpenAI
+      - OpenAI (Abu Dhabi)
+  - name: Palantir
+    covers:
+      - Palantir
+      - Palantir (Abu Dhabi)
+    sector: telecom-tech, internet-startups
+    tier: 1
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://jobs.lever.co/palantir
+    ats: lever
+    ats_ref: palantir
+    evidence: https://jobs.lever.co/palantir - Workplace Operations Analyst (Abu Dhabi); 1 UAE role of 303, none data/ML at check time
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: >-
+      API: https://api.lever.co/v0/postings/palantir?mode=json (large payload, use timeout >= 60s) | Palantir (Abu Dhabi): Large Lever board; filter
+      categories.location for Abu Dhabi/Dubai. API https://api.lever.co/v0/postings/palantir?mode=json.
+    verified_on: '2026-12-08'
+    source_names:
+      - Palantir
+      - Palantir (Abu Dhabi)
+  - name: Roads and Transport Authority (RTA)
+    sector: government
+    tier: 1
+    uae_presence:
+      - Dubai
+    careers_url: https://jobs.dubaicareers.ae/careersection/eyov4z5qhfjnsykw9q149t4es7/jobsearch.ftl?lang=en
+    ats: taleo
+    ats_ref: jobs.dubaicareers.ae section=eyov4z5qhfjnsykw9q149t4es7 portal=57005011891
+    evidence: >-
+      https://jobs.dubaicareers.ae/careersection/eyov4z5qhfjnsykw9q149t4es7/jobsearch.ftl?lang=en — Senior System Engineer- IT Solutions Design and Development;
+      Chief Specialist - Innovation
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: rta.ae careers redirects to this Taleo section. Same host as the shared Dubai portal.
+    verified_on: '2026-12-08'
+    source_names:
+      - Roads and Transport Authority (RTA)
+  - name: Ruya AI
+    sector: internet-startups
+    tier: 1
+    uae_presence:
+      - Dubai
+    careers_url: https://job-boards.eu.greenhouse.io/ruyaai
+    ats: greenhouse
+    ats_ref: ruyaai
+    evidence: >-
+      https://job-boards.eu.greenhouse.io/ruyaai/jobs/4944197101 — AI Engineer, Dubai (also Backend Data Engineer jobs/4944281101 and Senior QA and AI Evals
+      Engineer, Dubai)
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: >-
+      Defense-tech / sovereign AI agents. 8 jobs, 4 tagged Dubai. API https://boards-api.greenhouse.io/v1/boards/ruyaai/jobs. ruya.ai itself has no careers
+      link.
+    verified_on: '2026-12-08'
+    source_names:
+      - Ruya AI
+  - name: Scale AI
+    covers:
+      - Scale AI
+      - Scale AI (Dubai)
+    sector: telecom-tech, internet-startups
+    tier: 1
+    uae_presence:
+      - Dubai
+    careers_url: https://boards.greenhouse.io/scaleai
+    ats: greenhouse
+    ats_ref: scaleai
+    evidence: >-
+      https://boards.greenhouse.io/scaleai - Product Manager of AI Applications, Global Public Sector (Dubai, UAE) | Scale AI (Dubai):
+      https://job-boards.greenhouse.io/scaleai/jobs/4589749005 — Product Manager of AI Applications, Global Public Sector, Doha / Dubai
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: >-
+      API: https://boards-api.greenhouse.io/v1/boards/scaleai/jobs | Scale AI (Dubai): 159 jobs, 4 UAE-tagged (HR roles, Staff Product Designer). No ML engineer
+      title in UAE today.
+    verified_on: '2026-12-08'
+    source_names:
+      - Scale AI
+      - Scale AI (Dubai)
+  - name: spiderSilk
+    sector: internet-startups
+    tier: 1
+    uae_presence:
+      - Dubai
+    careers_url: https://spidersilk.teamtailor.com/jobs
+    ats: teamtailor
+    ats_ref: spidersilk
+    evidence: >-
+      https://spidersilk.teamtailor.com/jobs/7780644-product-manager-ai-products — Product Manager (AI Products), Dubai (also Engineering Lead, Forward Deployed
+      Engineer - Silkrunner, Senior Backend Engineer, all Dubai)
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: AI-native cybersecurity. spidersilk.com/careers is a soft 404; real board is Teamtailor, RSS https://spidersilk.teamtailor.com/jobs.rss works (11 jobs).
+    verified_on: '2026-12-08'
+    source_names:
+      - spiderSilk
+  - name: TAQA
+    sector: government
+    tier: 1
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://jobs.taqa.com/
+    ats: unknown
+    ats_ref: jobs.taqa.com (custom portal)
+    evidence: 'unconfirmed: portal serves a human-verification challenge (''What code is in the image?'')'
+    evidence_confirmed: false
+    scrape_status: blocked_captcha
+    notes: Skipped per rules (no CAPTCHA solving). taqa.com/careers is JS-only with no job links.
+    verified_on: '2026-12-08'
+    source_names:
+      - TAQA
+  - name: Tawazun Council
+    sector: government
+    tier: 1
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://jobs.tawazun.gov.ae/
+    ats: custom
+    ats_ref: jobs.tawazun.gov.ae (ASP.NET public portal, /Opportunity/<n>)
+    evidence: 'unconfirmed: 3 open roles (Strategy Affairs, Contract & Supplier Management); none data/AI'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Public browsing without login; sign-in only to apply. tawazun.ae/careers redirects to tawazun.gov.ae.
+    verified_on: '2026-12-08'
+    source_names:
+      - Tawazun Council
+  - name: TDRA (Telecommunications and Digital Government Regulatory Authority)
+    sector: government
+    tier: 1
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://careers.tdra.gov.ae/
+    ats: custom
+    ats_ref: Bayt.com-hosted careers site (b8cdn.com); login with UAE PASS
+    evidence: 'unconfirmed: search results load dynamically; no role list readable without a browser'
+    evidence_confirmed: false
+    scrape_status: js_only
+    notes: Job categories include IT and Research & Development. Dubai/Abu Dhabi presence.
+    verified_on: '2026-12-08'
+    source_names:
+      - TDRA (Telecommunications and Digital Government Regulatory Authority)
+  - name: Technology Innovation Institute (TII)
+    sector: government
+    tier: 1
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://careers.tii.ae/us/en
+    ats: custom
+    ats_ref: Phenom People tenant TUYTIIGB (careers.tii.ae/us/en/search-results?keywords=...)
+    evidence: https://careers.tii.ae/us/en/search-results?keywords=data — VLM Engineer, Lead Researcher (UAE); homepage also lists Senior Software Engineer/Developer
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: Phenom page embeds job JSON in HTML (phApp.ddo); 3 keyword hits for 'data' on 2026-12-08. ATRC/ASPIRE-affiliated applied research.
+    verified_on: '2026-12-08'
+    source_names:
+      - Technology Innovation Institute (TII)
+  - name: zypl.ai
+    sector: internet-startups
+    tier: 1
+    uae_presence:
+      - Dubai
+    careers_url: https://zypl.ai/jobs
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: page shows VP of Operations (Dubai, DIFC) and CFO (Worldwide); no data/ML title seen'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Synthetic AI agents for financial services, DIFC. Static custom jobs page (no ATS).
+    verified_on: '2026-12-08'
+    source_names:
+      - zypl.ai
+  - name: Abu Dhabi Islamic Bank (ADIB)
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Abu Dhabi
+      - Dubai
+    careers_url: https://www.adib.ae/en/pages/careers.aspx
+    ats: oracle_hcm
+    ats_ref: hciq.fa.em2.oraclecloud.com/CX
+    evidence: >-
+      https://hciq.fa.em2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX/requisitions — 'Junior Data Scientist' (UAE), 'Senior Officer - Risk Data
+      Management', 'Data Privacy Senior Manager'
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: 128 reqs, all UAE, at check time
+    verified_on: '2026-12-08'
+    source_names:
+      - Abu Dhabi Islamic Bank (ADIB)
+  - name: Accenture
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://accenture.wd103.myworkdayjobs.com/AccentureCareers
+    ats: workday
+    ats_ref: accenture/wd103/AccentureCareers
+    evidence: >-
+      https://accenture.wd103.myworkdayjobs.com/AccentureCareers - OT Cybersecurity Associate Manager (Dubai One Zaabeel Tower); Abu Dhabi Sowwah Square roles
+      also seen
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: CXS API searchText 'Dubai' / 'Abu Dhabi'; locationsText often null, read externalPath for office
+    verified_on: '2026-12-08'
+    source_names:
+      - Accenture
+  - name: Adecco (UAE / Middle East)
+    type: agency
+    specialism: IT, AI, engineering, cyber, construction
+    sector: recruiters
+    tier: 2
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://www.adecco.com/en-ae/middle-east-jobs
+    ats: json_api
+    ats_ref: >-
+      POST https://www.adecco.com/api/data/jobs/summarized body {"queryString":"&sort=PostedDate desc&q=data
+      engineer","range":0,"siteName":"adecco","brand":"adecco","countryCode":"AE","languageCode":"en-AE"} (page size 10, range=offset; total in
+      pagination.total)
+    evidence: >-
+      https://www.adecco.com/en-ae/middle-east-jobs - AI Agentic Engineer (Abu Dhabi); AI Automation Engineer (Abu Dhabi); Senior Manager AI (Dubai); 109 UAE
+      jobs listed 2026-12-09
+    evidence_confirmed: true
+    scrape_status: js_only
+    notes: >-
+      Page is JS-only but the public JSON API above works without login (verified with a direct call). Job URL pattern /en-ae/middle-east-jobs/<slug>/<jn-id>.
+      Includes a few Doha roles. q= matches loosely (OR), so apply title filter after.
+    scan_config:
+      provider: json-api
+      careers_url: https://www.adecco.com/en-ae/middle-east-jobs
+      url: https://www.adecco.com/api/data/jobs/summarized
+      method: POST
+      body:
+        queryString: '&sort=PostedDate desc'
+        range: 0
+        siteName: adecco
+        brand: adecco
+        countryCode: AE
+        languageCode: en-AE
+      list: jobs
+      title: '{jobTitle}'
+      link:
+        - '{jobDescriptionUrl}'
+        - https://www.adecco.com/en-ae/middle-east-jobs/job/{jobId}
+      location: '{jobLocation}'
+      date: '{postedDate}'
+      total: pagination.total
+      pages:
+        in: body
+        path: range
+        start: 0
+        step: 10
+        size: 10
+        max: 15
+    verified_on: '2026-12-08'
+    source_names:
+      - Adecco (UAE / Middle East)
+  - name: ADNIC (Abu Dhabi National Insurance)
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Abu Dhabi
+      - Dubai
+    careers_url: https://www.adnic.ae/web/guest/careers-at-adnic
+    ats: oracle_hcm
+    ats_ref: eoro.fa.em8.oraclecloud.com/CX_1001
+    evidence: 'unconfirmed: careers page loads (''Careers at ADNIC''); Oracle REST returned 0 open requisitions on 2026-12-08'
+    evidence_confirmed: false
+    scrape_status: empty
+    notes: Oracle host from the main site page source
+    verified_on: '2026-12-08'
+    source_names:
+      - ADNIC (Abu Dhabi National Insurance)
+  - name: Airswift (UAE)
+    type: staffing
+    specialism: energy and engineering STEM contract staffing, some data/AI
+    sector: recruiters
+    tier: 2
+    uae_presence:
+      - Abu Dhabi
+      - Dubai
+    careers_url: https://www.airswift.com/jobs?search=data&location=United+Arab+Emirates
+    ats: custom
+    ats_ref: >-
+      airswift.com server-rendered search; query params search=<keyword>, location=<place>; job URLs /jobs/<slug>-<id>; 11 UAE jobs with location=United Arab
+      Emirates
+    evidence: https://www.airswift.com/jobs?search=data&location=United+Arab+Emirates - Data Scientist (Abu Dhabi, contract until March 2027)
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: >-
+      Mostly oil, gas and infrastructure contract roles with the client anonymised; the global board also lists roles such as AI FDE Engineer and Java Flowable
+      Engineer with AI, check the location per posting.
+    scan_config:
+      provider: html-list
+      careers_url: https://www.airswift.com/jobs?location=United+Arab+Emirates
+      item: article.c-card-job-item
+      title: .c-card-job-item__title a
+      location: .c-card-job-item__location
+      date: .c-card-job-item__top-cell--right
+      link_pattern: /jobs/
+    verified_on: '2026-12-08'
+    source_names:
+      - Airswift (UAE)
+  - name: Alaan
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://www.alaan.com/careers
+    ats: unknown
+    ats_ref: null
+    evidence: 'unconfirmed: page shows ''Loading open roles...''; speculative applications via [contact address on site]'
+    evidence_confirmed: false
+    scrape_status: js_only
+    notes: UAE spend-management fintech; roles load client-side from an unidentified source
+    verified_on: '2026-12-08'
+    source_names:
+      - Alaan
+  - name: Amazon / AWS
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://www.amazon.jobs/en/search?base_query=&loc_query=United+Arab+Emirates&country=ARE
+    ats: custom
+    ats_ref: null
+    evidence: >-
+      https://www.amazon.jobs/en/search?base_query=&loc_query=United+Arab+Emirates&country=ARE - Sr. AI/ML Sales Specialist, MENAT AGS Specialist Team (Dubai);
+      81 UAE hits
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: 'JSON: https://www.amazon.jobs/en/search.json?loc_query=United+Arab+Emirates&country=ARE&result_limit=100&base_query= (the country[]= form is ignored)'
+    verified_on: '2026-12-08'
+    source_names:
+      - Amazon / AWS
+    scan:
+      provider: amazon
+      amazon:
+        loc_query: United Arab Emirates
+        country: ARE
+      location_scoped: true
+  - name: Antal International (UAE)
+    type: agency
+    specialism: engineering, IT infrastructure/cyber, finance, procurement (few pure data/AI roles)
+    sector: recruiters
+    tier: 2
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://www.antal.com/job-search
+    ats: json_api
+    ats_ref: >-
+      POST https://www.antal.com/_sf/api/v1/jobs/search.json body
+      {"job_search":{"query":"data","location":{"address":"Dubai","radius":50,"radius_units":"kilometres","region":"AE"},"filters":{},"commute_filter":{},"offset":0,"jobs_per_page":12,"salary_range":{"min":null,"max":null}}}
+      (public, no login; Dubai query returned 77 jobs, Abu Dhabi 29)
+    evidence: >-
+      unconfirmed: Dubai/Abu Dhabi queries return 77/29 jobs but none are AI/ML/data-engineering roles at check time (closest: Senior Specialist - Data Centres,
+      Technology Risk & Operations Manager)
+    evidence_confirmed: false
+    scrape_status: js_only
+    notes: >-
+      Global site, JS search page; the JSON endpoint above is the zero-token path. Results are location-radius based and keyword search is loose, so apply the
+      title filter. Employer description text is anonymised.
+    scan_config:
+      provider: json-api
+      careers_url: https://www.antal.com/job-search
+      url: https://www.antal.com/_sf/api/v1/jobs/search.json
+      method: POST
+      body:
+        job_search:
+          query: ''
+          location:
+            address: United Arab Emirates
+            radius: 200
+            radius_units: kilometres
+            region: AE
+          filters: {}
+          commute_filter: {}
+          offset: 0
+          jobs_per_page: 50
+          salary_range:
+            min: null
+            max: null
+      list: results
+      title: '{job.title}'
+      link: https://www.antal.com/job-search/{job.url_slug}
+      location: '{job.original_location}'
+      date: '{job.published_at}'
+      total: total_size
+      pages:
+        in: body
+        path: job_search.offset
+        start: 0
+        step: 50
+        size: 50
+        max: 4
+    verified_on: '2026-12-08'
+    source_names:
+      - Antal International (UAE)
+  - name: Apple
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://jobs.apple.com/en-ae/search?location=united-arab-emirates-ARE
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: UAE-filtered search page loads (title ''Search Jobs - United Arab Emirates - Jobs at Apple (AE)''); roles not parsed'
+    evidence_confirmed: false
+    scrape_status: js_only
+    notes: UAE filter param location=united-arab-emirates-ARE
+    verified_on: '2026-12-08'
+    source_names:
+      - Apple
+    scan:
+      provider: apple
+      careers_url: https://jobs.apple.com/en-ae/search
+      apple:
+        location: united-arab-emirates-ARE
+        queries:
+          - machine learning
+          - data
+      public_api: true
+      location_scoped: true
+  - name: Axiom Recruit
+    type: agency
+    specialism: digital assets, fintech, AI and AI-security engineering (founded in Dubai)
+    sector: recruiters
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://www.axiomrecruit.com/job-search/
+    ats: custom
+    ats_ref: >-
+      Vennture platform: page calls POST https://gateway.wearevennture.co.uk/job-search?local=uk with a short-lived Bearer token issued to the page (not usable
+      zero-token); results also render in the browser
+    evidence: >-
+      https://www.axiomrecruit.com/job-search/ - Staff AI Security Engineer, Architecture & Application Security (UAE, hybrid, ref 829625); Staff Offensive AI
+      Security Engineer (UAE, hybrid); 8 roles total
+    evidence_confirmed: true
+    scrape_status: js_only
+    notes: >-
+      Needs a rendered browser (JS). Small board (8 jobs); several roles are UAE-based AI/security at financial-services clients, client anonymised. Filter on
+      location text 'UAE'.
+    scan_config:
+      provider: html-list
+      disabled_reason: >-
+        js_only_token: the job list is rendered in the browser from a gateway that needs a short-lived Bearer token the page issues; no public listing, feed or
+        API readable zero-token (2026-12-09)
+    verified_on: '2026-12-08'
+    source_names:
+      - Axiom Recruit
+  - name: Bain & Company
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://www.bain.com/careers/find-a-role/
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: find-a-role page loads and references Dubai/Abu Dhabi offices; no role seen'
+    evidence_confirmed: false
+    scrape_status: js_only
+    notes: ''
+    verified_on: '2026-12-08'
+    source_names:
+      - Bain & Company
+  - name: Binance
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Abu Dhabi
+      - Dubai
+    careers_url: https://job-boards.eu.greenhouse.io/binance
+    ats: greenhouse
+    ats_ref: binance (job-boards.eu.greenhouse.io/binance)
+    evidence: >-
+      https://job-boards.eu.greenhouse.io/binance/jobs/5007086101 — Full Stack Engineer (AI Facial Recognition, Identity & Security), locations include United
+      Arab Emirates; 226 roles, 51 list UAE
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: www.binance.com/en/careers returns an empty 202 (JS shell); the Greenhouse EU board is the direct source
+    verified_on: '2026-12-08'
+    source_names:
+      - Binance
+  - name: Bloomberg
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://bloomberg.avature.net/careers
+    ats: custom
+    ats_ref: avature (bloomberg.avature.net/careers/SearchJobs)
+    evidence: 'unconfirmed: Avature job list loads server-side; no Dubai data role seen in the first page'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: careers.bloomberg.com returns a bot check (403); the Avature host works
+    verified_on: '2026-12-08'
+    source_names:
+      - Bloomberg
+  - name: Boston Consulting Group (BCG)
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://careers.bcg.com/global/en/search-results?keywords=&location=United%20Arab%20Emirates
+    ats: custom
+    ats_ref: careers.bcg.com (Phenom)
+    evidence: 'unconfirmed: Phenom search page loads; role list JS-rendered'
+    evidence_confirmed: false
+    scrape_status: js_only
+    notes: Phenom People platform; location param in URL
+    verified_on: '2026-12-08'
+    source_names:
+      - Boston Consulting Group (BCG)
+    scan:
+      phenom:
+        selectedFields:
+          country:
+            - United Arab Emirates
+      location_scoped: true
+      public_api: true
+  - name: Broadcom (incl. VMware)
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://broadcom.wd1.myworkdayjobs.com/External_Career
+    ats: workday
+    ats_ref: broadcom/wd1/External_Career
+    evidence: https://broadcom.wd1.myworkdayjobs.com/External_Career - Senior Technical Adoption Manager (Dubai, United Arab Emirates)
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: VMware postings are on the Broadcom tenant
+    verified_on: '2026-12-08'
+    source_names:
+      - Broadcom (incl. VMware)
+  - name: Bybit
+    covers:
+      - Bybit
+      - Bybit (Abu Dhabi / Dubai)
+    sector: finance, internet-startups
+    tier: 2
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://job-boards.eu.greenhouse.io/bybit
+    ats: greenhouse
+    ats_ref: bybit (job-boards.eu.greenhouse.io/bybit)
+    evidence: >-
+      https://job-boards.eu.greenhouse.io/bybit/jobs/5039767101 — Data Warehouse Engineer (Abu Dhabi, UAE); also 'AI Agent Architect', 'Data Analysis Analyst
+      (Growth/Marketing)' with Abu Dhabi location | Bybit (Abu Dhabi / Dubai): https://job-boards.eu.greenhouse.io/bybit/jobs/5059719101 — Lead Big Data
+      Engineer, Abu Dhabi, UAE (also Data Warehouse Engineer jobs/5039767101, AI Agent Architect jobs/5035675101, Principal - AI Strategy Engineer)
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: >-
+      156 roles, 67 list UAE; bybit.com/en/careers is a JS page, use the board | Bybit (Abu Dhabi / Dubai): 156 jobs, 67 Abu Dhabi/UAE-tagged (ADGM-licensed).
+      Crypto exchange; finance sector may overlap. API https://boards-api.greenhouse.io/v1/boards/bybit/jobs.
+    verified_on: '2026-12-08'
+    source_names:
+      - Bybit
+      - Bybit (Abu Dhabi / Dubai)
+  - name: Capgemini
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://www.capgemini.com/careers/join-capgemini/job-search/?country_code=en-ae
+    ats: custom
+    ats_ref: null
+    evidence: >-
+      https://www.capgemini.com/careers/join-capgemini/job-search/?country_code=en-ae - Senior Agentic AI Solutions Specialist (Dubai); Microsoft and Databricks
+      Practice Lead (Dubai)
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: 'JSON: https://www.capgemini.com/wp-json/macs/v1/jobs?country_code=en-ae&size=20&page=1 (9 UAE jobs)'
+    scan_config:
+      provider: json-api
+      url: https://www.capgemini.com/wp-json/macs/v1/jobs?country_code=en-ae&size=50&page=1
+      list: data
+      title: '{title}'
+      link: '{apply_job_url}'
+      location: '{location}'
+      date: '{indexed_at}'
+      total: total
+      pages:
+        in: query
+        path: page
+        start: 1
+        step: 1
+        size: 50
+        max: 4
+    verified_on: '2026-12-08'
+    source_names:
+      - Capgemini
+  - name: Careem (incl. Careem Pay)
+    covers:
+      - Careem (incl. Careem Pay)
+      - Careem
+    sector: finance, internet-startups
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://jobs.careem.com
+    ats: greenhouse
+    ats_ref: careem (boards.greenhouse.io/careem)
+    evidence: 'unconfirmed: 8 open roles, 4 UAE, none data/ML at check time; Careem runs large data/ML teams'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: >-
+      jobs.careem.com wraps the Greenhouse board; boards-api works | Careem: jobs.careem.com is a Next.js front end that lists the Greenhouse board; API
+      https://boards-api.greenhouse.io/v1/boards/careem/jobs works. Small board today; Careem engineering roles are often Pakistan/Jordan based.
+    verified_on: '2026-12-08'
+    source_names:
+      - Careem (incl. Careem Pay)
+      - Careem
+  - name: Charterhouse (Middle East)
+    type: agency
+    specialism: finance, HR, IT, legal, sales and marketing, Emiratisation (IT discipline exists)
+    sector: recruiters
+    tier: 2
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://www.charterhouseme.ae/jobs
+    ats: custom
+    ats_ref: >-
+      charterhouseme.ae on the Volcanic/Mercury recruitment platform (Bullhorn): server-rendered /jobs, discipline pages /jobs/information-technology, job pages
+      /job/<slug>-<id>
+    evidence: 'unconfirmed: /jobs and /jobs/information-technology both opened and show ''Found 0 jobs'' at check time'
+    evidence_confirmed: false
+    scrape_status: empty
+    notes: >-
+      Same platform as Discovered and Phaidon, so the scraper pattern is shared. Public feed empty now; keep for re-checks. charterhouse.ae (old domain) refuses
+      connections.
+    scan_config:
+      provider: html-list
+      careers_url: https://www.charterhouseme.ae/jobs
+      item: li.job-result-item
+      title: .job-title a
+      location: .results-job-location
+      link_pattern: /job/
+      empty_text: Found 0 jobs
+    verified_on: '2026-12-08'
+    source_names:
+      - Charterhouse (Middle East)
+  - name: Check Point Software
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.checkpoint.com/jobs
+    ats: smartrecruiters
+    ats_ref: CheckPointSoftwareTechnologies2
+    evidence: https://careers.smartrecruiters.com/CheckPointSoftwareTechnologies2 - Cyber Threat Intelligence Analyst (Dubai); 2 UAE postings
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: 'API: https://api.smartrecruiters.com/v1/companies/CheckPointSoftwareTechnologies2/postings?country=ae'
+    verified_on: '2026-12-08'
+    source_names:
+      - Check Point Software
+  - name: Checkout.com
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://www.checkout.com/careers
+    ats: ashby
+    ats_ref: checkout.com
+    evidence: >-
+      https://jobs.ashbyhq.com/checkout.com — 167 roles incl. 'Senior Data Scientist I' (non-UAE); 4 Dubai roles at check time (treasury, technical account
+      management, marketing)
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: page also references an Oracle site (hciq...) only for legacy links; Ashby board is the live source
+    verified_on: '2026-12-08'
+    source_names:
+      - Checkout.com
+  - name: Cisco (incl. Splunk)
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://cisco.wd5.myworkdayjobs.com/Cisco_Careers
+    ats: workday
+    ats_ref: cisco/wd5/Cisco_Careers
+    evidence: https://cisco.wd5.myworkdayjobs.com/Cisco_Careers - Senior Software Consulting Engineer (Dubai); also Splunk Virtual Sales AE (Dubai)
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: CXS API POST /wday/cxs/cisco/Cisco_Careers/jobs with searchText 'United Arab Emirates'. Splunk postings sit on the same tenant
+    verified_on: '2026-12-08'
+    source_names:
+      - Cisco (incl. Splunk)
+  - name: Citi UAE
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://jobs.citi.com/search-jobs/United%20Arab%20Emirates/287/2/6252001-290557
+    ats: custom
+    ats_ref: TalentBrew (jobs.citi.com), UAE filter alrpm=290557
+    evidence: >-
+      https://jobs.citi.com/job/dubai/mea-core-payments-product-manager-vice-president/287/104029752640 — Dubai listing page serves server-side HTML with UAE
+      jobs; no data/ML title seen in the first page (11 results)
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: HTML list page, paginated with &p=N; job links under /job/dubai/...
+    verified_on: '2026-12-08'
+    source_names:
+      - Citi UAE
+    scan:
+      provider: radancy
+      location_scoped: false
+  - name: Cloudera
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://cloudera.wd5.myworkdayjobs.com/External_Career
+    ats: workday
+    ats_ref: cloudera/wd5/External_Career
+    evidence: 'unconfirmed: tenant valid, 0 matches for ''United Arab Emirates'' at check time'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: CXS API POST /wday/cxs/cloudera/External_Career/jobs
+    verified_on: '2026-12-08'
+    source_names:
+      - Cloudera
+    scan:
+      disabled_reason: >-
+        no_uae_postings_at_trial: Workday board readable since the TLS 1.3 transport fix, but no posting in the UAE location facet on 2026-12-09; re-enable
+        (delete this line) when one appears
+  - name: Cognite (Abu Dhabi)
+    sector: internet-startups
+    tier: 2
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://job-boards.eu.greenhouse.io/cognite
+    ats: greenhouse
+    ats_ref: cognite
+    evidence: https://job-boards.eu.greenhouse.io/cognite/jobs/5026825101 — Senior Data Scientist - Abu Dhabi
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: Industrial data/AI software; 52 jobs, 5 Abu Dhabi (Senior Solution Architect, Pre-Sales Solutions Consultant, Account Manager).
+    verified_on: '2026-12-08'
+    source_names:
+      - Cognite (Abu Dhabi)
+  - name: Cognizant
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.cognizant.com/global-en/jobs/?location=United%20Arab%20Emirates
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: search page loads; no UAE role parsed'
+    evidence_confirmed: false
+    scrape_status: js_only
+    notes: UAE filter param location=
+    verified_on: '2026-12-08'
+    source_names:
+      - Cognizant
+  - name: Commercial Bank International (CBI)
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://www.cbiuae.com/careers
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: careers page loads (title ''Careers | Commercial Bank International''), ATS and listings not identified'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: low confidence on ATS
+    verified_on: '2026-12-08'
+    source_names:
+      - Commercial Bank International (CBI)
+  - name: Commercial Bank of Dubai (CBD)
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://www.cbd.ae/home/contact-us/careers
+    ats: comeet
+    ats_ref: cbd/14.007
+    evidence: 'unconfirmed: apply page links to https://www.comeet.co/jobs/cbd/14.007 (loads, HTTP 200); did not enumerate titles (Comeet needs a token for its JSON API)'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: WebFetch got 403 on the cbd.ae page but plain curl with a browser UA returns 200
+    verified_on: '2026-12-08'
+    source_names:
+      - Commercial Bank of Dubai (CBD)
+  - name: ConnectedStaf
+    type: staffing
+    specialism: contract, permanent and offshore staffing (HQ Dubai), some AI and software roles
+    sector: recruiters
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://www.connectedstaf.com/vacancies/
+    ats: rss
+    ats_ref: >-
+      https://www.connectedstaf.com/?feed=job_feed&job_types&search_location&job_categories&search_keywords (WP Job Manager RSS); listing loads via POST
+      /jm-ajax/get_listings/
+    evidence: >-
+      unconfirmed: 16 jobs listed (AI Gen Engineer, AI Data Tester, Software Engineer) but all posted March 2026 (9 months old) and no location stated on the
+      job pages
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Listings look stale and the feed carries no location field, so treat hits as low confidence. Page headline reads 'Remote Jobs Worldwide'.
+    scan_config:
+      provider: wp-job-manager
+      careers_url: https://www.connectedstaf.com/
+    verified_on: '2026-12-08'
+    source_names:
+      - ConnectedStaf
+  - name: CrowdStrike
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://crowdstrike.wd5.myworkdayjobs.com/crowdstrikecareers
+    ats: workday
+    ats_ref: crowdstrike/wd5/crowdstrikecareers
+    evidence: >-
+      https://crowdstrike.wd5.myworkdayjobs.com/crowdstrikecareers - Professional Services Principal Consultant - Incident Response (Remote); 7 UAE roles,
+      mostly sales
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: CXS API; UAE roles are 'UAE - Remote'
+    verified_on: '2026-12-08'
+    source_names:
+      - CrowdStrike
+  - name: Crypto.com
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://crypto.com/ae/careers
+    ats: lever
+    ats_ref: crypto
+    evidence: https://jobs.lever.co/crypto/104efd49-475b-4e42-8804-5d728db9fe74 — 'AI Engineer, Trading Ops & Management' (US); 104 roles, 1 UAE at check time
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: careers page lists Lever postings (seen through Firecrawl render); api.lever.co/v0/postings/crypto works
+    verified_on: '2026-12-08'
+    source_names:
+      - Crypto.com
+  - name: Datadog
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://boards.greenhouse.io/datadog
+    ats: greenhouse
+    ats_ref: datadog
+    evidence: https://boards.greenhouse.io/datadog - Mid-Market Sales Engineer (Arabic Speaking) - Dubai; 4 UAE roles, none data/ML
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: 'API: https://boards-api.greenhouse.io/v1/boards/datadog/jobs'
+    verified_on: '2026-12-08'
+    source_names:
+      - Datadog
+  - name: Deliveroo UAE
+    sector: internet-startups
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://job-boards.greenhouse.io/deliveroo
+    ats: greenhouse
+    ats_ref: deliveroo
+    evidence: >-
+      unconfirmed: 16 UAE roles on the board, all commercial/ops (e.g. Sales Operations Analyst - UAE National, Head of Marketing - Middle East); no data/ML
+      role in UAE
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Global board (190 roles), filter location for Dubai/UAE. Now part of DoorDash; UAE data roles are likely hired in London.
+    verified_on: '2026-12-08'
+    source_names:
+      - Deliveroo UAE
+  - name: Dell Technologies
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://enterpriseplatform.dell.com/hcmUI/CandidateExperience/en/sites/careers
+    ats: oracle_hcm
+    ats_ref: enterpriseplatform.dell.com/careers
+    evidence: 'unconfirmed: REST keyword ''Dubai'' and ''United Arab Emirates'' returned 0 at check time (475 total roles for keyword ''Data'', mostly India)'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: 'jobs.dell.com redirects here. REST API works: /hcmRestApi/resources/latest/recruitingCEJobRequisitions siteNumber=careers'
+    verified_on: '2026-12-08'
+    source_names:
+      - Dell Technologies
+  - name: Deloitte
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://apply.deloitte.com/en_US/careers/SearchJobs?location=United+Arab+Emirates&sort=relevancy
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: search page loads; results not parsed in static HTML'
+    evidence_confirmed: false
+    scrape_status: js_only
+    notes: Avature-based careers site (apply.deloitte.com)
+    verified_on: '2026-12-08'
+    source_names:
+      - Deloitte
+    scan:
+      disabled_reason: >-
+        needs_config: readable through the avature provider (apply.deloitte.com SearchJobs, 304+ postings) but the board is global and one read took over 120 s
+        (2026-12-09); scope it before enabling
+  - name: Discovered (Discovered MENA)
+    type: agency
+    specialism: AI, data and machine learning, software engineering, cloud/DevOps, cyber, product (Dubai tech recruiter)
+    sector: recruiters
+    tier: 2
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://www.discovered.ae/jobs
+    ats: custom
+    ats_ref: >-
+      discovered.ae (Volcanic/Mercury recruitment platform on Bullhorn): server-rendered list; job pages /job/<slug>-<id>; discipline pages e.g.
+      /disciplines/ai-and-data
+    evidence: >-
+      https://www.discovered.ae/job/applied-ai-engineer-6021413 - Applied AI Engineer (Abu Dhabi, government entity client); also Data Architect (Databricks),
+      VP Data Transformation, Lead AKS Platform Engineer for enterprise AI
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: >-
+      ; the earlier slice marked discoveredmena.com unresolvable, the live domain is discovered.ae. About 10 live jobs, 3 in AI/Data/ML, all Dubai or Abu Dhabi.
+      Page shows 'Sign in/Register' but listings are public. Clients anonymised.
+    scan_config:
+      provider: html-list
+      careers_url: https://www.discovered.ae/jobs
+      item: li.job-result-item
+      title: .job-title a
+      location: .results-job-location
+      link_pattern: /job/
+      empty_text: Found 0 jobs
+    verified_on: '2026-12-08'
+    source_names:
+      - Discovered (Discovered MENA)
+  - name: du (Emirates Integrated Telecommunications)
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://www.du.ae/about-us/careers
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: careers landing page opens but no job-search link or ATS exposed in static HTML; no role page seen'
+    evidence_confirmed: false
+    scrape_status: js_only
+    notes: careers.du.ae does not resolve. Application portal not discoverable without JS; scanner can only read landing page
+    verified_on: '2026-12-08'
+    source_names:
+      - du (Emirates Integrated Telecommunications)
+  - name: Dubai Financial Market (DFM)
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://www.dfm.ae/discover-dfm/careers
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: page is a CV-submission form with no listed roles (areas named: Operations, Marketing, Administration)'
+    evidence_confirmed: false
+    scrape_status: empty
+    notes: no job list to scan
+    verified_on: '2026-12-08'
+    source_names:
+      - Dubai Financial Market (DFM)
+  - name: Dubai Islamic Bank (DIB)
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.dib.ae
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: portal loads and lists UAE roles (e.g. ''Banking Operations Officer (UAE National)''); no data/AI title seen. Large bank with data functions'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: >-
+      own career portal (page footer references careers.bayt.com, i.e. Bayt-hosted white-label); main site page https://www.dib.ae/work-with-us/dream-job links
+      to it
+    verified_on: '2026-12-08'
+    source_names:
+      - Dubai Islamic Bank (DIB)
+  - name: Dubizzle Group (Bayut, dubizzle)
+    sector: internet-startups
+    tier: 2
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://apply.workable.com/bayutdubizzle/
+    ats: workable
+    ats_ref: bayutdubizzle
+    evidence: https://apply.workable.com/bayutdubizzle/j/222E77A4D9/ — Machine Learning - Intern, Dubai (also Data Analyst - Intern, Dubai)
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: >-
+      Single Workable account covers Bayut and dubizzle (38 jobs, 24 UAE, mostly sales). Workable v3 POST API
+      https://apply.workable.com/api/v3/accounts/bayutdubizzle/jobs works. dubizzlegroup.com/careers links to it.
+    verified_on: '2026-12-08'
+    source_names:
+      - Dubizzle Group (Bayut, dubizzle)
+  - name: DXC Technology
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://dxctechnology.wd1.myworkdayjobs.com/DXCJobs
+    ats: workday
+    ats_ref: dxctechnology/wd1/DXCJobs
+    evidence: https://dxctechnology.wd1.myworkdayjobs.com/DXCJobs - ServiceNow Technical Consultant (Fresh Graduate), ARE - DU - DUBAI; 4 UAE roles, none data/ML
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: CXS API searchText 'United Arab Emirates'; careers.dxc.com is the marketing wrapper
+    verified_on: '2026-12-08'
+    source_names:
+      - DXC Technology
+  - name: e& (Etisalat)
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://iaayey.fa.ocs.oraclecloud26.com/hcmUI/CandidateExperience/en/sites/CX_1
+    ats: oracle_hcm
+    ats_ref: iaayey.fa.ocs.oraclecloud26.com/CX_1
+    evidence: >-
+      https://iaayey.fa.ocs.oraclecloud26.com/hcmUI/CandidateExperience/en/sites/CX_1 - Sr. Manager/Mega Projects & Specialized Sales - AI Compute (Dubai); only
+      3 UAE roles matched keyword 'Data' at check time
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: >-
+      Linked from careers.etisalat.ae. REST API works:
+      /hcmRestApi/resources/latest/recruitingCEJobRequisitions?onlyData=true&finder=findReqs;siteNumber=CX_1,keyword=...
+    verified_on: '2026-12-08'
+    source_names:
+      - e& (Etisalat)
+  - name: Elastic
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://boards.greenhouse.io/elastic
+    ats: greenhouse
+    ats_ref: elastic
+    evidence: 'unconfirmed: 364 board jobs, 0 with a UAE location at check time'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: 'API: https://boards-api.greenhouse.io/v1/boards/elastic/jobs'
+    verified_on: '2026-12-08'
+    source_names:
+      - Elastic
+  - name: Emirates Islamic
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://www.emiratesislamic.ae/en/about-us/careers
+    ats: oracle_hcm
+    ats_ref: fa-evlo-saasfaprod1.fa.ocs.oraclecloud.com/CX_2
+    evidence: https://fa-evlo-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_2 — 'Manager - Customer Analytics' (UAE), 22 reqs listed
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: same Oracle pod as Emirates NBD, different site number (CX_2)
+    verified_on: '2026-12-08'
+    source_names:
+      - Emirates Islamic
+  - name: Emirates NBD
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://www.emiratesnbd.com/en/careers
+    ats: oracle_hcm
+    ats_ref: fa-evlo-saasfaprod1.fa.ocs.oraclecloud.com/CX_1
+    evidence: >-
+      https://www.emiratesnbd.com/en/careers/opportunities-for-tech-digital-and-data-professionals — page 'Opportunities for tech, digital and data
+      professionals' (mentions AI and machine learning R&D). Oracle REST showed 28 open reqs (26 UAE), none data-titled on 2026-12-08
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: >-
+      careers page is static; vacancies link goes to Oracle CandidateExperience site CX_1, REST endpoint hcmRestApi/resources/latest/recruitingCEJobRequisitions
+      answers without login
+    verified_on: '2026-12-08'
+    source_names:
+      - Emirates NBD
+  - name: Endava
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://www.endava.com/careers
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: careers page loads; no UAE role seen'
+    evidence_confirmed: false
+    scrape_status: js_only
+    notes: careers.endava.com/en/jobs redirects here
+    verified_on: '2026-12-08'
+    source_names:
+      - Endava
+  - name: EPAM Systems
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.epam.com/en/jobs
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: jobs page loads (large HTML); one Dubai/UAE mention, no role parsed'
+    evidence_confirmed: false
+    scrape_status: js_only
+    notes: ''
+    verified_on: '2026-12-08'
+    source_names:
+      - EPAM Systems
+  - name: Ericsson
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://jobs.ericsson.com/careers?location=United%20Arab%20Emirates
+    ats: custom
+    ats_ref: jobs.ericsson.com (Eightfold)
+    evidence: https://jobs.ericsson.com/careers?location=United%20Arab%20Emirates - MS Infrastructure & Collaboration SME (Dubai); 2 UAE roles at check time
+    evidence_confirmed: true
+    scrape_status: js_only
+    notes: 'Eightfold PCSX. JSON works: https://jobs.ericsson.com/api/pcsx/search?domain=ericsson.com&query=&location=United%20Arab%20Emirates'
+    verified_on: '2026-12-08'
+    source_names:
+      - Ericsson
+    scan:
+      provider: eightfold
+      careers_url: https://jobs.ericsson.com/careers?domain=ericsson.com
+      eightfold_host: jobs.ericsson.com
+      public_api: true
+  - name: Eviden (Atos)
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://jobs.atos.net/search/?q=&locationsearch=United+Arab+Emirates
+    ats: successfactors
+    ats_ref: jobs.atos.net
+    evidence: 'unconfirmed: search page loads; location param may be ignored, no UAE role confirmed'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: SuccessFactors RMK search
+    verified_on: '2026-12-08'
+    source_names:
+      - Eviden (Atos)
+  - name: EY
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://careers.ey.com/ey/search/?q=&locationsearch=United+Arab+Emirates
+    ats: successfactors
+    ats_ref: careers.ey.com
+    evidence: https://careers.ey.com/ey/search/?q=data&locationsearch=United+Arab+Emirates - Data Engineer and Analytics Platform Manager - Assistant Director
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: SuccessFactors RMK search (jobs2web); params q= and locationsearch= work and are server-rendered
+    verified_on: '2026-12-08'
+    source_names:
+      - EY
+  - name: First Abu Dhabi Bank (FAB)
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Abu Dhabi
+      - Dubai
+    careers_url: https://www.bankfab.com/en-ae/about-fab/careers
+    ats: oracle_hcm
+    ats_ref: ehjd.fa.em2.oraclecloud.com/fabCareers
+    evidence: >-
+      https://ehjd.fa.em2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/fabCareers — 'Specialist, AI Agent' (Abu Dhabi) and 'VP, Credit - Digitization & AI
+      Portfolio Management' (Dubai)
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: 74 reqs, 68 UAE at check time; Oracle REST works without login
+    verified_on: '2026-12-08'
+    source_names:
+      - First Abu Dhabi Bank (FAB)
+  - name: Forsyth Barnes
+    type: agency
+    specialism: global tech, data, AI, e-commerce and digital leadership roles (many Dubai-based)
+    sector: recruiters
+    tier: 2
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://www.forsythbarnes.com/jobs
+    ats: custom
+    ats_ref: >-
+      forsythbarnes.com server-rendered job board with JobPosting JSON-LD on each /job/<slug>-ref-<id> page; filters keywords, sector[], location[] (Middle
+      East: Abu Dhabi, United Arab Emirates, Doha, Qatar, Saudi Arabia)
+    evidence: >-
+      https://www.forsythbarnes.com/job/agentic-ai-developer-ref-198623--2962 - Agentic AI Developer (Dubai); also QA Engineer - Mobile & AI Assisted Testing
+      (Abu Dhabi), SAP IAM/IAG Consultant (Dubai)
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: 'Global board (London, US, Dubai): read addressLocality in each posting''s JSON-LD to keep Dubai/Abu Dhabi only. Clients anonymised.'
+    scan_config:
+      provider: html-list
+      careers_url: https://www.forsythbarnes.com/jobs
+      item: li.job-card
+      title: .job-card__title
+      link: a.job-card__link
+      location: .job-card__details li:nth-of-type(2)
+      link_pattern: /job/
+    verified_on: '2026-12-08'
+    source_names:
+      - Forsyth Barnes
+  - name: Fortinet
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://edel.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_2001
+    ats: oracle_hcm
+    ats_ref: edel.fa.us2.oraclecloud.com/CX_2001
+    evidence: https://edel.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_2001 - Systems Engineer - UAE (Dubai); 5 Dubai roles, none data/ML
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: Linked from fortinet.com/corporate/careers. REST API works, keyword 'Dubai'
+    verified_on: '2026-12-08'
+    source_names:
+      - Fortinet
+  - name: Fuse Energy
+    sector: internet-startups
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://apply.workable.com/fuseenergy/
+    ats: workable
+    ats_ref: fuseenergy
+    evidence: 'unconfirmed: 60 roles but 0 UAE-tagged today (AI roles are London: Applied AI Engineer, AI Inference Engineer, Data Platform Lead)'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: >-
+      Energy supplier with a Dubai office; earlier Applied AI Engineer (Dubai) role has gone. Workable v3 API works. Note fuse.energy/careers redirects to the
+      Workable board.
+    verified_on: '2026-12-08'
+    source_names:
+      - Fuse Energy
+  - name: Geidea
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.geidea.net/
+    ats: successfactors
+    ats_ref: company=geidea on career23.sapsf.com
+    evidence: 'unconfirmed: SuccessFactors site loads; Riyadh-headquartered payments company with a Dubai presence, UAE data roles not seen'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: mostly Saudi roles likely
+    verified_on: '2026-12-08'
+    source_names:
+      - Geidea
+  - name: GIG Gulf
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://www.gig-gulf.com/en/careers
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: Liferay careers page loads; no listings extracted'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: gig-gulf.com/careers redirects to the /en/careers path
+    verified_on: '2026-12-08'
+    source_names:
+      - GIG Gulf
+  - name: Globant
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://career.globant.com/
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: career portal loads (''Join our team''); no UAE role seen'
+    evidence_confirmed: false
+    scrape_status: js_only
+    notes: www.globant.com/careers returns 403 to plain HTTP clients; career.globant.com opens
+    verified_on: '2026-12-08'
+    source_names:
+      - Globant
+  - name: Google (incl. Google Cloud)
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://www.google.com/about/careers/applications/jobs/results?location=United%20Arab%20Emirates
+    ats: custom
+    ats_ref: null
+    evidence: >-
+      https://www.google.com/about/careers/applications/jobs/results?location=United%20Arab%20Emirates - 2 UAE roles at check time (Cyber Intelligence
+      Instructor; Crisis and Resilience Regional Manager, Data Centers), no data/ML role
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: UAE filter param location=United%20Arab%20Emirates; results server-rendered in HTML
+    verified_on: '2026-12-08'
+    source_names:
+      - Google (incl. Google Cloud)
+    scan:
+      provider: google
+      google:
+        location: United Arab Emirates
+        queries:
+          - machine learning
+          - data
+          - artificial intelligence
+      location_scoped: true
+  - name: Hays (Middle East)
+    type: agency
+    specialism: technology, data, AI, engineering, finance
+    sector: recruiters
+    tier: 2
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://www.hays.ae/job-search?q=data&location=Dubai
+    ats: custom
+    ats_ref: hays.ae server-rendered; search page embeds Google Cloud Talent Solution job JSON in the HTML; job links /job-detail/<slug>_<id>
+    evidence: https://www.hays.ae/job-detail/head-of-ml-abu-dhabi_1027819 - Head of ML (Abu Dhabi)
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: >-
+      Keyword search via ?q=. Results can include non-UAE regional roles (Qatar, UK), so filter on location. Page HTML contains consultant contact details:
+      never copy them.
+    scan_config:
+      provider: sitemap
+      careers_url: https://www.hays.ae/job-search
+      url: https://www.hays.ae/sitemap/en-AE/job-sitemap.xml
+      job_path: ^/job-detail/(?<slug>.+)_(?<posting_id>\d+)$
+      fetchDetails: true
+      detailLimit: 25
+    verified_on: '2026-12-08'
+    source_names:
+      - Hays (Middle East)
+  - name: HCLTech
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.hcltech.com/search/?q=&locationsearch=United+Arab+Emirates
+    ats: successfactors
+    ats_ref: careers.hcltech.com
+    evidence: 'unconfirmed: search page loads (HTTP 200); no UAE role title parsed'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: SuccessFactors RMK search; www.hcltech.com/careers redirects here
+    verified_on: '2026-12-08'
+    source_names:
+      - HCLTech
+    scan:
+      disabled_reason: 'global_board_truncated: SuccessFactors board has 13,825 postings and no location filter; the scanner reads only the first 1,000 (2026-12-09)'
+  - name: Hewlett Packard Enterprise
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.hpe.com/us/en/search-results?keywords=&location=United%20Arab%20Emirates
+    ats: custom
+    ats_ref: careers.hpe.com (Phenom)
+    evidence: 'unconfirmed: Phenom page loads titled ''United Arab Emirates Job Openings at HPE Careers''; role list is JS-rendered'
+    evidence_confirmed: false
+    scrape_status: js_only
+    notes: Phenom People platform; location param accepted in URL
+    verified_on: '2026-12-08'
+    source_names:
+      - Hewlett Packard Enterprise
+    scan:
+      phenom:
+        selectedFields:
+          country:
+            - United Arab Emirates
+      location_scoped: true
+      public_api: true
+  - name: HSBC UAE
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://portal.careers.hsbc.com/careers
+    ats: unknown
+    ats_ref: hsbc.eightfold.ai (domain hsbc.com)
+    evidence: 'unconfirmed: portal loads (''Careers at HSBC'') but results render client-side; Eightfold pcsx search API answers ''PCSX is not enabled for this user'''
+    evidence_confirmed: false
+    scrape_status: js_only
+    notes: Eightfold-branded portal; old mycareer.hsbc.com did not resolve; a browser-driven scrape would be needed
+    verified_on: '2026-12-08'
+    source_names:
+      - HSBC UAE
+    scan:
+      provider: eightfold
+      careers_url: https://hsbc.eightfold.ai/careers?domain=hsbc.com
+      public_api: true
+  - name: Huawei UAE
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://career.huawei.com/reccampportal/portal5/social-recruitment.html
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: portal is a JS app (Chinese-language shell); no UAE role seen'
+    evidence_confirmed: false
+    scrape_status: js_only
+    notes: Global social-recruitment portal; UAE filter needs JS
+    verified_on: '2026-12-08'
+    source_names:
+      - Huawei UAE
+  - name: IBM
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://www.ibm.com/careers/search
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: search app is JS-rendered; UAE filter query string (field_keyword_05) not verifiable without JS'
+    evidence_confirmed: false
+    scrape_status: js_only
+    notes: IBM Careers search UI loads (HTTP 200)
+    verified_on: '2026-12-08'
+    source_names:
+      - IBM
+    scan:
+      provider: ibm
+      ibm:
+        country: United Arab Emirates
+      public_api: true
+      location_scoped: true
+  - name: Infosys
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://career.infosys.com/joblist
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: Angular SPA shell, no roles in static HTML'
+    evidence_confirmed: false
+    scrape_status: js_only
+    notes: Plain HTTP client gets 403 on career.infosys.com; hosted fetcher returned the shell only
+    verified_on: '2026-12-08'
+    source_names:
+      - Infosys
+  - name: InsuranceMarket.ae
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://insurancemarket.ae/careers/
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: careers page loads, links to /careers/work-from-office/ (Dubai Motor City) and /careers/work-from-home/; insurtech with a tech team'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: listing pages are WordPress; Abu Dhabi branch at Al Dana
+    verified_on: '2026-12-08'
+    source_names:
+      - InsuranceMarket.ae
+  - name: Kingston Stanley (Dubai)
+    type: agency
+    specialism: digital, tech, data & analytics, cyber, finance, marketing, UAE-national roles
+    sector: recruiters
+    tier: 2
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://kingstonstanley.com/job-search/
+    ats: custom
+    ats_ref: >-
+      WordPress + Search & Filter Pro (server-rendered); pagination ?sf_paged=N; filters _sfm_location_country[] and _sft_job_category[] (Data & Analytics & BI,
+      Cyber Security, Technology & Development); wp-json also exposed
+    evidence: https://kingstonstanley.com/job-search/ - Azure Machine Learning Engineer, Financial Services (Dubai, AED 28,000)
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: >-
+      Board mixes UAE with Oman, Qatar, Saudi and Poland roles (about 7 pages of 12), so apply the location filter. Clients often named in titles (e.g. Grant
+      Thornton UAE) or anonymised. Page text includes recruiter contact details: do not copy.
+    scan_config:
+      provider: html-list
+      careers_url: https://kingstonstanley.com/job-search/
+      item: .bh-job-list > div > div
+      title: h2 a
+      location: '> div > div:last-of-type'
+      link_pattern: /jobs/
+      pages:
+        param: sf_paged
+        start: 2
+        max: 10
+    verified_on: '2026-12-08'
+    source_names:
+      - Kingston Stanley (Dubai)
+  - name: KPMG Lower Gulf
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://elzw.fa.em8.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001
+    ats: oracle_hcm
+    ats_ref: elzw.fa.em8.oraclecloud.com/CX_1001
+    evidence: >-
+      https://elzw.fa.em8.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001 - Financial Crime and Fraud Technology / Transformation - Senior Manager /
+      Director (UAE)
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: Linked from kpmg.com/ae/en/careers.html. REST API works siteNumber=CX_1001; tenant also carries Oman and Dubai roles
+    verified_on: '2026-12-08'
+    source_names:
+      - KPMG Lower Gulf
+  - name: Kraken
+    covers:
+      - Kraken (Payward)
+    sector: internet-startups, finance
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://jobs.ashbyhq.com/Payward
+    ats: ashby
+    ats_ref: Payward
+    evidence: https://jobs.ashbyhq.com/Payward/0cffa26a-8f66-4767-8301-044548701942 — Software Engineer II, AI Infrastructure (UAE listed among eligible locations)
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: >-
+      Board slug is Payward (case sensitive). 13 of 57 roles list United Arab Emirates among several eligible countries, so the roles are mostly
+      remote-eligible, not Dubai-office-only. | Kraken: low expected yield
+    verified_on: '2026-12-08'
+    source_names:
+      - Kraken (Payward)
+      - Kraken
+    scan:
+      api: https://api.ashbyhq.com/posting-api/job-board/Payward?includeCompensation=true
+  - name: Lean Technologies
+    sector: finance, internet-startups
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://www.leantech.me/uae/en/careers
+    ats: ashby
+    ats_ref: LeanTech
+    evidence: >-
+      https://jobs.ashbyhq.com/LeanTech — Dubai: 'Senior Software Engineer', 'Staff Engineer', 'Software Engineering Manager'; 'Senior Data Scientist' (Riyadh)
+      | Lean Technologies: https://jobs.ashbyhq.com/LeanTech/c91018c7-8c82-4c05-83e3-821ae9ade49c — Senior Data Scientist @ Lean Technologies (page loads; not
+      in the 6-job API list today, Dubai: Senior Software Engineer, Staff Engineer, Software Engineering Manager)
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: >-
+      open-banking infra; 6 roles at check time | Lean Technologies: Open-banking infrastructure (Dubai/Riyadh). Ashby slug is case sensitive (LeanTech); API
+      https://api.ashbyhq.com/posting-api/job-board/LeanTech. leantech.me/uae/en/careers links to it. Data Scientist posting may be closed.
+    verified_on: '2026-12-08'
+    source_names:
+      - Lean Technologies
+  - name: Mamo
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://www.mamopay.com/careers/explore
+    ats: unknown
+    ats_ref: null
+    evidence: 'unconfirmed: page loads (''Careers at Mamo''); roles and ATS not extracted'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: WebFetch got 403 here, curl with browser UA gets 200
+    verified_on: '2026-12-08'
+    source_names:
+      - Mamo
+  - name: Manpower UAE (ManpowerGroup / Experis)
+    type: staffing
+    specialism: IT, engineering, workforce solutions (Experis tech brand)
+    sector: recruiters
+    tier: 2
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://www.manpower.co.ae/en/search
+    ats: json_api
+    ats_ref: >-
+      POST https://www.manpower.co.ae/api/services/SLJobs/searchjobs body
+      {"filter":{"offset":0,"totalCount":0,"limit":10,"searchkeyword":null,"haslocation":false,"language":"en"}}
+    evidence: 'unconfirmed: search page and API both opened and returned 0 jobs (Zero Results) at check time'
+    evidence_confirmed: false
+    scrape_status: empty
+    notes: >-
+      JS-only page; JSON API is public and returned no jobs. manpowergroup.ae/jobs and experis.ae both redirect here. Keep for re-checks: listings appear when
+      vacancies are published.
+    scan_config:
+      provider: json-api
+      careers_url: https://www.manpower.co.ae/en/search
+      url: https://www.manpower.co.ae/api/services/SLJobs/searchjobs
+      method: POST
+      body:
+        filter:
+          offset: 0
+          totalCount: 0
+          limit: 50
+          searchkeyword: null
+          haslocation: false
+          language: en
+      list: jobsItems
+      title: '{jobTitle}'
+      link: '{jobURL}'
+      location: '{jobLocation}'
+      date: '{publishfromDate}'
+      disabled_reason: >-
+        robots_disallow: www.manpower.co.ae/robots.txt has a "User-agent: *" group with "Disallow: /" (the API itself answers publicly; not overridden,
+        2026-12-09)
+    verified_on: '2026-12-08'
+    source_names:
+      - Manpower UAE (ManpowerGroup / Experis)
+  - name: Mashreq
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://www.mashreq.com/en/uae/about-us/careers/careers-portal/
+    ats: oracle_hcm
+    ats_ref: hcld.fa.em2.oraclecloud.com/CX_1
+    evidence: >-
+      unconfirmed: 285 reqs (92 UAE) at check time but none with data/AI in the title; Mashreq runs large data/AI functions (careers page also lists a 'Mashreq
+      ACE' programme)
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Oracle host taken from the careers-portal page source
+    verified_on: '2026-12-08'
+    source_names:
+      - Mashreq
+  - name: Mastercard
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.mastercard.com/us/en
+    ats: workday
+    ats_ref: mastercard.wd1.myworkdayjobs.com/CorporateCareers
+    evidence: >-
+      https://mastercard.wd1.myworkdayjobs.com/CorporateCareers — 'Senior AI Engineer' (Prague) among 176 'data engineer' hits; UAE: 2 Dubai roles ('Director,
+      Specialist Sales - SIP - IC', summer internship) at check time
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: POST https://mastercard.wd1.myworkdayjobs.com/wday/cxs/mastercard/CorporateCareers/jobs with searchText 'Dubai' works; careers site front is Phenom
+    verified_on: '2026-12-08'
+    source_names:
+      - Mastercard
+  - name: McKinsey & Company
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://www.mckinsey.com/careers/search-jobs
+    ats: custom
+    ats_ref: null
+    evidence: >-
+      https://www.mckinsey.com/careers/search-jobs - AI Solutions Analyst (Panorama) role page and Analytics Graduate Program seen in listing; office not
+      verified as UAE
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: Direct curl timed out from this network; page read through a hosted fetcher. Office filter parameter not verified
+    verified_on: '2026-12-08'
+    source_names:
+      - McKinsey & Company
+  - name: Michael Page (UAE)
+    type: agency
+    specialism: technology, data, digital, finance, executive search (also Page Personnel roles)
+    sector: recruiters
+    tier: 2
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://www.michaelpage.ae/jobs/technology/dubai
+    ats: custom
+    ats_ref: >-
+      server-rendered HTML; filters by URL path: /jobs/technology, /jobs/digital, /jobs/data, /jobs/dubai, /jobs/abu-dhabi, /jobs/united-arab-emirates; keyword
+      search /jobs/<keyword> e.g. /jobs/data-engineer; job links /job-detail/<slug>/ref/jn-<id>
+    evidence: https://www.michaelpage.ae/jobs/technology - AI Engineer; Generative AI Engineer; Head of Agentic AI; Head of Data & AI; Data Architect (Snowflake)
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: >-
+      Zero-JS fetch works with a plain user agent (no login, no CAPTCHA). Clients mostly anonymised. michaelpage.ae also lists Saudi/Qatar/Kuwait/Bahrain roles,
+      so filter by Dubai/Abu Dhabi/UAE path. pagepersonnel.ae does not resolve.
+    scan_config:
+      provider: html-list
+      careers_url: https://www.michaelpage.ae/jobs/technology/united-arab-emirates
+      item: li.views-row
+      title: .job-title a
+      location: .job-location
+      link_pattern: /job-detail/
+      pages:
+        param: page
+        start: 1
+        max: 5
+    verified_on: '2026-12-08'
+    source_names:
+      - Michael Page (UAE)
+  - name: Microsoft
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://apply.careers.microsoft.com/careers?location=United%20Arab%20Emirates
+    ats: custom
+    ats_ref: apply.careers.microsoft.com (Eightfold)
+    evidence: >-
+      https://apply.careers.microsoft.com/careers?location=United%20Arab%20Emirates - Security Researcher, Cybersecurity Threat Hunter (UAE); 7 UAE roles at
+      check time, none ML-titled
+    evidence_confirmed: true
+    scrape_status: js_only
+    notes: 'Eightfold PCSX JSON: /api/pcsx/search?domain=microsoft.com&query=&location=United%20Arab%20Emirates (rate-limited, HTTP 429 on rapid calls)'
+    verified_on: '2026-12-08'
+    source_names:
+      - Microsoft
+    scan:
+      provider: eightfold
+      careers_url: https://apply.careers.microsoft.com/careers?domain=microsoft.com
+      eightfold_host: apply.careers.microsoft.com
+      public_api: true
+  - name: Mindfield Resources
+    type: agency
+    specialism: GCC and Africa management, finance, operations (limited IT)
+    sector: recruiters
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://www.mindfieldresources.com/career-opportunities/
+    ats: rss
+    ats_ref: >-
+      https://www.mindfieldresources.com/career-opportunities/feed/ (WordPress job feed); filter facet Dubai, United Arab Emirates (8 of 21 jobs); job URLs
+      /job/<slug>/
+    evidence: >-
+      unconfirmed: 21 roles listed, 8 in Dubai (General Manager, Accountant, Finance Manager) but no AI/ML/data role at check time; IT Manager role is in
+      Salalah, Oman
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Low-yield for AI/data; keep for occasional IT/analytics openings. Clients usually named in the posting.
+    scan_config:
+      provider: rss
+      url: https://www.mindfieldresources.com/career-opportunities/feed/
+      location_regex: Location:\s*([A-Za-z][A-Za-z ,/-]{1,40}?)(?:\s+(?:Our|The|About|Your|Role|Client)\b|[.|]|$)
+      pages:
+        param: paged
+        start: 2
+        max: 5
+    verified_on: '2026-12-08'
+    source_names:
+      - Mindfield Resources
+  - name: MongoDB
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://boards.greenhouse.io/mongodb
+    ats: greenhouse
+    ats_ref: mongodb
+    evidence: https://boards.greenhouse.io/mongodb - Senior Customer Success Manager (Dubai); 3 UAE roles, none data/ML
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: 'API: https://boards-api.greenhouse.io/v1/boards/mongodb/jobs'
+    verified_on: '2026-12-08'
+    source_names:
+      - MongoDB
+  - name: Moody's
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.moodys.com/en/search-jobs
+    ats: custom
+    ats_ref: TalentBrew (careers.moodys.com)
+    evidence: 'unconfirmed: search page loads; UAE roles not extracted'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: HTML job search (TalentBrew), not a Workday board
+    verified_on: '2026-12-08'
+    source_names:
+      - Moody's
+    scan:
+      provider: radancy
+  - name: Mphasis
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.mphasis.com/home.html
+    ats: custom
+    ats_ref: mphasis.ripplehire.com
+    evidence: 'unconfirmed: careers home loads; applications go via RippleHire; no UAE role seen'
+    evidence_confirmed: false
+    scrape_status: js_only
+    notes: 'RippleHire portal: https://mphasis.ripplehire.com/ripplehire/careers (not opened)'
+    verified_on: '2026-12-08'
+    source_names:
+      - Mphasis
+  - name: NADIA Global (NADIA Middle East)
+    type: agency
+    specialism: broad GCC recruitment (sales, finance, engineering, some IT/software)
+    sector: recruiters
+    tier: 2
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://nadia-me.com/public/search-jobs
+    ats: custom
+    ats_ref: >-
+      nadia-me.com/public/search-jobs: single server-rendered page with the full open list (about 500 UAE rows); detail /public/job/details/<id>; category
+      filter ?category_id=N
+    evidence: >-
+      https://nadia-me.com/public/search-jobs - Senior Software Development Engineer 3 (SDE 3) - Delivery, Dubai (AED 25,000-30,000); ABAP/FIORI Developers, Abu
+      Dhabi
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: >-
+      The www.nadiaglobal.com marketing site links here. Huge mixed board where tech is a small share, so apply the title filter; also lists KSA, Oman and other
+      GCC roles (row prefix 'UAE /' vs 'GCC /'). Dev-relevant volume is low but the page is zero-JS.
+    scan_config:
+      provider: html-list
+      careers_url: https://nadia-me.com/public/search-jobs
+      item: .job-scroll-tmb
+      title: h5
+      link: a.secondary-btn
+      location: ul > li:first-of-type
+      link_pattern: /public/job/details/
+    verified_on: '2026-12-08'
+    source_names:
+      - NADIA Global (NADIA Middle East)
+  - name: National Bank of Fujairah (NBF)
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.nbf.ae/
+    ats: successfactors
+    ats_ref: company=national07 on career22.sapsf.com
+    evidence: 'unconfirmed: ''View all jobs'' page loads with 4 category filters (Corporate Banking, Retail Banking, Operations, Head office support); no titles extracted'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: SuccessFactors career site, company id national07 on career22.sapsf.com; HQ Fujairah, offices in Dubai and Abu Dhabi
+    verified_on: '2026-12-08'
+    source_names:
+      - National Bank of Fujairah (NBF)
+  - name: Nokia
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://jobs.nokia.com/en/sites/CX_1
+    ats: oracle_hcm
+    ats_ref: fa-evmr-saasfaprod1.fa.ocs.oraclecloud.com/CX_1
+    evidence: 'unconfirmed: keyword ''United Arab Emirates'' returned 0 jobs via REST API at check time'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: REST API works on fa-evmr-saasfaprod1.fa.ocs.oraclecloud.com siteNumber=CX_1
+    verified_on: '2026-12-08'
+    source_names:
+      - Nokia
+  - name: noon
+    sector: internet-startups
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://joinnoon.com/jobs
+    ats: custom
+    ats_ref: null
+    evidence: https://joinnoon.com/jobs?search=machine+learning — Staff Machine Learning Engineer, Dubai, UAE (also ML Engineer 1 - UAE National listed by aggregators)
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: >-
+      Custom careers site, server-rendered list (165 positions, filters by country/city/team); detail panel needs JavaScript. No ATS API found; scrape the list
+      HTML with search= and country= query params. noon.com/uae-en/careers is a shop category, not the careers site.
+    verified_on: '2026-12-08'
+    source_names:
+      - noon
+  - name: NTT DATA
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.nttdata.com/global/en/search-results?location=United%20Arab%20Emirates
+    ats: custom
+    ats_ref: careers.nttdata.com (Phenom)
+    evidence: 'unconfirmed: Phenom search page loads; role list JS-rendered'
+    evidence_confirmed: false
+    scrape_status: js_only
+    notes: careers.services.global.ntt redirects here
+    verified_on: '2026-12-08'
+    source_names:
+      - NTT DATA
+    scan:
+      phenom:
+        selectedFields:
+          country:
+            - United Arab Emirates
+      location_scoped: true
+      public_api: true
+  - name: NVIDIA
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://nvidia.wd5.myworkdayjobs.com/NVIDIAExternalCareerSite
+    ats: workday
+    ats_ref: nvidia/wd5/NVIDIAExternalCareerSite
+    evidence: 'unconfirmed: searchText ''United Arab Emirates'' returned 2 hits, both Solutions Architect - AI Factory, South Africa; no verified UAE role'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: CXS API POST /wday/cxs/nvidia/NVIDIAExternalCareerSite/jobs; rate-limited (429) on repeated calls
+    verified_on: '2026-12-08'
+    source_names:
+      - NVIDIA
+  - name: OKX
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://job-boards.greenhouse.io/okx
+    ats: greenhouse
+    ats_ref: okx
+    evidence: 'unconfirmed for UAE: 408 roles, 57 data/AI-family titles (e.g. ''AI Application Architect'') but only 2 UAE-located roles at check time, none data'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: okx.com/careers returned 404; the Greenhouse board loads
+    verified_on: '2026-12-08'
+    source_names:
+      - OKX
+  - name: Oliver Wyman
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://careers.marsh.com/global/en/oliver-wyman-search
+    ats: custom
+    ats_ref: careers.marsh.com (Phenom)
+    evidence: 'unconfirmed: Marsh McLennan Phenom search page for Oliver Wyman loads; role list JS-rendered'
+    evidence_confirmed: false
+    scrape_status: js_only
+    notes: oliverwyman.com/careers links here
+    verified_on: '2026-12-08'
+    source_names:
+      - Oliver Wyman
+    scan:
+      phenom:
+        selectedFields:
+          country:
+            - United Arab Emirates
+      location_scoped: true
+      public_api: true
+  - name: Oracle
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://careers.oracle.com/en/sites/jobsearch/jobs?location=United+Arab+Emirates
+    ats: oracle_hcm
+    ats_ref: eeho.fa.us2.oraclecloud.com/CX_45001
+    evidence: 'unconfirmed: REST keyword search ''Dubai''/''UAE''/''Abu Dhabi'' returned 0 UAE roles at check time (UAE roles listed only under location facet)'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: 'REST API works: eeho.fa.us2.oraclecloud.com siteNumber=CX_45001; keyword matches text not location, use locationId facet for UAE'
+    verified_on: '2026-12-08'
+    source_names:
+      - Oracle
+  - name: Palo Alto Networks
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://paloaltonetworks.wd5.myworkdayjobs.com/en-US/panwexternalcareers
+    ats: workday
+    ats_ref: paloaltonetworks/wd5/panwexternalcareers
+    evidence: https://paloaltonetworks.wd5.myworkdayjobs.com/en-US/panwexternalcareers - Channel Business Manager - Abu Dhabi; 3 UAE roles, all sales
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: Linked from jobs.paloaltonetworks.com; wd1 host is wrong, tenant is on wd5
+    verified_on: '2026-12-08'
+    source_names:
+      - Palo Alto Networks
+  - name: Property Finder
+    sector: internet-startups
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://propertyfinder.teamtailor.com
+    ats: teamtailor
+    ats_ref: propertyfinder
+    evidence: >-
+      https://propertyfinder.teamtailor.com/jobs/8521303-senior-forward-deployed-ai-engineer — Senior Forward Deployed AI Engineer, Dubai (also AI Strategist
+      and Manager, Product Analytics, Dubai)
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: >-
+      propertyfinder.com/careers/job-search lists Teamtailor jobs; RSS feed https://propertyfinder.teamtailor.com/jobs.rss works (40 jobs, Dubai/Cairo/Manama)
+      and has a 'Data & AI' department filter. Also Professional Data Engineer (Cairo).
+    verified_on: '2026-12-08'
+    source_names:
+      - Property Finder
+  - name: PureHealth (TalentOne)
+    covers:
+      - PureHealth
+    sector: government, corporates
+    tier: 2
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://talentone.ae
+    ats: oracle_hcm
+    ats_ref: fa-eutv-saasfaprod1.fa.ocs.oraclecloud.com/CX_6007
+    evidence: 'unconfirmed: 20 open jobs at check; none data/AI-titled'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: >-
+      PureHealth group careers front end (talentone.ae) on Oracle HCM; includes group data/digital functions. | PureHealth (TalentOne): May overlap government
+      list.
+    verified_on: '2026-12-08'
+    source_names:
+      - PureHealth / TalentOne
+      - PureHealth (TalentOne)
+  - name: PwC Middle East
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://www.pwc.com/m1/en/careers/experienced-jobs.html
+    ats: custom
+    ats_ref: careers.pwc.com job-invite
+    evidence: https://www.pwc.com/m1/en/careers/experienced-jobs.html - AI Innovation & Venture - Manager - Dubai; AI Engineer Associate, Deals
+    evidence_confirmed: true
+    scrape_status: forbidden
+    notes: 'Plain HTTP client gets 403 Access Denied; a browser-like fetch works. Job detail URLs: .../experienced-jobs/description.html?wdjobreqid=N'
+    verified_on: '2026-12-08'
+    source_names:
+      - PwC Middle East
+  - name: Qashio
+    sector: internet-startups
+    tier: 2
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://careers.qashio.com
+    ats: teamtailor
+    ats_ref: qashio
+    evidence: 'unconfirmed: Dubai roles seen are Senior Security Engineer and Customer Intelligence Representative; no AI/ML/data engineering title'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Teamtailor RSS https://careers.qashio.com/jobs.rss works (18 jobs). Hub71 company, spend-management fintech.
+    verified_on: '2026-12-08'
+    source_names:
+      - Qashio
+  - name: RAKBANK
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://www.rakbank.ae/en/about-us/careers
+    ats: oracle_hcm
+    ats_ref: iacqey.fa.ocs.oraclecloud.com/CX_1
+    evidence: >-
+      https://iacqey.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1 — 'Staff Data Scientist', 'Associate Vice President - Fraud Risk Data
+      Analytics', 'Associate Vice President - Data Governance' (all UAE)
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: page's 'View all vacancies' button links to the Oracle site; careers.rakbank.ae (alias) did not resolve from the test network, use the Oracle host
+    verified_on: '2026-12-08'
+    source_names:
+      - RAKBANK
+  - name: Red Hat
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://redhat.wd5.myworkdayjobs.com/Jobs
+    ats: workday
+    ats_ref: redhat/wd5/Jobs
+    evidence: https://redhat.wd5.myworkdayjobs.com/Jobs - GTM Senior Architect - OpenShift & AI (Remote UAE)
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: CXS API with searchText 'United Arab Emirates'
+    verified_on: '2026-12-08'
+    source_names:
+      - Red Hat
+  - name: S&P Global
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.spglobal.com/jobs
+    ats: workday
+    ats_ref: spgi.wd5.myworkdayjobs.com/SPGI_Careers
+    evidence: 'unconfirmed: 4 Dubai roles (e.g. ''Senior Analyst - Insurance Ratings''); 159 ''data engineer'' hits are in India/US'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: wday cxs API works
+    verified_on: '2026-12-08'
+    source_names:
+      - S&P Global
+  - name: Salama Islamic Arab Insurance
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://salama.ae/about/careers/
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: careers page loads (''Careers | Salama Insurance''); no listings extracted'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: low expected yield
+    verified_on: '2026-12-08'
+    source_names:
+      - Salama Islamic Arab Insurance
+  - name: Salesforce (incl. Informatica, Tableau, MuleSoft)
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://salesforce.wd12.myworkdayjobs.com/External_Career_Site
+    ats: workday
+    ats_ref: salesforce/wd12/External_Career_Site
+    evidence: https://salesforce.wd12.myworkdayjobs.com/External_Career_Site - Lead/Principal Forward Deployed Engineer (United Arab Emirates - Dubai); 15 UAE matches
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: CXS API with searchText 'United Arab Emirates'; locationsText format 'United Arab Emirates - Dubai'
+    verified_on: '2026-12-08'
+    source_names:
+      - Salesforce (incl. Informatica, Tableau, MuleSoft)
+  - name: Salt (Salt Recruitment)
+    type: agency
+    specialism: tech, marketing, digital, cyber, product, creative (also data)
+    sector: recruiters
+    tier: 2
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://welovesalt.com/jobs?c=796
+    ats: custom
+    ats_ref: >-
+      welovesalt.com server-rendered job board; country filter c=796 (United Arab Emirates), keyword filter k=data (c=796&k=data returned 17 matches); job URLs
+      /jobs/<slug>-<id>; pagination /jobs/page/N
+    evidence: >-
+      https://welovesalt.com/jobs?c=796&k=data - Junior Data Analyst (PMO support); Data Privacy Governance Manager; SAP Business Data Cloud (BDC) Architect; 43
+      UAE jobs listed in total
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: The keyword filter matches loosely (non-data roles appear), so apply the title filter. Salt is a global agency; only UAE-filtered results are relevant.
+    scan_config:
+      provider: html-list
+      careers_url: https://welovesalt.com/job-category/united-arab-emirates
+      item: li.job-item
+      title: .job-item__title a
+      location: .highlights__item:first-of-type span
+      link_pattern: /jobs/
+      pages:
+        template: https://welovesalt.com/job-category/united-arab-emirates/page/{page}
+        start: 2
+        max: 10
+    verified_on: '2026-12-08'
+    source_names:
+      - Salt (Salt Recruitment)
+  - name: SAP
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://jobs.sap.com/en/jobs/
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: new Next.js careers site; UAE filter parameter not verified; no role seen'
+    evidence_confirmed: false
+    scrape_status: js_only
+    notes: Old SuccessFactors search URL (/search/?q=&locationsearch=) now redirects to /en/jobs/. SAP now owns SmartRecruiters; do not assume ATS
+    verified_on: '2026-12-08'
+    source_names:
+      - SAP
+  - name: Sarwa
+    sector: internet-startups
+    tier: 2
+    uae_presence:
+      - Abu Dhabi
+      - Dubai
+    careers_url: https://careers.sarwa.co
+    ats: teamtailor
+    ats_ref: sarwa
+    evidence: >-
+      https://careers.sarwa.co/jobs/8704018-senior-backend-engineer-ai-workflows-internal-tooling — Senior Backend Engineer, AI Workflows & Internal Tooling
+      (location not tagged in feed; Sarwa is ADGM/Abu Dhabi)
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: Teamtailor RSS https://careers.sarwa.co/jobs.rss works (7 jobs). sarwa.co/en/careers is a soft 404, use careers.sarwa.co. Finance sector may also list it.
+    verified_on: '2026-12-08'
+    source_names:
+      - Sarwa
+  - name: SEHA (Abu Dhabi Health Services)
+    sector: government
+    tier: 2
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://www.seha.ae/careers
+    ats: oracle_hcm
+    ats_ref: fa-eutv-saasfaprod1.fa.ocs.oraclecloud.com/CX_1
+    evidence: 'unconfirmed: 124 open jobs, none data/AI-titled in first 100'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Mostly clinical; health informatics roles possible. Shares Oracle tenant with PureHealth TalentOne.
+    verified_on: '2026-12-08'
+    source_names:
+      - SEHA (Abu Dhabi Health Services)
+  - name: ServiceNow
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.servicenow.com/jobs/?location=United+Arab+Emirates
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: page loads (Avature-backed careers site); role list not parsed'
+    evidence_confirmed: false
+    scrape_status: js_only
+    notes: Avature talent community links; UAE filter param location= accepted in URL
+    verified_on: '2026-12-08'
+    source_names:
+      - ServiceNow
+  - name: Smartworld
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://smartworld.ae/careers/
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: careers page loads (WordPress); no data/AI role seen'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Dubai-based smart-city and technology services company
+    verified_on: '2026-12-08'
+    source_names:
+      - Smartworld
+  - name: Snowflake
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://jobs.ashbyhq.com/snowflake
+    ats: ashby
+    ats_ref: snowflake
+    evidence: https://jobs.ashbyhq.com/snowflake - Solutions Architect, Pre-Sales (Migrations & AI) (AE-Dubai); 2 UAE roles at check time
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: 'API: https://api.ashbyhq.com/posting-api/job-board/snowflake; locations like ''AE-Dubai'''
+    verified_on: '2026-12-08'
+    source_names:
+      - Snowflake
+  - name: Standard Chartered UAE
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://jobs.standardchartered.com
+    ats: successfactors
+    ats_ref: career2.successfactors.eu (company id not exposed on the landing page)
+    evidence: 'unconfirmed: SuccessFactors job site loads (title ''Home Page''); UAE search result list not extracted. Bank runs large data/AI teams'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: company id not captured, check the jobs search URL pattern /search/?q=&locationsearch= when integrating
+    verified_on: '2026-12-08'
+    source_names:
+      - Standard Chartered UAE
+  - name: Sukoon Insurance (Oman Insurance)
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://www.sukoon.com/careers
+    ats: custom
+    ats_ref: careers.sukoon.com (Oracle E-Business iRecruitment, VisHomePG)
+    evidence: 'unconfirmed: iRecruitment visitor home loads (''iRecruitment Visitor Home Page''); no data titles extracted'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Oracle EBS iRecruitment, HTML forms
+    verified_on: '2026-12-08'
+    source_names:
+      - Sukoon Insurance (Oman Insurance)
+  - name: Tabby
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://tabby.ai/en-AE/careers
+    ats: pinpoint
+    ats_ref: tabby (https://tabby.pinpointhq.com/postings.json)
+    evidence: >-
+      https://tabby.pinpointhq.com — 52 open roles, 16 with data-family titles (e.g. 'Middle Data Analyst', 'Senior Database Administrator (PostgreSQL)'), 2
+      located in Dubai at check time
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: careers.tabby.ai redirects to the Pinpoint board; public JSON at /postings.json; most data roles are in Egypt/Saudi
+    verified_on: '2026-12-08'
+    source_names:
+      - Tabby
+  - name: Takaful Emarat
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://takafulemarat.com/careers/
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: careers page loads (''Careers at Takaful Emarat | Jobs & Opportunities UAE'')'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: low expected yield
+    verified_on: '2026-12-08'
+    source_names:
+      - Takaful Emarat
+  - name: talabat (Delivery Hero)
+    covers:
+      - talabat
+      - InstaShop
+      - Delivery Hero MENA
+    sector: internet-startups
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.smartrecruiters.com/DeliveryHero
+    ats: smartrecruiters
+    ats_ref: deliveryhero
+    evidence: >-
+      https://jobs.smartrecruiters.com/deliveryhero/744000143059274 — Sr. Data Scientist (AI & ML), Dubai (also Data Science Manager - Applied AI, Sr. Manager
+      Data Science (Dark Stores Intelligence), Analytics Engineer II, all Dubai)
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: >-
+      talabat posts via the Delivery Hero SmartRecruiters board; API https://api.smartrecruiters.com/v1/companies/deliveryhero/postings?country=ae returned 47
+      UAE postings. talabat.com/careers returns 403 to bots; use the SmartRecruiters API instead. Board is global, so always filter country=ae.
+    verified_on: '2026-12-08'
+    source_names:
+      - talabat (Delivery Hero)
+  - name: Tamara
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://tamara.co/en-ae/careers
+    ats: greenhouse
+    ats_ref: tamara (job-boards.eu.greenhouse.io/tamara)
+    evidence: https://job-boards.eu.greenhouse.io/tamara/jobs/4849506101 — Associate Data Scientist - Builders Program (Emirati National), Dubai
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: EU Greenhouse region; boards-api.greenhouse.io/v1/boards/tamara/jobs works; 34 jobs, 7 UAE
+    verified_on: '2026-12-08'
+    source_names:
+      - Tamara
+  - name: TASC Outsourcing (UAE)
+    type: staffing
+    specialism: contract and permanent staffing, Emiratisation, engineering, finance, IT support
+    sector: recruiters
+    tier: 2
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://www.tascoutsourcing.com/en-ae/vacancies/
+    ats: json_api
+    ats_ref: >-
+      GET https://wp.tascoutsourcing.com/wp-json/tasc-jobs/v1/jobs?page=1&per_page=50&board=tasc_uae (returns jobs[], total=200, total_pages; fields job_title,
+      city, country, industry, experience)
+    evidence: >-
+      https://www.tascoutsourcing.com/en-ae/vacancies/JP-002115 - Arabic AI Annotator (UAE); 200 UAE jobs listed, no data-engineering or ML-engineer role seen
+      at check time
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: >-
+      Next.js page, but the WordPress JSON endpoint above is public and needs no login (verified directly). Clients anonymised. Mostly Emirati-national,
+      accounting, engineering and support roles; tech/data share is low.
+    scan_config:
+      provider: json-api
+      careers_url: https://www.tascoutsourcing.com/en-ae/vacancies/
+      url: https://wp.tascoutsourcing.com/wp-json/tasc-jobs/v1/jobs?page=1&per_page=50&board=tasc_uae
+      list: jobs
+      title: '{job_title}'
+      link: https://www.tascoutsourcing.com/en-ae/vacancies/{id}
+      location: '{city}, {country}'
+      date: '{career_portal_published_date}'
+      total: total
+      pages:
+        in: query
+        path: page
+        start: 1
+        step: 1
+        size: 50
+        max: 6
+    verified_on: '2026-12-08'
+    source_names:
+      - TASC Outsourcing (UAE)
+  - name: Tata Consultancy Services (TCS)
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://www.tcs.com/careers
+    ats: custom
+    ats_ref: ibegin.tcs.com
+    evidence: 'unconfirmed: careers landing page only; job search lives on a separate iBegin portal not opened'
+    evidence_confirmed: false
+    scrape_status: forbidden
+    notes: Plain HTTP client gets 403 Access Denied; hosted fetcher returned the page
+    verified_on: '2026-12-08'
+    source_names:
+      - Tata Consultancy Services (TCS)
+  - name: Tech Mahindra
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.techmahindra.com/
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: portal home loads; no role seen'
+    evidence_confirmed: false
+    scrape_status: js_only
+    notes: Sign-in/registration oriented portal
+    verified_on: '2026-12-08'
+    source_names:
+      - Tech Mahindra
+  - name: Tether
+    sector: internet-startups
+    tier: 2
+    uae_presence:
+      - Abu Dhabi
+      - Dubai
+    careers_url: https://tether.recruitee.com
+    ats: recruitee
+    ats_ref: tether
+    evidence: https://tether.recruitee.com/o/ai-research-engineer-multi-modal-agents-4 — AI Research Engineer (Multi-Modal Agents), Remote job, United Arab Emirates
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: >-
+      191 offers, 14 tagged United Arab Emirates (mostly remote AI research roles). tether.recruitee.com redirects to careers.tether.io; API
+      https://tether.recruitee.com/api/offers/ works.
+    verified_on: '2026-12-08'
+    source_names:
+      - Tether
+  - name: UMATR (Software, Data & AI recruiters)
+    type: agency
+    specialism: software engineering, data and AI recruitment across US, EU and GCC
+    sector: recruiters
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://www.umatr.io/jobs/
+    ats: custom
+    ats_ref: umatr.io server-rendered job list; job pages /jobs/<id>-<slug>/ with Location line; 'Latest jobs' block on the homepage
+    evidence: https://www.umatr.io/jobs/19-deployment-strategist-enterprise-ai/ - Deployment Strategist | Enterprise AI (Dubai, United Arab Emirates, permanent)
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: >-
+      Small board (about 10 roles), mostly US-based AI/Rust/DevOps roles with one Dubai role at check time; filter on location 'Dubai - United Arab Emirates'.
+      Client anonymised. High AI relevance, low volume.
+    scan_config:
+      provider: sitemap
+      careers_url: https://www.umatr.io/jobs/
+      url: https://www.umatr.io/sitemap.xml
+      job_path: ^/jobs/(?<posting_id>\d+)-(?<slug>[^/]+)/?$
+      fetchDetails: true
+      detailLimit: 25
+    verified_on: '2026-12-08'
+    source_names:
+      - UMATR (Software, Data & AI recruiters)
+  - name: Virgin Mobile UAE (Beyond ONE)
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://job-boards.eu.greenhouse.io/beyondone
+    ats: greenhouse
+    ats_ref: beyondone
+    evidence: >-
+      unconfirmed: board lists 1 job at check time (Senior Manager Digital Acquisition, Mexico City); Virgin Mobile UAE roles (e.g. CVM Loyalty & Retention
+      Manager, Dubai) appeared on this board in search results
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: >-
+      virginmobile.ae/careers 404s; hiring runs through Beyond ONE group board on the EU Greenhouse instance (job-boards.eu.greenhouse.io). Public API host
+      boards-api.eu.greenhouse.io did not resolve; parse HTML board
+    verified_on: '2026-12-08'
+    source_names:
+      - Virgin Mobile UAE (Beyond ONE)
+  - name: Visa
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://corporate.visa.com/en/careers.html
+    ats: workday
+    ats_ref: visa.wd5.myworkdayjobs.com/Visa
+    evidence: 'unconfirmed: 12 Dubai-located roles at check time (consulting, product, sales, e.g. ''Business Analyst - Digital Sales''), none data/ML titled'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: wday cxs API works with searchText 'Dubai'
+    verified_on: '2026-12-08'
+    source_names:
+      - Visa
+  - name: Wipro
+    sector: telecom-tech
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.wipro.com/search/?q=&locationsearch=United+Arab+Emirates
+    ats: successfactors
+    ats_ref: careers.wipro.com
+    evidence: 'unconfirmed: search page loads (HTTP 200); no UAE role title parsed'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: SuccessFactors RMK search; old /careers-home/jobs path 404s
+    verified_on: '2026-12-08'
+    source_names:
+      - Wipro
+    scan:
+      disabled_reason: 'global_board_truncated: SuccessFactors board has 6,877 postings and no location filter; the scanner reads only the first 1,000 (2026-12-09)'
+  - name: Yallacompare
+    sector: finance
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://yallacompare.com/uae/en/careers/
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: careers page loads; fintech comparison platform, roles not extracted'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: low expected yield
+    verified_on: '2026-12-08'
+    source_names:
+      - Yallacompare
+  - name: Ziina
+    sector: finance, internet-startups
+    tier: 2
+    uae_presence:
+      - Dubai
+    careers_url: https://ziina.com/careers
+    ats: ashby
+    ats_ref: ziina
+    evidence: >-
+      unconfirmed: 10 Dubai engineering roles (e.g. 'Backend Engineer, Payments Platform', 'Senior Platform Engineer (Infrastructure)'), none data/ML at check
+      time
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: >-
+      api.ashbyhq.com/posting-api/job-board/ziina works | Ziina: API https://api.ashbyhq.com/posting-api/job-board/ziina. Payments app (finance sector may
+      overlap).
+    verified_on: '2026-12-08'
+    source_names:
+      - Ziina
+  - name: ABB
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.abb/global/en
+    ats: custom
+    ats_ref: phenom:careers.abb
+    evidence: 'unconfirmed: Phenom site loads, roles not enumerated'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: ''
+    verified_on: '2026-12-08'
+    source_names:
+      - ABB
+    scan:
+      phenom:
+        selectedFields:
+          country:
+            - United Arab Emirates
+      location_scoped: true
+  - name: Accor
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.accor.com/global/en
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: careers site loads, roles not enumerated'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: ''
+    verified_on: '2026-12-08'
+    source_names:
+      - Accor
+  - name: Air Arabia
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Sharjah
+    careers_url: https://www.airarabiagroupcareers.com/gb/en
+    ats: custom
+    ats_ref: phenom:airarabiagroupcareers.com
+    evidence: 'unconfirmed: Phenom site loads, no role titles retrieved'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: HQ is Sharjah (outside Dubai/Abu Dhabi); filter by job location. careers.airarabia.com redirects here.
+    verified_on: '2026-12-08'
+    source_names:
+      - Air Arabia
+  - name: Airbus
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://www.airbus.com/en/careers
+    ats: workday
+    ats_ref: ag.wd3/Airbus
+    evidence: 'unconfirmed: Workday cxs ag.wd3/Airbus answered; ''Dubai'' search gave 1 hit ''Satair - Process & Performance Manager (Logistics)'''
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: ''
+    verified_on: '2026-12-08'
+    source_names:
+      - Airbus
+    scan:
+      disabled_reason: >-
+        no_uae_postings_at_trial: Workday board readable since the TLS 1.3 transport fix, but no posting in the UAE location facet on 2026-12-09; re-enable
+        (delete this line) when one appears
+  - name: Al-Futtaim Group
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://www.alfuttaim.com/en/careers/
+    ats: unknown
+    ats_ref: null
+    evidence: 'unconfirmed: careers landing page only, no ATS markers or role titles'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Includes Al-Futtaim Automotive (Toyota, Lexus, Honda); careers.alfuttaim.com does not resolve.
+    verified_on: '2026-12-08'
+    source_names:
+      - Al-Futtaim Group
+  - name: Alef Education
+    sector: internet-startups
+    tier: 3
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://www.alefeducation.com/careers
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: page showed 0 openings, but department filters include Machine Learning Engineering and Product: Data Science'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Applications go to alef.darwinbox.com (Darwinbox). Edtech with Abu Dhabi HQ; page is heavy (650KB), JS filter UI.
+    verified_on: '2026-12-08'
+    source_names:
+      - Alef Education
+  - name: Alshaya Group
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://jobsearch.alshaya.com/cau/en/listing
+    ats: custom
+    ats_ref: pageup:jobsearch.alshaya.com
+    evidence: >-
+      unconfirmed: UAE listing loads (PageUp); IT/technology roles exist per search snippet 'Senior Proposition Manager Customer Technology UAE' on
+      internaljobs.alshaya.com, no data title seen
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: /cau/ = UAE listing. www.alshaya.com returns 403.
+    verified_on: '2026-12-08'
+    source_names:
+      - Alshaya Group
+  - name: Americana Restaurants
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://www.americanarestaurants.com/careers/
+    ats: oracle_hcm
+    ats_ref: fa-eucb-saasfaprod1.fa.ocs/CX_3002
+    evidence: 'unconfirmed: Oracle HCM API returned 1 UAE role (Marketing Director KFC MENA), no data role'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Oracle HCM REST works.
+    verified_on: '2026-12-08'
+    source_names:
+      - Americana Restaurants
+  - name: Anghami (incl. OSN+)
+    sector: internet-startups
+    tier: 3
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://anghami.zenats.com/en/careers_page
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: 4 openings listed, only Dubai one is Senior Artist Partnerships & A&R Manager'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Hosted on Zenats ATS (no known public API); page is server-rendered table with title/location/department. anghami.com/careers returns 403 to bots.
+    verified_on: '2026-12-08'
+    source_names:
+      - Anghami (incl. OSN+)
+  - name: Apparel Group
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://www.apparelgroup.com/en/careers/
+    ats: oracle_hcm
+    ats_ref: ediu.fa.em2/CX_1
+    evidence: >-
+      https://ediu.fa.em2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/ — 'Data Scientist' (United Arab Emirates) and 'Enterprise Architect - AI &
+      Digital Platforms' (Dubai) via hcmRestApi keyword=data
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: Oracle HCM REST works (42 hits for data). Strong data/AI hirer.
+    verified_on: '2026-12-08'
+    source_names:
+      - Apparel Group
+  - name: Arada
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.arada.com/
+    ats: teamtailor
+    ats_ref: careers.arada.com
+    evidence: >-
+      unconfirmed: https://careers.arada.com/jobs.rss lists 'Arada | Performance and Reward Analyst, Dubai' and 'Head of Customer Management and CX'; no data/AI
+      role
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Teamtailor with custom domain; jobs.rss feed works. HQ Sharjah, also Dubai roles.
+    verified_on: '2026-12-08'
+    source_names:
+      - Arada
+  - name: Aramex
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.aramex.com/
+    ats: successfactors
+    ats_ref: careers.aramex.com
+    evidence: 'unconfirmed: saw job category ''Digital & IT Jobs'' at https://careers.aramex.com/ but search results not rendered in fetch'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: SuccessFactors/jobs2web career site (/search/?q=...&locationsearch=). www.aramex.com/ae/en/careers returns 403 to scripted fetch.
+    verified_on: '2026-12-08'
+    source_names:
+      - Aramex
+  - name: Aster DM Healthcare
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://www.asterhospitals.ae/about-us/careers
+    ats: oracle_hcm
+    ats_ref: hcdtgccprod-iayeqy.fa.ocs/CX
+    evidence: 'unconfirmed: Oracle HCM API shows ''Manager.Product.Aster Digital Health - India'', no UAE data role'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Oracle HCM REST works.
+    verified_on: '2026-12-08'
+    source_names:
+      - Aster DM Healthcare
+  - name: Binghatti
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.binghatti.com/jobs/Careers
+    ats: custom
+    ats_ref: zoho-recruit:careers.binghatti.com
+    evidence: 'unconfirmed: page loads, no data/AI role seen'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Zoho Recruit careers site (accounts.zoho.com references).
+    verified_on: '2026-12-08'
+    source_names:
+      - Binghatti
+  - name: Boeing
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://jobs.boeing.com/
+    ats: workday
+    ats_ref: boeing.wd1/EXTERNAL_CAREERS
+    evidence: 'unconfirmed: Workday login URL seen on page, roles not enumerated (429)'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Also references Avature.
+    verified_on: '2026-12-08'
+    source_names:
+      - Boeing
+  - name: Borouge
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://careers.borouge.com/
+    ats: successfactors
+    ats_ref: careers.borouge.com
+    evidence: 'unconfirmed: SuccessFactors site loads, roles not enumerated'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: www.borouge.com/en/careers redirects to home; may overlap ADNOC/government list.
+    verified_on: '2026-12-08'
+    source_names:
+      - Borouge
+  - name: BP
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.bp.com/
+    ats: workday
+    ats_ref: bpinternational.wd3/bpCareers
+    evidence: 'unconfirmed: Workday board linked from careers.bp.com; ''Dubai'' probe returned 0 hits'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: ''
+    verified_on: '2026-12-08'
+    source_names:
+      - BP
+    scan:
+      disabled_reason: >-
+        no_uae_postings_at_trial: Workday board readable since the TLS 1.3 transport fix, but no posting in the UAE location facet on 2026-12-09; re-enable
+        (delete this line) when one appears
+  - name: Burjeel Holdings
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://burjeel.com/careers/
+    ats: unknown
+    ats_ref: null
+    evidence: 'unconfirmed: careers page loads, no ATS markers or roles'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Likely related to PureHealth TalentOne portal; unverified.
+    verified_on: '2026-12-08'
+    source_names:
+      - Burjeel Holdings
+  - name: Chalhoub Group
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.chalhoubgroup.com/
+    ats: teamtailor
+    ats_ref: careers.chalhoubgroup.com
+    evidence: https://careers.chalhoubgroup.com/jobs.rss — 'Manager - Application Support (Finance Technology)' (IT, not data) seen; no AI/data title
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: Teamtailor custom domain; jobs.rss feed works.
+    verified_on: '2026-12-08'
+    source_names:
+      - Chalhoub Group
+  - name: Cleveland Clinic Abu Dhabi
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://www.clevelandclinicabudhabi.ae/en/careers
+    ats: unknown
+    ats_ref: null
+    evidence: 'unconfirmed: careers page loads; job search links to jobs.clevelandclinic.org; no data role seen'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Check jobs.clevelandclinic.org filter for Abu Dhabi.
+    verified_on: '2026-12-08'
+    source_names:
+      - Cleveland Clinic Abu Dhabi
+  - name: Damac Properties
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.damacproperties.com/global/en
+    ats: custom
+    ats_ref: phenom:careers.damacproperties.com
+    evidence: 'unconfirmed: Phenom site loads (talent community page), no role titles retrieved'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: www.damacproperties.com/en/careers returned HTTP 500.
+    verified_on: '2026-12-08'
+    source_names:
+      - Damac Properties
+  - name: Danube Properties
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://danubeproperties.com/jobs/
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: job archive shows engineering/surveying roles, no data roles, listings appear years old'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: WordPress-style job archive; low scan value.
+    verified_on: '2026-12-08'
+    source_names:
+      - Danube Properties
+  - name: Dentsu
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://www.dentsu.com/careers
+    ats: workday
+    ats_ref: dentsuaegis.wd3/DAN_GLOBAL
+    evidence: 'unconfirmed: Workday board linked from page, roles not enumerated (429)'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: ''
+    verified_on: '2026-12-08'
+    source_names:
+      - Dentsu
+  - name: DP World
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://ehpv.fa.em2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs?location=United+Arab+Emirates&locationId=300000000273649&locationLevel=country&mode=location
+    ats: oracle_hcm
+    ats_ref: ehpv.fa.em2/CX_1
+    evidence: >-
+      https://ehpv.fa.em2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs — global postings 'Data Analyst', 'Group Data Engineer II', 'Data
+      Engineer ad interim' seen (Belgium/India); UAE-filtered 'data' search returned only a Dubai product role, so no UAE data roles seen on 2026-12-08
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: >-
+      Oracle HCM REST (hcmRestApi recruitingCEJobRequisitions, siteNumber=CX_1) works; UAE locationId=300000000273649. Public pages dpworld.com/en/careers link
+      here.
+    verified_on: '2026-12-08'
+    source_names:
+      - DP World
+    scan:
+      locationId: '300000000273649'
+      location_scoped: true
+  - name: Dubai Airports
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.dubaiairports.ae/
+    ats: unknown
+    ats_ref: null
+    evidence: 'unconfirmed: page loads (title ''Home | Dubai Airports'') but no ATS markers or role titles in HTML'
+    evidence_confirmed: false
+    scrape_status: js_only
+    notes: Linked from dubaiairports.ae/corporate/careers.
+    verified_on: '2026-12-08'
+    source_names:
+      - Dubai Airports
+  - name: Emaar Properties
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://www.emaar.com/en/careers
+    ats: oracle_hcm
+    ats_ref: emhm.fa.em2/CX_1001
+    evidence: 'unconfirmed: Emaar careers page names no teams; Oracle HCM API returned 0 requisitions for keywords data/analyst/engineer'
+    evidence_confirmed: false
+    scrape_status: empty
+    notes: Apply link https://emhm.fa.em2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/ ; API empty at check time (may be hidden or seasonal).
+    verified_on: '2026-12-08'
+    source_names:
+      - Emaar Properties
+  - name: Emirates Global Aluminium (EGA)
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://careers.ega.ae/
+    ats: successfactors
+    ats_ref: careers.ega.ae
+    evidence: 'unconfirmed: SuccessFactors career site loads, roles not enumerated'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: www.ega.ae/en/careers returns 404.
+    verified_on: '2026-12-08'
+    source_names:
+      - Emirates Global Aluminium (EGA)
+  - name: Emirates Group
+    covers:
+      - Emirates
+      - dnata
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://www.emiratesgroupcareers.com/search-and-apply/?location=United%20Arab%20Emirates
+    ats: custom
+    ats_ref: avature:emiratesjobs
+    evidence: >-
+      unconfirmed: search results load via JS; saw job category filter 'Information Technology' at
+      https://www.emiratesgroupcareers.com/search-and-apply/?jobcategory=Information%20Technology but no role titles
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: >-
+      Avature careers marketplace (emiratesjobs.avature.net); UAE filter via ?location=United Arab Emirates. Covers Emirates, dnata, SkyCargo. | dnata: No ATS
+      markers in HTML; likely routed to Emirates Group Avature portal.
+    verified_on: '2026-12-08'
+    source_names:
+      - Emirates Group
+      - dnata
+    scan:
+      disabled_reason: 'js_only_no_api: avature tenant not reachable over plain HTTP (emiratesjobs SearchJobs 404, 2026-12-08)'
+  - name: Etihad Airways
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://careers.etihad.com/
+    ats: smartrecruiters
+    ats_ref: EtihadAirways5
+    evidence: >-
+      https://api.smartrecruiters.com/v1/companies/EtihadAirways5/postings?q=data&country=ae — 'Manager Data Science & Customer Value' and 'Data Engineer', both
+      Abu Dhabi
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: SmartRecruiters public API with country=ae filter; strongest data-hiring evidence in this sector.
+    verified_on: '2026-12-08'
+    source_names:
+      - Etihad Airways
+  - name: Fertiglobe
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://careers.fertiglobe.com/
+    ats: successfactors
+    ats_ref: careers.fertiglobe.com
+    evidence: 'unconfirmed: SuccessFactors site loads, roles not enumerated'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: ADNOC subsidiary; may overlap government list.
+    verified_on: '2026-12-08'
+    source_names:
+      - Fertiglobe
+  - name: flydubai
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.flydubai.com/
+    ats: custom
+    ats_ref: icims:careers-flydubai
+    evidence: 'unconfirmed: careers site loads (iCIMS) but no role titles retrieved'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: iCIMS portal careers-flydubai.icims.com; official site flydubai.com/en/careers timed out.
+    verified_on: '2026-12-08'
+    source_names:
+      - flydubai
+    scan:
+      api: https://careers-flydubai.icims.com/jobs/search?ss=1
+      disabled_reason: 'trial_failed: iCIMS search page returns an empty shell to plain HTTP (Jibe front end), 0 postings read (2026-12-09)'
+  - name: GEMS Education
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.gemseducation.com/
+    ats: unknown
+    ats_ref: null
+    evidence: 'unconfirmed: careers site loads, mostly teaching roles'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: ''
+    verified_on: '2026-12-08'
+    source_names:
+      - GEMS Education
+  - name: Halliburton
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://jobs.halliburton.com/
+    ats: successfactors
+    ats_ref: career4.successfactors.com
+    evidence: 'unconfirmed: jobs site loads (SuccessFactors apply), roles not enumerated'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Radancy front end over SuccessFactors.
+    verified_on: '2026-12-08'
+    source_names:
+      - Halliburton
+  - name: Hilton
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://jobs.hilton.com/
+    ats: oracle_hcm
+    ats_ref: efet.fa.us2/CX_1
+    evidence: 'unconfirmed: Oracle HCM API; Dubai ''Night Auditor at Conrad Dubai'' seen, data roles only in US (Marketing Analytics, McLean VA)'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: ''
+    verified_on: '2026-12-08'
+    source_names:
+      - Hilton
+  - name: Honeywell
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.honeywell.com/en/sites/Honeywell
+    ats: oracle_hcm
+    ats_ref: ibqbjb.fa.ocs/Honeywell
+    evidence: 'unconfirmed: Oracle HCM API works; ''Abu Dhabi'' search returned ''Field Service Engineer I - UAE'', no data role'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Oracle HCM REST works; keyword search with location unreliable.
+    verified_on: '2026-12-08'
+    source_names:
+      - Honeywell
+  - name: Jumeirah Group
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://www.jumeirah.com/en/careers
+    ats: unknown
+    ats_ref: null
+    evidence: 'unconfirmed: careers page loads, no ATS markers or roles'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: ''
+    verified_on: '2026-12-08'
+    source_names:
+      - Jumeirah Group
+  - name: Kitopi
+    sector: internet-startups
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://www.kitopi.com/careers
+    ats: unknown
+    ats_ref: null
+    evidence: 'unconfirmed: careers page lists departments only (Product and Tech, Growth, Supply Chain...), no job titles'
+    evidence_confirmed: false
+    scrape_status: empty
+    notes: >-
+      Careers page loads, but its 'Join the team' link https://jobs.lever.co/kitopi/ returns 404 (stale Lever board), so there is no working job source today.
+      Re-check later.
+    verified_on: '2026-12-08'
+    source_names:
+      - Kitopi
+  - name: L'Oreal
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.loreal.com/en
+    ats: custom
+    ats_ref: radancy:careers.loreal.com
+    evidence: 'unconfirmed: careers site loads (Radancy front end, apply at careers-apply.loreal.com), UAE roles not enumerated'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: ''
+    verified_on: '2026-12-08'
+    source_names:
+      - L'Oreal
+    scan:
+      provider: radancy
+  - name: Landmark Group
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.landmarkgroup.com/
+    ats: unknown
+    ats_ref: null
+    evidence: 'unconfirmed: page loads but title is generic and no role titles in HTML'
+    evidence_confirmed: false
+    scrape_status: js_only
+    notes: ''
+    verified_on: '2026-12-08'
+    source_names:
+      - Landmark Group
+  - name: Leonardo
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://www.leonardo.com/en/careers
+    ats: unknown
+    ats_ref: null
+    evidence: 'unconfirmed: careers page loads, no ATS markers or roles'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: ''
+    verified_on: '2026-12-08'
+    source_names:
+      - Leonardo
+  - name: Lockheed Martin
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://www.lockheedmartinjobs.com/
+    ats: custom
+    ats_ref: eightfold:lockheedmartin
+    evidence: 'unconfirmed: redirects via ext_redir.pl; Eightfold markers seen; roles not enumerated'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Redirected to lockheedmartin.com/en-us/careers.
+    verified_on: '2026-12-08'
+    source_names:
+      - Lockheed Martin
+    scan:
+      disabled_reason: 'forbidden: lockheedmartin.eightfold.ai API answers 403 to scripted requests (2026-12-08)'
+  - name: Majid Al Futtaim
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.majidalfuttaim.com/global/en
+    ats: custom
+    ats_ref: phenom:careers.majidalfuttaim.com
+    evidence: 'unconfirmed: Phenom site loads, no role titles retrieved'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Covers MAF Retail/Carrefour UAE, Malls, Ventures.
+    verified_on: '2026-12-08'
+    source_names:
+      - Majid Al Futtaim
+  - name: Marriott International
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.marriott.com/
+    ats: oracle_hcm
+    ats_ref: ejwl.fa.us2/CX
+    evidence: 'unconfirmed: Oracle HCM API: 97 Dubai and 76 Abu Dhabi postings (hotel operations), no data role in first page'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Keyword Dubai/Abu Dhabi works via hcmRestApi.
+    verified_on: '2026-12-08'
+    source_names:
+      - Marriott International
+  - name: Mars
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.mars.com/
+    ats: custom
+    ats_ref: phenom:careers.mars.com
+    evidence: 'unconfirmed: Phenom site loads, UAE roles not enumerated'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Redirects to country site; select UAE.
+    verified_on: '2026-12-08'
+    source_names:
+      - Mars
+    scan:
+      phenom:
+        selectedFields:
+          country:
+            - United Arab Emirates
+      location_scoped: true
+  - name: MBC Group
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://www.mbc.net/en/careers
+    ats: oracle_hcm
+    ats_ref: ehff.fa.em2/CX_2001
+    evidence: 'unconfirmed: Oracle HCM API returns few roles (e.g. ''Salesforce Developer'' Egypt); no UAE data role'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Oracle HCM REST works.
+    verified_on: '2026-12-08'
+    source_names:
+      - MBC Group
+  - name: Mediclinic Middle East
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://careers.mediclinic.com/
+    ats: successfactors
+    ats_ref: careers.mediclinic.com
+    evidence: 'unconfirmed: SuccessFactors site loads (Group jobs), roles not enumerated'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: www.mediclinic.ae/en/careers.html is 404.
+    verified_on: '2026-12-08'
+    source_names:
+      - Mediclinic Middle East
+  - name: Miral
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://miral.ae/careers/
+    ats: oracle_hcm
+    ats_ref: enpk.fa.em8/CX_4001
+    evidence: 'unconfirmed: Oracle HCM API: ''Digital Content Executive'' (UAE) seen; no data engineer role'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: May overlap government list.
+    verified_on: '2026-12-08'
+    source_names:
+      - Miral
+  - name: Mondelez International
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://www.mondelezinternational.com/careers/
+    ats: unknown
+    ats_ref: null
+    evidence: 'unconfirmed: page loads, no ATS markers or roles in HTML'
+    evidence_confirmed: false
+    scrape_status: js_only
+    notes: ''
+    verified_on: '2026-12-08'
+    source_names:
+      - Mondelez International
+  - name: Namshi
+    sector: internet-startups
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.smartrecruiters.com/namshi
+    ats: smartrecruiters
+    ats_ref: namshi
+    evidence: 'unconfirmed: 6 Dubai roles, closest is Search Engine Marketing Analyst; no data/ML title'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Small fashion e-commerce board; low priority.
+    verified_on: '2026-12-08'
+    source_names:
+      - Namshi
+  - name: Nestle
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://www.nestle.com/jobs
+    ats: unknown
+    ats_ref: null
+    evidence: 'unconfirmed: careers landing page loads, job search page https://www.nestle.com/jobs/search-jobs returned 403'
+    evidence_confirmed: false
+    scrape_status: forbidden
+    notes: Scripted fetch to nestle.com/jobs returned 403; only a fetch tool read it.
+    verified_on: '2026-12-08'
+    source_names:
+      - Nestle
+  - name: NMC Healthcare
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+      - Abu Dhabi
+    careers_url: https://eiby.fa.em2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1
+    ats: oracle_hcm
+    ats_ref: eiby.fa.em2/CX_1
+    evidence: 'unconfirmed: Oracle HCM API returns clinical roles in UAE; no data role seen in keyword data/analyst/engineer'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: nmc.ae/careers redirects here.
+    verified_on: '2026-12-08'
+    source_names:
+      - NMC Healthcare
+  - name: NYU Abu Dhabi
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://nyuad.nyu.edu/en/about/careers.html
+    ats: unknown
+    ats_ref: null
+    evidence: 'unconfirmed: careers page loads, no role titles'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Faculty and staff via NYU job systems.
+    verified_on: '2026-12-08'
+    source_names:
+      - NYU Abu Dhabi
+  - name: PepsiCo
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://www.pepsicojobs.com/main
+    ats: custom
+    ats_ref: icims:pepjobs-pepsico
+    evidence: 'unconfirmed: iCIMS portal loads, role titles not enumerated'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Also references Avature sandbox.
+    verified_on: '2026-12-08'
+    source_names:
+      - PepsiCo
+    scan:
+      disabled_reason: 'blocked_login: pepjobs-pepsico.icims.com search redirects to a login page; public tenant is US-only (2026-12-08)'
+  - name: Procter & Gamble
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://www.pgcareers.com/in/en
+    ats: custom
+    ats_ref: phenom:pgcareers.com
+    evidence: 'unconfirmed: Phenom site loads, UAE roles not enumerated'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Use country=United Arab Emirates filter at pgcareers.com; Middle East HQ Dubai.
+    verified_on: '2026-12-08'
+    source_names:
+      - Procter & Gamble
+    scan:
+      phenom:
+        selectedFields:
+          country:
+            - United Arab Emirates
+      location_scoped: true
+      careers_url: https://www.pgcareers.com/global/en
+  - name: Publicis Groupe
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.publicisgroupe.com/jobs
+    ats: custom
+    ats_ref: icims:careers.publicisgroupe.com
+    evidence: 'unconfirmed: iCIMS portal loads, roles not enumerated'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: ''
+    verified_on: '2026-12-08'
+    source_names:
+      - Publicis Groupe
+  - name: Rolls-Royce
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.rolls-royce.com/en
+    ats: unknown
+    ats_ref: null
+    evidence: 'unconfirmed: careers site loads, no ATS markers or roles'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: ''
+    verified_on: '2026-12-08'
+    source_names:
+      - Rolls-Royce
+  - name: Schneider Electric
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.se.com/
+    ats: custom
+    ats_ref: icims:careers-se
+    evidence: 'unconfirmed: careers site loads; page also references Taleo tenant schneiderele; roles not enumerated'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Both iCIMS (careers-se.icims.com) and Taleo (schneiderele) hostnames seen; confirm active one.
+    verified_on: '2026-12-08'
+    source_names:
+      - Schneider Electric
+    scan:
+      api: https://careers-se.icims.com/jobs/search?ss=1
+      disabled_reason: 'trial_failed: iCIMS search page returns an empty shell to plain HTTP (Jibe front end), 0 postings read (2026-12-09)'
+  - name: Shell
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://www.shell.com/careers.html
+    ats: workday
+    ats_ref: shell.wd3/ShellCareers
+    evidence: 'unconfirmed: Workday cxs shell.wd3/ShellCareers answers (3 hits for ''Dubai'', none data)'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: 'Workday API verified live: POST https://shell.wd3.myworkdayjobs.com/wday/cxs/shell/ShellCareers/jobs.'
+    verified_on: '2026-12-08'
+    source_names:
+      - Shell
+    scan:
+      disabled_reason: >-
+        no_uae_postings_at_trial: Workday board readable since the TLS 1.3 transport fix, but no posting in the UAE location facet on 2026-12-09; re-enable
+        (delete this line) when one appears
+  - name: Siemens
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://jobs.siemens.com/careers
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: careers marketplace loads, roles not enumerated'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Redirects to /en_US/externaljobs; filter country.
+    verified_on: '2026-12-08'
+    source_names:
+      - Siemens
+  - name: Siemens Energy
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://jobs.siemens-energy.com/
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: URL redirects to https://jobs.omterra.com/en_US/jobs titled ''Omterra - Careers Marketplace''; roles not enumerated'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Redirect target observed; confirm brand before enabling.
+    verified_on: '2026-12-08'
+    source_names:
+      - Siemens Energy
+  - name: SLB
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.slb.com/
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: careers site loads, roles not enumerated'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Own ASP job site; /job-categories pages.
+    verified_on: '2026-12-08'
+    source_names:
+      - SLB
+  - name: Sobha Realty
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://sobharealty.com/career-opportunity
+    ats: custom
+    ats_ref: peoplestrong:sobharealty-careers
+    evidence: 'unconfirmed: page links https://sobharealty-careers.peoplestrong.com/job/detail/Req860 (non-data role)'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Direct fetch returned 403; Firecrawl scrape rendered it. PeopleStrong ATS.
+    verified_on: '2026-12-08'
+    source_names:
+      - Sobha Realty
+  - name: Sorbonne University Abu Dhabi
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://www.sorbonne.ae/careers
+    ats: unknown
+    ats_ref: null
+    evidence: 'unconfirmed: careers page loads, no role titles'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: ''
+    verified_on: '2026-12-08'
+    source_names:
+      - Sorbonne University Abu Dhabi
+  - name: Taaleem
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.taaleem.ae/
+    ats: custom
+    ats_ref: talentera:careers.taaleem.ae
+    evidence: 'unconfirmed: Talentera-hosted careers site loads, mostly school roles'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: ''
+    verified_on: '2026-12-08'
+    source_names:
+      - Taaleem
+  - name: Thales
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.thalesgroup.com/global/en
+    ats: custom
+    ats_ref: phenom:careers.thalesgroup.com
+    evidence: 'unconfirmed: Phenom site loads, roles not enumerated'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: ''
+    verified_on: '2026-12-08'
+    source_names:
+      - Thales
+    scan:
+      phenom:
+        selectedFields:
+          country:
+            - United Arab Emirates
+      location_scoped: true
+  - name: The Coca-Cola Company (Middle East / Al Ahlia)
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://coke.wd1.myworkdayjobs.com/coca-cola-careers
+    ats: workday
+    ats_ref: coke.wd1/coca-cola-careers
+    evidence: >-
+      unconfirmed: careers.coca-colacompany.com redirects to Workday board; Dubai role 'Manager Quality and Food Safety Middle East' seen only in a search
+      snippet
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Al Ahlia Beverages hires via board/other channels; WORKDAY probe not completed (429).
+    verified_on: '2026-12-08'
+    source_names:
+      - The Coca-Cola Company (Middle East / Al Ahlia)
+    scan:
+      disabled_reason: >-
+        no_uae_postings_at_trial: Workday board readable since the TLS 1.3 transport fix, but no posting in the UAE location facet on 2026-12-09; re-enable
+        (delete this line) when one appears
+  - name: TotalEnergies
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.totalenergies.com/en
+    ats: custom
+    ats_ref: avature:totalenergies
+    evidence: 'unconfirmed: Avature portal (totalenergies.avature.net) referenced, roles not enumerated'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Older jobs.totalenergies.com also loads.
+    verified_on: '2026-12-08'
+    source_names:
+      - TotalEnergies
+    scan:
+      disabled_reason: 'needs_config: avature SearchJobs path not found on careers.totalenergies.com (404, 2026-12-08)'
+  - name: UAE University
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://jobs.uaeu.ac.ae/
+    ats: custom
+    ats_ref: null
+    evidence: >-
+      https://jobs.uaeu.ac.ae/Postings/PostingDetails/4839 — 'Assistant/Associate/Full Professor in Bioinformatics and Health Data Science' (from search
+      snippet; portal home page fetched OK)
+    evidence_confirmed: true
+    scrape_status: ok
+    notes: Al Ain. Academic postings mostly; may overlap government list.
+    verified_on: '2026-12-08'
+    source_names:
+      - UAE University
+  - name: Unilever
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://careers.unilever.com/en
+    ats: workday
+    ats_ref: unilever.wd3/Unilever_Experienced_Professionals
+    evidence: 'unconfirmed: Workday site confirmed from page; probe for ''Dubai'' returned 0'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Use Workday cxs with UAE location facet.
+    verified_on: '2026-12-08'
+    source_names:
+      - Unilever
+    scan:
+      disabled_reason: >-
+        no_uae_postings_at_trial: Workday board readable since the TLS 1.3 transport fix, but no posting in the UAE location facet on 2026-12-09; re-enable
+        (delete this line) when one appears
+  - name: University of Dubai
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://career.ud.ac.ae/jobs
+    ats: custom
+    ats_ref: null
+    evidence: 'unconfirmed: portal loads; search snippet mentioned an AI/machine learning faculty posting at Dubai Business School, not seen in fetched HTML'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: ''
+    verified_on: '2026-12-08'
+    source_names:
+      - University of Dubai
+  - name: Warner Bros. Discovery
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Abu Dhabi
+    careers_url: https://careers.wbd.com/global/en
+    ats: custom
+    ats_ref: phenom:careers.wbd.com
+    evidence: 'unconfirmed: Phenom site loads, UAE roles not enumerated'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: Covers Warner Bros. Abu Dhabi.
+    verified_on: '2026-12-08'
+    source_names:
+      - Warner Bros. Discovery
+    scan:
+      phenom:
+        selectedFields:
+          country:
+            - United Arab Emirates
+      location_scoped: true
+  - name: WPP
+    sector: corporates
+    tier: 3
+    uae_presence:
+      - Dubai
+    careers_url: https://www.wpp.com/en/careers
+    ats: unknown
+    ats_ref: null
+    evidence: 'unconfirmed: careers page loads, no ATS markers or roles'
+    evidence_confirmed: false
+    scrape_status: ok
+    notes: careers.wpp.com does not resolve.
+    verified_on: '2026-12-08'
+    source_names:
+      - WPP
+unreachable:
+  - name: 6 Degrees Recruitment, EMP GoWIN Global
+    sector: recruiters
+    reason: Dubai-based firms from a directory, but no resolvable official site found (6degrees.com redirects to an unrelated games site)
+  - name: Abu Dhabi Airports
+    sector: corporates
+    reason: www.adac.ae/careers redirects to www.adairports.ae/careers which returns 403 to scripted fetch and WebFetch; Firecrawl cached copy shows a 404 page
+  - name: Abu Dhabi Department of Culture and Tourism (DCT)
+    sector: government
+    reason: careers.dctabudhabi.ae (SuccessFactors-style, seen in search) does not resolve from this network (ENOTFOUND)
+  - name: Abu Dhabi Department of Government Enablement / ADDA
+    sector: government
+    reason: >-
+      no official careers page found; digital-government roles appear on adeo.career-navigator.willistowerswatson.com (WTW SPA, entity unconfirmed, /jobs 403 to
+      plain HTTP)
+  - name: Abu Dhabi Securities Exchange (ADX)
+    sector: finance
+    reason: job-opportunities page directs applicants to LinkedIn; WebFetch got 403, no direct ATS
+  - name: Acveti
+    sector: internet-startups
+    reason: 'agency: talent network and staff-augmentation firm; careers page lists only Toronto and Arlington roles, no UAE'
+  - name: ADCB (Abu Dhabi Commercial Bank)
+    sector: finance
+    reason: www.adcb.com/en/careers and /en/about-us/careers return 403 with a Cloudflare 'Just a moment' challenge; careers.adcb.com does not resolve
+  - name: ADNOC careers.adnoc.ae / adnoc.ae/en/careers
+    sector: government
+    reason: careers.adnoc.ae does not resolve; adnoc.ae 403; covered by jobs.adnoc.ae entries instead
+  - name: ADQ
+    sector: government
+    reason: adq.ae loads but /careers and /about-us/careers return 404; no careers or ATS URL found on site or via search
+  - name: Al Etihad Credit Bureau (AECB)
+    sector: finance
+    reason: aecb.gov.ae did not resolve/connect from the test network (HTTP 000)
+  - name: Al Etihad Payments (Aani)
+    sector: finance
+    reason: aep.ae/en/careers loads but the only apply route is a LinkedIn jobs link (no direct ATS)
+  - name: Al Hilal Bank
+    sector: finance
+    reason: alhilalbank.ae careers returns a Cloudflare challenge
+  - name: Alliance Recruitment Agency
+    sector: recruiters
+    reason: IT-recruitment marketing site; no UAE-filtered public listing page found (only a generic jobs path)
+  - name: Alpha Data
+    sector: telecom-tech
+    reason: www.alphadata.ae did not respond (no HTTP response) from this network
+  - name: American Hospital Dubai
+    sector: corporates
+    reason: 403 on ahdubai.com careers
+  - name: American University of Sharjah
+    sector: corporates
+    reason: aus.edu/careers redirects to site search; no jobs portal found (Sharjah)
+  - name: Ansen Technology
+    sector: internet-startups
+    reason: ansentechnology.com fails TLS verification; no other domain found
+  - name: ASPIRE
+    sector: government
+    reason: aspireuae.ae/working-at-aspire loads but offers an email address only ([contact address on site]); no job board
+  - name: Atlantis The Palm
+    sector: corporates
+    reason: read timeouts on atlantis.com careers
+  - name: ATRC
+    sector: government
+    reason: no careers page (atrc.gov.ae/careers 404); roles appear under TII/ASPIRE
+  - name: AXA Gulf
+    sector: finance
+    reason: axa-gulf.com and axa-mena.com did not resolve/connect
+  - name: BAC Middle East
+    sector: recruiters
+    reason: bacme.com notice says the firm has officially closed; certificate also invalid
+  - name: Baker Hughes
+    sector: corporates
+    reason: careers.bakerhughes.com returns an Incapsula bot-block page (Phenom site behind WAF)
+  - name: Barclays / LSEG / Finastra / Temenos / FIS / Western Union / Saxo
+    sector: finance
+    reason: careers boards load (Workday) but had 0 to 3 UAE roles and none data/AI at check time, left out of the seed (can be re-added if wanted)
+  - name: Bayt.com
+    sector: internet-startups
+    reason: 403 forbidden to automated fetch on all careers URLs, and it is itself a job board
+  - name: Beehive
+    sector: finance
+    reason: careers page only links to LinkedIn company jobs (no direct ATS)
+  - name: Bespoke Careers / Cavendish Professionals / Hanson
+    sector: recruiters
+    reason: UK-focused boards or sites with no UAE roles or office mentioned (hanson.com is an unrelated building-materials group)
+  - name: BitOasis
+    sector: finance
+    reason: bitoasis.net careers returns a Cloudflare challenge
+  - name: BITS Pilani Dubai
+    sector: corporates
+    reason: only generic bits-pilani.ac.in/careers found, not Dubai-specific
+  - name: CambioML / Energent.ai
+    sector: internet-startups
+    reason: 'Hub71 startup: cambioml.com redirects to energent.ai which has no careers page; only roles are on the Hub71 board'
+  - name: Carrefour UAE
+    sector: corporates
+    reason: carrefouruae.com/careers returned empty page; hiring runs through Majid Al Futtaim portal (listed)
+  - name: Cielo / Alexander Mann Solutions / Hudson
+    sector: recruiters
+    reason: >-
+      RPO and talent-acquisition outsourcers acting for employers; cielotalent.com/jobs 404, alexmann.com 403, hudson.com redirects to the Australia site; no
+      public UAE job listings
+  - name: Clarendon Parker
+    sector: recruiters
+    reason: clarendonparker.com redirects to manpowergroup.ae (domain no longer operates as a standalone firm); covered by the Manpower UAE entry
+  - name: Cloud Kitchens
+    sector: internet-startups
+    reason: 403 forbidden on cloudkitchens.com/careers, no ATS board found on greenhouse/ashby
+  - name: Cobalt Recruitment
+    sector: recruiters
+    reason: cobaltrecruitment.com/cm/jobs lists New York construction and engineering roles only
+  - name: CODA Talent / Coda Search & Staffing
+    sector: recruiters
+    reason: CODA Talent (Dubai) has no resolvable site (codatalent.com fails TLS); codarecruitment.com is an unrelated US firm
+  - name: Cooper Fitch
+    sector: recruiters
+    reason: >-
+      cooperfitch.ae is an executive-search/advisory site with no public job listings (jobs and job-search paths redirect to the homepage; WordPress REST has no
+      job type)
+  - name: Cpl / Cpl Resources
+    sector: recruiters
+    reason: cpl.com/jobs opened but Ireland/UK focused with no UAE listings
+  - name: Crewlia
+    sector: recruiters
+    reason: crewlia.com returns a 114-byte shell page; no listings
+  - name: Daman (National Health Insurance)
+    sector: finance
+    reason: damaninsurance.ae/careers returns 404; the Oracle site it links to (erel.fa.em8.oraclecloud.com CX_1) returned 0 requisitions
+  - name: Department of Health Abu Dhabi
+    sector: government
+    reason: doh.gov.ae fails TLS verification; no careers URL located
+  - name: DIFC
+    sector: government
+    reason: difc.ae/careers redirects to difc.com/careers which returns 404 (also HTTP 429 rate-limit on repeated fetch)
+  - name: Discovered MENA
+    sector: internet-startups
+    reason: 'agency: recruiter (note only); site not resolvable'
+  - name: Dubai Electronic Security Center (DESC)
+    sector: government
+    reason: desc.gov.ae/contact-us/internships-careers loads but lists internships by contact only; no job board
+  - name: Dubai Municipality standalone site
+    sector: government
+    reason: dubaimunicipality.gov.ae does not resolve; covered via dm.gov.ae/Dubai Taleo entry
+  - name: Dubai Properties
+    sector: corporates
+    reason: 404 on dubaiproperties.ae careers URL; covered via Dubai Holding portal
+  - name: Emirates Auction
+    sector: internet-startups
+    reason: homepage loads but no careers page or ATS link found
+  - name: Emirates Digital Wallet (Klip)
+    sector: finance
+    reason: edw.ae has no careers page
+  - name: Emirates Steel / Arkan
+    sector: corporates
+    reason: arkan.ae TLS error; www.arkan.ae not reachable
+  - name: Etihad Rail
+    sector: government
+    reason: careers.etihadrail.ae (named in search results) does not resolve (ENOTFOUND); etihadrail.ae/careers is 404
+  - name: Executive-search firms (Korn Ferry, Spencer Stuart, Heidrick & Struggles, Egon Zehnder, Russell Reynolds, Odgers Berndtson)
+    sector: recruiters
+    reason: >-
+      homepages and careers/opportunities pages opened: only internal careers or a CV-submit page, no public client-role job boards listing UAE tech roles
+      (Odgers /opportunities says email your CV); not usable as sources
+  - name: Eyego, Myndrex, Namasys AI, Cozmo AI, Audena AI, Dautom, Homevy, PropMatch, Zenvora
+    sector: internet-startups
+    reason: 'small startups from the tracker: homepages load (some time out) but no careers page with listings or ATS found'
+  - name: Frazer Jones (Middle East)
+    sector: recruiters
+    reason: frazerjones.com/middleeast returns 403 Forbidden; HR-focused anyway
+  - name: Fusion Talent
+    sector: recruiters
+    reason: fusiontalent.com is a one-page executive-search site (5KB) with no job listings
+  - name: FXPro
+    sector: finance
+    reason: fxpro.com careers returns a Cloudflare challenge
+  - name: GE Vernova
+    sector: corporates
+    reason: guessed Workday board 404; real careers URL not found
+  - name: Glocomms
+    sector: recruiters
+    reason: glocomms.com/jobs geo-redirects to the en-us site with USA and Canada filters only; no UAE listings; part of Phaidon International
+  - name: goose&chase / Crank Recruitment / Jex Digital / Pink Camel Recruitment
+    sector: recruiters
+    reason: >-
+      Dubai-area tech recruiters whose sites opened but expose no public job board (gooseandchase.com has only about/shop pages; crankrecruitment.com has
+      service pages and /jobs 404; jexdigital.com 3KB marketing page; pinkcamelrecruitment.com site-builder stub)
+  - name: Gulf Recruitment
+    sector: recruiters
+    reason: gulfrecruitment.com connection timed out
+  - name: Halian
+    sector: recruiters
+    reason: halian.com/careers is internal hiring only; no client job board
+  - name: >-
+      Halian, Hays, Airswift, Salt, Jobgether, Talentmate, La Fosse, Careernet, Cavendish Professionals, Forsyth Barnes, Kingston Stanley, Socium, Set2Recruit,
+      Quantum Talent Group, LanceSoft, Crewlia, Connected Staf, Workster Jobs
+    sector: internet-startups
+    reason: 'agency: staffing/recruitment firms seen in the tracker (names only), not sources'
+  - name: Harnham
+    sector: recruiters
+    reason: data and AI specialist, but jobs-by-location facet on harnham.com/job-search lists only Netherlands (19) and Poland (1); no UAE roles at check time
+  - name: Harvey Nash
+    sector: recruiters
+    reason: harveynash.com is a 17KB marketing page linking to nashsquared careers; no UAE job listings
+  - name: Heriot-Watt University Dubai
+    sector: corporates
+    reason: careers URL guesses did not resolve
+  - name: Hire Hub
+    sector: recruiters
+    reason: hirehub.ae does not resolve (DNS)
+  - name: Hostaway
+    sector: internet-startups
+    reason: Recruitee board (careers.hostaway.com) has 8 roles, none UAE-tagged
+  - name: Hunter Fraser
+    sector: recruiters
+    reason: hunterfraser.com now redirects to a domain-for-sale page (hugedomains); firm appears defunct
+  - name: Informatica
+    sector: telecom-tech
+    reason: Workday CXS API returned 401; no public careers page opened (acquired by Salesforce, see Salesforce entry)
+  - name: Injazat
+    sector: government
+    reason: injazat.com timed out and Firecrawl proxy tunnel failed
+  - name: Jobgether
+    sector: recruiters
+    reason: jobgether.com returns 403 to HTTP and is a remote-job aggregator, not a UAE agency
+  - name: Joblet AI / micro1
+    sector: internet-startups
+    reason: micro1.ai/careers has an anchor form only, no listings or ATS; Joblet AI is a recruiting-for-micro1 listing in the tracker
+  - name: Jobs Quest
+    sector: recruiters
+    reason: jobsquest.com returns 403 and in a browser a Cloudflare 'Attention Required' page, redirecting to an unrelated domain; not retried
+  - name: Kelly Services (UAE)
+    sector: recruiters
+    reason: kellyservices.com find-a-job is US-centric and JS-only; no UAE listing page found
+  - name: King's College Hospital Dubai
+    sector: corporates
+    reason: kch.ae certificate verification failed
+  - name: La Fosse
+    sector: recruiters
+    reason: lafosse.com/jobs opened (Bullhorn/WordPress) but no UAE roles seen; Dubai appears only as an office contact in the footer
+  - name: LanceSoft Middle East
+    sector: recruiters
+    reason: lancesoft.com/jobs 404; careers.lancesoft.com serves an empty legacy page (22 bytes); no UAE listings
+  - name: Liv
+    sector: finance
+    reason: no careers page found; liv.me/careers and liv.me/en/careers do not resolve
+  - name: Lulu Group International
+    sector: corporates
+    reason: lulugroupinternational.com/careers redirects to luluretail.com which returns 403 to all fetchers
+  - name: Mace Group
+    sector: recruiters
+    reason: construction and consultancy firm, not a recruiter; careers page is a direct employer page
+  - name: Magnati
+    sector: finance
+    reason: magnati.com returns 403 Forbidden
+  - name: Meraas
+    sector: corporates
+    reason: 403/404 on meraas.com careers URLs; covered via Dubai Holding portal
+  - name: Meta
+    sector: telecom-tech
+    reason: metacareers.com returns HTTP 400 to plain clients; not opened
+  - name: Michael Bailey Associates
+    sector: recruiters
+    reason: michaelbailey.co.uk/jobs returns 404; UK-focused with no UAE listing page
+  - name: Modon
+    sector: government
+    reason: modon.com/about-modon/careers loads but contains no job board or ATS link (marketing page only)
+  - name: Morgan McKinley
+    sector: recruiters
+    reason: jobs pages cover Ireland, UK, Singapore, Hong Kong, Tokyo only; no UAE listings or office
+  - name: Mozn
+    sector: internet-startups
+    reason: 'no UAE roles: Workable board (mozn-ai) lists only Riyadh and Cairo roles (21 jobs); revisit if Dubai office opens'
+  - name: Mubadala Capital
+    sector: government
+    reason: mubadalacapital.ae/careers returns 404
+  - name: Nakheel
+    sector: corporates
+    reason: www.nakheel.com/en/careers redirects to Oracle HCM (fa-ewid-saasfaprod1) CandidateExperience 404 error page; API returns 0 for site CX_1/CX_1001
+  - name: Namasys / Synapse Analytics / Tarabut Gateway / DoBrain / UVL Robotics
+    sector: internet-startups
+    reason: 'pages load but roles are not UAE data/AI (Synapse: Egypt/KSA; Tarabut: Bahrain Zoho board; DoBrain and UVL: no data role)'
+  - name: Nasdaq Dubai
+    sector: finance
+    reason: nasdaqdubai.com/careers returns 404
+  - name: Nawah Energy (ENEC operator)
+    sector: government
+    reason: careers.nawah.ae fails TLS certificate verification; ENEC entry covers group
+  - name: NES Fircroft
+    sector: recruiters
+    reason: >-
+      opened (511 jobs, energy/engineering, only 11 IT jobs globally, Vennture gateway needs a page-issued token); low UAE tech/data relevance, excluded for
+      quality
+  - name: Network International
+    sector: finance
+    reason: network.ae and network.global careers return 403 Access Denied; careers.network.* hosts do not resolve
+  - name: Neuron
+    sector: finance
+    reason: neuron.ae/careers returns 404
+  - name: Ninja, Mawdoo3, Fetchr, Rabbit, Jumbo, Hala
+    sector: internet-startups
+    reason: not UAE-based, defunct or unverifiable; no careers page found for a UAE hiring entity
+  - name: Oliver James
+    sector: recruiters
+    reason: oliverjames.com job search opened but lists finance/risk disciplines with no UAE location
+  - name: Omnicom
+    sector: corporates
+    reason: careers.omnicomgroup.com did not resolve (DNS)
+  - name: Orient Insurance
+    sector: finance
+    reason: insuranceuae.com/careers returns 404; no careers link found on the home page
+  - name: OSN
+    sector: corporates
+    reason: 403 on osn.com careers; no alternative found
+  - name: Outpace Professional Services
+    sector: internet-startups
+    reason: no resolvable website found
+  - name: Page Personnel (Michael Page)
+    sector: recruiters
+    reason: pagepersonnel.ae does not resolve and pagepersonnel.com redirects to Michael Page investor site; UAE roles appear under the Michael Page UAE entry
+  - name: Payit
+    sector: finance
+    reason: payit.ae has no careers page; site is a consumer app landing page
+  - name: Paymob / Telr / Foloosi / Swissquote AE / IG AE / VARA / Dubai Holding
+    sector: finance
+    reason: candidate careers URLs returned 404
+  - name: Pearson Frank
+    sector: recruiters
+    reason: pearsonfrank.com connection timed out from both HTTP and browser
+  - name: Phaidon International
+    sector: recruiters
+    reason: phaidoninternational.com/jobs lists 21 internal recruiter vacancies (London, US, Amsterdam, Berlin); no UAE roles and no client job board
+  - name: Property Monitor
+    sector: finance
+    reason: propertymonitor.com/about-us/careers loads but states 'No jobs found' and has no ATS; also property data rather than finance
+  - name: Pure Harvest
+    sector: internet-startups
+    reason: pureharvest.ae fails TLS verification; pureharvest.com is an unrelated software company
+  - name: QuadraBay
+    sector: internet-startups
+    reason: quadrabay.com loads but has no careers page (/careers 404); credentialing firm, hiring only via job boards
+  - name: Quantum Talent Group
+    sector: recruiters
+    reason: quantumtalentgroup.com/jobs returns 404; no job listing page found
+  - name: Randstad (UAE)
+    sector: recruiters
+    reason: randstad.ae and randstad.ae/jobs time out from both HTTP and browser; global randstad.com has no UAE listing page
+  - name: Redsand
+    sector: internet-startups
+    reason: redsand.ai loads but has no careers page or ATS link (/careers is 404)
+  - name: Reed Specialist
+    sector: recruiters
+    reason: reedspecialist.com returns an empty page (114 bytes); UK-focused
+  - name: Revolut
+    sector: finance
+    reason: revolut.com/careers returns a 'Just a quick security check' bot wall
+  - name: Robert Half (UAE)
+    sector: recruiters
+    reason: >-
+      roberthalf.com/ae/en opens but every jobs path (/jobs, /jobs/dubai/technology) renders the same landing page with trending role names only; no public
+      listing feed found
+  - name: Robert Walters (UAE)
+    sector: recruiters
+    reason: 403 Access denied (bot protection) on robertwalters.ae/jobs.html for both plain HTTP and a headless browser; not retried to avoid evading the block
+  - name: Sarwa
+    sector: finance
+    reason: sarwa.co/careers renders 'Sorry! This page doesn't exist'
+  - name: Sensia Ventures
+    sector: internet-startups
+    reason: no website or careers page found (sensia on SmartRecruiters is an unrelated oil-and-gas company)
+  - name: Set2Recruit
+    sector: recruiters
+    reason: set2recruit.com closes the connection without a response
+  - name: Sharjah Islamic Bank
+    sector: finance
+    reason: www.sib.ae/careers serves a Cloudflare 'Just a moment' challenge (blocked_captcha)
+  - name: Sheikh Shakhbout Medical City
+    sector: corporates
+    reason: ssmc.ae loads but no careers page found; likely uses PureHealth TalentOne portal
+  - name: Sirius International Holdings
+    sector: internet-startups
+    reason: sirius.ae returns 403; no careers page reachable
+  - name: Smart Bricks
+    sector: internet-startups
+    reason: smartbricks.com timed out on every attempt
+  - name: Smart Dubai
+    sector: government
+    reason: merged into Digital Dubai (see entry)
+  - name: Spencer Ogden, Hamilton Barnes, Orion, Opus Recruitment Solutions
+    sector: recruiters
+    reason: sites refuse connection, fail TLS or return 403; not retried
+  - name: Spinneys
+    sector: corporates
+    reason: 403 on spinneys.com/careers; careers.spinneys.com does not resolve
+  - name: Spotii
+    sector: finance
+    reason: spotii.com careers returns a Cloudflare challenge
+  - name: Starzplay
+    sector: corporates
+    reason: starzplay.com has no careers page; About page directs to LinkedIn only
+  - name: SThree (Computer Futures, Progressive)
+    sector: recruiters
+    reason: computerfutures.com/en-ae/jobs 404; computerfutures.com and progressive.com show no UAE roles or office
+  - name: SVA Recruitment (Silicon Valley Associates)
+    sector: recruiters
+    reason: svarecruitment.com/jobs lists Asia-Pacific tech roles (Hong Kong, China, Japan, Korea) through a Ceipal widget; no UAE listings; plain HTTP returns 403
+  - name: Swvl
+    sector: internet-startups
+    reason: swvl.com/careers redirects to /about; no careers or ATS link found (Webflow site)
+  - name: Tabby, Tamara
+    sector: internet-startups
+    reason: 'skipped on purpose: finance sector agent covers them'
+  - name: Talent Hub
+    sector: recruiters
+    reason: talenthub.ae returns HTTP 500 / a WordPress error page
+  - name: Talent Point
+    sector: recruiters
+    reason: talentpoint.ae fails TLS (certificate common name invalid) in HTTP and in the browser; no listing page opened
+  - name: Talentmate
+    sector: recruiters
+    reason: talentmate.com is a general job board (UAE and Gulf), out of scope like Bayt
+  - name: Taylor Hopkinson
+    sector: recruiters
+    reason: taylorhopkinson.com opened; no UAE listing page or Dubai roles found (jobs path 404)
+  - name: TikTok / ByteDance
+    sector: telecom-tech
+    reason: lifeattiktok.com returned HTTP 503 at check time
+  - name: Tokio Marine (UAE)
+    sector: finance
+    reason: tokiomarine.com/ae/en/careers.html returns a 212-byte empty page
+  - name: Toyota / Nissan / Tesla UAE
+    sector: corporates
+    reason: not verified; Toyota and Lexus hiring runs via Al-Futtaim Automotive (listed under Al-Futtaim Group)
+  - name: Uber
+    sector: telecom-tech
+    reason: uber.com careers returned HTTP 406 to plain clients
+  - name: Wio Bank
+    sector: finance
+    reason: wio.io/careers redirects to the marketing home page (noindex, no jobs); careers.wio.io does not resolve
+  - name: Workster Jobs
+    sector: recruiters
+    reason: workster.jobs/vacancies lists European BPO roles (Dutch, German, Portuguese speakers), no UAE tech roles
+  - name: Yalla Group
+    sector: internet-startups
+    reason: yalla.com/careers returns the homepage (3KB); no careers page or ATS found
+  - name: Zand Bank
+    sector: finance
+    reason: zand.ae/careers loads an empty JS shell (page title only, no listings, no ATS link) even after a 6 s render wait
+  - name: Zurich / Allianz / MetLife / Cigna (UAE)
+    sector: finance
+    reason: >-
+      metlife.com careers 403, jobs.metlife.com unreachable; Zurich careers page is an empty JS shell; Allianz and Cigna global career sites load but
+      UAE-specific data roles not confirmed, left out
