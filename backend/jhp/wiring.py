@@ -48,13 +48,43 @@ from jhp.pipeline.clock import SystemClock
 from jhp.pipeline.events import DbEventSink
 from jhp.pipeline.ports import BudgetCheck, RunUsage
 from jhp.pipeline.reads import SqlPipelineReads
-from jhp.pipeline.scanner_http import HttpScannerClient
 from jhp.pipeline.services import Services
+from jhp.domain.ingest import SqlIngestService
+from jhp.sources.scan_step import SourceScanStage
+from jhp.sources.scanner_client import HttpScannerClient
+from jhp.sources.sinks import InboxSink, NetworkLogSink
+from jhp.sources.store import SourcesStore
 from jhp.worker.handlers import ai as ai_handlers
 from jhp.worker.handlers import cv as cv_handlers
 from jhp.worker.handlers.integrations import AlertsSourceImpl, HandlerContext, default_fetcher_factory
 
 log = logging.getLogger("jhp.wiring")
+
+
+class LazyScannerClient:
+    """The scanner client, built on first use: the token file is read when a scan or fetch is actually made, so the worker
+    starts (and serves every other task) even if the scanner token is not there yet. The token is never logged."""
+
+    def __init__(self) -> None:
+        self._client: HttpScannerClient | None = None
+
+    def _get(self) -> HttpScannerClient:
+        if self._client is None:
+            self._client = HttpScannerClient.from_env()
+        return self._client
+
+    def scan(self, req):
+        return self._get().scan(req)
+
+    def fetch_posting(self, url: str):
+        return self._get().fetch_posting(url)
+
+    def liveness(self, items):
+        return self._get().liveness(items)
+
+    def close(self) -> None:
+        if self._client is not None:
+            self._client.close()
 
 
 class LlmBudget:
@@ -106,6 +136,8 @@ class WorkerWiring:
     documents: DocumentStore
     parser: CvParser
     integrations: HandlerContext
+    scanner: LazyScannerClient
+    sources: SourcesStore
 
 
 @dataclass
@@ -131,13 +163,13 @@ def _cv_stack(engine: Engine, config: AppConfig, clock: Clock, router: Router, s
 
 
 def _integrations(engine: Engine, config: AppConfig, secrets: DbSecretStore, settings: SqlSettingsRepo,
-                  clock: Clock) -> HandlerContext:
+                  clock: Clock, scanner: LazyScannerClient) -> HandlerContext:
     """WP9: the context its task handlers read as `ctx.services.integrations`. Outbound calls go through its SafeFetcher
     (https/443, public addresses only, host-only network_log rows) or the scanner client (fetch_url)."""
     register_integration_secrets(engine)
     services = IntegrationServices.create(engine, secrets, settings, clock=clock, extension_id=config.extension_id,
                                           public_origin=config.public_origin, contacts=SqlContactsRepo(engine))
-    return HandlerContext(services=services, fetcher_for=default_fetcher_factory(services), scanner=HttpScannerClient(),
+    return HandlerContext(services=services, fetcher_for=default_fetcher_factory(services), scanner=scanner,
                           apollo_limits=ApolloLimits.load_default())
 
 
@@ -158,10 +190,12 @@ def wire_worker(engine: Engine, config: AppConfig | None = None, master_key: byt
     onboarding_deps.configure(lambda: build_wizard_service(engine, settings, secrets, clock))
     onboarding_deps.configure_llm(lambda: router)
     stack = _cv_stack(engine, config, clock, router, settings)
+    scanner = LazyScannerClient()
     cv_handlers.configure(lambda _ctx: stack.parser)
     return WorkerWiring(config=config, engine=engine, clock=clock, secrets=secrets, settings=settings, router=router,
                         library=library, budget=LlmBudget(engine, ledger, settings), cv=stack.cv, drafts=stack.drafts,
-                        documents=stack.docs, parser=stack.parser, integrations=_integrations(engine, config, secrets, settings, clock))
+                        documents=stack.docs, parser=stack.parser, integrations=_integrations(engine, config, secrets, settings, clock, scanner),
+                        scanner=scanner, sources=SourcesStore(engine, clock.now))
 
 
 def assemble_services(wired: WorkerWiring, *, scorer=None, ingest=None, **optional) -> Services | None:
@@ -176,7 +210,8 @@ def assemble_services(wired: WorkerWiring, *, scorer=None, ingest=None, **option
         engine=engine, clock=clock, reads=SqlPipelineReads(engine), jobs=SqlJobsRepo(engine), scorer=scorer, ingest=ingest,
         cv=wired.cv, drafts=wired.drafts, documents=wired.documents, settings=wired.settings, profile=SqlProfileRepo(engine),
         workspace=Path(wired.config.workspace_dir), events=DbEventSink(engine, clock.now), budget=wired.budget,
-        alerts=AlertsSourceImpl(wired.integrations), integrations=wired.integrations, cv_parser=wired.parser, **optional)
+        alerts=AlertsSourceImpl(wired.integrations), integrations=wired.integrations, cv_parser=wired.parser,
+        scan=SourceScanStage(wired.scanner, wired.sources, InboxSink(engine, clock), NetworkLogSink(engine)), **optional)
 
 
 @dataclass(frozen=True)
@@ -186,12 +221,15 @@ class TaskServices:
 
     integrations: HandlerContext
     cv_parser: CvParser
+    scanner: LazyScannerClient
 
 
 def build_runtime(engine: Engine) -> tuple[Services | None, TaskServices]:
     """Bind everything that exists. Returns the pipeline Services (None while a port is unbound) and the task services."""
     wired = wire_worker(engine)
-    return assemble_services(wired), TaskServices(integrations=wired.integrations, cv_parser=wired.parser)
+    ingest = SqlIngestService(engine, SqlJobsRepo(engine), SqlProfileRepo(engine).get, wired.clock)
+    services = assemble_services(wired, ingest=ingest)
+    return services, TaskServices(integrations=wired.integrations, cv_parser=wired.parser, scanner=wired.scanner)
 
 
 def build_services(engine: Engine) -> Services | None:

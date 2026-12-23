@@ -1,6 +1,8 @@
 """The worker's composition root binds real implementations (no doubles) and fails closed when a port is missing."""
 import logging
 
+import pytest
+
 from sqlalchemy import insert
 
 from contracts import tables
@@ -192,3 +194,42 @@ def test_complete_services_carry_the_same_task_dependencies(worker_env):
     built = assemble_services(wired, scorer=Port(), ingest=Port())
     assert built.integrations is wired.integrations and built.cv_parser is wired.parser
     assert type(built.alerts).__name__ == "AlertsSourceImpl" and built.apollo is None  # Apollo is never called by the pipeline
+
+
+def test_the_scan_step_and_detect_source_use_the_one_lazy_scanner_client(worker_env, monkeypatch, tmp_path):
+    from jhp.sources.scan_step import SourceScanStage
+    from jhp.sources.scanner_client import HttpScannerClient, ScannerError
+    from jhp.worker.handlers.sources import _wired_scanner
+    from jhp.worker.registry import TaskContext
+
+    _, wired = worker_env
+    built = assemble_services(wired, scorer=Port(), ingest=Port())
+    assert isinstance(built.scan, SourceScanStage) and built.scan.scanner is wired.scanner and built.scan.store is wired.sources
+    assert wired.integrations.scanner is wired.scanner
+    ctx = TaskContext(task_id=1, kind="detect_source", engine=wired.engine, clock=wired.clock.now, services=built)
+    assert _wired_scanner(ctx) is wired.scanner
+    # Nothing is read at start; the token file is only needed when the scanner is first used, and never shows in the error.
+    token_file = tmp_path / "scanner.token"
+    monkeypatch.setenv("JHP_SCANNER_TOKEN_FILE", str(token_file))
+    with pytest.raises(ScannerError) as missing:
+        wired.scanner.fetch_posting("https://jobs.example.com/x")
+    assert str(token_file) not in str(missing.value)
+    token_file.write_text("b" * 64, encoding="ascii")
+    monkeypatch.setenv("JHP_SCANNER_URL", "http://scanner:8080")
+    assert isinstance(wired.scanner._get(), HttpScannerClient)
+    wired.scanner.close()
+
+
+def test_the_ingest_step_reads_the_inbox_through_wp3s_service(worker_env, monkeypatch):
+    from jhp.domain.ingest import SqlIngestService
+    from jhp.worker import main as worker_main
+
+    services, wired = worker_env
+    worker_environment(monkeypatch, wired)
+    import jhp.wiring as wiring
+
+    captured = {}
+    real = wiring.assemble_services
+    monkeypatch.setattr(wiring, "assemble_services", lambda w, **kw: captured.setdefault("kw", kw) and real(w, **kw))
+    worker_main.load_runtime(services.engine)
+    assert isinstance(captured["kw"]["ingest"], SqlIngestService)
