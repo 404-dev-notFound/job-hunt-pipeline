@@ -1,0 +1,13 @@
+[
+ {"url": "https://evil.example/jobs?gh_jid=123", "canonical": "greenhouse:evil.example:123", "why": "a gh_jid on a non-board host is scoped to that host"},
+ {"url": "https://boards.greenhouse.io/acme/jobs/123", "canonical": "greenhouse:123", "why": "the real posting keeps the global key"},
+ {"url": "https://EVIL.example./jobs?gh_jid=123&utm_source=x", "canonical": "greenhouse:evil.example:123", "why": "host folded, tracking dropped, same scope"},
+ {"url": "https://boards.greenhouse.io.evil.example/acme?gh_jid=123", "canonical": "greenhouse:boards.greenhouse.io.evil.example:123", "why": "suffix spoof of a board host is not a board host"},
+ {"url": "https://job-boards.greenhouse.io/acme?gh_jid=123", "canonical": "greenhouse:123", "why": "gh_jid on a real board host is global"},
+ {"url": "https://job-boards.eu.greenhouse.io/acme/jobs/123?gh_jid=123", "canonical": "greenhouse:123", "why": "path and query agree"},
+ {"url": "https://boards.greenhouse.io/acme/jobs/123?gh_jid=124", "canonical": "https://boards.greenhouse.io/acme/jobs/123?gh_jid=124", "why": "path and query disagree: not one posting, full URL key"},
+ {"url": "https://careers.acme.example/open?gh_jid=00123", "canonical": "greenhouse:careers.acme.example:00123", "why": "ids are opaque digits, no numeric folding"},
+ {"url": "https://careers.acme.example/open?gh_jid=12a", "canonical": "https://careers.acme.example/open?gh_jid=12a", "why": "non-numeric gh_jid is ignored"},
+ {"url": "https://evil.example/jobs?gh_jid=123&gh_jid=999", "canonical": "greenhouse:evil.example:123", "why": "first value wins"},
+ {"url": "https://careers.example.com/open?gh_jid=4012345&utm_source=x", "canonical": "greenhouse:careers.example.com:4012345", "why": "row 15 of the shared 200-URL file, whose expectation predates host scoping"}
+]
