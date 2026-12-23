@@ -1,0 +1,1928 @@
+[
+ {
+  "url": "https://www.linkedin.com/jobs/view/3912345678/",
+  "normalize": "https://www.linkedin.com/jobs/view/3912345678",
+  "canonical": "linkedin.com:3912345678",
+  "language_key": "https://www.linkedin.com/jobs/view/3912345678",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "3912345678"
+  ]
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/view/senior-ml-engineer-at-acme-3912345678?trk=public_jobs&refId=abc",
+  "normalize": "https://www.linkedin.com/jobs/view/senior-ml-engineer-at-acme-3912345678?refId=abc",
+  "canonical": "linkedin.com:3912345678",
+  "language_key": "https://www.linkedin.com/jobs/view/senior-ml-engineer-at-acme-3912345678?refId=abc",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "3912345678"
+  ]
+ },
+ {
+  "url": "https://ae.linkedin.com/jobs/view/3912345678",
+  "normalize": "https://ae.linkedin.com/jobs/view/3912345678",
+  "canonical": "linkedin.com:3912345678",
+  "language_key": "https://ae.linkedin.com/jobs/view/3912345678",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "3912345678"
+  ]
+ },
+ {
+  "url": "https://www.linkedin.com/comm/jobs/view/3912345678/",
+  "normalize": "https://www.linkedin.com/comm/jobs/view/3912345678",
+  "canonical": "linkedin.com:3912345678",
+  "language_key": "https://www.linkedin.com/comm/jobs/view/3912345678",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "3912345678"
+  ]
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/collections/recommended/?currentJobId=3912345678",
+  "normalize": "https://www.linkedin.com/jobs/collections/recommended?currentJobId=3912345678",
+  "canonical": "linkedin.com:3912345678",
+  "language_key": "https://www.linkedin.com/jobs/collections/recommended?currentJobId=3912345678",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "3912345678"
+  ]
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/search/?currentJobId=3912345678&keywords=ml",
+  "normalize": "https://www.linkedin.com/jobs/search?currentJobId=3912345678&keywords=ml",
+  "canonical": "linkedin.com:3912345678",
+  "language_key": "https://www.linkedin.com/jobs/search?currentJobId=3912345678&keywords=ml",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "3912345678"
+  ]
+ },
+ {
+  "url": "https://linkedin.com.evil.example/jobs/view/3912345678",
+  "normalize": "https://linkedin.com.evil.example/jobs/view/3912345678",
+  "canonical": "https://linkedin.com.evil.example/jobs/view/3912345678",
+  "language_key": "https://linkedin.com.evil.example/jobs/view/3912345678",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/view/abc/",
+  "normalize": "https://www.linkedin.com/jobs/view/abc",
+  "canonical": "https://www.linkedin.com/jobs/view/abc",
+  "language_key": "https://www.linkedin.com/jobs/view/abc",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://www.indeed.com/viewjob?jk=abc123def456",
+  "normalize": "https://www.indeed.com/viewjob?jk=abc123def456",
+  "canonical": "indeed.com:abc123def456",
+  "language_key": "https://www.indeed.com/viewjob?jk=abc123def456",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "indeed.com",
+   "abc123def456"
+  ]
+ },
+ {
+  "url": "https://ae.indeed.com/viewjob?jk=abc123def456&from=serp",
+  "normalize": "https://ae.indeed.com/viewjob?from=serp&jk=abc123def456",
+  "canonical": "indeed.com:abc123def456",
+  "language_key": "https://ae.indeed.com/viewjob?from=serp&jk=abc123def456",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "indeed.com",
+   "abc123def456"
+  ]
+ },
+ {
+  "url": "https://uk.indeed.com/jobs?q=ml&vjk=abc123def456",
+  "normalize": "https://uk.indeed.com/jobs?q=ml&vjk=abc123def456",
+  "canonical": "indeed.com:abc123def456",
+  "language_key": "https://uk.indeed.com/jobs?q=ml&vjk=abc123def456",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "indeed.com",
+   "abc123def456"
+  ]
+ },
+ {
+  "url": "https://myindeed.com/viewjob?jk=zzz",
+  "normalize": "https://myindeed.com/viewjob?jk=zzz",
+  "canonical": "https://myindeed.com/viewjob?jk=zzz",
+  "language_key": "https://myindeed.com/viewjob?jk=zzz",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/4012345",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/4012345",
+  "canonical": "greenhouse:4012345",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/4012345",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/4012345/",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/4012345",
+  "canonical": "greenhouse:4012345",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/4012345",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://job-boards.eu.greenhouse.io/acme/jobs/4012345?gh_src=abc",
+  "normalize": "https://job-boards.eu.greenhouse.io/acme/jobs/4012345",
+  "canonical": "greenhouse:4012345",
+  "language_key": "https://job-boards.eu.greenhouse.io/acme/jobs/4012345",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://careers.example.com/open?gh_jid=4012345&utm_source=x",
+  "normalize": "https://careers.example.com/open?gh_jid=4012345",
+  "canonical": "greenhouse:4012345",
+  "language_key": "https://careers.example.com/open?gh_jid=4012345",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/4012345?gh_jid=999",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/4012345?gh_jid=999",
+  "canonical": "https://boards.greenhouse.io/acme/jobs/4012345?gh_jid=999",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/4012345?gh_jid=999",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/embed/job_app?token=4012345&for=acme",
+  "normalize": "https://boards.greenhouse.io/embed/job_app?for=acme&token=4012345",
+  "canonical": "greenhouse:4012345",
+  "language_key": "https://boards.greenhouse.io/embed/job_app?for=acme&token=4012345",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards-api.greenhouse.io/v1/boards/acme/jobs/4012345",
+  "normalize": "https://boards-api.greenhouse.io/v1/boards/acme/jobs/4012345",
+  "canonical": "greenhouse:4012345",
+  "language_key": "https://boards-api.greenhouse.io/v1/boards/acme/jobs/4012345",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.lever.co/acme/0a1b2c3d-1111-2222-3333-444455556666",
+  "normalize": "https://jobs.lever.co/acme/0a1b2c3d-1111-2222-3333-444455556666",
+  "canonical": "https://jobs.lever.co/acme/0a1b2c3d-1111-2222-3333-444455556666",
+  "language_key": "https://jobs.lever.co/acme/0a1b2c3d-1111-2222-3333-444455556666",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.lever.co/acme/0a1b2c3d-1111-2222-3333-444455556666/apply?lever-source=LinkedIn",
+  "normalize": "https://jobs.lever.co/acme/0a1b2c3d-1111-2222-3333-444455556666/apply?lever-source=LinkedIn",
+  "canonical": "https://jobs.lever.co/acme/0a1b2c3d-1111-2222-3333-444455556666",
+  "language_key": "https://jobs.lever.co/acme/0a1b2c3d-1111-2222-3333-444455556666/apply?lever-source=LinkedIn",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.eu.lever.co/acme/0a1b2c3d-1111-2222-3333-444455556666/apply",
+  "normalize": "https://jobs.eu.lever.co/acme/0a1b2c3d-1111-2222-3333-444455556666/apply",
+  "canonical": "https://jobs.eu.lever.co/acme/0a1b2c3d-1111-2222-3333-444455556666",
+  "language_key": "https://jobs.eu.lever.co/acme/0a1b2c3d-1111-2222-3333-444455556666/apply",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.ashbyhq.com/acme/0a1b2c3d-1111-2222-3333-444455556666/application",
+  "normalize": "https://jobs.ashbyhq.com/acme/0a1b2c3d-1111-2222-3333-444455556666/application",
+  "canonical": "https://jobs.ashbyhq.com/acme/0a1b2c3d-1111-2222-3333-444455556666",
+  "language_key": "https://jobs.ashbyhq.com/acme/0a1b2c3d-1111-2222-3333-444455556666/application",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.ashbyhq.com/Acme/0a1b2c3d-1111-2222-3333-444455556666",
+  "normalize": "https://jobs.ashbyhq.com/Acme/0a1b2c3d-1111-2222-3333-444455556666",
+  "canonical": "https://jobs.ashbyhq.com/acme/0a1b2c3d-1111-2222-3333-444455556666",
+  "language_key": "https://jobs.ashbyhq.com/Acme/0a1b2c3d-1111-2222-3333-444455556666",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.smartrecruiters.com/AcmeCorp/743999912345-ml-engineer",
+  "normalize": "https://jobs.smartrecruiters.com/AcmeCorp/743999912345-ml-engineer",
+  "canonical": "smartrecruiters:acmecorp/743999912345",
+  "language_key": "https://jobs.smartrecruiters.com/AcmeCorp/743999912345-ml-engineer",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.smartrecruiters.com/acmecorp/743999912345",
+  "normalize": "https://jobs.smartrecruiters.com/acmecorp/743999912345",
+  "canonical": "smartrecruiters:acmecorp/743999912345",
+  "language_key": "https://jobs.smartrecruiters.com/acmecorp/743999912345",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://api.smartrecruiters.com/v1/companies/AcmeCorp/postings/743999912345",
+  "normalize": "https://api.smartrecruiters.com/v1/companies/AcmeCorp/postings/743999912345",
+  "canonical": "smartrecruiters:acmecorp/743999912345",
+  "language_key": "https://api.smartrecruiters.com/v1/companies/AcmeCorp/postings/743999912345",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://apply.workable.com/acme/j/ABC123DEF/",
+  "normalize": "https://apply.workable.com/acme/j/ABC123DEF",
+  "canonical": "https://apply.workable.com/j/abc123def",
+  "language_key": "https://apply.workable.com/acme/j/ABC123DEF",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://apply.workable.com/j/ABC123DEF/apply",
+  "normalize": "https://apply.workable.com/j/ABC123DEF/apply",
+  "canonical": "https://apply.workable.com/j/abc123def",
+  "language_key": "https://apply.workable.com/j/ABC123DEF/apply",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://acme.wd3.myworkdayjobs.com/en-US/careers/job/Dubai/ML-Engineer_R-1042",
+  "normalize": "https://acme.wd3.myworkdayjobs.com/en-US/careers/job/Dubai/ML-Engineer_R-1042",
+  "canonical": "https://acme.wd3.myworkdayjobs.com/en-us/careers/job/dubai/ml-engineer_r-1042",
+  "language_key": "https://acme.wd3.myworkdayjobs.com/en-US/careers/job/Dubai/ML-Engineer_R-1042",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://acme.wd3.myworkdayjobs.com/en-US/careers/job/Dubai/ML-Engineer_R-1042/apply",
+  "normalize": "https://acme.wd3.myworkdayjobs.com/en-US/careers/job/Dubai/ML-Engineer_R-1042/apply",
+  "canonical": "https://acme.wd3.myworkdayjobs.com/en-us/careers/job/dubai/ml-engineer_r-1042/apply",
+  "language_key": "https://acme.wd3.myworkdayjobs.com/en-US/careers/job/Dubai/ML-Engineer_R-1042/apply",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://Careers.Example.com/Jobs/1042/?utm_source=a&utm_medium=b",
+  "normalize": "https://careers.example.com/Jobs/1042",
+  "canonical": "https://careers.example.com/jobs/1042",
+  "language_key": "https://careers.example.com/Jobs/1042",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "http://careers.example.com/jobs/1042",
+  "normalize": "https://careers.example.com/jobs/1042",
+  "canonical": "https://careers.example.com/jobs/1042",
+  "language_key": "https://careers.example.com/jobs/1042",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://careers.example.com/jobs/1042#section",
+  "normalize": "https://careers.example.com/jobs/1042",
+  "canonical": "https://careers.example.com/jobs/1042",
+  "language_key": "https://careers.example.com/jobs/1042",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://careers.example.com/jobs/1042?b=2&a=1",
+  "normalize": "https://careers.example.com/jobs/1042?a=1&b=2",
+  "canonical": "https://careers.example.com/jobs/1042?a=1&b=2",
+  "language_key": "https://careers.example.com/jobs/1042?a=1&b=2",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://careers.example.com/jobs/1042?a=1&b=2",
+  "normalize": "https://careers.example.com/jobs/1042?a=1&b=2",
+  "canonical": "https://careers.example.com/jobs/1042?a=1&b=2",
+  "language_key": "https://careers.example.com/jobs/1042?a=1&b=2",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://careers.example.com/jobs/1042?ref=x&source=y",
+  "normalize": "https://careers.example.com/jobs/1042?ref=x&source=y",
+  "canonical": "https://careers.example.com/jobs/1042",
+  "language_key": "https://careers.example.com/jobs/1042?ref=x&source=y",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://careers.example.com/jobs/1042?lang=de",
+  "normalize": "https://careers.example.com/jobs/1042?lang=de",
+  "canonical": "https://careers.example.com/jobs/1042",
+  "language_key": "https://careers.example.com/jobs/1042",
+  "language": "de",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://careers.example.com/jobs/1042?language=en_GB",
+  "normalize": "https://careers.example.com/jobs/1042?language=en_GB",
+  "canonical": "https://careers.example.com/jobs/1042",
+  "language_key": "https://careers.example.com/jobs/1042",
+  "language": "en",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://careers.example.com/jobs/1042?locale=fr-CA&x=1",
+  "normalize": "https://careers.example.com/jobs/1042?locale=fr-CA&x=1",
+  "canonical": "https://careers.example.com/jobs/1042?x=1",
+  "language_key": "https://careers.example.com/jobs/1042?x=1",
+  "language": "fr",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://careers.example.com./jobs/1042",
+  "normalize": "https://careers.example.com/jobs/1042",
+  "canonical": "https://careers.example.com/jobs/1042",
+  "language_key": "https://careers.example.com/jobs/1042",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://careers.example.com:443/jobs/1042",
+  "normalize": "https://careers.example.com/jobs/1042",
+  "canonical": "https://careers.example.com/jobs/1042",
+  "language_key": "https://careers.example.com/jobs/1042",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://careers.example.com:8443/jobs/1042",
+  "normalize": "https://careers.example.com:8443/jobs/1042",
+  "canonical": "https://careers.example.com:8443/jobs/1042",
+  "language_key": "https://careers.example.com:8443/jobs/1042",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://careers.example.com/jobs/a b",
+  "normalize": "https://careers.example.com/jobs/a%20b",
+  "canonical": "https://careers.example.com/jobs/a%20b",
+  "language_key": "https://careers.example.com/jobs/a%20b",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://careers.example.com/jobs/café",
+  "normalize": "https://careers.example.com/jobs/caf%C3%A9",
+  "canonical": "https://careers.example.com/jobs/caf%c3%a9",
+  "language_key": "https://careers.example.com/jobs/caf%C3%A9",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://careers.example.com/a/../b",
+  "normalize": "https://careers.example.com/b",
+  "canonical": "https://careers.example.com/b",
+  "language_key": "https://careers.example.com/b",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://careers.example.com/a//b",
+  "normalize": "https://careers.example.com/a//b",
+  "canonical": "https://careers.example.com/a//b",
+  "language_key": "https://careers.example.com/a//b",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://careers.example.com/",
+  "normalize": "https://careers.example.com/",
+  "canonical": "https://careers.example.com/",
+  "language_key": "https://careers.example.com/",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://careers.example.com",
+  "normalize": "https://careers.example.com/",
+  "canonical": "https://careers.example.com/",
+  "language_key": "https://careers.example.com/",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://careers.example.com/?x=%20y&z=a+b",
+  "normalize": "https://careers.example.com/?x=+y&z=a+b",
+  "canonical": "https://careers.example.com/?x=+y&z=a+b",
+  "language_key": "https://careers.example.com/?x=+y&z=a+b",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://careers.example.com/p?q=éè",
+  "normalize": "https://careers.example.com/p?q=%C3%A9%C3%A8",
+  "canonical": "https://careers.example.com/p?q=%C3%A9%C3%A8",
+  "language_key": "https://careers.example.com/p?q=%C3%A9%C3%A8",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://careers.example.com/p?empty=&flag",
+  "normalize": "https://careers.example.com/p?empty=&flag=",
+  "canonical": "https://careers.example.com/p?empty=&flag=",
+  "language_key": "https://careers.example.com/p?empty=&flag=",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://careers.example.com/p?a=1&a=2&a=0",
+  "normalize": "https://careers.example.com/p?a=0&a=1&a=2",
+  "canonical": "https://careers.example.com/p?a=0&a=1&a=2",
+  "language_key": "https://careers.example.com/p?a=0&a=1&a=2",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://münchen.example.com/jobs/1",
+  "normalize": "https://xn--mnchen-3ya.example.com/jobs/1",
+  "canonical": "https://xn--mnchen-3ya.example.com/jobs/1",
+  "language_key": "https://xn--mnchen-3ya.example.com/jobs/1",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://app.mokahr.com/apps/acme#/job/abc-123",
+  "normalize": "https://app.mokahr.com/apps/acme?mokahr_job_id=abc-123",
+  "canonical": "https://app.mokahr.com/apps/acme?mokahr_job_id=abc-123",
+  "language_key": "https://app.mokahr.com/apps/acme?mokahr_job_id=abc-123",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://careers.example.com/page#/job/777",
+  "normalize": "https://careers.example.com/page?_fragment_job_id=777",
+  "canonical": "https://careers.example.com/page?_fragment_job_id=777",
+  "language_key": "https://careers.example.com/page?_fragment_job_id=777",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://careers.example.com/page#/jobs/777?x=1",
+  "normalize": "https://careers.example.com/page?_fragment_job_id=777",
+  "canonical": "https://careers.example.com/page?_fragment_job_id=777",
+  "language_key": "https://careers.example.com/page?_fragment_job_id=777",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://himalayas.app/companies/acme/jobs/ml-engineer?utm_source=x",
+  "normalize": "https://himalayas.app/companies/acme/jobs/ml-engineer",
+  "canonical": "https://himalayas.app/companies/acme/jobs/ml-engineer",
+  "language_key": "https://himalayas.app/companies/acme/jobs/ml-engineer",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "himalayas.app",
+   "acme/ml-engineer"
+  ]
+ },
+ {
+  "url": "https://jobicy.com/jobs/123456-ml-engineer",
+  "normalize": "https://jobicy.com/jobs/123456-ml-engineer",
+  "canonical": "https://jobicy.com/jobs/123456-ml-engineer",
+  "language_key": "https://jobicy.com/jobs/123456-ml-engineer",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "jobicy.com",
+   "123456"
+  ]
+ },
+ {
+  "url": "https://jobicy.com/jobs/ml-engineer",
+  "normalize": "https://jobicy.com/jobs/ml-engineer",
+  "canonical": "https://jobicy.com/jobs/ml-engineer",
+  "language_key": "https://jobicy.com/jobs/ml-engineer",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://www.glassdoor.com/job-listing/ml-engineer-acme-JV_IC1234.htm?jl=1",
+  "normalize": "https://www.glassdoor.com/job-listing/ml-engineer-acme-JV_IC1234.htm?jl=1",
+  "canonical": "https://www.glassdoor.com/job-listing/ml-engineer-acme-jv_ic1234.htm?jl=1",
+  "language_key": "https://www.glassdoor.com/job-listing/ml-engineer-acme-JV_IC1234.htm?jl=1",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://remotive.com/remote-jobs/ai-ml/ml-engineer-123",
+  "normalize": "https://remotive.com/remote-jobs/ai-ml/ml-engineer-123",
+  "canonical": "https://remotive.com/remote-jobs/ai-ml/ml-engineer-123",
+  "language_key": "https://remotive.com/remote-jobs/ai-ml/ml-engineer-123",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io.evil.example/acme/jobs/1",
+  "normalize": "https://boards.greenhouse.io.evil.example/acme/jobs/1",
+  "canonical": "https://boards.greenhouse.io.evil.example/acme/jobs/1",
+  "language_key": "https://boards.greenhouse.io.evil.example/acme/jobs/1",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "",
+  "normalize": "",
+  "canonical": "",
+  "language_key": "",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": " ",
+  "normalize": "",
+  "canonical": "",
+  "language_key": "",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "N/A",
+  "normalize": "",
+  "canonical": "",
+  "language_key": "",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "TBD",
+  "normalize": "",
+  "canonical": "",
+  "language_key": "",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "local:jds/foo.md",
+  "normalize": "",
+  "canonical": "",
+  "language_key": "",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "ftp://example.com/x",
+  "normalize": "",
+  "canonical": "",
+  "language_key": "",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "not a url",
+  "normalize": "",
+  "canonical": "",
+  "language_key": "",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "mailto:a@b.com",
+  "normalize": "",
+  "canonical": "",
+  "language_key": "",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "javascript:alert(1)",
+  "normalize": "",
+  "canonical": "",
+  "language_key": "",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://",
+  "normalize": "",
+  "canonical": "",
+  "language_key": "",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https:///x",
+  "normalize": "https://x/",
+  "canonical": "https://x/",
+  "language_key": "https://x/",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://careers.example.com/jobs/1000",
+  "normalize": "https://careers.example.com/jobs/1000",
+  "canonical": "https://careers.example.com/jobs/1000",
+  "language_key": "https://careers.example.com/jobs/1000",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/1037/",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/1037",
+  "canonical": "greenhouse:1037",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/1037",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.lever.co/acme/1074?utm_campaign=z",
+  "normalize": "https://jobs.lever.co/acme/1074",
+  "canonical": "https://jobs.lever.co/acme/1074",
+  "language_key": "https://jobs.lever.co/acme/1074",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/view/1111?ref=r&id=7",
+  "normalize": "https://www.linkedin.com/jobs/view/1111?id=7&ref=r",
+  "canonical": "linkedin.com:1111",
+  "language_key": "https://www.linkedin.com/jobs/view/1111?id=7&ref=r",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "1111"
+  ]
+ },
+ {
+  "url": "https://careers.example.com/jobs/1148#frag",
+  "normalize": "https://careers.example.com/jobs/1148",
+  "canonical": "https://careers.example.com/jobs/1148",
+  "language_key": "https://careers.example.com/jobs/1148",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/1185?gh_src=q&b=1&a=2",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/1185?a=2&b=1",
+  "canonical": "greenhouse:1185",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/1185?a=2&b=1",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.lever.co/acme/1222",
+  "normalize": "https://jobs.lever.co/acme/1222",
+  "canonical": "https://jobs.lever.co/acme/1222",
+  "language_key": "https://jobs.lever.co/acme/1222",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/view/1259/",
+  "normalize": "https://www.linkedin.com/jobs/view/1259",
+  "canonical": "linkedin.com:1259",
+  "language_key": "https://www.linkedin.com/jobs/view/1259",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "1259"
+  ]
+ },
+ {
+  "url": "https://careers.example.com/jobs/1296?utm_campaign=z",
+  "normalize": "https://careers.example.com/jobs/1296",
+  "canonical": "https://careers.example.com/jobs/1296",
+  "language_key": "https://careers.example.com/jobs/1296",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/1333?ref=r&id=7",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/1333?id=7&ref=r",
+  "canonical": "greenhouse:1333",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/1333?id=7&ref=r",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.lever.co/acme/1370#frag",
+  "normalize": "https://jobs.lever.co/acme/1370",
+  "canonical": "https://jobs.lever.co/acme/1370",
+  "language_key": "https://jobs.lever.co/acme/1370",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/view/1407?gh_src=q&b=1&a=2",
+  "normalize": "https://www.linkedin.com/jobs/view/1407?a=2&b=1",
+  "canonical": "linkedin.com:1407",
+  "language_key": "https://www.linkedin.com/jobs/view/1407?a=2&b=1",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "1407"
+  ]
+ },
+ {
+  "url": "https://careers.example.com/jobs/1444",
+  "normalize": "https://careers.example.com/jobs/1444",
+  "canonical": "https://careers.example.com/jobs/1444",
+  "language_key": "https://careers.example.com/jobs/1444",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/1481/",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/1481",
+  "canonical": "greenhouse:1481",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/1481",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.lever.co/acme/1518?utm_campaign=z",
+  "normalize": "https://jobs.lever.co/acme/1518",
+  "canonical": "https://jobs.lever.co/acme/1518",
+  "language_key": "https://jobs.lever.co/acme/1518",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/view/1555?ref=r&id=7",
+  "normalize": "https://www.linkedin.com/jobs/view/1555?id=7&ref=r",
+  "canonical": "linkedin.com:1555",
+  "language_key": "https://www.linkedin.com/jobs/view/1555?id=7&ref=r",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "1555"
+  ]
+ },
+ {
+  "url": "https://careers.example.com/jobs/1592#frag",
+  "normalize": "https://careers.example.com/jobs/1592",
+  "canonical": "https://careers.example.com/jobs/1592",
+  "language_key": "https://careers.example.com/jobs/1592",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/1629?gh_src=q&b=1&a=2",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/1629?a=2&b=1",
+  "canonical": "greenhouse:1629",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/1629?a=2&b=1",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.lever.co/acme/1666",
+  "normalize": "https://jobs.lever.co/acme/1666",
+  "canonical": "https://jobs.lever.co/acme/1666",
+  "language_key": "https://jobs.lever.co/acme/1666",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/view/1703/",
+  "normalize": "https://www.linkedin.com/jobs/view/1703",
+  "canonical": "linkedin.com:1703",
+  "language_key": "https://www.linkedin.com/jobs/view/1703",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "1703"
+  ]
+ },
+ {
+  "url": "https://careers.example.com/jobs/1740?utm_campaign=z",
+  "normalize": "https://careers.example.com/jobs/1740",
+  "canonical": "https://careers.example.com/jobs/1740",
+  "language_key": "https://careers.example.com/jobs/1740",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/1777?ref=r&id=7",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/1777?id=7&ref=r",
+  "canonical": "greenhouse:1777",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/1777?id=7&ref=r",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.lever.co/acme/1814#frag",
+  "normalize": "https://jobs.lever.co/acme/1814",
+  "canonical": "https://jobs.lever.co/acme/1814",
+  "language_key": "https://jobs.lever.co/acme/1814",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/view/1851?gh_src=q&b=1&a=2",
+  "normalize": "https://www.linkedin.com/jobs/view/1851?a=2&b=1",
+  "canonical": "linkedin.com:1851",
+  "language_key": "https://www.linkedin.com/jobs/view/1851?a=2&b=1",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "1851"
+  ]
+ },
+ {
+  "url": "https://careers.example.com/jobs/1888",
+  "normalize": "https://careers.example.com/jobs/1888",
+  "canonical": "https://careers.example.com/jobs/1888",
+  "language_key": "https://careers.example.com/jobs/1888",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/1925/",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/1925",
+  "canonical": "greenhouse:1925",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/1925",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.lever.co/acme/1962?utm_campaign=z",
+  "normalize": "https://jobs.lever.co/acme/1962",
+  "canonical": "https://jobs.lever.co/acme/1962",
+  "language_key": "https://jobs.lever.co/acme/1962",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/view/1999?ref=r&id=7",
+  "normalize": "https://www.linkedin.com/jobs/view/1999?id=7&ref=r",
+  "canonical": "linkedin.com:1999",
+  "language_key": "https://www.linkedin.com/jobs/view/1999?id=7&ref=r",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "1999"
+  ]
+ },
+ {
+  "url": "https://careers.example.com/jobs/2036#frag",
+  "normalize": "https://careers.example.com/jobs/2036",
+  "canonical": "https://careers.example.com/jobs/2036",
+  "language_key": "https://careers.example.com/jobs/2036",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/2073?gh_src=q&b=1&a=2",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/2073?a=2&b=1",
+  "canonical": "greenhouse:2073",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/2073?a=2&b=1",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.lever.co/acme/2110",
+  "normalize": "https://jobs.lever.co/acme/2110",
+  "canonical": "https://jobs.lever.co/acme/2110",
+  "language_key": "https://jobs.lever.co/acme/2110",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/view/2147/",
+  "normalize": "https://www.linkedin.com/jobs/view/2147",
+  "canonical": "linkedin.com:2147",
+  "language_key": "https://www.linkedin.com/jobs/view/2147",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "2147"
+  ]
+ },
+ {
+  "url": "https://careers.example.com/jobs/2184?utm_campaign=z",
+  "normalize": "https://careers.example.com/jobs/2184",
+  "canonical": "https://careers.example.com/jobs/2184",
+  "language_key": "https://careers.example.com/jobs/2184",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/2221?ref=r&id=7",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/2221?id=7&ref=r",
+  "canonical": "greenhouse:2221",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/2221?id=7&ref=r",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.lever.co/acme/2258#frag",
+  "normalize": "https://jobs.lever.co/acme/2258",
+  "canonical": "https://jobs.lever.co/acme/2258",
+  "language_key": "https://jobs.lever.co/acme/2258",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/view/2295?gh_src=q&b=1&a=2",
+  "normalize": "https://www.linkedin.com/jobs/view/2295?a=2&b=1",
+  "canonical": "linkedin.com:2295",
+  "language_key": "https://www.linkedin.com/jobs/view/2295?a=2&b=1",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "2295"
+  ]
+ },
+ {
+  "url": "https://careers.example.com/jobs/2332",
+  "normalize": "https://careers.example.com/jobs/2332",
+  "canonical": "https://careers.example.com/jobs/2332",
+  "language_key": "https://careers.example.com/jobs/2332",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/2369/",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/2369",
+  "canonical": "greenhouse:2369",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/2369",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.lever.co/acme/2406?utm_campaign=z",
+  "normalize": "https://jobs.lever.co/acme/2406",
+  "canonical": "https://jobs.lever.co/acme/2406",
+  "language_key": "https://jobs.lever.co/acme/2406",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/view/2443?ref=r&id=7",
+  "normalize": "https://www.linkedin.com/jobs/view/2443?id=7&ref=r",
+  "canonical": "linkedin.com:2443",
+  "language_key": "https://www.linkedin.com/jobs/view/2443?id=7&ref=r",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "2443"
+  ]
+ },
+ {
+  "url": "https://careers.example.com/jobs/2480#frag",
+  "normalize": "https://careers.example.com/jobs/2480",
+  "canonical": "https://careers.example.com/jobs/2480",
+  "language_key": "https://careers.example.com/jobs/2480",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/2517?gh_src=q&b=1&a=2",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/2517?a=2&b=1",
+  "canonical": "greenhouse:2517",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/2517?a=2&b=1",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.lever.co/acme/2554",
+  "normalize": "https://jobs.lever.co/acme/2554",
+  "canonical": "https://jobs.lever.co/acme/2554",
+  "language_key": "https://jobs.lever.co/acme/2554",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/view/2591/",
+  "normalize": "https://www.linkedin.com/jobs/view/2591",
+  "canonical": "linkedin.com:2591",
+  "language_key": "https://www.linkedin.com/jobs/view/2591",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "2591"
+  ]
+ },
+ {
+  "url": "https://careers.example.com/jobs/2628?utm_campaign=z",
+  "normalize": "https://careers.example.com/jobs/2628",
+  "canonical": "https://careers.example.com/jobs/2628",
+  "language_key": "https://careers.example.com/jobs/2628",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/2665?ref=r&id=7",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/2665?id=7&ref=r",
+  "canonical": "greenhouse:2665",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/2665?id=7&ref=r",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.lever.co/acme/2702#frag",
+  "normalize": "https://jobs.lever.co/acme/2702",
+  "canonical": "https://jobs.lever.co/acme/2702",
+  "language_key": "https://jobs.lever.co/acme/2702",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/view/2739?gh_src=q&b=1&a=2",
+  "normalize": "https://www.linkedin.com/jobs/view/2739?a=2&b=1",
+  "canonical": "linkedin.com:2739",
+  "language_key": "https://www.linkedin.com/jobs/view/2739?a=2&b=1",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "2739"
+  ]
+ },
+ {
+  "url": "https://careers.example.com/jobs/2776",
+  "normalize": "https://careers.example.com/jobs/2776",
+  "canonical": "https://careers.example.com/jobs/2776",
+  "language_key": "https://careers.example.com/jobs/2776",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/2813/",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/2813",
+  "canonical": "greenhouse:2813",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/2813",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.lever.co/acme/2850?utm_campaign=z",
+  "normalize": "https://jobs.lever.co/acme/2850",
+  "canonical": "https://jobs.lever.co/acme/2850",
+  "language_key": "https://jobs.lever.co/acme/2850",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/view/2887?ref=r&id=7",
+  "normalize": "https://www.linkedin.com/jobs/view/2887?id=7&ref=r",
+  "canonical": "linkedin.com:2887",
+  "language_key": "https://www.linkedin.com/jobs/view/2887?id=7&ref=r",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "2887"
+  ]
+ },
+ {
+  "url": "https://careers.example.com/jobs/2924#frag",
+  "normalize": "https://careers.example.com/jobs/2924",
+  "canonical": "https://careers.example.com/jobs/2924",
+  "language_key": "https://careers.example.com/jobs/2924",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/2961?gh_src=q&b=1&a=2",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/2961?a=2&b=1",
+  "canonical": "greenhouse:2961",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/2961?a=2&b=1",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.lever.co/acme/2998",
+  "normalize": "https://jobs.lever.co/acme/2998",
+  "canonical": "https://jobs.lever.co/acme/2998",
+  "language_key": "https://jobs.lever.co/acme/2998",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/view/3035/",
+  "normalize": "https://www.linkedin.com/jobs/view/3035",
+  "canonical": "linkedin.com:3035",
+  "language_key": "https://www.linkedin.com/jobs/view/3035",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "3035"
+  ]
+ },
+ {
+  "url": "https://careers.example.com/jobs/3072?utm_campaign=z",
+  "normalize": "https://careers.example.com/jobs/3072",
+  "canonical": "https://careers.example.com/jobs/3072",
+  "language_key": "https://careers.example.com/jobs/3072",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/3109?ref=r&id=7",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/3109?id=7&ref=r",
+  "canonical": "greenhouse:3109",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/3109?id=7&ref=r",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.lever.co/acme/3146#frag",
+  "normalize": "https://jobs.lever.co/acme/3146",
+  "canonical": "https://jobs.lever.co/acme/3146",
+  "language_key": "https://jobs.lever.co/acme/3146",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/view/3183?gh_src=q&b=1&a=2",
+  "normalize": "https://www.linkedin.com/jobs/view/3183?a=2&b=1",
+  "canonical": "linkedin.com:3183",
+  "language_key": "https://www.linkedin.com/jobs/view/3183?a=2&b=1",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "3183"
+  ]
+ },
+ {
+  "url": "https://careers.example.com/jobs/3220",
+  "normalize": "https://careers.example.com/jobs/3220",
+  "canonical": "https://careers.example.com/jobs/3220",
+  "language_key": "https://careers.example.com/jobs/3220",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/3257/",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/3257",
+  "canonical": "greenhouse:3257",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/3257",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.lever.co/acme/3294?utm_campaign=z",
+  "normalize": "https://jobs.lever.co/acme/3294",
+  "canonical": "https://jobs.lever.co/acme/3294",
+  "language_key": "https://jobs.lever.co/acme/3294",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/view/3331?ref=r&id=7",
+  "normalize": "https://www.linkedin.com/jobs/view/3331?id=7&ref=r",
+  "canonical": "linkedin.com:3331",
+  "language_key": "https://www.linkedin.com/jobs/view/3331?id=7&ref=r",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "3331"
+  ]
+ },
+ {
+  "url": "https://careers.example.com/jobs/3368#frag",
+  "normalize": "https://careers.example.com/jobs/3368",
+  "canonical": "https://careers.example.com/jobs/3368",
+  "language_key": "https://careers.example.com/jobs/3368",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/3405?gh_src=q&b=1&a=2",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/3405?a=2&b=1",
+  "canonical": "greenhouse:3405",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/3405?a=2&b=1",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.lever.co/acme/3442",
+  "normalize": "https://jobs.lever.co/acme/3442",
+  "canonical": "https://jobs.lever.co/acme/3442",
+  "language_key": "https://jobs.lever.co/acme/3442",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/view/3479/",
+  "normalize": "https://www.linkedin.com/jobs/view/3479",
+  "canonical": "linkedin.com:3479",
+  "language_key": "https://www.linkedin.com/jobs/view/3479",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "3479"
+  ]
+ },
+ {
+  "url": "https://careers.example.com/jobs/3516?utm_campaign=z",
+  "normalize": "https://careers.example.com/jobs/3516",
+  "canonical": "https://careers.example.com/jobs/3516",
+  "language_key": "https://careers.example.com/jobs/3516",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/3553?ref=r&id=7",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/3553?id=7&ref=r",
+  "canonical": "greenhouse:3553",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/3553?id=7&ref=r",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.lever.co/acme/3590#frag",
+  "normalize": "https://jobs.lever.co/acme/3590",
+  "canonical": "https://jobs.lever.co/acme/3590",
+  "language_key": "https://jobs.lever.co/acme/3590",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/view/3627?gh_src=q&b=1&a=2",
+  "normalize": "https://www.linkedin.com/jobs/view/3627?a=2&b=1",
+  "canonical": "linkedin.com:3627",
+  "language_key": "https://www.linkedin.com/jobs/view/3627?a=2&b=1",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "3627"
+  ]
+ },
+ {
+  "url": "https://careers.example.com/jobs/3664",
+  "normalize": "https://careers.example.com/jobs/3664",
+  "canonical": "https://careers.example.com/jobs/3664",
+  "language_key": "https://careers.example.com/jobs/3664",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/3701/",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/3701",
+  "canonical": "greenhouse:3701",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/3701",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.lever.co/acme/3738?utm_campaign=z",
+  "normalize": "https://jobs.lever.co/acme/3738",
+  "canonical": "https://jobs.lever.co/acme/3738",
+  "language_key": "https://jobs.lever.co/acme/3738",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/view/3775?ref=r&id=7",
+  "normalize": "https://www.linkedin.com/jobs/view/3775?id=7&ref=r",
+  "canonical": "linkedin.com:3775",
+  "language_key": "https://www.linkedin.com/jobs/view/3775?id=7&ref=r",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "3775"
+  ]
+ },
+ {
+  "url": "https://careers.example.com/jobs/3812#frag",
+  "normalize": "https://careers.example.com/jobs/3812",
+  "canonical": "https://careers.example.com/jobs/3812",
+  "language_key": "https://careers.example.com/jobs/3812",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/3849?gh_src=q&b=1&a=2",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/3849?a=2&b=1",
+  "canonical": "greenhouse:3849",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/3849?a=2&b=1",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.lever.co/acme/3886",
+  "normalize": "https://jobs.lever.co/acme/3886",
+  "canonical": "https://jobs.lever.co/acme/3886",
+  "language_key": "https://jobs.lever.co/acme/3886",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/view/3923/",
+  "normalize": "https://www.linkedin.com/jobs/view/3923",
+  "canonical": "linkedin.com:3923",
+  "language_key": "https://www.linkedin.com/jobs/view/3923",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "3923"
+  ]
+ },
+ {
+  "url": "https://careers.example.com/jobs/3960?utm_campaign=z",
+  "normalize": "https://careers.example.com/jobs/3960",
+  "canonical": "https://careers.example.com/jobs/3960",
+  "language_key": "https://careers.example.com/jobs/3960",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/3997?ref=r&id=7",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/3997?id=7&ref=r",
+  "canonical": "greenhouse:3997",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/3997?id=7&ref=r",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.lever.co/acme/4034#frag",
+  "normalize": "https://jobs.lever.co/acme/4034",
+  "canonical": "https://jobs.lever.co/acme/4034",
+  "language_key": "https://jobs.lever.co/acme/4034",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/view/4071?gh_src=q&b=1&a=2",
+  "normalize": "https://www.linkedin.com/jobs/view/4071?a=2&b=1",
+  "canonical": "linkedin.com:4071",
+  "language_key": "https://www.linkedin.com/jobs/view/4071?a=2&b=1",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "4071"
+  ]
+ },
+ {
+  "url": "https://careers.example.com/jobs/4108",
+  "normalize": "https://careers.example.com/jobs/4108",
+  "canonical": "https://careers.example.com/jobs/4108",
+  "language_key": "https://careers.example.com/jobs/4108",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/4145/",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/4145",
+  "canonical": "greenhouse:4145",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/4145",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.lever.co/acme/4182?utm_campaign=z",
+  "normalize": "https://jobs.lever.co/acme/4182",
+  "canonical": "https://jobs.lever.co/acme/4182",
+  "language_key": "https://jobs.lever.co/acme/4182",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/view/4219?ref=r&id=7",
+  "normalize": "https://www.linkedin.com/jobs/view/4219?id=7&ref=r",
+  "canonical": "linkedin.com:4219",
+  "language_key": "https://www.linkedin.com/jobs/view/4219?id=7&ref=r",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "4219"
+  ]
+ },
+ {
+  "url": "https://careers.example.com/jobs/4256#frag",
+  "normalize": "https://careers.example.com/jobs/4256",
+  "canonical": "https://careers.example.com/jobs/4256",
+  "language_key": "https://careers.example.com/jobs/4256",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/4293?gh_src=q&b=1&a=2",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/4293?a=2&b=1",
+  "canonical": "greenhouse:4293",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/4293?a=2&b=1",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.lever.co/acme/4330",
+  "normalize": "https://jobs.lever.co/acme/4330",
+  "canonical": "https://jobs.lever.co/acme/4330",
+  "language_key": "https://jobs.lever.co/acme/4330",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/view/4367/",
+  "normalize": "https://www.linkedin.com/jobs/view/4367",
+  "canonical": "linkedin.com:4367",
+  "language_key": "https://www.linkedin.com/jobs/view/4367",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "4367"
+  ]
+ },
+ {
+  "url": "https://careers.example.com/jobs/4404?utm_campaign=z",
+  "normalize": "https://careers.example.com/jobs/4404",
+  "canonical": "https://careers.example.com/jobs/4404",
+  "language_key": "https://careers.example.com/jobs/4404",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/4441?ref=r&id=7",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/4441?id=7&ref=r",
+  "canonical": "greenhouse:4441",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/4441?id=7&ref=r",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.lever.co/acme/4478#frag",
+  "normalize": "https://jobs.lever.co/acme/4478",
+  "canonical": "https://jobs.lever.co/acme/4478",
+  "language_key": "https://jobs.lever.co/acme/4478",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/view/4515?gh_src=q&b=1&a=2",
+  "normalize": "https://www.linkedin.com/jobs/view/4515?a=2&b=1",
+  "canonical": "linkedin.com:4515",
+  "language_key": "https://www.linkedin.com/jobs/view/4515?a=2&b=1",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "4515"
+  ]
+ },
+ {
+  "url": "https://careers.example.com/jobs/4552",
+  "normalize": "https://careers.example.com/jobs/4552",
+  "canonical": "https://careers.example.com/jobs/4552",
+  "language_key": "https://careers.example.com/jobs/4552",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/4589/",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/4589",
+  "canonical": "greenhouse:4589",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/4589",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.lever.co/acme/4626?utm_campaign=z",
+  "normalize": "https://jobs.lever.co/acme/4626",
+  "canonical": "https://jobs.lever.co/acme/4626",
+  "language_key": "https://jobs.lever.co/acme/4626",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/view/4663?ref=r&id=7",
+  "normalize": "https://www.linkedin.com/jobs/view/4663?id=7&ref=r",
+  "canonical": "linkedin.com:4663",
+  "language_key": "https://www.linkedin.com/jobs/view/4663?id=7&ref=r",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "4663"
+  ]
+ },
+ {
+  "url": "https://careers.example.com/jobs/4700#frag",
+  "normalize": "https://careers.example.com/jobs/4700",
+  "canonical": "https://careers.example.com/jobs/4700",
+  "language_key": "https://careers.example.com/jobs/4700",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/4737?gh_src=q&b=1&a=2",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/4737?a=2&b=1",
+  "canonical": "greenhouse:4737",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/4737?a=2&b=1",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.lever.co/acme/4774",
+  "normalize": "https://jobs.lever.co/acme/4774",
+  "canonical": "https://jobs.lever.co/acme/4774",
+  "language_key": "https://jobs.lever.co/acme/4774",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/view/4811/",
+  "normalize": "https://www.linkedin.com/jobs/view/4811",
+  "canonical": "linkedin.com:4811",
+  "language_key": "https://www.linkedin.com/jobs/view/4811",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "4811"
+  ]
+ },
+ {
+  "url": "https://careers.example.com/jobs/4848?utm_campaign=z",
+  "normalize": "https://careers.example.com/jobs/4848",
+  "canonical": "https://careers.example.com/jobs/4848",
+  "language_key": "https://careers.example.com/jobs/4848",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/4885?ref=r&id=7",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/4885?id=7&ref=r",
+  "canonical": "greenhouse:4885",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/4885?id=7&ref=r",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.lever.co/acme/4922#frag",
+  "normalize": "https://jobs.lever.co/acme/4922",
+  "canonical": "https://jobs.lever.co/acme/4922",
+  "language_key": "https://jobs.lever.co/acme/4922",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/view/4959?gh_src=q&b=1&a=2",
+  "normalize": "https://www.linkedin.com/jobs/view/4959?a=2&b=1",
+  "canonical": "linkedin.com:4959",
+  "language_key": "https://www.linkedin.com/jobs/view/4959?a=2&b=1",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "4959"
+  ]
+ },
+ {
+  "url": "https://careers.example.com/jobs/4996",
+  "normalize": "https://careers.example.com/jobs/4996",
+  "canonical": "https://careers.example.com/jobs/4996",
+  "language_key": "https://careers.example.com/jobs/4996",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/5033/",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/5033",
+  "canonical": "greenhouse:5033",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/5033",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.lever.co/acme/5070?utm_campaign=z",
+  "normalize": "https://jobs.lever.co/acme/5070",
+  "canonical": "https://jobs.lever.co/acme/5070",
+  "language_key": "https://jobs.lever.co/acme/5070",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/view/5107?ref=r&id=7",
+  "normalize": "https://www.linkedin.com/jobs/view/5107?id=7&ref=r",
+  "canonical": "linkedin.com:5107",
+  "language_key": "https://www.linkedin.com/jobs/view/5107?id=7&ref=r",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "5107"
+  ]
+ },
+ {
+  "url": "https://careers.example.com/jobs/5144#frag",
+  "normalize": "https://careers.example.com/jobs/5144",
+  "canonical": "https://careers.example.com/jobs/5144",
+  "language_key": "https://careers.example.com/jobs/5144",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/5181?gh_src=q&b=1&a=2",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/5181?a=2&b=1",
+  "canonical": "greenhouse:5181",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/5181?a=2&b=1",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.lever.co/acme/5218",
+  "normalize": "https://jobs.lever.co/acme/5218",
+  "canonical": "https://jobs.lever.co/acme/5218",
+  "language_key": "https://jobs.lever.co/acme/5218",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/view/5255/",
+  "normalize": "https://www.linkedin.com/jobs/view/5255",
+  "canonical": "linkedin.com:5255",
+  "language_key": "https://www.linkedin.com/jobs/view/5255",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "5255"
+  ]
+ },
+ {
+  "url": "https://careers.example.com/jobs/5292?utm_campaign=z",
+  "normalize": "https://careers.example.com/jobs/5292",
+  "canonical": "https://careers.example.com/jobs/5292",
+  "language_key": "https://careers.example.com/jobs/5292",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/5329?ref=r&id=7",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/5329?id=7&ref=r",
+  "canonical": "greenhouse:5329",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/5329?id=7&ref=r",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.lever.co/acme/5366#frag",
+  "normalize": "https://jobs.lever.co/acme/5366",
+  "canonical": "https://jobs.lever.co/acme/5366",
+  "language_key": "https://jobs.lever.co/acme/5366",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/view/5403?gh_src=q&b=1&a=2",
+  "normalize": "https://www.linkedin.com/jobs/view/5403?a=2&b=1",
+  "canonical": "linkedin.com:5403",
+  "language_key": "https://www.linkedin.com/jobs/view/5403?a=2&b=1",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "5403"
+  ]
+ },
+ {
+  "url": "https://careers.example.com/jobs/5440",
+  "normalize": "https://careers.example.com/jobs/5440",
+  "canonical": "https://careers.example.com/jobs/5440",
+  "language_key": "https://careers.example.com/jobs/5440",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/5477/",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/5477",
+  "canonical": "greenhouse:5477",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/5477",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://jobs.lever.co/acme/5514?utm_campaign=z",
+  "normalize": "https://jobs.lever.co/acme/5514",
+  "canonical": "https://jobs.lever.co/acme/5514",
+  "language_key": "https://jobs.lever.co/acme/5514",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://www.linkedin.com/jobs/view/5551?ref=r&id=7",
+  "normalize": "https://www.linkedin.com/jobs/view/5551?id=7&ref=r",
+  "canonical": "linkedin.com:5551",
+  "language_key": "https://www.linkedin.com/jobs/view/5551?id=7&ref=r",
+  "language": "",
+  "aggregator": true,
+  "aggregator_id": [
+   "linkedin.com",
+   "5551"
+  ]
+ },
+ {
+  "url": "https://careers.example.com/jobs/5588#frag",
+  "normalize": "https://careers.example.com/jobs/5588",
+  "canonical": "https://careers.example.com/jobs/5588",
+  "language_key": "https://careers.example.com/jobs/5588",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ },
+ {
+  "url": "https://boards.greenhouse.io/acme/jobs/5625?gh_src=q&b=1&a=2",
+  "normalize": "https://boards.greenhouse.io/acme/jobs/5625?a=2&b=1",
+  "canonical": "greenhouse:5625",
+  "language_key": "https://boards.greenhouse.io/acme/jobs/5625?a=2&b=1",
+  "language": "",
+  "aggregator": false,
+  "aggregator_id": null
+ }
+]
