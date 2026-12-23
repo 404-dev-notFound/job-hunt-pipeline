@@ -191,7 +191,7 @@ def delete_everything(services: Services, task_id: int | None = None) -> dict[st
     services.secrets.reset_keycheck()
     if generation > 1:
         services.secrets.set_access_generation(generation)
-    register_secret(services.access_token)
+    register_secret(services.access_token, pinned=True)
     if task_id is not None:
         now = to_text(utc_now())
         with write_transaction(services.engine) as conn:  # task row = metadata, kept so the UI sees it finish
