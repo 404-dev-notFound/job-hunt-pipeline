@@ -11,6 +11,7 @@ from jhp.cv.facts import FactStore
 from jhp.cv.parse import CvParser, ParseFailed
 from jhp.worker.handlers import cv as handler
 from tests.cv.fakes import FakeLLM, FakeRender
+from tests.cv.pairs import pairs
 
 TEXT = "Alex Rivera\nData Engineer, Northwind Freight Ltd, Jan 2022 - present\nAirflow, Kafka, PostgreSQL experience.\n"
 
@@ -23,7 +24,7 @@ def parser(tmp_path):
     blobs = BlobStore(tmp_path / "d", tmp_path / "w")
     sha, size = blobs.write("blobs/cv/x.pdf", b"%PDF-1")
     doc = docs.add(DocumentCreate(job_id=None, kind="cv_upload", path="blobs/cv/x.pdf", sha256=sha, size=size, mime="application/pdf"))
-    llm = FakeLLM({"parse_cv": {"facts": [{"kind": "skill", "data": {"name": "Kafka"}, "source_quote": "Kafka"}]}})
+    llm = FakeLLM({"parse_cv": {"facts": [{"kind": "skill", "data": pairs({"name": "Kafka"}), "source_quote": "Kafka"}]}})
     return CvParser(llm=llm, render=FakeRender(TEXT), facts=FactStore(engine), docs=docs, blobs=blobs), doc
 
 
