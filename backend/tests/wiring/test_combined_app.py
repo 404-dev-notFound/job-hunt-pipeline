@@ -20,6 +20,8 @@ REQUIRED_ROUTES = {
     ("GET", "/api/templates"), ("GET", "/api/usage"), ("GET", "/api/schedule"), ("PUT", "/api/schedule"),
     ("GET", "/api/runs"), ("POST", "/api/runs"), ("GET", "/api/tasks/{task_id}"), ("GET", "/api/events"),
     ("POST", "/api/session"), ("DELETE", "/api/session"), ("GET", "/api/version"),
+    ("GET", "/api/sources"), ("PATCH", "/api/sources"), ("POST", "/api/sources/custom"), ("POST", "/api/sources/add-url"),
+    ("GET", "/api/sources/health"),
 }
 
 
