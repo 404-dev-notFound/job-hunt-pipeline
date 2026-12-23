@@ -1,0 +1,7 @@
+Machine Learning Engineer
+Acme Example Ltd, Dubai (hybrid)
+
+Build and ship ranking models for the Acme Example marketplace.
+Python, PyTorch and SQL are required, plus 3+ years of production experience.
+Salary: AED 25,000 - 32,000 per month. The role is based in Dubai with two office days a week.
+Apply through the company careers page.
