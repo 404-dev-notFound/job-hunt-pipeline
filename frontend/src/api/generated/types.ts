@@ -222,6 +222,12 @@ export interface Evidence {
 
 export interface ExportResult {
   document_id: number;
+  file_name?: string | null;
+  files_included?: number | null;
+  files_skipped?: number | null;
+  rows?: {
+    [key: string]: number;
+  } | null;
 }
 
 export interface FactCard {

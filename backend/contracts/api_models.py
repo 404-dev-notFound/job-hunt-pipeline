@@ -434,7 +434,11 @@ class SessionLogin(Contract):
 class ExportResult(Contract):
     """`Task.result` of a succeeded `export` task: the export_zip document, fetched via /api/documents/{id}/download."""
 
-    document_id: int
+    document_id: int  # the only field clients may rely on; the rest is informational
+    file_name: str | None = Field(None, max_length=200)
+    rows: dict[str, int] | None = None  # exported row count per table
+    files_included: int | None = Field(None, ge=0)
+    files_skipped: int | None = Field(None, ge=0)
 
 
 CvDecisionValue = Literal["accepted", "dismissed"]

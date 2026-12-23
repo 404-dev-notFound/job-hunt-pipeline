@@ -323,8 +323,14 @@ def test_ingest_status_accepting_must_match_the_clients_tier(client, tiers, acce
 def test_export_result_shape_is_published_and_task_results_are_mapped():
     spec = api_stub.build_openapi()
     assert spec["components"]["schemas"]["ExportResult"]["required"] == ["document_id"]
+    from jhp.export.service import ExportResult as ProducedResult  # what WP1's handler really returns validates
+    produced = ProducedResult(document_id=3, file_name="e.zip", rows={"jobs": 1}, files_included=0, files_skipped=1)
+    assert api_models.ExportResult.model_validate(produced.as_task_result()).document_id == 3
     assert spec["x-task-results"]["export"] == {"$ref": "#/components/schemas/ExportResult"}
     assert load_fixture("export_result.json").document_id == 17
+    assert api_models.ExportResult.model_validate({"document_id": 1}).rows is None  # only document_id is required
+    with pytest.raises(pydantic.ValidationError):
+        api_models.ExportResult.model_validate({"file_name": "x.zip"})
     with pytest.raises(pydantic.ValidationError):
         api_models.ExportResult.model_validate({"document_id": 1, "path": "/etc"})
 
