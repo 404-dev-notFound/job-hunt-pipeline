@@ -39,3 +39,20 @@ def test_exception_logs_class_only_never_message_or_traceback():
 
 def test_long_values_are_truncated():
     assert len(render("x" * 5000)["msg"]) <= 500
+
+
+def test_a_registered_secret_is_masked_in_the_worker_log_line_even_without_a_known_shape(capsys):
+    from jhp.core.redaction import forget_all_secrets, register_secret
+    from jhp.worker.logsetup import configure_logging
+
+    secret = "plain-value-without-a-prefix-9f3a"
+    forget_all_secrets()
+    register_secret(secret)
+    try:
+        configure_logging("info")
+        logging.getLogger("jhp.worker").error("provider said %s", secret, extra={"detail": f"echo {secret}"})
+        line = capsys.readouterr().err
+        assert line.strip() and secret not in line
+    finally:
+        forget_all_secrets()
+        logging.getLogger().handlers = []
