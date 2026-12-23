@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "note": "Best-effort templates for job-alert e-mails, written from public descriptions of those mails, not from the live templates. They are data: edit them without touching code. Each template says which sender it applies to, which links are job links, how to build the canonical job URL from the job id (tracking parameters are dropped), and how the text after a job link maps to fields.",
+  "max_postings_per_mail": 50,
+  "templates": [
+    {
+      "id": "linkedin",
+      "source_label": "LinkedIn alert",
+      "sender_domains": ["linkedin.com"],
+      "link_host_suffixes": ["linkedin.com"],
+      "link_pattern": "^/(?:comm/)?jobs/view/(?:[^/?#]*-)?(\\d{6,15})(?:[/?#]|$)",
+      "canonical_url": "https://www.linkedin.com/jobs/view/{id}/",
+      "fields": ["company", "location"],
+      "split": " · "
+    },
+    {
+      "id": "indeed",
+      "source_label": "Indeed alert",
+      "sender_domains": ["indeed.com"],
+      "link_host_suffixes": ["indeed.com"],
+      "link_pattern": "^/(?:rc/clk|viewjob|pagead/clk)\\?(?:[^#]*&)?jk=([0-9a-f]{16})(?:&|$)",
+      "canonical_url": "https://{host}/viewjob?jk={id}",
+      "fields": ["company", "location", "salary"]
+    },
+    {
+      "id": "wellfound",
+      "source_label": "Wellfound alert",
+      "sender_domains": ["wellfound.com"],
+      "link_host_suffixes": ["wellfound.com"],
+      "link_pattern": "^/jobs/(\\d{4,12})(?:-[a-z0-9-]*)?(?:[/?#]|$)",
+      "canonical_url": "https://wellfound.com/jobs/{id}",
+      "fields": ["company", "location"]
+    },
+    {
+      "id": "hiringcafe",
+      "source_label": "hiring.cafe alert",
+      "sender_domains": ["hiring.cafe", "hiringcafe.com"],
+      "link_host_suffixes": ["hiring.cafe", "hiringcafe.com"],
+      "link_pattern": "^/(?:viewjob|job)/([A-Za-z0-9_-]{6,40})(?:[/?#]|$)",
+      "canonical_url": "https://hiringcafe.com/job/{id}",
+      "fields": ["company", "location"]
+    }
+  ]
+}
