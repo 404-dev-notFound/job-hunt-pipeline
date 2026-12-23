@@ -43,7 +43,7 @@ ENDPOINTS: tuple[Endpoint, ...] = (
     Endpoint("POST", "/api/jobs/{id}/contacts", "WP1", "Add a contact"),
     Endpoint("DELETE", "/api/contacts/{id}", "WP1", "Delete a contact"),
     Endpoint("GET", "/api/jobs/{id}/scores", "WP3", "Score history of a job"),
-    Endpoint("GET", "/api/jobs/{id}/evaluation", "WP3", "Latest stored evaluation of a job", planned=True),
+    Endpoint("GET", "/api/jobs/{id}/evaluation", "WP3", "Latest stored evaluation of a job"),
     Endpoint("GET", "/api/profile", "WP8", "Read the profile"),
     Endpoint("PUT", "/api/profile", "WP8", "Replace the profile"),
     Endpoint("GET", "/api/templates", "WP8", "Job-type templates"),

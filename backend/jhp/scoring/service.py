@@ -28,7 +28,7 @@ from pydantic import ValidationError
 from sqlalchemy import Engine, func, insert, select
 
 from jhp.scoring.bands import NOT_AUTO_PREPARED, band_for_fit, triage_verdict
-from jhp.scoring.evaluate import EvalContext, EvaluationResult, cap_requirements, sanitize_model_text, score_evaluation
+from jhp.scoring.evaluate import EvalContext, EvaluationResult, sanitize_model_text, score_evaluation, verified_evaluation
 from jhp.scoring.triage import TRIAGE_WEIGHTS, compute_triage_5
 from jhp.scoring.weights import RUBRIC_VERSION, ScoreInputError
 from jhp.security.gate import UNTRUSTED_TEXT_MAX_CHARS, GuardedText, escape_delimiters, guard_text_for_llm, max_severity
@@ -206,7 +206,8 @@ class SqlScorer:
         except ScoreInputError as exc:
             raise LLMError("bad_output", "evaluation rejected: " + str(exc)[:100]) from exc
         self._store(job_id, "evaluate", outcome.record, result=result, spec=spec, profile=profile, outcome=outcome,
-                    input_hash=self._hash(untrusted, profile), requirements=cap_requirements(evaluation))
+                    input_hash=self._hash(untrusted, profile),
+                    evaluation=verified_evaluation(evaluation, outcome))
         self.jobs.set_score(job_id, outcome.record.score_5, outcome.fit_summary or None, outcome.gaps or None)
         promote = (_clears_threshold(outcome.record.fit_100, outcome.record.band, profile) and not outcome.gates.vetoed
                    and outcome.record.verdict not in NOT_AUTO_PREPARED - {"Review"})
@@ -240,7 +241,7 @@ class SqlScorer:
     def _store(self, job_id: str, scorer: str, record: ScoreRecord, *, profile: Profile, triage_5: float | None = None,
                result: LLMResult | None = None, spec: PromptSpec | None = None, outcome: EvaluationResult | None = None,
                input_hash: str | None = None, filter_fail: list[str] | None = None, risk: list[dict] | None = None,
-               requirements: list[dict] | None = None) -> None:
+               evaluation: Evaluation | None = None) -> None:
         values: dict[str, Any] = dict(
             job_id=job_id, scorer=scorer, fit_100=record.fit_100, score_5=record.score_5, band=record.band,
             verdict=record.verdict, confidence=record.confidence, triage_5=triage_5, weights=_json(record.weights_used),
@@ -254,6 +255,8 @@ class SqlScorer:
             values["gates"] = _json(outcome.gates.as_json())
             values["risk_flags"] = _json([f.model_dump() for f in outcome.risk_flags])
             values["legitimacy_tier"] = outcome.legitimacy_tier
+        if evaluation is not None:
+            values["evaluation"] = evaluation.model_dump_json()
         with self.engine.begin() as conn:
             conn.execute(insert(tables.job_scores).values(**values))
 

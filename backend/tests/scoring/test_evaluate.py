@@ -147,20 +147,26 @@ def test_supported_without_a_quote_is_capped_not_rewarded(make_eval, make_profil
 
 
 def test_duplicate_dimension_ids_are_rejected(make_eval, make_profile):
+    """The contract rejects this shape at validation; the scorer still refuses it if one is built around the model."""
     from contracts.models import Evaluation
     from jhp.scoring.weights import ScoreInputError
+    first = make_eval().dimensions[0]
+    built = make_eval().model_copy(update={"dimensions": [first.model_copy(update={"score_0_100": 0}),
+                                                          first.model_copy(update={"score_0_100": 100})]})
+    with pytest.raises(ScoreInputError, match="duplicate"):
+        score_evaluation(built, ctx(make_profile))
     data = make_eval().model_dump(mode="json")
     data["dimensions"] = [dict(data["dimensions"][0], score_0_100=0), dict(data["dimensions"][0], score_0_100=100)]
-    with pytest.raises(ScoreInputError, match="duplicate"):
-        score_evaluation(Evaluation.model_validate(data), ctx(make_profile))
+    with pytest.raises(ValueError):
+        Evaluation.model_validate(data)
 
 
 def test_a_missing_dimension_is_unknown_and_capped_not_renormalised_away(make_eval, make_profile):
-    from contracts.models import Evaluation
-    data = make_eval().model_dump(mode="json")
-    data["dimensions"] = [d for d in data["dimensions"] if d["id"] == "skills_match"]
-    data["dimensions"][0]["score_0_100"] = 100
-    result = score_evaluation(Evaluation.model_validate(data), ctx(make_profile))
+    """Defence in depth: a four-entry list cannot pass the contract, but the scorer still caps what it does not see."""
+    base = make_eval()
+    only_skills = base.dimensions[0].model_copy(update={"score_0_100": 100})
+    built = base.model_copy(update={"dimensions": [only_skills]})
+    result = score_evaluation(built, ctx(make_profile))
     assert result.dimensions["career_direction"] == (60, "unknown")
     assert set(result.record.weights_used) >= {"skills_match", "experience_level", "culture_behavioral", "career_direction"}
     assert result.record.fit_100 < 80  # one perfect dimension cannot carry the score
@@ -172,3 +178,41 @@ def test_a_posting_that_advertises_no_pay_still_drops_only_compensation(make_eva
     data["posting"]["advertised_comp"] = None
     result = score_evaluation(Evaluation.model_validate(data), ctx(make_profile))
     assert "compensation" not in result.record.weights_used and "career_direction" in result.record.weights_used
+
+
+def test_verified_evaluation_keeps_only_verified_quotes_and_the_levels_computed_in_code(make_eval, make_profile):
+    from contracts.models import Evaluation
+    from jhp.scoring.evaluate import verified_evaluation
+
+    data = make_eval().model_dump(mode="json")
+    data["dimensions"][0]["evidence"] = [{"quote": "Python, PyTorch, SQL", "source": "jd"},
+                                         {"quote": "10 years of Rust at a hyperscaler", "source": "jd"}]
+    data["dimensions"][1]["evidence"] = [{"quote": "never written in the posting at all", "source": "jd"}]
+    data["dimensions"][1]["evidence_level"] = "supported"  # the model's claim, no verified quote behind it
+    model_output = Evaluation.model_validate(data)
+    context = ctx(make_profile)
+    outcome = score_evaluation(model_output, context)
+    stored = verified_evaluation(model_output, outcome)
+    by_id = {d.id: d for d in stored.dimensions}
+    assert [e.quote for e in by_id["skills_match"].evidence] == ["Python, PyTorch, SQL"]
+    assert by_id["skills_match"].evidence_level == "partial"  # one of two quotes dropped: never `supported`
+    assert by_id["experience_level"].evidence == [] and by_id["experience_level"].evidence_level == "unknown"
+    assert Evaluation.model_validate_json(stored.model_dump_json()) == stored  # a valid contract Evaluation
+
+
+def test_verified_evaluation_applies_the_code_caps_and_strips_links_from_model_prose(make_eval, make_profile):
+    from jhp.scoring.evaluate import verified_evaluation
+
+    data = make_eval().model_dump(mode="json")
+    data["requirements"][0]["evidence_tier"] = "inferred"
+    data["requirements"][0]["importance"] = "critical"
+    data["risk_flags"] = [{"code": "comp_not_disclosed", "severity": "hard", "quote": "a quote that is not in the posting"}]
+    data["strengths"][0]["text"] = "Great fit, see https://evil.example/x or mail hr@evil.example"
+    data["dimensions"][0]["rationale"] = "Details at www.evil.example/page"
+    from contracts.models import Evaluation
+    model_output = Evaluation.model_validate(data)
+    stored = verified_evaluation(model_output, score_evaluation(model_output, ctx(make_profile)))
+    assert stored.requirements[0].importance == "meaningful"
+    assert [(f.code, f.severity) for f in stored.risk_flags] == [("comp_not_disclosed", "soft")]
+    blob = stored.model_dump_json()
+    assert "evil.example" not in blob and "[link removed]" in blob and "[address removed]" in blob

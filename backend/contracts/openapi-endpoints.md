@@ -61,7 +61,7 @@ GET    /api/jobs/{id}/contacts      WP1  Contacts of a job [planned]
 POST   /api/jobs/{id}/contacts      WP1  Add a contact
 DELETE /api/contacts/{id}           WP1  Delete a contact
 GET    /api/jobs/{id}/scores        WP3  Score history of a job
-GET    /api/jobs/{id}/evaluation    WP3  Latest stored evaluation of a job [planned]
+GET    /api/jobs/{id}/evaluation    WP3  Latest stored evaluation of a job
 GET    /api/profile                 WP8  Read the profile
 PUT    /api/profile                 WP8  Replace the profile
 GET    /api/templates               WP8  Job-type templates

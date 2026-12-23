@@ -7399,8 +7399,7 @@
         "summary": "Latest stored evaluation of a job",
         "tags": [
           "WP3"
-        ],
-        "x-planned": true
+        ]
       }
     },
     "/api/jobs/{id}/events": {

@@ -254,7 +254,7 @@ def test_integration_body_is_discriminated_by_name():
 # --------------------------------------------------------------------------- contract follow-up: session, planned, security
 
 PLANNED = {
-    ("GET", "/api/jobs/{id}/contacts"), ("GET", "/api/jobs/{id}/evaluation"), ("GET", "/api/cv/decisions"),
+    ("GET", "/api/jobs/{id}/contacts"), ("GET", "/api/cv/decisions"),
     ("PUT", "/api/cv/decisions"), ("GET", "/api/ingest/v1/status"), ("POST", "/api/apollo/search"),
     ("POST", "/api/apollo/reveal"),
 }
