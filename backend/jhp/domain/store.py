@@ -215,13 +215,13 @@ class SqlJobIndex:
 
     @staticmethod
     def _known(row: tuple) -> KnownJob:
-        job_id, status, ckey, rkey, role, city, req = row
+        job_id, status, ckey, rkey, role, city, req, url = row
         return KnownJob(job_id, status, ckey or "", rkey or "", role or "", city or "",
-                        frozenset({req.upper()}) if req else frozenset())
+                        frozenset({req.upper()}) if req else frozenset(), url or "")
 
     def _columns(self):
         j, p = tables.jobs, tables.postings
-        return [j.c.job_id, j.c.status, j.c.company_key, j.c.role_key, j.c.role, j.c.city_key, p.c.requisition_id]
+        return [j.c.job_id, j.c.status, j.c.company_key, j.c.role_key, j.c.role, j.c.city_key, p.c.requisition_id, j.c.url]
 
     def find_by_url_keys(self, keys: Sequence[str]) -> KnownJob | None:
         if not keys:

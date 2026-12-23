@@ -57,6 +57,7 @@ class KnownJob:
     role: str
     city_key: str
     requisition_ids: frozenset[str] = frozenset()
+    url: str = ""  # the job's own page (the link its owner vouches for); a merge may only fill links from a page on this host
 
     @property
     def user_owned(self) -> bool:

@@ -134,10 +134,19 @@ class SqlIngestService:
             return IngestResult(status="duplicate", job_id=known.job_id, reasons=[REASON_USER_OWNED])
 
         merge_into = known.job_id if known is not None and match.mode in ("exact", "fuzzy") else None
+        owns = known is not None and _host(p.url) == _host(known.url)  # the page is on the job's own host
+        # A merge may only add a source row and this page's own URL key. Links and data are taken from a page on the
+        # job's own host; a page elsewhere that merely names the same company cannot redirect the job's apply link.
+        apply_url = p.apply_url
+        location, work_mode = p.location, p.workplace
+        if merge_into is not None and not owns:
+            if not (p.apply_url and _host(p.apply_url) == _host(known.url)):
+                apply_url = None
+            location, work_mode = None, None
         upsert = JobUpsert(
             merge_into=merge_into, posting_id=posting_id, origin=ORIGIN_TO_JOB_ORIGIN[p.origin], company=p.company,
-            company_key=ckey, role=p.title, role_key=rkey, location=p.location, city_key=city or None,
-            work_mode=p.workplace, url=p.url, apply_url=p.apply_url,
+            company_key=ckey, role=p.title, role_key=rkey, location=location, city_key=city or None,
+            work_mode=work_mode, url=p.url, apply_url=apply_url,
             listing_key=make_key(p.company, p.title, p.url)[:300], url_keys=keys or [primary_key],
             possible_duplicate_of=known.job_id if known is not None and match.mode in ("fuzzy", "near") else None,
             is_agency=p.is_agency,
