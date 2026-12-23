@@ -19,7 +19,7 @@ from jhp.db.engine import read_connection
 
 # `integrations` also holds WP9's internal rows. They are never exported, never reachable through the generic
 # /api/integrations/{name} endpoints (those accept only INTEGRATION_NAMES; the guard 404s anything else), and every
-# string in them is treated as a secret for redaction.
+# secret-looking key (token, secret, verifier, state, code, ...) of theirs is registered for redaction.
 PUBLIC_INTEGRATION_NAMES: frozenset[str] = frozenset(INTEGRATION_NAMES)
 INTERNAL_INTEGRATION_ROWS: frozenset[str] = frozenset({
     "gmail_oauth", "gmail_state", "ingest_token_meta", "wall_state", "apollo_state"})
@@ -54,16 +54,21 @@ def safe_error(text: str | None) -> str | None:
     return redact(text)[:200] if text else text
 
 
-def _walk(value: Any, key: str, depth: int, everything: bool = False) -> None:
+# Values that are states, enums or timestamps, not secrets ('rate_limited', 'ok', '2026-12-01T09:00:00Z'): masking
+# them would shred ordinary log lines.
+_NOT_SECRET_LOOKING = re.compile(r"[a-z][a-z_ -]{0,40}|\d{4}-\d{2}-\d{2}[T ][0-9:.+Z-]*|\d{1,12}")
+
+
+def _walk(value: Any, key: str, depth: int) -> None:
     if depth > MAX_DEPTH:
         return
     if isinstance(value, dict):
         for child_key, child in value.items():
-            _walk(child, str(child_key), depth + 1, everything)
+            _walk(child, str(child_key), depth + 1)
     elif isinstance(value, list):
         for child in value:
-            _walk(child, key, depth + 1, everything)
-    elif isinstance(value, str) and (everything or _SECRETISH.search(key)):
+            _walk(child, key, depth + 1)
+    elif isinstance(value, str) and _SECRETISH.search(key) and not _NOT_SECRET_LOOKING.fullmatch(value):
         register_secret(value)
 
 
@@ -72,9 +77,9 @@ def register_integration_secrets(engine: Engine) -> int:
     before = 0
     with read_connection(engine) as conn:
         rows = conn.execute(select(tables.integrations.c.name, tables.integrations.c.config)).all()
-    for name, raw in rows:
+    for (_name, raw) in rows:
         try:
-            _walk(json.loads(raw or "{}"), "", 0, everything=not is_public_integration(name))
+            _walk(json.loads(raw or "{}"), "", 0)
             before += 1
         except ValueError:
             continue
