@@ -19,6 +19,7 @@ token or password.
 | `JHP_PUBLIC_ORIGIN` | `http://127.0.0.1:8765` | api | The app's own origin; `http://localhost:8765` is also accepted |
 | `JHP_SCANNER_URL` | `http://scanner:8080` | worker | Scanner sidecar on the internal `core` network |
 | `JHP_OLLAMA_URL` | `http://host.docker.internal:11434` | worker | Local Ollama, triage tier only, used only when chosen |
+| `JHP_CLAUDE_BRIDGE_URL` | empty (off) | worker | EXPERIMENTAL: loopback bridge to the host's own `claude` CLI (`contrib/claude-bridge`); set only by `compose.claude-bridge.yml` |
 | `JHP_EXTENSION_ID` | empty | api | Extension id derived from the public `key` committed in `extension/manifest.json` |
 | `JHP_LOG_LEVEL` | `info` | all | `debug`, `info`, `warning`, `error` |
 | `JHP_ENV` | `prod` | all | `prod` or `test` (test enables the recorded fake LLM provider) |
@@ -36,6 +37,7 @@ Services run as uid/gid 10001.
 | `gmail:client_id` | OAuth client id of the user's own Google Cloud "Desktop app" client |
 | `gmail:client_secret` | OAuth client secret of that client |
 | `gmail:refresh_token` | Gmail refresh token (scope `gmail.readonly`) |
+| `claude_bridge_token` | One-time bearer token printed by the optional `contrib/claude-bridge` (experimental claude CLI provider) |
 
 Encryption: AES-256-GCM. Key = HKDF-SHA256(master.key, info=`jhp/secrets/v1`).
 Nonce: 12 random bytes per write. AAD = `secrets|<name>|v<key_version>`

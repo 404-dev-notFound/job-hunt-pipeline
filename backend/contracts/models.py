@@ -144,9 +144,13 @@ FlagCode = Literal[
     "injection_attempt",
 ]
 
-SecretName = Literal["ai:anthropic", "ai:gemini", "apollo", "gmail:client_id", "gmail:client_secret", "gmail:refresh_token"]
+SecretName = Literal[
+    "ai:anthropic", "ai:gemini", "apollo", "gmail:client_id", "gmail:client_secret", "gmail:refresh_token",
+    "claude_bridge_token",
+]
 SECRET_NAMES: tuple[str, ...] = (
-    "ai:anthropic", "ai:gemini", "apollo", "gmail:client_id", "gmail:client_secret", "gmail:refresh_token"
+    "ai:anthropic", "ai:gemini", "apollo", "gmail:client_id", "gmail:client_secret", "gmail:refresh_token",
+    "claude_bridge_token",
 )
 SecretStatus = Literal["untested", "ok", "invalid_key", "no_credit", "rate_limited", "org_not_allowed", "network"]
 
@@ -455,7 +459,7 @@ SpendCaps = Caps
 class AiSettingsUpdate(Contract):
     """What the client may set (PUT /api/settings); `status` is server-owned (key test, circuit breaker)."""
 
-    provider: Literal["anthropic", "gemini", "ollama"] = "anthropic"
+    provider: Literal["anthropic", "gemini", "ollama", "claude_cli"] = "anthropic"
     models: dict[Tier, str] = Field(default_factory=lambda: dict(DEFAULT_MODELS))
     quality_opus: bool = False
     caps: Caps = Field(default_factory=Caps)

@@ -225,6 +225,7 @@ def test_slot_text_needs_a_fact():
 def test_secret_names_registry():
     assert set(models.SECRET_NAMES) == {
         "ai:anthropic", "ai:gemini", "apollo", "gmail:client_id", "gmail:client_secret", "gmail:refresh_token",
+        "claude_bridge_token",
     }
 
 

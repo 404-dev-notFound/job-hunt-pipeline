@@ -299,7 +299,7 @@ export interface OperationTypes {
   };
   delete_api_secrets_name: {
     path: {
-      name: "ai:anthropic" | "ai:gemini" | "apollo" | "gmail:client_id" | "gmail:client_secret" | "gmail:refresh_token";
+      name: "ai:anthropic" | "ai:gemini" | "apollo" | "gmail:client_id" | "gmail:client_secret" | "gmail:refresh_token" | "claude_bridge_token";
     };
     query: undefined;
     body: undefined;
@@ -307,7 +307,7 @@ export interface OperationTypes {
   };
   put_api_secrets_name: {
     path: {
-      name: "ai:anthropic" | "ai:gemini" | "apollo" | "gmail:client_id" | "gmail:client_secret" | "gmail:refresh_token";
+      name: "ai:anthropic" | "ai:gemini" | "apollo" | "gmail:client_id" | "gmail:client_secret" | "gmail:refresh_token" | "claude_bridge_token";
     };
     query: undefined;
     body: T.SecretPut;

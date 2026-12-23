@@ -51,7 +51,8 @@
             "enum": [
               "anthropic",
               "gemini",
-              "ollama"
+              "ollama",
+              "claude_cli"
             ],
             "title": "Provider",
             "type": "string"
@@ -101,7 +102,8 @@
             "enum": [
               "anthropic",
               "gemini",
-              "ollama"
+              "ollama",
+              "claude_cli"
             ],
             "title": "Provider",
             "type": "string"
@@ -3133,7 +3135,8 @@
               "apollo",
               "gmail:client_id",
               "gmail:client_secret",
-              "gmail:refresh_token"
+              "gmail:refresh_token",
+              "claude_bridge_token"
             ],
             "title": "Name",
             "type": "string"
@@ -6348,7 +6351,8 @@
                 "apollo",
                 "gmail:client_id",
                 "gmail:client_secret",
-                "gmail:refresh_token"
+                "gmail:refresh_token",
+                "claude_bridge_token"
               ],
               "title": "Name",
               "type": "string"
@@ -6392,7 +6396,8 @@
                 "apollo",
                 "gmail:client_id",
                 "gmail:client_secret",
-                "gmail:refresh_token"
+                "gmail:refresh_token",
+                "claude_bridge_token"
               ],
               "title": "Name",
               "type": "string"

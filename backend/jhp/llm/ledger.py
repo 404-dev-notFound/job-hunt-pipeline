@@ -57,6 +57,15 @@ class UsageLedger:
             usd, tokens = conn.execute(query).one()
         return float(usd), int(tokens)
 
+    def calls_since(self, since_iso: str, provider: str) -> int:
+        usage = tables.ai_usage
+        query = select(func.count()).select_from(usage).where(usage.c.ts >= since_iso, usage.c.provider == provider)
+        with self._engine.connect() as conn:
+            return int(conn.execute(query).scalar_one())
+
+    def calls_today(self, provider: str) -> int:
+        return self.calls_since(day_start(self._clock.now()), provider)
+
     def today(self) -> tuple[float, int]:
         return self.totals_since(day_start(self._clock.now()))
 

@@ -44,6 +44,8 @@ ENV_VARS: dict[str, EnvVar] = {
                "Scanner sidecar on the internal core network."),
         EnvVar("JHP_OLLAMA_URL", "http://host.docker.internal:11434", ("worker",),
                "Local Ollama, used only when the user picks it (triage tier only)."),
+        EnvVar("JHP_CLAUDE_BRIDGE_URL", "", ("worker",),
+               "EXPERIMENTAL claude CLI bridge on the host (contrib/claude-bridge); empty = off. Set only by compose.claude-bridge.yml."),
         EnvVar("JHP_EXTENSION_ID", "", ("api",),
                "Chromium extension id derived from the committed public key in extension/manifest.json."),
         EnvVar("JHP_LOG_LEVEL", "info", ("init", "api", "worker", "scanner", "render"),

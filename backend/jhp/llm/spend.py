@@ -17,6 +17,7 @@ from jhp.llm.ledger import UsageLedger
 from jhp.pipeline.context import current_run_step_id
 
 log = logging.getLogger("jhp.llm")
+CALL_CAPPED_PROVIDERS = {"claude_cli": 200}  # no dollars on a subscription: the daily cap counts calls
 PROBE_USAGE = Usage(input_tokens=30, output_tokens=16)  # the key-test connection check is one tiny call
 
 
@@ -34,6 +35,9 @@ class Spender:
 
     async def run(self, req: LLMRequest, *, provider_id: str, model: str, caps: Caps,
                   call: Callable[[], Awaitable[LLMResult]]) -> LLMResult:
+        limit = CALL_CAPPED_PROVIDERS.get(provider_id)
+        if limit is not None and self._ledger.calls_today(provider_id) >= limit:
+            raise LLMError("budget_stopped", "stopped at your daily call cap")
         reservation = self._guard.reserve(estimate_call(req, model, provider_id), caps)
         usd, tokens = 0.0, 0
         try:
