@@ -9,7 +9,13 @@ from jhp.worker import main as worker_main
 from tests.pipeline.harness import make_harness
 
 
-def test_load_services_without_wiring_returns_none(engine, caplog):
+def test_load_services_without_wiring_returns_none(engine, caplog, monkeypatch):
+    import importlib
+
+    def missing(name):
+        raise ModuleNotFoundError("No module named 'jhp.wiring'", name="jhp.wiring")
+
+    monkeypatch.setattr(importlib, "import_module", missing)
     with caplog.at_level(logging.WARNING, logger="jhp.worker"):
         assert worker_main.load_services(engine) is None
     assert "not available" in caplog.text

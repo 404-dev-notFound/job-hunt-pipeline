@@ -1,0 +1,31 @@
+"""Bind the api's late-bound dependencies to the services the lifespan opened (WP11).
+
+Routers that cannot receive their service by plain FastAPI dependency (the wizard service is built per call by
+`jhp.onboarding.deps`, the usage service is an override point) are connected here, once per app start, and
+disconnected on shutdown. Import-pure: nothing here reaches the network (scripts/check_egress.py).
+"""
+from __future__ import annotations
+
+from fastapi import FastAPI
+
+from jhp.api.routers.usage import get_usage_service
+from jhp.composition import build_wizard_service
+from jhp.db.bootstrap import Services
+from jhp.llm.ledger import UsageLedger
+from jhp.llm.usage import UsageService
+from jhp.onboarding import deps as onboarding_deps
+from jhp.pipeline.clock import SystemClock
+
+
+def wire_api(app: FastAPI, services: Services) -> None:
+    clock = SystemClock()
+    app.state.engine = services.engine
+    onboarding_deps.configure(lambda: build_wizard_service(services.engine, services.settings, services.secrets, clock))
+    usage = UsageService(UsageLedger(services.engine, clock), services.settings)
+    app.dependency_overrides[get_usage_service] = lambda: usage
+
+
+def unwire_api(app: FastAPI) -> None:
+    onboarding_deps.configure(None)
+    app.dependency_overrides.pop(get_usage_service, None)
+    app.state.engine = None

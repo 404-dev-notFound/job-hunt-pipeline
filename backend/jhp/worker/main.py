@@ -1,8 +1,8 @@
 """Worker entry point: schedule loop, run supervisor and task queue in one process (WP6).
 
 The heartbeat file lets the compose healthcheck tell a live worker from a hung one without opening any port.
-Real service implementations are bound by `jhp.wiring.build_services(engine)` (WP11, Wave 2). Until that module
-exists the worker still serves the schedule, tasks that need no services and the heartbeat; queued runs wait.
+Real service implementations are bound by `jhp.wiring.build_services(engine)` (WP11). While a pipeline port is
+unbound the worker still serves the schedule, the task queue and the heartbeat; queued runs wait.
 """
 from __future__ import annotations
 
@@ -17,8 +17,7 @@ from pathlib import Path
 
 from sqlalchemy import Engine
 
-from jhp.db.engine import database_path
-from jhp.pipeline.engine import make_engine
+from jhp.db.engine import create_db_engine, database_path
 from jhp.pipeline.clock import SystemClock
 from jhp.pipeline.events import DbEventSink
 from jhp.pipeline.runner import PipelineRunner
@@ -127,7 +126,7 @@ def main(argv: list[str] | None = None) -> int:
     signal.signal(signal.SIGTERM, worker.stop)
     signal.signal(signal.SIGINT, worker.stop)
     path = database_path()
-    engine = make_engine(path)
+    engine = create_db_engine(path)  # WP1's engine: parameters hidden in errors, explicit BEGIN control
     service = build_service(engine, path.parent, load_services(engine))
     asyncio.run(serve(worker, service))
     engine.dispose()
