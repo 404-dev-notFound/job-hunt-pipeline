@@ -17,7 +17,7 @@ FIXTURE_LINES = [json.loads(line) for line in
 
 
 def job_line(source_id, url="https://jobs.example.com/acme/openings/1042"):
-    base = next(l for l in FIXTURE_LINES if l["type"] == "job")
+    base = next(item for item in FIXTURE_LINES if item["type"] == "job")
     return parse_scanner_line(json.dumps({**base, "source_id": source_id, "job": {**base["job"], "url": url}}))
 
 
