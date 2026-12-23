@@ -305,8 +305,8 @@ test("contract: 4 hostile avature boards and 1 hostile rss feed in ONE scan keep
     assert.ok(performance.now() - started < 6500, `scan took ${Math.round(performance.now() - started)} ms against a 5 s budget`);
     assert.equal(lines.at(-1).type, "summary");
     assert.equal(lines.filter((l) => l.type === "source_result").length, 6);
-    assert.ok(transport.calls.some((u) => u.startsWith("https://t1.avature.net/careers/SearchJobs?")), "the hostile board was really fetched");
-    assert.ok(transport.calls.includes("https://www.example.com/feed/"), "the hostile feed was really fetched");
+    assert.ok(transport.calls.filter((u) => new URL(u).hostname === "t1.avature.net" && new URL(u).pathname === "/careers/SearchJobs").length > 0, "the hostile board was really fetched");
+    assert.equal(transport.calls.filter((u) => u === "https://www.example.com/feed/").length, 1, "the hostile feed was really fetched");
     assert.ok(worst < 1000, `/healthz was delayed ${Math.round(worst)} ms`);
   } finally {
     clearInterval(ticker);
