@@ -184,7 +184,9 @@ def test_every_api_route_demands_the_access_token_and_every_unsafe_route_the_csr
     app, client, extra = spa_env
     for method, path in _all_routes(extra):
         url = _concrete(path)
-        if not url.startswith("/api/") or url.startswith("/api/ingest/v1/") or (method, path) == ("POST", "/api/session"):
+        # ingest authenticates by bearer token and the OAuth callback by its single-use state (tests below)
+        if not url.startswith("/api/") or url.startswith("/api/ingest/v1/") or (method, path) in (
+                ("POST", "/api/session"), ("GET", "/api/oauth/gmail/callback")):
             continue
         no_token = client.request(method, url, headers={"X-App": "1", "Origin": BASE, "Content-Type": "application/json"},
                                   content=b"{}" if method != "GET" else None)
