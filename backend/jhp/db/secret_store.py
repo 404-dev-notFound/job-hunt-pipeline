@@ -38,7 +38,7 @@ class DbSecretStore:
         self._require_name(name)
         if not plaintext:
             raise ValueError("secret value must not be empty")
-        register_secret(plaintext)
+        register_secret(plaintext, pinned=True)
         sealed = crypto.encrypt(self._master_key, name, plaintext.encode("utf-8"), self._current_version())
         values = {
             "ciphertext": sealed.ciphertext, "nonce": sealed.nonce, "key_version": sealed.key_version,
@@ -58,7 +58,7 @@ class DbSecretStore:
             return None
         sealed = crypto.Sealed(bytes(row.ciphertext), bytes(row.nonce), row.key_version)
         plaintext = crypto.decrypt(self._master_key, name, sealed).decode("utf-8")
-        register_secret(plaintext)
+        register_secret(plaintext, pinned=True)
         return plaintext
 
     def delete(self, name: str) -> None:
