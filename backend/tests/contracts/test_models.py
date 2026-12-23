@@ -246,6 +246,7 @@ def test_slot_text_needs_a_fact():
 def test_secret_names_registry():
     user_names = {
         "ai:anthropic", "ai:gemini", "apollo", "gmail:client_id", "gmail:client_secret", "gmail:refresh_token",
+        "claude_bridge_token",
     }
     assert set(models.USER_SECRET_NAMES) == user_names
     assert set(models.SECRET_NAMES) == user_names | {"gmail:oauth_pending"}
@@ -659,3 +660,13 @@ def test_prompt_render_port_documents_that_the_untrusted_delimiter_must_be_escap
     doc = ports.PromptRenderPort.__doc__ or ""
     assert "MUST escape" in doc and "untrusted" in doc and "per-request id" in doc
     assert callable(ports.PromptRenderPort.build_request)
+
+
+def test_claude_cli_is_a_known_ai_provider_with_its_own_token_secret():
+    """WP12 (Claude CLI bridge): provider id `claude_cli`; its bridge token is a write-only user-facing secret."""
+    assert "claude_cli" in typing.get_args(models.AiSettingsUpdate.model_fields["provider"].annotation)
+    assert models.AiSettings.model_validate({"provider": "claude_cli"}).provider == "claude_cli"
+    assert "claude_bridge_token" in typing.get_args(models.SecretName)
+    assert env.secrets_aad("claude_bridge_token", 1) == b"secrets|claude_bridge_token|v1"
+    with pytest.raises(pydantic.ValidationError):
+        models.AiSettings.model_validate({"provider": "claude_code"})

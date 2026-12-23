@@ -17,7 +17,7 @@ export interface AiSettings {
   models?: {
     [key: string]: string;
   };
-  provider?: "anthropic" | "gemini" | "ollama";
+  provider?: "anthropic" | "gemini" | "ollama" | "claude_cli";
   quality_opus?: boolean;
   status?: "untested" | "ok" | "invalid_key" | "no_credit" | "rate_limited" | "org_not_allowed" | "network";
 }
@@ -27,7 +27,7 @@ export interface AiSettingsUpdate {
   models?: {
     [key: string]: string;
   };
-  provider?: "anthropic" | "gemini" | "ollama";
+  provider?: "anthropic" | "gemini" | "ollama" | "claude_cli";
   quality_opus?: boolean;
 }
 
@@ -631,7 +631,7 @@ export interface ScheduleUpdate {
 
 export interface SecretInfo {
   last4: string | null;
-  name: "ai:anthropic" | "ai:gemini" | "apollo" | "gmail:client_id" | "gmail:client_secret" | "gmail:refresh_token";
+  name: "ai:anthropic" | "ai:gemini" | "apollo" | "gmail:client_id" | "gmail:client_secret" | "gmail:refresh_token" | "claude_bridge_token";
   status: "untested" | "ok" | "invalid_key" | "no_credit" | "rate_limited" | "org_not_allowed" | "network";
 }
 

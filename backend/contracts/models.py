@@ -147,11 +147,15 @@ FlagCode = Literal[
 # SecretName: what the user manages through PUT/DELETE/GET /api/secrets and what SecretInfo lists.
 # InternalSecretName: rows the app writes for itself; the secrets API never names, lists or accepts them.
 # SecretStore (A9) and contracts.env.secrets_aad take every StoredSecretName.
-SecretName = Literal["ai:anthropic", "ai:gemini", "apollo", "gmail:client_id", "gmail:client_secret", "gmail:refresh_token"]
+SecretName = Literal[
+    "ai:anthropic", "ai:gemini", "apollo", "gmail:client_id", "gmail:client_secret", "gmail:refresh_token",
+    "claude_bridge_token",  # WP12: authenticates the app to the user-run Claude CLI bridge (provider `claude_cli`)
+]
 InternalSecretName = Literal["gmail:oauth_pending"]  # WP9: PKCE verifier + one-time OAuth code, deleted after the exchange
 StoredSecretName = SecretName | InternalSecretName
 USER_SECRET_NAMES: tuple[str, ...] = (
-    "ai:anthropic", "ai:gemini", "apollo", "gmail:client_id", "gmail:client_secret", "gmail:refresh_token"
+    "ai:anthropic", "ai:gemini", "apollo", "gmail:client_id", "gmail:client_secret", "gmail:refresh_token",
+    "claude_bridge_token",
 )
 INTERNAL_SECRET_NAMES: tuple[str, ...] = ("gmail:oauth_pending",)
 SECRET_NAMES: tuple[str, ...] = (*USER_SECRET_NAMES, *INTERNAL_SECRET_NAMES)
@@ -498,7 +502,7 @@ SpendCaps = Caps
 class AiSettingsUpdate(Contract):
     """What the client may set (PUT /api/settings); `status` is server-owned (key test, circuit breaker)."""
 
-    provider: Literal["anthropic", "gemini", "ollama"] = "anthropic"
+    provider: Literal["anthropic", "gemini", "ollama", "claude_cli"] = "anthropic"
     models: dict[Tier, str] = Field(default_factory=lambda: dict(DEFAULT_MODELS))
     quality_opus: bool = False
     caps: Caps = Field(default_factory=Caps)

@@ -13,6 +13,8 @@ from jhp.core import crypto
 from jhp.db.engine import create_db_engine
 from jhp.db.migrate import upgrade_database
 from jhp.db.secret_store import DbSecretStore
+from contracts.models import SECRET_NAMES
+from jhp.integrations import gmail_oauth
 from jhp.integrations.safe_http import SafeFetcher
 from jhp.integrations.store import IntegrationsStore
 from jhp.integrations.wiring import IntegrationServices
@@ -47,12 +49,25 @@ def _credentials(real):
     real.secrets.put("gmail:client_secret", "example-client-secret")
 
 
-def test_start_on_a_store_that_does_not_know_the_pending_secret_is_a_clear_409_and_writes_nothing(real, client, tmp_path):
+def test_start_on_a_store_that_does_not_know_the_pending_secret_is_a_clear_409_and_writes_nothing(real, client, monkeypatch):
+    """Fail-closed intent: a secret store that rejects the pending name (an older app version) changes nothing."""
+    monkeypatch.setattr(gmail_oauth, "PENDING_SECRET", "gmail:name_the_store_does_not_know")
+    assert "gmail:name_the_store_does_not_know" not in SECRET_NAMES
     _credentials(real)
     response = client.get("/api/oauth/gmail/start")
     assert response.status_code == 409 and "newer version" in response.json()["detail"]
     assert IntegrationsStore(real.engine).get("gmail_oauth") is None
     assert [i.name for i in real.secrets.list_info()] == ["gmail:client_id", "gmail:client_secret"]
+
+
+def test_start_succeeds_with_the_real_store_because_the_contract_knows_gmail_oauth_pending(real, client):
+    assert gmail_oauth.PENDING_SECRET == "gmail:oauth_pending" and gmail_oauth.PENDING_SECRET in SECRET_NAMES
+    _credentials(real)
+    response = client.get("/api/oauth/gmail/start")
+    assert response.status_code == 307 and response.headers["location"].startswith("https://accounts.google.com/")
+    assert real.secrets.get("gmail:oauth_pending")  # the PKCE verifier is stored encrypted
+    assert IntegrationsStore(real.engine).get("gmail_oauth") is not None
+    assert [i.name for i in real.secrets.list_info()] == ["gmail:client_id", "gmail:client_secret"]  # internal: never listed
 
 
 def test_callback_with_an_unknown_state_creates_no_row_and_never_fails(real, client):

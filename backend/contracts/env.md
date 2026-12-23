@@ -36,6 +36,7 @@ Services run as uid/gid 10001.
 | `gmail:client_id` | OAuth client id of the user's own Google Cloud "Desktop app" client |
 | `gmail:client_secret` | OAuth client secret of that client |
 | `gmail:refresh_token` | Gmail refresh token (scope `gmail.readonly`) |
+| `claude_bridge_token` | Token the app presents to the user-run Claude CLI bridge (AI provider `claude_cli`, WP12) |
 | `gmail:oauth_pending` | Internal: PKCE verifier and one-time OAuth code between the Gmail callback and the exchange task; deleted after use, never listed or accepted by `/api/secrets` |
 
 Encryption: AES-256-GCM. Key = HKDF-SHA256(master.key, info=`jhp/secrets/v1`).
