@@ -2,7 +2,7 @@
 // @ts-check
 /** @typedef {import('./_types.js').Provider} Provider */
 import { decodeEntities } from './_html-entities.mjs';
-import { blocksBetween, normalizeMarkup, stripTags } from '../../lib/safe-html.mjs';
+import { blocksBetween, normalizeMarkup, stripTags, openingTags, attrValue, innerUntil, asciiLower } from '../../lib/safe-html.mjs';
 import { sleep } from './_http.mjs';
 
 // Avature provider — parses the public Avature career-site job list.
@@ -103,12 +103,69 @@ function parsePosted(block) {
 // map-marker glyph; most (e.g. Synopsys) render none, so this returns ''.
 /** @param {string} block */
 function parseLocation(block) {
-  const m =
-    block.match(/list-item-location[^>]*>([\s\S]*?)<\/span>/i) ||
-    block.match(/class="[^"]*\blocation\b[^"]*"[^>]*>([\s\S]*?)<\/(?:span|div|li)>/i) ||
-    block.match(/glyphicon-map-marker[\s\S]{0,80}?>([^<]{2,60})</i) ||
-    block.match(/icon-address[^>]*><\/span>([^<]{2,80})</i);
-  return m ? clean(m[1]) : '';
+  // Scanner patch: tag walking instead of regexes with `[^>]*` and lazy any-character (cubic on hostile markup).
+  const lower = asciiLower(block);
+  const tags = openingTags(block);
+  const span = tags.find((t) => t.attrs.toLowerCase().includes('list-item-location'));
+  if (span) {
+    const inner = innerUntil(block, lower, span.end + 1, ['</span>']);
+    if (inner !== null) return clean(inner);
+  }
+  const located = tags.find((t) => /\blocation\b/.test(attrValue(t.attrs, 'class') ?? ''));
+  if (located) {
+    const inner = innerUntil(block, lower, located.end + 1, ['</span>', '</div>', '</li>']);
+    if (inner !== null) return clean(inner);
+  }
+  for (let from = 0, n = 0; n < 20; n++) {
+    const at = lower.indexOf('glyphicon-map-marker', from);
+    if (at === -1) break;
+    const m = /^glyphicon-map-marker[\s\S]{0,80}?>([^<]{2,60})</i.exec(block.slice(at, at + 200));
+    if (m) return clean(m[1]);
+    from = at + 1;
+  }
+  const icon = tags.find((t) => t.attrs.toLowerCase().includes('icon-address'));
+  if (icon) {
+    const m = /^<\/span>([^<]{2,80})</i.exec(block.slice(icon.end + 1, icon.end + 100));
+    if (m) return clean(m[1]);
+  }
+  return '';
+}
+
+const JOB_DETAIL = /\/JobDetail[/?][^"]+/;
+
+/** The title anchor of one card as `{ href, inner }`, or null. Same preference order as the upstream regexes. */
+function titleAnchor(block) {
+  const lower = asciiLower(block);
+  const tags = openingTags(block);
+  const detail = (t) => {
+    if (t.name !== 'a') return null;
+    const href = attrValue(t.attrs, 'href');
+    return href !== undefined && JOB_DETAIL.test(href) ? href : null;
+  };
+  const build = (t, href) => {
+    const inner = innerUntil(block, lower, t.end + 1, ['</a>']);
+    return inner === null ? null : { href, inner };
+  };
+  // 1. the anchor right after an element carrying the header title class
+  for (let i = 0; i + 1 < tags.length; i++) {
+    if (!tags[i].attrs.toLowerCase().includes('article__header__text__title')) continue;
+    const next = tags[i + 1];
+    const href = detail(next);
+    if (href !== null && block.slice(tags[i].end + 1, next.start).trim() === '') {
+      const found = build(next, href);
+      if (found) return found;
+    }
+  }
+  // 2. the class="link" anchor, 3. any JobDetail anchor
+  for (const wantLink of [true, false]) {
+    for (const t of tags) {
+      const href = detail(t);
+      if (href === null || (wantLink && attrValue(t.attrs, 'class') !== 'link')) continue;
+      const found = build(t, href);
+      if (found) return found;
+    }
+  }
+  return null;
 }
 
 /**
@@ -162,10 +219,8 @@ export function parseArticles(htmlText, origin) {
     // the path (%2FJobDetail%2F / %3F) so they never match and can't be
     // mistaken for the title. An `article--jobs` card's class="link" anchor is a
     // "View more" button, so its h3 header title anchor is tried first.
-    const urlM =
-      block.match(/article__header__text__title[^>]*>\s*<a[^>]*href="([^"]*\/JobDetail[/?][^"]+)"[^>]*>([\s\S]*?)<\/a>/) ||
-      block.match(/<a[^>]*class="link"[^>]*href="([^"]*\/JobDetail[/?][^"]+)"[^>]*>([\s\S]*?)<\/a>/) ||
-      block.match(/<a[^>]*href="([^"]*\/JobDetail[/?][^"]+)"[^>]*>([\s\S]*?)<\/a>/);
+    const anchor = titleAnchor(block);
+    const urlM = anchor && [null, anchor.href, anchor.inner];
     if (!urlM) continue;
     const title = clean(urlM[2]);
     if (!title) continue;

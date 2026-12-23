@@ -604,7 +604,7 @@ export function stripWorkdayRepostSuffix(raw) {
 // which keeps the ATS's own casing ("R-2593225"). Only the
 // dedup key is lowercased.
 function stripRepostSuffixKeepCase(token) {
-  const m = token.match(/^(.*?)-(\d{1,2})$/);
+  const m = token.match(/^(.*)-(\d{1,2})$/);
   if (!m) return token;
   const base = m[1];
   // Case-insensitive: the captured requisitionId keeps the ATS's casing

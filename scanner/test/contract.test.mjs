@@ -266,3 +266,51 @@ test("contract: a hostile Workable description (400 KB of '<a ') goes through /v
     await new Promise((r) => server.close(r));
   }
 });
+
+test("contract: 4 hostile avature boards and 1 hostile rss feed in ONE scan keep /healthz fast and end inside the budget", async () => {
+  const { BLOCK_SHAPES } = await import("./fixtures/block-shapes.mjs");
+  const avature = BLOCK_SHAPES.avature[0].make(1024 * 1024);
+  const feeds = [BLOCK_SHAPES.rss[0].make(1024 * 1024), BLOCK_SHAPES.rss[2].make(1024 * 1024)];
+  const routes = {};
+  const sources = [];
+  for (let i = 1; i <= 4; i++) {
+    routes[`https://t${i}.avature.net/robots.txt`] = { status: 404 };
+    routes[`https://t${i}.avature.net/careers/SearchJobs?jobOffset=0`] = { status: 200, headers: { "content-type": "text/html" }, text: avature };
+    sources.push({ source_id: i, provider: "avature", entry: { name: `T${i}`, careers_url: `https://t${i}.avature.net/careers/SearchJobs` }, max_pages: 1 });
+  }
+  routes["https://www.example.com/robots.txt"] = { status: 404 };
+  routes["https://www.example.com/feed/"] = { status: 200, headers: { "content-type": "application/rss+xml" }, text: feeds[0] };
+  sources.push({ source_id: 5, provider: "rss", entry: { name: "Feed", rss: { url: "https://www.example.com/feed/" } }, max_pages: 1 });
+  routes["https://www.example.net/robots.txt"] = { status: 404 };
+  routes["https://www.example.net/feed/"] = { status: 200, headers: { "content-type": "application/rss+xml" }, text: feeds[1] };
+  sources.push({ source_id: 6, provider: "rss", entry: { name: "Feed2", rss: { url: "https://www.example.net/feed/" } }, max_pages: 1 });
+  const transport = fakeTransport(routes);
+  const server = createScanner(Buffer.from(TOKEN), { transport });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  let worst = 0;
+  const pending = new Set();
+  const ticker = setInterval(() => {
+    const t0 = performance.now();
+    const probe = fetch(`${base}/healthz`).then(() => { worst = Math.max(worst, performance.now() - t0); }, () => {});
+    pending.add(probe);
+    probe.finally(() => pending.delete(probe));
+  }, 20);
+  try {
+    const started = performance.now();
+    const res = await post(base, "/v1/scan", { scan_id: "4f9c2c6e-2d1b-4c7e-9a51-3f0f6f0c1a11", budget_s: 5, sources });
+    const lines = (await res.text()).trim().split("\n").map((l) => JSON.parse(l));
+    clearInterval(ticker);
+    await Promise.all([...pending]);
+    assert.ok(performance.now() - started < 6500, `scan took ${Math.round(performance.now() - started)} ms against a 5 s budget`);
+    assert.equal(lines.at(-1).type, "summary");
+    assert.equal(lines.filter((l) => l.type === "source_result").length, 6);
+    assert.ok(transport.calls.some((u) => u.startsWith("https://t1.avature.net/careers/SearchJobs?")), "the hostile board was really fetched");
+    assert.ok(transport.calls.includes("https://www.example.com/feed/"), "the hostile feed was really fetched");
+    assert.ok(worst < 1000, `/healthz was delayed ${Math.round(worst)} ms`);
+  } finally {
+    clearInterval(ticker);
+    server.closeAllConnections?.();
+    await new Promise((r) => server.close(r));
+  }
+});

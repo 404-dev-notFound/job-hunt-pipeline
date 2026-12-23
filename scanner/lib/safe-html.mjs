@@ -303,3 +303,100 @@ export function unwrapCdata(inner) {
   const t = String(inner).trim();
   return t.startsWith("<![CDATA[") && t.endsWith("]]>") ? t.slice(9, -3) : String(inner);
 }
+
+// ---- tag walking: the building blocks providers use instead of regexes with `[^>]*` or lazy any-character ----------------
+
+/**
+ * Opening tags of `text` in one forward pass: `{ name, start, end, attrs }` where `start` is the index of `<`, `end`
+ * the index of the closing `>` and `attrs` the text between the name and `>`. A `<` that sits inside another tag
+ * (`<a <b>`) starts a new one; a tag longer than `maxTag` or with no `>` is plain text. At most `limit` tags are
+ * returned, so the work (and every regex a caller runs on one tag's attributes) is bounded.
+ * @returns {{name: string, start: number, end: number, attrs: string}[]}
+ */
+export function openingTags(text, { limit = 600, maxTag = 2048 } = {}) {
+  const s = String(text);
+  const out = [];
+  const nameStart = /<([A-Za-z][A-Za-z0-9:_-]*)/y;
+  let i = 0;
+  let gt = -2;
+  while (out.length < limit) {
+    const lt = s.indexOf("<", i);
+    if (lt === -1) break;
+    nameStart.lastIndex = lt;
+    const m = nameStart.exec(s);
+    if (!m) { i = lt + 1; continue; }
+    if (gt !== -1 && gt <= lt) gt = s.indexOf(">", lt + 1);
+    if (gt === -1) break;
+    const nextLt = s.indexOf("<", lt + 1);
+    if (nextLt !== -1 && nextLt < gt) { i = lt + 1; continue; }
+    if (gt - lt > maxTag) { i = lt + 1; continue; }
+    out.push({ name: asciiLower(m[1]), start: lt, end: gt, attrs: s.slice(lt + m[0].length, gt) });
+    i = gt + 1;
+  }
+  return out;
+}
+
+const attrPatterns = new Map();
+/** Value of the first `name="..."` (or single-quoted) attribute in a tag's attribute text, or undefined. */
+export function attrValue(attrs, name) {
+  let re = attrPatterns.get(name);
+  if (!re) {
+    re = new RegExp(`(?:^|[\\s"'])${name.replace(/[^A-Za-z0-9_-]/g, "\\$&")}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i");
+    attrPatterns.set(name, re);
+  }
+  const m = re.exec(String(attrs).slice(0, 2048));
+  return m ? (m[1] ?? m[2] ?? "") : undefined;
+}
+
+/**
+ * Text from `from` up to the nearest of the (lowercase) `closers`, or null when none follows. `lower` is the
+ * ASCII-lowercased `text` (same offsets). Linear: one indexOf per closer.
+ */
+export function innerUntil(text, lower, from, closers) {
+  let best = -1;
+  for (const c of closers) {
+    const at = lower.indexOf(c, from);
+    if (at !== -1 && (best === -1 || at < best)) best = at;
+  }
+  return best === -1 ? null : text.slice(from, best);
+}
+
+/** Replace every tag (opening or closing) for which `replacer({name, closing})` returns a string; others stay. Linear. */
+export function mapTags(input, replacer, max = INPUT_BUDGET) {
+  const s = clip(input, max);
+  const re = /<(\/?)([A-Za-z][A-Za-z0-9:_-]*)/g;
+  let out = "";
+  let copied = 0;
+  let i = 0;
+  let gt = -2;
+  for (;;) {
+    re.lastIndex = i;
+    const m = re.exec(s);
+    if (!m) break;
+    if (gt !== -1 && gt <= m.index) gt = s.indexOf(">", m.index + 1);
+    if (gt === -1) break;
+    const replacement = replacer({ name: asciiLower(m[2]), closing: m[1] === "/" });
+    if (typeof replacement === "string") {
+      out += s.slice(copied, m.index) + replacement;
+      copied = gt + 1;
+    }
+    i = gt + 1;
+  }
+  return out + s.slice(copied);
+}
+
+/** Remove every `<name ...>...</name>` element (content included); elements with no closer stay. Linear. */
+export function removeElements(input, name, max = INPUT_BUDGET) {
+  const s = clip(input, max);
+  const lower = asciiLower(s);
+  let out = "";
+  let copied = 0;
+  let from = 0;
+  for (let n = 0; n < 5000; n++) {
+    const el = firstElement(s, name, lower, from);
+    if (!el) break;
+    out += `${s.slice(copied, el.start)} `;
+    copied = from = el.end;
+  }
+  return out + s.slice(copied);
+}

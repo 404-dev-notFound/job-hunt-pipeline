@@ -145,7 +145,9 @@ function linkOf(el, attr) {
 export function parseListingPage(html, cfg, pageUrl = cfg.base) {
   const root = parseHtml(html);
   const items = [];
-  const cards = selectAll(root, cfg.item);
+  // Scanner patch: at most 1000 cards (a listing page shows tens; nested unclosed cards would otherwise be quadratic).
+  const allCards = selectAll(root, cfg.item);
+  const cards = allCards.slice(0, 1000);
   for (const card of cards) {
     const titleEl = selectOne(card, cfg.title);
     const linkEl = selectOne(card, cfg.link) ?? titleEl;
@@ -163,8 +165,8 @@ export function parseListingPage(html, cfg, pageUrl = cfg.base) {
   if (cfg.linkPattern) {
     hasPostingLinks = selectAll(root, 'a[href]').some((a) => attrOf(a, 'href').includes(cfg.linkPattern));
   }
-  const emptyMarker = cfg.emptyText ? textOf(root).includes(cfg.emptyText) : false;
-  return { items, cardCount: cards.length, hasPostingLinks, emptyMarker };
+  const emptyMarker = cfg.emptyText ? textOf(root, Infinity).includes(cfg.emptyText) : false;
+  return { items, cardCount: allCards.length, hasPostingLinks, emptyMarker };
 }
 
 function pageUrlFor(cfg, base, page) {

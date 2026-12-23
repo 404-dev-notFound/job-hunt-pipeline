@@ -325,7 +325,7 @@ function isInside(node, scope) {
 }
 
 /** All elements under `scope` in document order (iterative). @param {Element} scope */
-function descendants(scope) {
+function descendants(scope, limit = Infinity) {
   /** @type {Element[]} */
   const out = [];
   const stack = [...scope.children].reverse();
@@ -333,6 +333,7 @@ function descendants(scope) {
     const n = stack.pop();
     if (!n || n.type !== 'element') continue;
     out.push(n);
+    if (out.length >= limit) break;
     for (let k = n.children.length - 1; k >= 0; k--) stack.push(n.children[k]);
   }
   return out;
@@ -342,26 +343,29 @@ function descendants(scope) {
  * Every element under `scope` matching `selector`, in document order.
  * @param {Element} scope @param {string | Complex[]} selector @returns {Element[]}
  */
-export function selectAll(scope, selector) {
+export function selectAll(scope, selector, { limit = Infinity } = {}) {
   const list = typeof selector === 'string' ? parseSelector(selector) : selector;
-  return descendants(scope).filter((el) => list.some((cx) => matchesComplex(el, cx, scope)));
+  return descendants(scope, limit).filter((el) => list.some((cx) => matchesComplex(el, cx, scope)));
 }
 
 /** First match or null. @param {Element} scope @param {string | Complex[]} selector */
 export function selectOne(scope, selector) {
-  return selectAll(scope, selector)[0] ?? null;
+  // Scanner patch: a card is small; looking at no more than 2000 of its descendants keeps nested, unclosed cards from
+  // making every card scan the rest of the page.
+  return selectAll(scope, selector, { limit: 2000 })[0] ?? null;
 }
 
 /**
  * Visible text of a node: decoded, whitespace-collapsed, without script/style.
  * @param {Node | null | undefined} node @returns {string}
  */
-export function textOf(node) {
+export function textOf(node, maxNodes = 20000) {
   if (!node) return '';
   if (node.type === 'text') return cleanText(decodeEntities(node.text));
   const parts = [];
   const stack = [node];
-  while (stack.length) {
+  let visited = 0;
+  while (stack.length && visited++ < maxNodes) {
     const n = stack.pop();
     if (!n) continue;
     if (n.type === 'text') { parts.push(n.text); continue; }

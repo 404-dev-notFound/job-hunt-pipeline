@@ -63,8 +63,9 @@ parentPort.on("message", async (m) => {
     }
     return parentPort.postMessage({ ids: [...registry.keys()], keys, shapes: Object.keys(SHAPES) });
   }
-  const bad = SHAPES[m.shape](m.n);
+  const { BLOCK_SHAPES } = await import("../fixtures/block-shapes.mjs");
+  const bad = m.block !== undefined ? BLOCK_SHAPES[m.id][m.block].make(m.n) : SHAPES[m.shape](m.n);
   const t0 = performance.now();
-  const result = await run(m.id, m.key, bad);
+  const result = await run(m.id, m.block !== undefined ? BLOCK_SHAPES[m.id][m.block].key : m.key, bad);
   return parentPort.postMessage({ ms: performance.now() - t0, result });
 });

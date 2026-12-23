@@ -40,6 +40,7 @@ test("lint: tag-stripping regexes and lazy any-character quantifiers are refused
   assert.equal(bad("const m = s.match(/<a>([\\s\\S]*?)<\\/a>/);").length, 1);
   assert.equal(bad("const m = s.match(/<!--.*?-->/);").length, 1);
   assert.equal(bad("// a comment may mention /<[^>]*>/ freely\nconst a = 1;").length, 0);
-  assert.equal(bad("const m = s.match(/<a>([\\s\\S]*?)<\\/a>/);", "vendor/providers/avature.mjs").length, 0, "allow-listed bounded file");
+  assert.equal(bad("const m = s.match(/<a[^>]*href=\"x\"[^>]*>/);", "vendor/providers/avature.mjs").length, 1, "no per-file allow-list exists");
+  assert.equal(bad("const m = s.match(/<a\\b[^>]+>/);").length, 1);
   assert.equal(lintFile("test/x.mjs", "s.replace(/<[^>]*>/g, '')", { shipped: false }).length, 0);
 });

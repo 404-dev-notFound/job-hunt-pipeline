@@ -2,7 +2,7 @@
 // @ts-check
 /** @typedef {import('./_types.js').Provider} Provider */
 import { decodeEntities } from './_html-entities.mjs';
-import { blocksBetween, normalizeMarkup, stripTags } from '../../lib/safe-html.mjs';
+import { blocksBetween, normalizeMarkup, stripTags, openingTags, attrValue, innerUntil, asciiLower } from '../../lib/safe-html.mjs';
 
 // SAP SuccessFactors provider — Recruiting Marketing (RMK, ex-jobs2web) career
 // sites (Career Site Builder's branded job boards). These are the portals big
@@ -206,8 +206,11 @@ export function parseTiles(htmlText, jobBase) {
     const id = /job-id-(\d+)/.exec(block)[1];
     const urlM = block.match(/data-url="([^"]+)"/);
     if (!urlM) continue;
-    const titleM = block.match(/class="jobTitle-link[^"]*"[^>]*>([\s\S]*?)<\/a>/);
-    const title = titleM ? clean(titleM[1]) : '';
+    const blockLower = asciiLower(block);
+    const blockTags = openingTags(block);
+    const titleTag = blockTags.find((t) => (attrValue(t.attrs, 'class') ?? '').startsWith('jobTitle-link'));
+    const titleInner = titleTag ? innerUntil(block, blockLower, titleTag.end + 1, ['</a>']) : null;
+    const title = titleInner !== null ? clean(titleInner) : '';
     if (!title) continue;
     // data-url is an HTML attribute, so a literal "&" in the path arrives as
     // &amp;. Decode entities (but not percent-encoding — %28 etc. stays) before
@@ -217,8 +220,9 @@ export function parseTiles(htmlText, jobBase) {
     // Anchor on id="…-section-city-value"> — the value div. The sibling label
     // span references the same id via aria-describedby, so a looser match would
     // swallow the "City" label text too.
-    const cityM = block.match(/id="[^"]*-section-city-value">([\s\S]*?)<\/div>/);
-    const city = cityM ? clean(cityM[1]) : cityFromSlug(path, title);
+    const cityTag = blockTags.find((t) => (attrValue(t.attrs, 'id') ?? '').endsWith('-section-city-value'));
+    const cityInner = cityTag ? innerUntil(block, blockLower, cityTag.end + 1, ['</div>']) : null;
+    const city = cityInner !== null ? clean(cityInner) : cityFromSlug(path, title);
     const url = /^https?:\/\//i.test(path) ? path : jobBase + (path.startsWith('/') ? path : '/' + path);
     out.push({ id, title, url, location: city });
   }

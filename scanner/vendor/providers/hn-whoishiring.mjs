@@ -37,7 +37,7 @@
 import { robotsAllows } from '../../lib/robots.mjs';
 import { fetchJsonWithRetry } from './_http.mjs';
 import { decodeEntities } from './_html-entities.mjs';
-import { blocksBetween, normalizeMarkup, stripTags } from '../../lib/safe-html.mjs';
+import { normalizeMarkup, stripTags, mapTags, openingTags, attrValue, asciiLower } from '../../lib/safe-html.mjs';
 import { ATS_HOST_PATTERNS } from '../lib/ats-vendor.mjs';
 import { markTruncated } from '../lib/board-truncation.mjs';
 import { classifyRemote, describesWorkLocation, mentionsUae, REMOTE_REGION_POLICY } from '../lib/remote-region.mjs';
@@ -132,20 +132,25 @@ function domainLabel(href) {
 function toLines(html) {
   const raw = String(html).slice(0, MAX_COMMENT_CHARS);
   // Scanner patch: linear anchor-to-href rewrite (the upstream lazy regex rescanned from every unclosed `<a`).
-  const s = stripTags(anchorsToHref(normalizeMarkup(raw)).replace(/<\/?(?:p|br|div|li|ul|ol|pre|code|h[1-6])\b[^>]*>/gi, '\n'));
+  const s = stripTags(mapTags(anchorsToHref(normalizeMarkup(raw)), ({ name }) => (BLOCK_TAGS.has(name) ? '\n' : null)));
   return decodeEntities(s).split('\n').map((l) => sanitizeField(l, 2000)).filter(Boolean);
 }
 
+const BLOCK_TAGS = new Set(['p', 'br', 'div', 'li', 'ul', 'ol', 'pre', 'code', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
+
 /** Replace each `<a ... href="X" ...>text</a>` with ` X `; an anchor with no closer is simply dropped. Linear. */
 function anchorsToHref(html) {
+  const lower = asciiLower(html);
   let out = '';
   let pos = 0;
-  for (const b of blocksBetween(html, /<a\s[^>]*>/gi, '</a>', MAX_COMMENT_CHARS)) {
-    out += html.slice(pos, b.index);
-    const open = /^<a\s[^>]*>/i.exec(b.text)[0];
-    const href = /href\s*=\s*(["'])([^"']*)\1/i.exec(open.slice(0, 2000));
-    out += href ? ` ${href[2]} ` : ' ';
-    pos = b.index + b.text.length;
+  for (const t of openingTags(html, { limit: 2000 })) {
+    if (t.name !== 'a' || t.start < pos) continue;
+    const close = lower.indexOf('</a>', t.end + 1);
+    if (close === -1 || close - t.start > MAX_COMMENT_CHARS) break;
+    out += html.slice(pos, t.start);
+    const href = attrValue(t.attrs, 'href');
+    out += href ? ` ${href} ` : ' ';
+    pos = close + 4;
   }
   return out + html.slice(pos);
 }

@@ -119,6 +119,17 @@ function linkOf(block, atom) {
   return t ? decodeEntities(unwrap(t.inner)).trim() : '';
 }
 
+/** An Atom feed: a `<feed ...>` opener naming the Atom namespace, or a `<feed>` and an `<entry>` anywhere. Linear. */
+function looksLikeAtom(text) {
+  const lower = asciiLower(text);
+  const hasWord = (name) => { for (let at = lower.indexOf(name); at !== -1; at = lower.indexOf(name, at + 1)) if (!/[a-z0-9_]/.test(lower[at + name.length] ?? '')) return at; return -1; };
+  const feed = hasWord('<feed');
+  if (feed === -1) return false;
+  const gt = lower.indexOf('>', feed);
+  if (gt !== -1 && /xmlns\s*=\s*["']http:\/\/www\.w3\.org\/2005\/atom/.test(lower.slice(feed, Math.min(gt, feed + 2048)))) return true;
+  return hasWord('<entry') !== -1;
+}
+
 /**
  * Parse one feed document. Pure: no network.
  * @param {string} xml @param {ReturnType<typeof resolveRssConfig>} cfg
@@ -126,7 +137,7 @@ function linkOf(block, atom) {
 export function parseFeed(xml, cfg) {
   const text = String(xml ?? '');
   const isRss = /<rss\b|<rdf:RDF\b|<channel\b/i.test(text);
-  const isAtom = /<feed\b[^>]*xmlns\s*=\s*["']http:\/\/www\.w3\.org\/2005\/Atom/i.test(text) || (/<feed\b/i.test(text) && /<entry\b/i.test(text));
+  const isAtom = looksLikeAtom(text);
   if (!isRss && !isAtom) throw new Error(`${ID}: ${cfg.name}: response is not an RSS or Atom feed`);
   const blocks = elementBlocks(text, isAtom && !isRss ? 'entry' : 'item', { limit: MAX_ITEMS_PER_PAGE });
   const atom = isAtom && !isRss;

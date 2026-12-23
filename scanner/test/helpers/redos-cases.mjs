@@ -39,6 +39,10 @@ const INPUTS = {
   lowercase: rep("<LI CLASS='SEARCH-RESULTS-LIST__ITEM"),
   spaces: `<${" ".repeat(MiB2)}`,
   dashes: `<!--${"-".repeat(MiB2)}`,
+  feed: rep("<feed "),
+  xmlns: `<feed${rep(" xmlns")}`,
+  classLink: rep('<a class="link" href="/JobDetail/x" '),
+  jobLink: rep('<a search-results-list__job-link" href="a" '),
 };
 export { INPUTS };
 export const CASES = [

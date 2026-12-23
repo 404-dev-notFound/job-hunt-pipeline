@@ -3,7 +3,7 @@
 /** @typedef {import('./_types.js').Provider} Provider */
 import { coerceId } from './_ids.mjs';
 import { htmlToText } from './_html-to-text.mjs';
-import { blocksBetween, normalizeMarkup } from '../../lib/safe-html.mjs';
+import { blocksBetween, normalizeMarkup, openingTags, attrValue, asciiLower } from '../../lib/safe-html.mjs';
 import { fetchTextWithRetry, sleep } from './_http.mjs';
 import { markTruncated } from '../lib/board-truncation.mjs';
 
@@ -48,8 +48,7 @@ const INTER_PAGE_DELAY_MS = 400;
 // The anchor that closes each card; the markup since the previous anchor is that
 // card. Google serves the href relative ("jobs/results/…"); a path prefix is
 // tolerated, and the URL is rebuilt from BASE either way.
-const ANCHOR_RE = /<a\b[^>]*?\bhref="(?:[^"]*\/)?jobs\/results\/(\d+)-([a-z0-9-]+)[^"]*"[^>]*>/g; // run only over normalised markup (parseResultsPage)
-const H3_RE = /<h3\b[^>]*>([^<]+)<\/h3>/g;
+const JOB_HREF = /^(?:[^"]*\/)?jobs\/results\/(\d+)-([a-z0-9-]+)/;
 const EMPLOYER_LINE_RE = /<p class="l103df">/g;
 const ARIA_TITLE_RE = /\baria-label="Learn more about ([^"]+)"/;
 // "+2 more" is Google collapsing the rest of the list, not a place.
@@ -82,13 +81,6 @@ function titleFromSlug(slug) {
 // "<script>" (CodeQL js/incomplete-multi-character-sanitization on #4078).
 const text = (/** @type {string} */ s) => htmlToText(s);
 
-/** Last match of a global regex in `s`, or null. */
-function lastMatch(/** @type {RegExp} */ re, /** @type {string} */ s) {
-  let last = null;
-  for (const m of s.matchAll(re)) last = m;
-  return last;
-}
-
 /**
  * Parse one results page into its cards.
  *
@@ -96,14 +88,26 @@ function lastMatch(/** @type {RegExp} */ re, /** @type {string} */ s) {
  * @returns {{id: string, slug: string, title: string, employer: string, locations: string[]}[]}
  */
 export function parseResultsPage(html) {
+  // Scanner patch: tag walking instead of regexes with `[^>]*` (cubic on hostile markup).
   html = normalizeMarkup(String(html));
   const cards = [];
   let prevEnd = 0;
-  for (const a of String(html).matchAll(ANCHOR_RE)) {
-    const [tag, id, slug] = a;
-    const card = html.slice(prevEnd, a.index);
-    prevEnd = /** @type {number} */ (a.index) + tag.length;
-    const h3 = lastMatch(H3_RE, card);
+  const anchors = openingTags(html, { limit: 5000 }).filter((t) => t.name === 'a');
+  for (const t of anchors) {
+    const href = attrValue(t.attrs, 'href');
+    const m = href === undefined ? null : JOB_HREF.exec(href);
+    if (!m || t.start < prevEnd) continue;
+    const [, id, slug] = m;
+    const tag = html.slice(t.start, t.end + 1);
+    const card = html.slice(prevEnd, t.start);
+    prevEnd = t.end + 1;
+    const cardLower = asciiLower(card);
+    let h3 = null;
+    for (const h of openingTags(card, { limit: 300 })) {
+      if (h.name !== 'h3') continue;
+      const nextLt = card.indexOf('<', h.end + 1);
+      if (nextLt > h.end + 1 && cardLower.startsWith('</h3>', nextLt)) h3 = [null, card.slice(h.end + 1, nextLt)];
+    }
     const aria = tag.match(ARIA_TITLE_RE);
     const title = (h3 && text(h3[1])) || (aria && text(aria[1])) || titleFromSlug(slug);
     const employerBlocks = blocksBetween(card, EMPLOYER_LINE_RE, '</p>', 4096);

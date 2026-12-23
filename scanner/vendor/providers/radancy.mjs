@@ -3,7 +3,7 @@
 /** @typedef {import('./_types.js').Provider} Provider */
 import { randomUUID } from 'node:crypto';
 import { decodeEntities } from './_html-entities.mjs';
-import { blocksBetween, normalizeMarkup, stripTags } from '../../lib/safe-html.mjs';
+import { normalizeMarkup, stripTags, openingTags, attrValue, innerUntil, asciiLower, removeElements } from '../../lib/safe-html.mjs';
 import { fetchJsonWithRetry, fetchTextWithRetry, sleep } from './_http.mjs';
 
 // Radancy (TalentBrew) provider — the career sites Radancy hosts for large
@@ -206,7 +206,23 @@ export function readFragmentTotals(html) {
 // tenants and a bare `location` token on careers.arm.com
 // (`<span class="location">Toronto, Canada</span>` beside the anchor). The bare
 // token must be the whole class word, so `location-icon` and the like never match.
-const LEGACY_LOCATION_RE = /class="(?:[^"]*\bjob-location\b[^"]*|(?:[^"]*\s)?location(?:\s[^"]*)?)"[^>]*>([\s\S]*?)<\/(?:span|p|div)>/i;
+/**
+ * Legacy location: the first element whose class holds the word `job-location` or the whole token `location`, and the text
+ * up to its span, p or div closer. Scanner patch: tag walking over at most 8 KiB (the upstream regex was cubic).
+ * @param {string} fragment
+ * @returns {string | null}
+ */
+function legacyLocation(fragment) {
+  const part = fragment.slice(0, 8 * 1024);
+  const lower = asciiLower(part);
+  for (const t of openingTags(part)) {
+    const cls = attrValue(t.attrs, 'class');
+    if (cls === undefined || !(/\bjob-location\b/.test(cls) || cls.split(/\s+/).includes('location'))) continue;
+    const inner = innerUntil(part, lower, t.end + 1, ['</span>', '</p>', '</div>']);
+    if (inner !== null) return inner;
+  }
+  return null;
+}
 
 /**
  * Parse the LEGACY markup: the anchor IS the row, with no list-item class to
@@ -223,19 +239,27 @@ export function parseLegacyResults(html, origin) {
   const seen = new Set();
   // Anchors never nest, so a non-greedy run to </a> is a safe row boundary.
   // Scanner patch: linear anchor walk over normalised markup (the upstream lazy regex rescanned from every opener).
-  const anchors = blocksBetween(html, /<a\b[^>]*>/gi, '</a>').map((b) => {
-    const open = /^<a\b([^>]*)>/i.exec(b.text);
-    const arr = [b.text, open[1], b.text.slice(open[0].length, -4)];
-    arr.index = b.index;
-    return arr;
-  });
+  const lowerHtml = asciiLower(html);
+  const anchors = [];
+  let walked = 0;
+  let total = 0;
+  for (const t of openingTags(html, { limit: 2000 })) {
+    if (t.name !== 'a' || t.start < walked || anchors.length >= 400 || total > 600 * 1024) continue;
+    const close = lowerHtml.indexOf('</a>', t.end + 1);
+    if (close === -1) break;
+    anchors.push({ attrs: t.attrs, inner: html.slice(t.end + 1, close), index: t.start, end: close + 4 });
+    walked = close + 4;
+    total += close - t.start;
+  }
   for (const [n, a] of anchors.entries()) {
-    const attrs = a[1];
-    const inner = a[2];
-    const idM = attrs.match(/data-job-id="([^"]+)"/i);
+    const attrs = a.attrs;
+    const inner = a.inner.slice(0, 8 * 1024);
+    const dataId = attrValue(attrs, 'data-job-id');
+    const idM = dataId ? [null, dataId] : null;
     if (!idM) continue;
-    const hrefM = attrs.match(/href="([^"]+)"/i);
-    if (!hrefM) continue;
+    const hrefRaw = attrValue(attrs, 'href');
+    if (!hrefRaw) continue;
+    const hrefM = [null, hrefRaw];
     const href = decodeEntities(hrefM[1]);
     if (!/\/job\//.test(href)) continue;
     const id = idM[1];
@@ -244,8 +268,9 @@ export function parseLegacyResults(html, origin) {
     // Title lives in the heading. Falling back to the anchor's full text would
     // swallow the req-number and location spans (UHG renders both inside the
     // anchor), so strip element content first and only then accept bare text.
-    const headM = inner.match(/<h[1-6][^>]*>([\s\S]*?)<\/h[1-6]>/i);
-    const title = clean(headM ? headM[1] : inner.replace(/<span[\s\S]*?<\/span>/gi, ' '));
+    const heading = openingTags(inner).find((t) => /^h[1-6]$/.test(t.name));
+    const headText = heading ? innerUntil(inner, asciiLower(inner), heading.end + 1, [`</${heading.name}>`]) : null;
+    const title = clean(headText !== null ? headText : removeElements(inner, 'span'));
     if (!title) continue;
 
     let url;
@@ -257,8 +282,8 @@ export function parseLegacyResults(html, origin) {
     // Barclays puts job-location AFTER the anchor rather than inside it, so
     // fall back to the markup up to the next anchor (to the end of the page for
     // the last row — the results fragment carries nothing else after it).
-    const locM = inner.match(LEGACY_LOCATION_RE)
-      || html.slice(a.index + a[0].length, anchors[n + 1]?.index ?? html.length).match(LEGACY_LOCATION_RE);
+    const locText = legacyLocation(inner) ?? legacyLocation(html.slice(a.end, anchors[n + 1]?.index ?? html.length));
+    const locM = locText === null ? null : [null, locText];
     seen.add(id);
     out.push({ id, title, url, location: locM ? clean(locM[1]) : '' });
   }
@@ -285,9 +310,18 @@ export function parseModernResults(html, origin) {
   const out = [];
   const seen = new Set();
   // Split on the stable generic list-item class; slice(0) is the page head.
-  const blocks = normalizeMarkup(html).split(/<li class="search-results-list__item/).slice(1).slice(0, 400).map((b) => b.slice(0, 8 * 1024));
+  const blocks = [];
+  let spent = 0;
+  for (const part of normalizeMarkup(html).split(/<li class="search-results-list__item/).slice(1)) {
+    if (blocks.length >= 400 || spent > 600 * 1024) break;
+    blocks.push(part.slice(0, 8 * 1024));
+    spent += Math.min(part.length, 8 * 1024);
+  }
   for (const block of blocks) {
-    const link = block.match(/search-results-list__job-link[^"]*"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/);
+    const blockLower = asciiLower(block);
+    const linkTag = openingTags(block).find((t) => t.attrs.includes('search-results-list__job-link') && attrValue(t.attrs, 'href'));
+    const linkInner = linkTag ? innerUntil(block, blockLower, linkTag.end + 1, ['</a>']) : null;
+    const link = linkTag && linkInner !== null ? [null, attrValue(linkTag.attrs, 'href'), linkInner] : null;
     if (!link) continue;
     const href = decodeEntities(link[1]);
     const dataIdM = block.match(/data-job-id="([^"]+)"/);
@@ -302,7 +336,10 @@ export function parseModernResults(html, origin) {
     } catch {
       continue;
     }
-    const locM = block.match(/__job-info--location[\s\S]*?<span>([\s\S]*?)<\/span>/);
+    const locAt = blockLower.indexOf('__job-info--location');
+    const spanAt = locAt === -1 ? -1 : blockLower.indexOf('<span>', locAt);
+    const locText = spanAt === -1 ? null : innerUntil(block, blockLower, spanAt + 6, ['</span>']);
+    const locM = locText === null ? null : [null, locText];
     seen.add(id);
     out.push({ id, title, url, location: locM ? clean(locM[1]) : '' });
   }
