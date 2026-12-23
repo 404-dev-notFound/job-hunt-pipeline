@@ -8,9 +8,10 @@ RUN apt-get update \
         python3 \
         texlive-fonts-recommended \
         texlive-latex-base \
+        texlive-latex-extra \
         texlive-latex-recommended \
     && rm -rf /var/lib/apt/lists/* \
     && install -d -o 10001 -g 10001 -m 0700 /var/spool/jhp
-COPY watcher.py /opt/render/watcher.py
+COPY watcher.py texpolicy.py pdfcheck.py /opt/render/
 USER 10001:10001
 CMD ["python3", "/opt/render/watcher.py"]
