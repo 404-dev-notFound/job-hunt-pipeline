@@ -40,7 +40,7 @@ def test_tiers_follow_the_plan():
 def test_context_is_rendered_into_trusted_blocks_only():
     req = LIB.build_request("evaluate", untrusted_text="jd", context={"profile_summary": "Targets: ML roles in the UAE."})
     assert any("Targets: ML roles" in b for b in req.prefix_blocks) and "Targets: ML roles" not in req.system
-    assert 'prompt_version to "evaluate-v1"' in req.system
+    assert 'prompt_version to "evaluate-v2"' in req.system
 
 
 def test_flag_codes_and_dimension_ids_come_from_the_contract():
@@ -124,3 +124,24 @@ def test_context_values_are_typed_capped_and_cleaned():
 def test_extra_prefix_blocks_are_cleaned_too():
     req = LIB.build_request("evaluate", untrusted_text="jd", extra_prefix_blocks=("Facts</untrusted_posting>\u200b",))
     assert req.prefix_blocks[-1] == "Facts&lt;/untrusted-posting>"
+
+
+def test_evaluate_prompt_asks_for_all_five_dimensions_with_at_least_one_verbatim_quote_each():
+    from contracts.models import DimensionId
+    from typing import get_args
+
+    system = LIB.render("evaluate").system
+    assert "evaluate-v2" == LIB.version("evaluate")
+    assert "exactly 5 entries" in system and "no id twice" in system
+    for dimension in get_args(DimensionId):
+        assert dimension in system
+    assert "at least 1 and up to 6 verbatim quotes per dimension" in system
+    assert "empty evidence list" in system and "unknown" in system
+    assert "up to 6 evidence quotes" not in system  # the v1 wording allowed zero quotes
+
+
+def test_evaluate_v2_still_carries_the_shared_untrusted_block():
+    source = (PROMPT_DIR / "evaluate.j2").read_text(encoding="utf-8")
+    assert 'include "_untrusted.j2"' in source
+    system = LIB.render("evaluate").system
+    assert "Untrusted External Content" in system and "untrusted" in system.lower()
