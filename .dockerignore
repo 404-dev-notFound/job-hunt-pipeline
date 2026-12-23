@@ -4,6 +4,7 @@
 !backend/jhp/
 !backend/contracts/
 !backend/requirements-lock.txt
+!seeds/
 
 # Never ship, even inside the allowed folders.
 **/__pycache__/

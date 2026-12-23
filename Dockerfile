@@ -23,6 +23,8 @@ COPY --from=build /opt/venv /opt/venv
 # not writable by the service user) whatever the build host's file modes are, e.g. on Windows.
 COPY --chmod=0755 backend/jhp/ /app/jhp/
 COPY --chmod=0755 backend/contracts/ /app/contracts/
+# The shipped source seed (jhp.sources.seeds reads /app/seeds/<region>/<version>/sources.json).
+COPY --chmod=0755 seeds/ /app/seeds/
 WORKDIR /app
 USER 10001:10001
 EXPOSE 8765
