@@ -23,8 +23,8 @@ def _gateway(request: Request, services: IntegrationServices) -> IngestGateway:
     return gateway
 
 
-def _render(result: GatewayResponse, cors: dict[str, str]) -> Response:
-    headers = {**result.headers, **cors, "Cache-Control": "no-store"}
+def _render(result: GatewayResponse) -> Response:
+    headers = {**result.headers, "Cache-Control": "no-store"}
     if result.body is None:
         return Response(status_code=result.status, headers=headers)
     return JSONResponse(result.body, status_code=result.status, headers=headers)
@@ -47,18 +47,16 @@ async def _read_body(request: Request) -> bytes | None:
 
 async def _ingest(request: Request, services: IntegrationServices, posting: bool) -> Response:
     gateway = _gateway(request, services)
-    origin = request.headers.get("origin")
-    cors = gateway.cors_headers(origin)
-    outcome = gateway.precheck(request.headers.get("host"), origin, request.headers.get("authorization"), posting)
+    outcome = gateway.precheck(request.headers.get("host"), request.headers.get("origin"), request.headers.get("authorization"), posting)
     if isinstance(outcome, GatewayResponse):
-        return _render(outcome, cors)
+        return _render(outcome)
     if (request.headers.get("content-type") or "").split(";")[0].strip().lower() != "application/json":
-        return _render(GatewayResponse(415, {"errors": ["Content-Type must be application/json"]}), cors)
+        return _render(GatewayResponse(415, {"errors": ["Content-Type must be application/json"]}))
     body = await _read_body(request)
     if body is None:
-        return _render(GatewayResponse(413, {"errors": ["body too large"]}), cors)
+        return _render(GatewayResponse(413, {"errors": ["body too large"]}))
     handler = gateway.handle_posting if posting else gateway.handle_event
-    return _render(handler(outcome, body), cors)
+    return _render(handler(outcome, body))
 
 
 @router.post("/api/ingest/v1/postings")
@@ -69,12 +67,6 @@ async def ingest_posting(request: Request, services: Annotated[IntegrationServic
 @router.post("/api/ingest/v1/events")
 async def ingest_event(request: Request, services: Annotated[IntegrationServices, Depends(get_services)]) -> Response:
     return await _ingest(request, services, posting=False)
-
-
-@router.options("/api/ingest/v1/postings")
-@router.options("/api/ingest/v1/events")
-def ingest_preflight(request: Request, services: Annotated[IntegrationServices, Depends(get_services)]) -> Response:
-    return _render(_gateway(request, services).preflight(request.headers.get("origin"), request.headers.get("host")), {})
 
 
 # ----------------------------------------------------------------------------------- token management (normal guards)

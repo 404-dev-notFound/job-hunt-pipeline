@@ -338,21 +338,14 @@ def test_events_endpoint_validates_and_records(client, ext_token, engine):
 
 # ------------------------------------------------------------------------------------------------ CORS
 
-def test_cors_headers_only_for_the_extension_origin(client, ext_token):
+def test_no_cors_surface_at_all(client, ext_token):
+    """The extension's host permission makes its fetches CORS-exempt, so the API sends no CORS headers and no preflight answer."""
     ok = post(client, ext_headers(ext_token))
-    assert ok.headers["access-control-allow-origin"] == EXT_ORIGIN and "origin" in ok.headers["vary"].lower()
+    assert ok.status_code == 201 and not [h for h in ok.headers if h.lower().startswith("access-control")]
     denied = post(client, ext_headers(ext_token, Origin="https://evil.example.net"))
-    assert denied.status_code == 403 and "access-control-allow-origin" not in denied.headers
-
-
-def test_preflight_for_the_extension_origin_only(client):
-    ok = client.options(POSTINGS, headers={"Origin": EXT_ORIGIN, "Access-Control-Request-Method": "POST",
-                                           "Access-Control-Request-Headers": "authorization,content-type"})
-    assert ok.status_code == 204 and ok.headers["access-control-allow-origin"] == EXT_ORIGIN
-    assert "authorization" in ok.headers["access-control-allow-headers"].lower()
-    assert "access-control-allow-credentials" not in ok.headers
-    bad = client.options(POSTINGS, headers={"Origin": "https://evil.example.net", "Access-Control-Request-Method": "POST"})
-    assert bad.status_code == 403 and "access-control-allow-origin" not in bad.headers
+    assert denied.status_code == 403 and not [h for h in denied.headers if h.lower().startswith("access-control")]
+    pre = client.options(POSTINGS, headers={"Origin": EXT_ORIGIN, "Access-Control-Request-Method": "POST"})
+    assert pre.status_code == 405 and not [h for h in pre.headers if h.lower().startswith("access-control")]
 
 
 # ------------------------------------------------------------------------------------------------ fuzz

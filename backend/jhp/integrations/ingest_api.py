@@ -121,18 +121,6 @@ class IngestGateway:
     def extension_origin(self) -> str | None:
         return f"{EXTENSION_ORIGIN_PREFIX}{self._svc.extension_id}" if self._svc.extension_id else None
 
-    def cors_headers(self, origin: str | None) -> dict[str, str]:
-        if origin and origin == self.extension_origin:
-            return {"Access-Control-Allow-Origin": origin, "Vary": "Origin"}
-        return {}
-
-    def preflight(self, origin: str | None, host: str | None) -> GatewayResponse:
-        if host not in ALLOWED_HOSTS or not origin or origin != self.extension_origin:
-            return _error(403, "forbidden")
-        return GatewayResponse(204, None, {
-            **self.cors_headers(origin), "Access-Control-Allow-Methods": "POST, OPTIONS",
-            "Access-Control-Allow-Headers": "authorization, content-type", "Access-Control-Max-Age": "600"})
-
     def precheck(self, host: str | None, origin: str | None, authorization: str | None,
                  posting: bool) -> GatewayResponse | AuthenticatedToken:
         """Steps 1-5. Returns the authenticated token, or the rejection to send."""
