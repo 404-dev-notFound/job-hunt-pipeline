@@ -104,7 +104,16 @@ function decodeIfEncoded(html) {
  * budget in one linear pass. Everything that reads visible text or links starts here: clipping first would let
  * 300 KB of inline CSS push the closure banner or the job text out of view.
  */
-export const cleanPageHtml = (html) => removeActiveContent(html, MAX_PAGE_SCAN, { dropComments: true });
+let lastCleanInput = null;
+let lastCleanOutput = "";
+export const cleanPageHtml = (html) => {
+  // One page is read by several functions in a row (text, apply controls, job): clean it once.
+  if (typeof html === "string" && html === lastCleanInput) return lastCleanOutput;
+  const out = removeActiveContent(html, MAX_PAGE_SCAN, { dropComments: true });
+  lastCleanInput = typeof html === "string" ? html : null;
+  lastCleanOutput = out;
+  return out;
+};
 
 /** Fallback when a page has no JobPosting JSON-LD: title and visible text only. */
 export function jobFromPage(html, pageUrl) {

@@ -23,6 +23,10 @@ export const clip = (value, max = INPUT_BUDGET) => {
  */
 export const asciiLower = (text) => String(text).replace(/[A-Z]+/g, (m) => m.toLowerCase());
 
+/** A `<` that can open a tag: followed by a letter, `/`, `!` or `?`. The regex engine skips everything else natively. */
+const OPENER = /<[A-Za-z/!?]/g;
+const nextOpener = (s, from) => { OPENER.lastIndex = from; const m = OPENER.exec(s); return m ? m.index : -1; };
+
 const isTagStart = (c) => (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 47 || c === 33 || c === 63; // A-Z a-z / ! ?
 
 /**
@@ -36,9 +40,8 @@ export function stripTags(input, max = INPUT_BUDGET) {
   let copied = 0; // everything before this index has been written to `out`
   let i = 0;
   for (;;) {
-    const lt = s.indexOf("<", i);
+    const lt = nextOpener(s, i); // a plain `<` stays in the text
     if (lt === -1) break;
-    if (!isTagStart(s.charCodeAt(lt + 1))) { i = lt + 1; continue; } // plain `<` stays in the text
     const end = s.startsWith("<!--", lt) ? s.indexOf("-->", lt + 4) : s.indexOf(">", lt + 1);
     out += `${s.slice(copied, lt)} `;
     if (end === -1) return out; // an unterminated comment or tag swallows the rest
@@ -71,6 +74,7 @@ export function defuseOpeners(text) {
 }
 
 const ACTIVE = new Set(["script", "style", "iframe", "object", "embed", "noscript", "template"]);
+const ACTIVE_FIRST = new Set([...ACTIVE].map((n) => n.charCodeAt(0)));
 /** Remove inline event-handler attributes from one tag until none are left (removal can join pieces into a new one). */
 function dropHandlers(tag) {
   let t = tag;
@@ -95,9 +99,10 @@ export function removeActiveContent(input, max = INPUT_BUDGET, { dropComments = 
   let copied = 0; // everything before this index has been written to `out`
   let i = 0;
   let gtCache = -2;
+  let nextOn = lower.indexOf("on");
   const drop = (from, to) => { out += `${s.slice(copied, from)} `; copied = i = to; };
   for (;;) {
-    const lt = s.indexOf("<", i);
+    const lt = nextOpener(s, i);
     if (lt === -1) break;
     if (s.startsWith("<!--", lt)) {
       const end = s.indexOf("-->", lt + 4);
@@ -105,11 +110,11 @@ export function removeActiveContent(input, max = INPUT_BUDGET, { dropComments = 
       if (dropComments) drop(lt, end + 3); else i = end + 3;
       continue;
     }
-    // A `<` that cannot start a tag name is plain text: the next `<` may be a real opener (`<<script>`).
-    if (!isTagStart(s.charCodeAt(lt + 1))) { i = lt + 1; continue; }
     let j = lt + 1;
-    while (j < s.length && /[A-Za-z0-9]/.test(s[j])) j++;
-    const name = lower.slice(lt + 1, j);
+    while (j < s.length && isWordChar(s.charCodeAt(j)) && s.charCodeAt(j) !== 95) j++;
+    // Only a name starting with one of the active elements' first letters needs to be looked at closely.
+    const first = lower.charCodeAt(lt + 1);
+    const name = ACTIVE_FIRST.has(first) ? lower.slice(lt + 1, j) : "";
     if (name && ACTIVE.has(name)) {
       const close = lower.indexOf(`</${name}`, j);
       const gt = close === -1 ? -1 : s.indexOf(">", close);
@@ -131,9 +136,13 @@ export function removeActiveContent(input, max = INPUT_BUDGET, { dropComments = 
     // A `<` inside a tag starts a new one (`<div<script>`): the first is plain text, so nothing can hide behind it.
     const nextLt = s.indexOf("<", lt + 1);
     if (nextLt !== -1 && nextLt < gtCache) { i = lt + 1; continue; }
-    const tag = s.slice(lt, gtCache + 1);
-    const cleaned = dropHandlers(tag);
-    if (cleaned !== tag) { out += s.slice(copied, lt) + cleaned; copied = gtCache + 1; }
+    // Handlers can only be present where "on" appears inside this tag; a monotone pointer avoids rescanning.
+    if (nextOn !== -1 && nextOn < lt) nextOn = lower.indexOf("on", lt);
+    if (nextOn !== -1 && nextOn < gtCache) {
+      const tag = s.slice(lt, gtCache + 1);
+      const cleaned = dropHandlers(tag);
+      if (cleaned !== tag) { out += s.slice(copied, lt) + cleaned; copied = gtCache + 1; }
+    }
     i = gtCache + 1;
   }
   return out + s.slice(copied);

@@ -61,9 +61,15 @@ export function htmlToText(content, { cap = DESCRIPTION_CAP, budget = INPUT_BUDG
   // markup cannot become the final plain-text output. A final incomplete tag
   // opener has no closing `>` for stripMarkup() to consume, so drop only its
   // leading angle bracket; this keeps the text visible while making it inert.
-  const decoded = decodeEntities(stripMarkup(content, budget));
-  const decodedTwice = decodeEntities(stripMarkup(decoded, budget));
-  return stripMarkup(decodedTwice, budget)
+  // Scanner patch: same strip, decode, strip, decode, strip sequence, but a round whose decode changed nothing
+  // cannot reveal new markup, so it is skipped (each pass over a 2 MiB page costs tens of milliseconds).
+  let text = stripMarkup(content, budget);
+  for (let round = 0; round < 2; round++) {
+    const decoded = decodeEntities(text);
+    if (decoded === text) break;
+    text = stripMarkup(decoded, budget);
+  }
+  return text
     .replace(/<(?=\/?[a-z!?])/gi, '')
     .replace(/\s+/g, ' ')
     .trim()
