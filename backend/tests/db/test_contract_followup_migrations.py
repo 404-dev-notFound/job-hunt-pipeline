@@ -109,3 +109,29 @@ def test_cv_decisions_follow_their_job_when_it_is_removed(engine):
         conn.exec_driver_sql("DELETE FROM jobs WHERE job_id='J-0001'")
     with engine.connect() as conn:
         assert conn.exec_driver_sql("SELECT COUNT(*) FROM cv_decisions").scalar() == 0
+
+
+def test_job_scores_evaluation_column_is_added_to_existing_rows_as_null(tmp_path):
+    eng = _database_at(tmp_path, "0003")
+    with write_transaction(eng) as conn:
+        conn.exec_driver_sql(
+            "INSERT INTO job_scores(job_id, scorer, fit_100, created_at) VALUES ('J-0001', 'evaluate', 80, 't')")
+    assert _upgrade(eng, tmp_path) == migrate.head_revision()
+    with eng.connect() as conn:
+        assert conn.exec_driver_sql("SELECT fit_100, evaluation FROM job_scores").one() == (80, None)
+    eng.dispose()
+
+
+def test_job_scores_evaluation_holds_the_contract_evaluation_json_only_when_valid(engine):
+    from contracts.fixtures import load_fixture
+    from contracts.models import Evaluation
+
+    stored = load_fixture("evaluation.json").model_dump_json()
+    with write_transaction(engine) as conn:
+        conn.exec_driver_sql(
+            "INSERT INTO job_scores(job_id, scorer, evaluation, created_at) VALUES ('J-0001', 'evaluate', ?, 't')", (stored,))
+    with engine.connect() as conn:
+        raw = conn.exec_driver_sql("SELECT evaluation FROM job_scores").scalar()
+    assert Evaluation.model_validate_json(raw) == load_fixture("evaluation.json")
+    with pytest.raises(IntegrityError), write_transaction(engine) as conn:
+        conn.exec_driver_sql("INSERT INTO job_scores(job_id, scorer, evaluation, created_at) VALUES ('J-0001', 'evaluate', '{not json', 't')")

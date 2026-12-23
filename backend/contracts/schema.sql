@@ -106,7 +106,9 @@ CREATE TABLE job_scores(id INTEGER PRIMARY KEY, job_id TEXT NOT NULL, scorer TEX
   risk_flags TEXT CHECK(risk_flags IS NULL OR json_valid(risk_flags)), legitimacy_tier TEXT, triage_5 REAL,
   weights TEXT CHECK(weights IS NULL OR json_valid(weights)), penalties INTEGER,
   rubric_version TEXT, prompt_version TEXT, profile_version INTEGER, input_hash TEXT, model TEXT, tokens_in INTEGER,
-  tokens_out INTEGER, filter_fail TEXT, run_step_id INTEGER, created_at TEXT NOT NULL);
+  tokens_out INTEGER, filter_fail TEXT, run_step_id INTEGER, created_at TEXT NOT NULL,
+  evaluation TEXT CHECK(evaluation IS NULL OR json_valid(evaluation)));
+  -- evaluation = the verified models.Evaluation JSON of an `evaluate` row; GET /api/jobs/{id}/evaluation returns the latest
 
 -- owner WP4
 CREATE TABLE ai_usage(ts TEXT, run_step_id INTEGER, provider TEXT, model TEXT, tier TEXT, tokens_in INTEGER,
