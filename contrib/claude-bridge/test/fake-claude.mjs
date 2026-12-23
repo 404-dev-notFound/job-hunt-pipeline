@@ -85,6 +85,10 @@ switch (marker) {
     out({ ...base, subtype: "error_max_structured_output_retries", is_error: true, result: "" });
     process.exitCode = 1;
     break;
+  case "maxtokens":
+    out({ ...base, is_error: true, api_error: "max_output_tokens", result: "API Error: Claude's response exceeded the 400 output token maximum." });
+    process.exitCode = 1;
+    break;
   case "crash":
     process.stderr.write("boom: secret-looking text sk-ant-not-a-real-key\n");
     process.exitCode = 3;

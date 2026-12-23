@@ -74,6 +74,7 @@ describe("error mapping", () => {
     ["garbage", "bad_output"],
     ["wrongshape", "bad_output"],
     ["maxretries", "bad_output"],
+    ["maxtokens", "bad_output"],
     ["crash", "bridge_error"],
   ];
   for (const [marker, kind] of cases) {
@@ -155,7 +156,7 @@ describe("isolation of the child", () => {
     assert.doesNotMatch(JSON.stringify(env), /canary|sk-ant-api03|--require/i);
     assert.equal(env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC, "1");
     assert.equal(env.DISABLE_TELEMETRY, "1");
-    assert.equal(env.CLAUDE_CODE_MAX_OUTPUT_TOKENS, "256");
+    assert.equal(env.CLAUDE_CODE_MAX_OUTPUT_TOKENS, String(256 + 1024), "request cap plus thinking headroom (low effort for triage)");
   });
 
   it("runs in a fresh scratch directory that holds only the system file, and deletes it afterwards", async () => {

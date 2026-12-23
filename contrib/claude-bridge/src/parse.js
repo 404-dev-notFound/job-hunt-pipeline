@@ -24,7 +24,7 @@ function classifyFailure(result) {
   const text = String(result.result ?? "");
   if (status === 401 || status === 403 || NOT_LOGGED_IN.test(tag) || NOT_LOGGED_IN.test(text)) return "not_logged_in";
   if (status === 429 || status === 503 || status === 529 || RATE_LIMITED.test(tag) || RATE_LIMITED.test(text)) return "rate_limited";
-  if (String(result.subtype ?? "").startsWith("error_max")) return "bad_output";
+  if (String(result.subtype ?? "").startsWith("error_max") || tag === "max_output_tokens") return "bad_output";
   return "bridge_error";
 }
 

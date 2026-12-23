@@ -17,6 +17,9 @@ export const LIMITS = Object.freeze({
 
 export const TIERS = Object.freeze(["triage", "score", "tailor"]);
 export const DEFAULT_MODELS = Object.freeze({ triage: "haiku", score: "sonnet", tailor: "sonnet" });
+// The CLI counts thinking tokens inside the output cap, so the cap given to the CLI is the request's cap plus this
+// headroom per effort level (a 400-token cap with a thinking model failed in a real run).
+export const THINKING_HEADROOM = Object.freeze({ low: 1024, medium: 4096 });
 export const DEFAULT_EFFORT = Object.freeze({ triage: "low", score: "medium", tailor: "medium" });
 
 /** The only CLI version the isolation flags were verified on. Older versions are refused. */
