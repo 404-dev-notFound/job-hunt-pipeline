@@ -386,3 +386,12 @@ def test_extension_id_default_stays_empty_in_the_contract_and_is_defaulted_by_co
     row = next(line for line in (CONTRACTS_DIR / "env.md").read_text(encoding="utf-8").splitlines()
                if line.startswith("| `JHP_EXTENSION_ID`"))
     assert "empty" in row and "compose.yaml" in row and "hogeicidbjdfgomkbbgefmkfeedfdpdn" in row
+
+
+def test_operation_notes_carry_the_ingest_status_guard_rule_and_the_untrusted_evaluation_rule():
+    spec = api_stub.build_openapi()
+    status = spec["paths"]["/api/ingest/v1/status"]["get"]["description"]
+    assert "EXACT-path" in status and "prefix" in status and "bearer" in status
+    evaluation = spec["paths"]["/api/jobs/{id}/evaluation"]["get"]["description"]
+    assert "UNTRUSTED" in evaluation and "plain text" in evaluation and "jd_quote" in evaluation
+    assert set(api_stub.NOTES) <= {(e.method, e.path) for e in endpoints.ENDPOINTS}

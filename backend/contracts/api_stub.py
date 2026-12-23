@@ -153,6 +153,18 @@ RESPONSE_CLASSES: dict[str, type[Response]] = {
     "sse": EventStream, "download": Attachment, "redirect": RedirectResponse, "empty": Response,
 }
 
+# Operation descriptions that carry a rule an implementer or a client must not miss.
+NOTES: dict[tuple[str, str], str] = {
+    ("GET", "/api/ingest/v1/status"): (
+        "Guard rule: authenticated by the ingest bearer token through an EXACT-path rule (WP1 guard + WP9), never a "
+        "`/api/ingest/v1/` prefix match: a new route under that prefix does not inherit the exemption. No Origin/CORS "
+        "surface; answers 401/403 like the other ingest routes."),
+    ("GET", "/api/jobs/{id}/evaluation"): (
+        "Every text field in the response (evidence and requirement quotes, `jd_quote`, posting fields, rationales, "
+        "strengths, gaps) is UNTRUSTED data derived from a posting: render it as plain text only, never as HTML, "
+        "markdown or a link, and never feed it back to a model outside `untrusted_text`. 404 when the job has no "
+        "evaluation."),
+}
 INGEST_STATUS_PATH = "/api/ingest/v1/status"
 SESSION_PATH = "/api/session"
 INGEST_PREFIX = "/api/ingest/v1/"
@@ -289,6 +301,7 @@ def create_stub_app() -> FastAPI:
             response_class=RESPONSE_CLASSES.get(kind, JSONResponse),
             status_code=status,
             summary=endpoint.summary,
+            description=NOTES.get(key),
             tags=[endpoint.owner],
             operation_id=_operation_id(endpoint),
             responses=responses,

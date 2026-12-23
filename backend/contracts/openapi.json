@@ -6660,6 +6660,7 @@
     },
     "/api/ingest/v1/status": {
       "get": {
+        "description": "Guard rule: authenticated by the ingest bearer token through an EXACT-path rule (WP1 guard + WP9), never a `/api/ingest/v1/` prefix match: a new route under that prefix does not inherit the exemption. No Origin/CORS surface; answers 401/403 like the other ingest routes.",
         "operationId": "get_api_ingest_v1_status",
         "responses": {
           "200": {
@@ -7350,6 +7351,7 @@
     },
     "/api/jobs/{id}/evaluation": {
       "get": {
+        "description": "Every text field in the response (evidence and requirement quotes, `jd_quote`, posting fields, rationales, strengths, gaps) is UNTRUSTED data derived from a posting: render it as plain text only, never as HTML, markdown or a link, and never feed it back to a model outside `untrusted_text`. 404 when the job has no evaluation.",
         "operationId": "get_api_jobs_id_evaluation",
         "parameters": [
           {

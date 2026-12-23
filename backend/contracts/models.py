@@ -68,7 +68,11 @@ class TaskKind(StrEnum):
 # --------------------------------------------------------------------------- shared field types
 
 # Host (no userinfo), optional port, optional path/query/fragment; IDN hosts arrive punycoded.
-_HTTPS_URL = re.compile(r"^https://[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::\d{1,5})?(?:[/?#]\S*)?$")
+# https only; no userinfo; host = dot-separated labels of 1..63 letters, digits and inner hyphens (no empty label, at most
+# 253 characters); optional port 1..65535. A URL outside this shape has no usable url key (the ingest keys would be empty).
+_HOST_LABEL = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+_PORT = r"(?:6553[0-5]|655[0-2]\d|65[0-4]\d{2}|6[0-4]\d{3}|[1-5]\d{4}|[1-9]\d{0,3})"
+_HTTPS_URL = re.compile(rf"^https://(?=[A-Za-z0-9.-]{{1,253}}(?:[:/?#]|\Z)){_HOST_LABEL}(?:\.{_HOST_LABEL})*(?::{_PORT})?(?:[/?#]\S*)?\Z")
 _HTML_TAG = re.compile(r"<\s*(?:[A-Za-z][A-Za-z0-9-]*(?:\s[^<>]*)?|/\s*[A-Za-z][A-Za-z0-9-]*\s*|!--.*?--|![A-Za-z][^<>]*)>", re.S)
 
 

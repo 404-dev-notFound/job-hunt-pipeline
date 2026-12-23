@@ -107,6 +107,14 @@ class SqlIngestService:
         ckey, rkey, city = company_key(p.company), role_key(p.title), city_key(p.location or "")
         keys, claim_keys = posting_url_keys(p)
         primary_key = canonical_job_key(p.url) or normalize_url(p.url)
+        if not primary_key:
+            # No key can be derived from the page URL (`https://x..example/j`, port 99999, an over-long label): every
+            # such URL would share the empty key and merge unrelated postings, so the posting is refused. The URL
+            # contract rejects these shapes; this guard covers rows stored before it and anything built around it.
+            return IngestResult(status="rejected", job_id=None, reasons=["invalid_url"])
+        if p.apply_url and not (canonical_job_key(p.apply_url) or normalize_url(p.apply_url)):
+            p = p.model_copy(update={"apply_url": None})  # an apply link no key can be derived from is dropped, not stored
+            keys, claim_keys = posting_url_keys(p)
         reqs = requisition_ids(p.requisition_id, outcome.description_text)
 
         profile = self._profile()

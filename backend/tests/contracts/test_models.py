@@ -670,3 +670,27 @@ def test_claude_cli_is_a_known_ai_provider_with_its_own_token_secret():
     assert env.secrets_aad("claude_bridge_token", 1) == b"secrets|claude_bridge_token|v1"
     with pytest.raises(pydantic.ValidationError):
         models.AiSettings.model_validate({"provider": "claude_code"})
+
+
+_URL = pydantic.TypeAdapter(models.HttpsUrl)
+
+
+@pytest.mark.parametrize("url", [
+    "https://example.com/jobs/1", "https://jobs.example.com:8443/a?b=c#d", "https://example.com", "https://a.b.c.example.org/x",
+    "https://" + "a" * 63 + ".example.com/j", "https://example.com:65535/j", "https://example.com:1/j", "https://xn--bcher-kva.example/j",
+])
+def test_https_url_accepts_ordinary_urls(url):
+    assert _URL.validate_python(url) == url
+
+
+@pytest.mark.parametrize("url", [
+    "https://x..example/j",                      # empty label: no key can be derived from it
+    "https://example.com:99999/j", "https://example.com:65536/j", "https://example.com:0/j",
+    "https://" + "a" * 64 + ".example.com/j",    # label longer than 63
+    "https://" + ".".join(["a" * 63] * 4) + "/j",  # host longer than 253
+    "https://-bad.example/j", "https://bad-.example/j", "https://.example/j", "https://example.com./j",
+    "http://example.com/j", "https://exa mple.com/j", "https://user@example.com/j",
+])
+def test_https_url_rejects_urls_no_url_key_can_be_derived_from(url):
+    with pytest.raises(pydantic.ValidationError):
+        _URL.validate_python(url)
