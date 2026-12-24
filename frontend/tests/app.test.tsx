@@ -40,9 +40,9 @@ describe("Shell", () => {
     await expectNoA11yViolations(container);
   });
 
-  it("mounts the wizard slot at /setup", async () => {
+  it("mounts the setup wizard at /setup", async () => {
     renderApp("/setup");
-    expect(await screen.findByRole("heading", { level: 1, name: "Set up" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Set up your job search" })).toBeInTheDocument();
   });
 
   it("shows a not-found page", async () => {

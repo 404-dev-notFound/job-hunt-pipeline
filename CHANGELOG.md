@@ -16,6 +16,7 @@ First version meant for people other than the author. Draft: the date is set whe
   non-root user, with a read-only file system and no Linux capabilities.
 - **Web app** served by the stack itself: Today, jobs table and board, job detail with drafts and CV changes, CV facts,
   insights, runs, settings and privacy. It loads nothing from other sites.
+- **Setup wizard** for the first start: privacy points, AI provider, CV facts, jobs you want, run times and job sources.
 - **Login link.** Every data route needs an access token, which you print on your own machine and can rotate.
 - **AI providers.** Anthropic and Gemini with your own API key; Ollama on your own machine for the first screening step.
   Spend limits, a usage ledger and a key test are built in.

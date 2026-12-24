@@ -15,6 +15,14 @@ export class ApiError extends Error {
   }
 }
 
+/** A queued task did not finish while the UI was waiting; it may still finish later. */
+export class TaskTimeoutError extends Error {
+  constructor() {
+    super("The task is taking longer than expected. Check the Runs screen.");
+    this.name = "TaskTimeoutError";
+  }
+}
+
 type NoUndefined<T> = Exclude<T, undefined>;
 export interface CallArgs<K extends OperationId> {
   path?: NoUndefined<OperationTypes[K]["path"]>;

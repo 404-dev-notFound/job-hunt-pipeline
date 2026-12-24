@@ -25,7 +25,15 @@ Element.prototype.scrollIntoView ??= () => {};
 Element.prototype.hasPointerCapture ??= () => false;
 Element.prototype.releasePointerCapture ??= () => {};
 
-beforeAll(() => server.listen({ onUnhandledFrame: "error" }));
+// Vitest cannot read the bytes of a jsdom Blob, so an upload is sent as the list of its file names.
+const uploadNames = (body: FormData): string => [...body.entries()].map(([field, value]) => `${field}=${value instanceof File ? value.name : value}`).join("&");
+
+beforeAll(() => {
+  server.listen({ onUnhandledFrame: "error" });
+  const mocked = globalThis.fetch; // MSW installs its own fetch in listen()
+  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) =>
+    mocked(input, init?.body instanceof FormData ? { ...init, body: uploadNames(init.body) } : init)) as typeof fetch;
+});
 afterEach(() => {
   cleanup();
   server.resetHandlers();

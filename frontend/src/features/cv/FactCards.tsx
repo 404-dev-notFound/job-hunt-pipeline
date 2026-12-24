@@ -7,6 +7,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Field, Input } from "@/components/ui/input";
 import { Badge, Card } from "@/components/ui/misc";
 import { useAnnouncer } from "@/lib/announcer";
+import { friendlyError } from "@/lib/friendly-error";
+import { textToValue, valueToText } from "./fact-values";
 
 const STATUS_TONE = { confirmed: "success", unverified: "warning", rejected: "danger" } as const;
 const STATUS_LABEL = { confirmed: "Confirmed", unverified: "Needs your review", rejected: "Rejected" } as const;
@@ -14,15 +16,15 @@ const STATUS_LABEL = { confirmed: "Confirmed", unverified: "Needs your review", 
 export const factLabel = (fact: FactCard): string =>
   Object.values(fact.data).filter((v) => typeof v === "string" || typeof v === "number").join(", ") || `Fact ${fact.id ?? ""}`;
 
-function EditDialog({ fact, onClose }: { fact: FactCard; onClose: () => void }) {
+export function EditDialog({ fact, onClose }: { fact: FactCard; onClose: () => void }) {
   const patch = usePatchFact();
   const { toast } = useAnnouncer();
-  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(fact.data).map(([k, v]) => [k, String(v)])));
+  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(fact.data).map(([k, v]) => [k, valueToText(v)])));
   const save = () => {
-    const data = Object.fromEntries(Object.entries(fact.data).map(([k, v]) => [k, typeof v === "number" && values[k] !== "" && !Number.isNaN(Number(values[k])) ? Number(values[k]) : values[k]]));
+    const data = Object.fromEntries(Object.entries(fact.data).map(([k, v]) => [k, textToValue(values[k] ?? "", v)]));
     patch.mutate({ id: fact.id ?? 0, patch: { data, status: "unverified" } }, {
       onSuccess: () => { toast("Fact saved. Confirm it again to use it.", "success"); onClose(); },
-      onError: (e) => toast(e.message, "error"),
+      onError: (e) => toast(friendlyError(e), "error"),
     });
   };
   return (
@@ -47,7 +49,7 @@ export function FactCards() {
   const [editing, setEditing] = useState<FactCard | null>(null);
   const pending = (facts.data ?? []).filter((f) => f.status === "unverified").length;
   const setStatus = (fact: FactCard, status: "confirmed" | "rejected") =>
-    patch.mutate({ id: fact.id ?? 0, patch: { status } }, { onSuccess: () => toast(`${factLabel(fact)}: ${STATUS_LABEL[status].toLowerCase()}.`, "success"), onError: (e) => toast(e.message, "error") });
+    patch.mutate({ id: fact.id ?? 0, patch: { status } }, { onSuccess: () => toast(`${factLabel(fact)}: ${STATUS_LABEL[status].toLowerCase()}.`, "success"), onError: (e) => toast(friendlyError(e), "error") });
 
   return (
     <Card aria-labelledby="facts-heading">

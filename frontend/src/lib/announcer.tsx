@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cn } from "./utils";
 
 export type ToastTone = "info" | "success" | "error";
@@ -20,21 +20,34 @@ export function AnnouncerProvider({ children }: { children: ReactNode }) {
   const [message, setMessage] = useState("");
   const [toasts, setToasts] = useState<Toast[]>([]);
   const counter = useRef(0);
+  const timers = useRef(new Set<number>());
+  useEffect(() => {
+    const pending = timers.current;
+    return () => pending.forEach((id) => window.clearTimeout(id));
+  }, []);
+  /** setTimeout that is cancelled when the provider goes away. */
+  const later = useCallback((run: () => void, ms: number) => {
+    const id = window.setTimeout(() => {
+      timers.current.delete(id);
+      run();
+    }, ms);
+    timers.current.add(id);
+  }, []);
 
   const announce = useCallback((text: string) => {
     // Clear first so repeating the same text is announced again.
     setMessage("");
-    window.setTimeout(() => setMessage(text), 20);
-  }, []);
+    later(() => setMessage(text), 20);
+  }, [later]);
   const toast = useCallback(
     (text: string, tone: ToastTone = "info") => {
       counter.current += 1;
       const id = counter.current;
       setToasts((current) => [...current.slice(-2), { id, tone, text }]);
       announce(text);
-      window.setTimeout(() => setToasts((current) => current.filter((t) => t.id !== id)), 6000);
+      later(() => setToasts((current) => current.filter((t) => t.id !== id)), 6000);
     },
-    [announce],
+    [announce, later],
   );
   const value = useMemo(() => ({ announce, toast }), [announce, toast]);
 
