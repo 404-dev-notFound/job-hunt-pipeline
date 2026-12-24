@@ -40,7 +40,7 @@ from jhp.llm.breaker import BLOCKING_STATUSES, CircuitBreaker
 from jhp.llm.budget import BudgetGuard
 from jhp.llm.factory import default_factory
 from jhp.llm.ledger import CacheStore, SqlEgressLog, UsageLedger
-from jhp.llm.prompts import PromptLibrary
+from jhp.llm.prompts import SPECS, PromptLibrary
 from jhp.llm.router import Router
 from jhp.onboarding import deps as onboarding_deps
 from jhp.onboarding.store import SqlProfileRepo
@@ -50,6 +50,8 @@ from jhp.pipeline.ports import BudgetCheck, RunUsage
 from jhp.pipeline.reads import SqlPipelineReads
 from jhp.pipeline.services import Services
 from jhp.domain.ingest import SqlIngestService
+from jhp.scoring.service import PromptSpec, SqlScorer
+from jhp.scoring.weights import RUBRIC_VERSION
 from jhp.sources.scan_step import SourceScanStage
 from jhp.sources.scanner_client import HttpScannerClient
 from jhp.sources.seeds import apply_wizard_choices, import_default_seed
@@ -60,6 +62,26 @@ from jhp.worker.handlers import cv as cv_handlers
 from jhp.worker.handlers.integrations import AlertsSourceImpl, HandlerContext, default_fetcher_factory
 
 log = logging.getLogger("jhp.wiring")
+
+
+class LibraryPrompts:
+    """WP3's `PromptSource` over WP4's prompt library: versioned templates (evaluate-v2: five dimensions, at least one
+    verbatim quote each) instead of the scorer's static stand-in. The profile brief stays the scorer's own prefix block,
+    so the library renders no profile context here; the posting travels only in `untrusted_text` (the provider wraps it)."""
+
+    def __init__(self, library: PromptLibrary) -> None:
+        self._library = library
+
+    def _spec(self, name: str, **context: str) -> PromptSpec:
+        rendered = self._library.render(name, **context)
+        system = "\n\n".join((rendered.system, *rendered.prefix_blocks))
+        return PromptSpec(name, rendered.version, system, SPECS[name].max_output_tokens)
+
+    def triage(self) -> PromptSpec:
+        return self._spec("triage")
+
+    def evaluate(self) -> PromptSpec:
+        return self._spec("evaluate", rubric_version=RUBRIC_VERSION)
 
 
 class LazyScannerClient:
@@ -230,8 +252,10 @@ class TaskServices:
 def build_runtime(engine: Engine) -> tuple[Services | None, TaskServices]:
     """Bind everything that exists. Returns the pipeline Services (None while a port is unbound) and the task services."""
     wired = wire_worker(engine)
-    ingest = SqlIngestService(engine, SqlJobsRepo(engine), SqlProfileRepo(engine).get, wired.clock)
-    services = assemble_services(wired, ingest=ingest)
+    jobs, profile = SqlJobsRepo(engine), SqlProfileRepo(engine).get
+    ingest = SqlIngestService(engine, jobs, profile, wired.clock)
+    scorer = SqlScorer(engine, wired.router, jobs, profile, wired.clock, prompts=LibraryPrompts(wired.library))
+    services = assemble_services(wired, scorer=scorer, ingest=ingest)
     return services, TaskServices(integrations=wired.integrations, cv_parser=wired.parser, scanner=wired.scanner)
 
 

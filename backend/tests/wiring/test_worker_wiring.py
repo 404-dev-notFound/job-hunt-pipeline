@@ -163,12 +163,19 @@ def worker_environment(monkeypatch, wired):
         monkeypatch.setenv(name, value)
 
 
-def test_build_services_without_the_other_packages_waits_instead_of_failing(worker_env, monkeypatch):
-    services, wired = worker_env
+def test_build_services_now_binds_every_port_so_the_worker_no_longer_waits(worker_env, monkeypatch):
+    from jhp.domain.ingest import SqlIngestService
+    from jhp.scoring.service import SqlScorer
     from jhp.worker import main as worker_main
+    from jhp.wiring import LibraryPrompts
 
+    services, wired = worker_env
     worker_environment(monkeypatch, wired)
-    assert worker_main.load_services(services.engine) is None
+    built = worker_main.load_services(services.engine)
+    assert isinstance(built, Services) and isinstance(built.scorer, SqlScorer) and isinstance(built.ingest, SqlIngestService)
+    assert isinstance(built.scorer.prompts, LibraryPrompts) and built.scorer.router is wired.router
+    assert built.scan is not None and built.cv is not None and built.drafts is not None and built.alerts is not None
+    assert worker_main.build_service(services.engine, wired.config.data_dir, built).runner is not None
 
 
 def test_task_handlers_work_before_the_pipeline_is_complete(worker_env, monkeypatch):
@@ -218,18 +225,3 @@ def test_the_scan_step_and_detect_source_use_the_one_lazy_scanner_client(worker_
     monkeypatch.setenv("JHP_SCANNER_URL", "http://scanner:8080")
     assert isinstance(wired.scanner._get(), HttpScannerClient)
     wired.scanner.close()
-
-
-def test_the_ingest_step_reads_the_inbox_through_wp3s_service(worker_env, monkeypatch):
-    from jhp.domain.ingest import SqlIngestService
-    from jhp.worker import main as worker_main
-
-    services, wired = worker_env
-    worker_environment(monkeypatch, wired)
-    import jhp.wiring as wiring
-
-    captured = {}
-    real = wiring.assemble_services
-    monkeypatch.setattr(wiring, "assemble_services", lambda w, **kw: captured.setdefault("kw", kw) and real(w, **kw))
-    worker_main.load_runtime(services.engine)
-    assert isinstance(captured["kw"]["ingest"], SqlIngestService)

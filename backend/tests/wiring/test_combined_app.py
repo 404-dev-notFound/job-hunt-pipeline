@@ -21,7 +21,7 @@ REQUIRED_ROUTES = {
     ("GET", "/api/runs"), ("POST", "/api/runs"), ("GET", "/api/tasks/{task_id}"), ("GET", "/api/events"),
     ("POST", "/api/session"), ("DELETE", "/api/session"), ("GET", "/api/version"),
     ("GET", "/api/sources"), ("PATCH", "/api/sources"), ("POST", "/api/sources/custom"), ("POST", "/api/sources/add-url"),
-    ("GET", "/api/sources/health"),
+    ("GET", "/api/sources/health"), ("GET", "/api/jobs/{job_id}/scores"), ("GET", "/api/jobs/{job_id}/evaluation"),
 }
 
 
@@ -44,7 +44,7 @@ def all_routes(app):
 
 
 def concrete(path):
-    path = path.replace("{name}", "apollo").replace("{id}", "J-0001").replace("{task_id}", "1").replace("{run_id}", "1")
+    path = path.replace("{name}", "apollo").replace("{id}", "J-0001").replace("{job_id}", "J-0001").replace("{task_id}", "1").replace("{run_id}", "1")
     return re.sub(r"\{[^}]*:path\}", "some/deep/file.js", re.sub(r"\{[^}:]*\}", "1", path))
 
 
