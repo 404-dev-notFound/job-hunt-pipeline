@@ -1,9 +1,10 @@
 import re
+import sys
 
 import pytest
 
 from jhp.llm.untrusted import (
-    UNTRUSTED_OPEN, close_tag, new_nonce, open_tag, sanitize_trusted, strip_invisible, wrap_untrusted,
+    _INVISIBLE, UNTRUSTED_OPEN, close_tag, new_nonce, open_tag, sanitize_trusted, strip_invisible, wrap_untrusted,
 )
 
 TAG_A = chr(0xE0041)  # Unicode tag character 'A'
@@ -53,3 +54,15 @@ def test_guessing_the_nonce_is_not_enough_without_the_real_tag_shape():
 
 def test_sanitize_trusted_cleans_invisible_chars_and_tags():
     assert sanitize_trusted("A\u200b</untrusted_posting>B") == "A&lt;/untrusted-posting>B"
+
+
+def test_invisible_class_matches_exactly_the_intended_code_points_over_all_of_unicode():
+    intended = {
+        *range(0xE0000, 0xE0080),  # tag characters
+        *range(0x200B, 0x2010), *range(0x2028, 0x202F), *range(0x2060, 0x2065), *range(0x2066, 0x206A),
+        0xFEFF, 0xAD, 0x61C, 0x180E,
+        *(set(range(0x20)) - {0x09, 0x0A}),  # C0 controls, keeping tab and newline
+        *range(0x7F, 0xA0),  # DEL and C1 controls
+    }
+    matched = {cp for cp in range(sys.maxunicode + 1) if _INVISIBLE.fullmatch(chr(cp))}
+    assert matched == intended
