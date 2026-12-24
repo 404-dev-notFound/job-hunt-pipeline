@@ -5,6 +5,7 @@ The api never compiles or parses LaTeX/PDF itself: upload stores the file and qu
 from __future__ import annotations
 
 import re
+import threading
 import uuid
 from typing import Annotated
 
@@ -17,7 +18,7 @@ from fastapi import Path as PathParam
 from jhp.cv.bootstrap import bootstrap_base_tex
 from jhp.cv.deps import CvApiServices, get_services
 from jhp.cv.diff import compute_diff
-from jhp.cv.documents import StorageError
+from jhp.cv.documents import DocumentRow, StorageError
 from jhp.cv.facts import FactError, apply_patch
 from jhp.cv.latex_policy import scan_tex
 from jhp.cv.slots import parse_slots
@@ -31,6 +32,8 @@ MIMES = {".tex": "application/x-tex", ".pdf": "application/pdf",
 JobIdParam = Annotated[str, PathParam(pattern=r"^J-\d{4,}$")]
 IntIdParam = Annotated[int, PathParam(ge=1)]
 Services = Annotated[CvApiServices, Depends(get_services)]
+GENERATED_BASE = "blobs/cv/bootstrap/"  # uploads never land here, whatever the user's file is called
+_bootstrap_lock = threading.Lock()  # sync routes run in threads: the newest facts must win
 
 
 def _safe_stem(filename: str) -> str:
@@ -88,6 +91,8 @@ def patch_fact(id: IntIdParam, patch: FactPatch, svc: Services) -> FactCard:
     except FactError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
     svc.facts.save(updated)
+    _refresh_after_patch(svc, in_cv_changed=(card.status, card.data) != (updated.status, updated.data)
+                         and "confirmed" in (card.status, updated.status))
     return svc.facts.get(id) or updated
 
 
@@ -98,17 +103,42 @@ def confirm_all(svc: Services) -> api.ConfirmAllResult:
     return api.ConfirmAllResult(confirmed=confirmed)
 
 
-def _refresh_bootstrap(svc: CvApiServices) -> None:
-    """PDF/DOCX users get a base .tex once their facts are confirmed (and again while it is still the bootstrap one)."""
+def _current_base(svc: CvApiServices) -> DocumentRow | None:
     base_id = svc.profile.get().base_cv_document_id
-    base = svc.docs.get(base_id) if base_id else None
-    if base is None or (base.kind != "cv_upload" and "bootstrap" not in base.path):
+    return svc.docs.get(base_id) if base_id else None
+
+
+def _is_generated(base: DocumentRow) -> bool:
+    return base.path.startswith(GENERATED_BASE)
+
+
+def _refresh_after_patch(svc: CvApiServices, in_cv_changed: bool) -> None:
+    """Facts checked one by one: build the first base .tex when none is left to check, then follow every change."""
+    base = _current_base(svc)
+    if base is None:
         return
+    if base.kind == "cv_upload":
+        due = not any(c.provenance != "user_cannot_confirm" for c in svc.facts.list("unverified"))
+    else:
+        due = in_cv_changed
+    if due:
+        _refresh_bootstrap(svc)
+
+
+def _refresh_bootstrap(svc: CvApiServices) -> None:
+    """PDF/DOCX users get a base .tex once their facts are confirmed (and again while it is still the generated one)."""
+    with _bootstrap_lock:
+        base = _current_base(svc)
+        if base is not None and (base.kind == "cv_upload" or _is_generated(base)):
+            _write_bootstrap(svc)
+
+
+def _write_bootstrap(svc: CvApiServices) -> None:
     try:
         tex = bootstrap_base_tex(svc.facts.confirmed())
     except ValueError:
         return
-    rel = f"blobs/cv/{uuid.uuid4().hex[:8]}-bootstrap.tex"
+    rel = f"{GENERATED_BASE}{uuid.uuid4().hex[:8]}-bootstrap.tex"
     sha, size = svc.blobs.write(rel, tex.encode("utf-8"))
     svc.profile.set_base_cv_document(svc.docs.add(DocumentCreate(job_id=None, kind="base_cv_tex", path=rel, sha256=sha, size=size,
                                                                  mime="application/x-tex")))
@@ -127,7 +157,7 @@ def base_cv(svc: Services) -> api.BaseCvInfo:
         except (StorageError, UnicodeDecodeError):
             slots = 0
     return api.BaseCvInfo(document_id=row.id, kind=row.kind, file_name=row.file_name, slots=slots,
-                          bootstrap="bootstrap" in row.path, uploaded_at=row.created_at)
+                          bootstrap=_is_generated(row), uploaded_at=row.created_at)
 
 
 @router.get("/api/jobs/{id}/cv/diff", response_model=api.CvDiff)
