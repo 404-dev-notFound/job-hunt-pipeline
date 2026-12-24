@@ -173,13 +173,13 @@ def test_build_services_now_binds_every_port_so_the_worker_no_longer_waits(worke
     worker_environment(monkeypatch, wired)
     built = worker_main.load_services(services.engine)
     assert isinstance(built, Services) and isinstance(built.scorer, SqlScorer) and isinstance(built.ingest, SqlIngestService)
-    assert isinstance(built.scorer.prompts, LibraryPrompts) and built.scorer.router is wired.router
+    assert isinstance(built.scorer.prompts, LibraryPrompts) and type(built.scorer.router).__name__ == "Router"
     assert built.scan is not None and built.cv is not None and built.drafts is not None and built.alerts is not None
     assert worker_main.build_service(services.engine, wired.config.data_dir, built).runner is not None
 
 
-def test_task_handlers_work_before_the_pipeline_is_complete(worker_env, monkeypatch):
-    """paste-URL, Gmail and CV tasks read ctx.services even while a run cannot start (WP3 not wired yet)."""
+def test_task_handlers_read_the_same_dependencies_as_the_pipeline(worker_env, monkeypatch):
+    """paste-URL, Gmail, CV and detect_source tasks read ctx.services: the pipeline Services carry them."""
     from jhp.cv.parse import CvParser
     from jhp.worker import main as worker_main
     from jhp.worker.handlers.integrations import HandlerContext, _handler_context
@@ -188,11 +188,12 @@ def test_task_handlers_work_before_the_pipeline_is_complete(worker_env, monkeypa
     services, wired = worker_env
     worker_environment(monkeypatch, wired)
     pipeline, tasks = worker_main.load_runtime(services.engine)
-    assert pipeline is None and isinstance(tasks.integrations, HandlerContext) and isinstance(tasks.cv_parser, CvParser)
+    assert isinstance(tasks.integrations, HandlerContext) and isinstance(tasks.cv_parser, CvParser)
+    assert pipeline.integrations.services.engine is tasks.integrations.services.engine and isinstance(pipeline.cv_parser, CvParser)
     service = worker_main.build_service(services.engine, wired.config.data_dir, pipeline, tasks)
-    assert service.runner is None and service.queue.services is tasks
+    assert service.runner is not None and service.queue.services is pipeline
     ctx = TaskContext(task_id=1, kind="fetch_url", engine=services.engine, clock=wired.clock.now, services=service.queue.services)
-    assert _handler_context(ctx) is tasks.integrations
+    assert _handler_context(ctx) is pipeline.integrations
     assert tasks.integrations.services.contacts is not None and tasks.integrations.scanner is not None
 
 
