@@ -37,6 +37,9 @@ COPY --chmod=0755 backend/contracts/ /app/contracts/
 COPY --from=frontend --chmod=0755 /src/frontend/dist/ /app/jhp/static/
 # The shipped source seed (jhp.sources.seeds reads /app/seeds/<region>/<version>/sources.json).
 COPY --chmod=0755 seeds/ /app/seeds/
+# Licence notices of the code in this image (the bundled npm packages are in static/.vite/license.md).
+COPY --chmod=0755 LICENSE NOTICE /app/licenses/
+COPY --chmod=0755 third_party/ /app/licenses/third_party/
 WORKDIR /app
 USER 10001:10001
 EXPOSE 8765

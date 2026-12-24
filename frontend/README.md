@@ -28,7 +28,7 @@ react-router (hash routes, so any static server can host it).
 - `src/mocks`: MSW handlers and an in-memory state built from the contract fixtures (never in production builds).
 - `src/features/*`: one folder per screen. `features/wizard/WizardRoutes.tsx` is the slot for the first-run wizard
   (WP8), mounted at `/setup/*`.
-- `src/components/ui`: shadcn-style base components. `src/components/charts`: Bklit UI funnel (MIT, see its LICENSE).
+- `src/components/ui`: shadcn-style base components. `src/components/charts`: Bklit UI funnel (MIT, see `third_party/bklit-ui/LICENSE`).
 
 ## Rules this code keeps
 
