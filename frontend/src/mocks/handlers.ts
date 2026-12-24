@@ -2,6 +2,7 @@ import { http, HttpResponse, type HttpHandler } from "msw";
 import type * as T from "@/api/generated/types";
 import { fixtures } from "./fixtures";
 import { getMockState } from "./state";
+import { putWizard, wizardHandlers } from "./wizard";
 
 /** Synthetic login token the mock API accepts at POST /api/session. */
 export const MOCK_ACCESS_TOKEN = "mock-access-token-0123456789";
@@ -62,7 +63,7 @@ export const handlers: HttpHandler[] = [
   http.get("/healthz", () => json(fixtures.health)),
   http.get("/api/time", () => json(fixtures.time)),
   http.get("/api/version", () => json(fixtures.version)),
-  http.get("/api/settings", () => json(getMockState().settings)),
+  http.get("/api/settings", () => json({ ...getMockState().settings, wizard: getMockState().wizard })),
   http.put("/api/settings", async ({ request }) => {
     const body = (await request.json()) as T.SettingsUpdate;
     const state = getMockState();
@@ -144,16 +145,17 @@ export const handlers: HttpHandler[] = [
     state.profile = { ...state.profile, ...((await request.json()) as T.ProfileUpdate), version: (state.profile.version ?? 1) + 1 };
     return json(state.profile);
   }),
-  http.get("/api/templates", () => json([fixtures.template])),
+  http.get("/api/templates", () => json([fixtures.template, { id: "other", name: "Other", description: "Describe the roles you want.", role_families: [], target_titles: [], include_keywords: [], exclude_keywords: [], rubric_weights: null }])),
   http.get("/api/wizard", () => json(getMockState().wizard)),
-  http.put("/api/wizard", async ({ request }) => {
+  http.put("/api/wizard", async ({ request }) => putWizard((await request.json()) as T.WizardState, addTask)),
+  ...wizardHandlers(addTask),
+  http.post("/api/cv/upload", () => {
     const state = getMockState();
-    state.wizard = (await request.json()) as T.WizardState;
-    return json(state.wizard);
+    state.baseCv = { ...fixtures.baseCv };
+    state.facts = [...state.facts, ...state.parsedFacts];
+    state.parsedFacts = [];
+    return json({ document_id: 2, task_id: addTask("parse_cv").id }, 202);
   }),
-  http.post("/api/wizard/test-ai", () => json({ task_id: addTask("test_ai_key").id }, 202)),
-  http.post("/api/wizard/test-apollo", () => json({ task_id: addTask("test_apollo").id }, 202)),
-  http.post("/api/cv/upload", () => json({ document_id: 2, task_id: addTask("parse_cv").id }, 202)),
   http.get("/api/facts", () => json(getMockState().facts)),
   http.patch("/api/facts/:id", async ({ params, request }) => {
     const state = getMockState();
@@ -170,7 +172,7 @@ export const handlers: HttpHandler[] = [
     state.facts = state.facts.map((f) => (f.status === "unverified" ? { ...f, status: "confirmed" } : f));
     return json({ confirmed: pending.length });
   }),
-  http.get("/api/cv/base", () => json(fixtures.baseCv)),
+  http.get("/api/cv/base", () => (getMockState().baseCv ? json(getMockState().baseCv) : notFound())),
   http.get("/api/jobs/:id/cv/diff", ({ params }) =>
     json({
       ...fixtures.cvDiff,
@@ -235,6 +237,7 @@ export const handlers: HttpHandler[] = [
   http.get("/api/sources/health", () => json(getMockState().sourceHealth)),
   http.get("/api/integrations/:name", ({ params }) => {
     const info = getMockState().integrations[String(params.name)];
+    if (!info && params.name === "gmail") return json({ name: "gmail", config: { name: "gmail", enabled: false, sender_allowlist: [] }, status: "off" });
     return info ? json(info) : notFound();
   }),
   http.put("/api/integrations/:name", async ({ params, request }) => {

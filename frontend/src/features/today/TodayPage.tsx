@@ -1,10 +1,11 @@
 import { Play } from "lucide-react";
-import { Link } from "react-router";
+import { Link, Navigate } from "react-router";
 import { useJobs, useRunNow, useSchedule, useSettings, useUsage } from "@/api/hooks";
 import type { Job } from "@/api/generated/types";
 import { EmptyState, ErrorNotice, EvidenceLine, PageHeader, ScoreMeter, StatusPill } from "@/components/app/primitives";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, Skeleton } from "@/components/ui/misc";
+import { isFirstVisit } from "@/features/wizard/steps";
 import { useAnnouncer } from "@/lib/announcer";
 import { formatDateTime, formatUsd, jobTitle } from "@/lib/jobs";
 
@@ -54,6 +55,8 @@ export default function TodayPage() {
       onSuccess: () => toast(dryRun ? "Dry run queued. No documents will be written." : "Scan queued.", "success"),
       onError: (error) => toast(error.message, "error"),
     });
+
+  if (isFirstVisit(settings.data)) return <Navigate to="/setup" replace />;
 
   return (
     <>

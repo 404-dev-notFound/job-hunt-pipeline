@@ -21,12 +21,45 @@ mkdir -p workspace/cv workspace/applications
 docker compose up -d --wait
 ```
 
-Then open http://127.0.0.1:8765 (today only `/healthz` answers).
+Then print your login link and open it in your browser:
+
+```
+docker compose exec api python -m jhp.access_main
+```
+
+The link signs this browser in. The app removes the token from the address bar at once and never stores it in the page.
 
 On Linux the containers run as uid 10001, so give them the workspace folder once:
 `sudo chown -R 10001:10001 workspace`.
 
 The `Makefile` has the same commands (`make up`, `make down`, `make logs`).
+
+## The setup wizard
+
+The first visit opens the setup wizard (`/#/setup`). It takes about ten minutes. Every finished step is saved on your
+computer, so you can close the page and continue later.
+
+| Step | What you do | Needed? |
+|---|---|---|
+| Welcome | read what the app never does (it never applies or sends anything) and accept the privacy points | yes |
+| AI provider | choose Anthropic, Gemini or Ollama, save your key, set spend limits, test the key | yes |
+| Apollo contacts | add an Apollo key | optional |
+| Your CV | upload a PDF, Word or LaTeX file (or paste LaTeX), then confirm, edit or remove each fact | needed before the first run |
+| Jobs you want | job titles, locations, languages, keywords, work permit note | yes |
+| Schedule | choose the run times; nothing runs by itself until the last step | yes |
+| Job sources | switch regions or single employers on and off, add an employer's careers page | optional |
+| Gmail alerts, Browser extension | connect them, or skip | optional |
+| Check and run | check everything, start the first run, switch the schedule on | |
+
+Good to know:
+
+- A Claude subscription is not an API key. The experimental bridge for subscriptions is under "Advanced" and is off by
+  default; read [CLAUDE_BRIDGE.md](CLAUDE_BRIDGE.md) first.
+- Your key is write-only: after you save it, the page shows only its last four characters.
+- Ollama only does the first quick screening. Reading your CV and writing documents need Anthropic or Gemini.
+- Jobs that need your decision are not prepared by themselves, for example when you wrote a work permit note and the
+  posting does not mention sponsorship. You find them on the Jobs page.
+- You can open the wizard again at any time at `http://127.0.0.1:8765/#/setup`.
 
 ## What runs
 
