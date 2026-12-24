@@ -38,9 +38,9 @@ All of these must pass before a pull request is merged:
 - `contrib-linkedin-guest`: unit tests of the opt-in `contrib/linkedin-guest` tool (no dependencies, no network)
 - `notices`: trademark, NOTICE and "api makes no outbound calls" checks
 
-If your pull request shows other checks, such as `contrib-claude-bridge`, they must pass too. GitHub itself blocks the
-merge for the checks in `REQUIRED_CHECKS` (`scripts/apply_repo_settings.py`), once the owner has applied that list to
-the repository settings. The maintainer looks at all of them either way.
+The tools in `contrib/` have their own checks (named `contrib-...`), which run on every pull request. Which checks GitHub
+itself enforces is a repository setting. The maintainer merges only when every check on the pull request is green,
+whether GitHub enforces it or not.
 
 If a check fails, fix the cause. Do not ask for the check to be skipped.
 

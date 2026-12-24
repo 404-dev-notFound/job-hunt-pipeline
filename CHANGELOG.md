@@ -19,7 +19,8 @@ First version meant for people other than the author. Draft: the date is set whe
 - **Login link.** Every data route needs an access token, which you print on your own machine and can rotate.
 - **AI providers.** Anthropic and Gemini with your own API key; Ollama on your own machine for the first screening step.
   Spend limits, a usage ledger and a key test are built in.
-- **Experimental Claude CLI bridge**, off by default. Read `docs/CLAUDE_BRIDGE.md` first.
+- **Experimental Claude CLI bridge**, off by default and at your own risk. We have not confirmed that Anthropic permits
+  this use. Read `docs/CLAUDE_BRIDGE.md` first.
 - **CV pipeline.** Your CV (PDF, Word or LaTeX) becomes a list of facts that you confirm. Tailored CVs are built from
   confirmed facts only, checked by a guard, and compiled to PDF in a container without network.
 - **Drafts** of screening answers and outreach messages. Nothing is ever sent or submitted.

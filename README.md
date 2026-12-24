@@ -60,7 +60,7 @@ Bring your own AI key. It is yours, you pay the provider directly, and nobody el
 |---|---|---|
 | **Your own API key** (recommended) | a key from the [Claude Console](https://platform.claude.com/) or [Google AI Studio](https://aistudio.google.com/) | Does everything. Set a spend limit in the app and also at the provider. On Google's free tier, Google may use your prompts to improve its products. |
 | **Ollama** on your computer | [Ollama](https://ollama.com/) running, with a model pulled | Free and private, but it only does the first quick screening. Reading your CV, scoring in depth and writing need one of the other ways. |
-| **Claude CLI bridge** (experimental) | the `claude` command, logged in with your subscription | Off by default. It may be against Anthropic's terms, and your account could be limited. Read [docs/CLAUDE_BRIDGE.md](docs/CLAUDE_BRIDGE.md) first. |
+| **Claude CLI bridge** (experimental) | the `claude` command, logged in with your subscription | EXPERIMENTAL. Use it at your own risk. We have not confirmed that Anthropic permits using a Claude subscription this way for this app; check Anthropic's current terms yourself. It is off by default. Read [docs/CLAUDE_BRIDGE.md](docs/CLAUDE_BRIDGE.md) first. |
 
 The costs shown in the app are estimates. The provider's own page is the truth.
 

@@ -1,5 +1,8 @@
 # Claude bridge (experimental, off by default)
 
+> **EXPERIMENTAL. Use it at your own risk.** We have not confirmed that Anthropic permits using a Claude subscription
+> this way for this app; check Anthropic's current terms yourself. It is off by default.
+
 ## What it is
 
 A small program you start on your own computer. It lets the app use the `claude` command-line tool that you already
@@ -8,14 +11,10 @@ the answer back. You need no API key.
 
 It is **experimental**. It is **off by default**. Nothing starts it for you. If you never start it, nothing changes.
 
-## Anthropic's written confirmation
+## Your own risk
 
-> **PLACEHOLDER. There is no confirmation here yet.**
-> Anthropic's written confirmation: (owner to add link/quote, and whether it also covers other people who run this app)
-
-Until that line is filled in, treat the question as open. Anthropic's terms say apps should use API keys, and that
-Anthropic may enforce them without notice. Using this bridge is your own choice and your own risk. Your account could
-be limited. If you want no risk, use an API key (Anthropic, Gemini) or a local model instead.
+Anthropic's terms can change, and Anthropic decides how to apply them. Your account could be limited. If you want no
+such risk, use an API key (Anthropic, Gemini) or a local model instead.
 
 ## What you need
 
