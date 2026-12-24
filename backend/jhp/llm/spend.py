@@ -10,6 +10,7 @@ from collections.abc import Awaitable, Callable
 from contracts.models import Caps, Tier
 from contracts.ports import LLMError, LLMRequest, LLMResult
 
+from jhp.llm.attempts import AttemptGate, current_attempt_gate
 from jhp.llm.budget import CALLS_PER_REQUEST, BudgetGuard, estimate_call
 from jhp.llm.catalog import Usage, load_catalog
 from jhp.llm.errors import ProviderError
@@ -35,6 +36,9 @@ class Spender:
 
     async def run(self, req: LLMRequest, *, provider_id: str, model: str, caps: Caps,
                   call: Callable[[], Awaitable[LLMResult]]) -> LLMResult:
+        limit = CALL_CAPPED_PROVIDERS.get(provider_id)
+        if limit is not None and self._ledger.calls_today(provider_id) >= limit:
+            raise LLMError("budget_stopped", "stopped at your daily call cap")
         estimate = estimate_call(req, model, provider_id)
         reservation = self._guard.reserve(estimate, caps)
         usd, tokens = 0.0, 0
@@ -51,9 +55,10 @@ class Spender:
             if spent is not None and (spent.total_in or spent.output_tokens):  # a failed repair still cost money
                 usd = load_catalog().estimate_cost(model, provider_id, spent)
                 tokens_in, tokens_out, cached = spent.total_in, spent.output_tokens, spent.cache_read_tokens
-            if exc.code == "timeout":
+            if exc.code == "timeout" and limit is None:
                 # The provider answered nothing, but the request may have been generated and billed. Book one send's
                 # worst case so the run, day and month caps see it (a job that always times out cannot run free).
+                # (A call-capped provider books every attempt, timeouts included, through its attempt gate.)
                 usd += estimate.usd / CALLS_PER_REQUEST
                 tokens_in += estimate.tokens_in // CALLS_PER_REQUEST
                 tokens_out += estimate.tokens_out // CALLS_PER_REQUEST
