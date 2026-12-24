@@ -33,7 +33,7 @@ export function ApolloStep() {
     setTesting(true);
     try {
       const task = await waitForTask((await call("post_api_wizard_test_apollo")).task_id, undefined, TEST_WAIT_MS);
-      const ok = task.status === "succeeded" && taskResult(task).ok !== false;
+      const ok = task.status === "succeeded" && taskResult(task).status === "ok";
       toast(ok ? "The Apollo key works." : "The Apollo key test failed. Check the key.", ok ? "success" : "error");
     } catch (e) {
       toast(friendlyError(e), "error");

@@ -34,7 +34,7 @@ const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filt
 /** The AI's proposal for "Other" (ProposedTemplate): shown for editing, saved only when the user continues. */
 function proposalDraft(proposal: Record<string, unknown>): Partial<Draft> {
   const weights = Array.isArray(proposal.rubric_weights) ? proposal.rubric_weights.map(asBlock) : [];
-  const pairs = weights.flatMap((w) => (typeof w.id === "string" && typeof w.weight === "number" ? [[w.id, w.weight] as const] : []));
+  const pairs = weights.flatMap((w) => (typeof w.key === "string" && typeof w.value === "number" ? [[w.key, w.value] as const] : []));
   return {
     target_titles: strings(proposal.target_titles), include_keywords: strings(proposal.include_keywords), exclude_keywords: strings(proposal.exclude_keywords),
     role_families: strings(proposal.role_families), rubric_weights: pairs.length ? Object.fromEntries(pairs) : null,
