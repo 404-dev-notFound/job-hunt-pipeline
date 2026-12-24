@@ -181,3 +181,11 @@ def test_resolve_static_dir_requires_an_index(tmp_path):
     (tmp_path / "index.html").write_text(INDEX, encoding="utf-8")
     assert resolve_static_dir(tmp_path) == tmp_path.resolve()
     assert resolve_static_dir(tmp_path / "nope") is None
+
+
+@pytest.mark.parametrize("path", ["/" + "a" * 5000 + ".js", "/assets/" + "b" * 300 + ".css", "/" + "/".join(["d"] * 400) + ".png",
+                                  "/assets/" + "x" * 255 + ".js", "/%E0%A4%A.js"])
+def test_absurd_file_names_are_a_404_never_a_500(spa, path):
+    client, _, _ = spa
+    response = client.get(path)
+    assert response.status_code == 404
