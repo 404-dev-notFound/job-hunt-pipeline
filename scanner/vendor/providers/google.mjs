@@ -92,7 +92,7 @@ export function parseResultsPage(html) {
   html = normalizeMarkup(String(html));
   const cards = [];
   let prevEnd = 0;
-  const anchors = openingTags(html, { limit: 5000 }).filter((t) => t.name === 'a');
+  const anchors = openingTags(html, { limit: 20_000, names: ['a'] });
   for (const t of anchors) {
     const href = attrValue(t.attrs, 'href');
     const m = href === undefined ? null : JOB_HREF.exec(href);
@@ -103,8 +103,7 @@ export function parseResultsPage(html) {
     prevEnd = t.end + 1;
     const cardLower = asciiLower(card);
     let h3 = null;
-    for (const h of openingTags(card, { limit: 300 })) {
-      if (h.name !== 'h3') continue;
+    for (const h of openingTags(card, { limit: 300, names: ['h3'] })) {
       const nextLt = card.indexOf('<', h.end + 1);
       if (nextLt > h.end + 1 && cardLower.startsWith('</h3>', nextLt)) h3 = [null, card.slice(h.end + 1, nextLt)];
     }

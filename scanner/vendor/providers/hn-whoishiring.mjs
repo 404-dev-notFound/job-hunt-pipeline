@@ -143,8 +143,8 @@ function anchorsToHref(html) {
   const lower = asciiLower(html);
   let out = '';
   let pos = 0;
-  for (const t of openingTags(html, { limit: 2000 })) {
-    if (t.name !== 'a' || t.start < pos) continue;
+  for (const t of openingTags(html, { limit: 2000, names: ['a'] })) {
+    if (t.start < pos) continue;
     const close = lower.indexOf('</a>', t.end + 1);
     if (close === -1 || close - t.start > MAX_COMMENT_CHARS) break;
     out += html.slice(pos, t.start);
