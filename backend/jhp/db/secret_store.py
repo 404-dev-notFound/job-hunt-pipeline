@@ -11,7 +11,7 @@ from datetime import datetime
 from sqlalchemy import Engine, delete, insert, select, update
 
 from contracts import tables
-from contracts.models import SECRET_NAMES, SecretInfo
+from contracts.models import SECRET_NAMES, USER_SECRET_NAMES, SecretInfo
 from jhp.core import crypto
 from jhp.core.redaction import register_secret
 from jhp.db._time import to_text, utc_now
@@ -75,7 +75,7 @@ class DbSecretStore:
     def list_info(self) -> list[SecretInfo]:
         with read_connection(self._engine) as conn:
             rows = conn.execute(select(tables.secrets.c.name, tables.secrets.c.last4, tables.secrets.c.status)
-                                .where(tables.secrets.c.name.in_(SECRET_NAMES)).order_by(tables.secrets.c.name)).all()
+                                .where(tables.secrets.c.name.in_(USER_SECRET_NAMES)).order_by(tables.secrets.c.name)).all()
         return [SecretInfo(name=r.name, last4=r.last4, status=r.status) for r in rows]
 
     # ---- key check and rotation

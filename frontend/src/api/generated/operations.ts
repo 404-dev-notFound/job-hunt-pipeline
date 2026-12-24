@@ -2,6 +2,18 @@
 import type * as T from "./types";
 
 export interface OperationTypes {
+  post_api_apollo_reveal: {
+    path: undefined;
+    query: undefined;
+    body: T.ApolloRevealRequest;
+    response: T.Contact;
+  };
+  post_api_apollo_search: {
+    path: undefined;
+    query: undefined;
+    body: T.ApolloSearchRequest;
+    response: T.ApolloSearchResult;
+  };
   delete_api_contacts_id: {
     path: {
       id: number;
@@ -15,6 +27,20 @@ export interface OperationTypes {
     query: undefined;
     body: undefined;
     response: T.BaseCvInfo;
+  };
+  get_api_cv_decisions: {
+    path: undefined;
+    query: {
+      job_id: string;
+    };
+    body: undefined;
+    response: T.CvDecisions;
+  };
+  put_api_cv_decisions: {
+    path: undefined;
+    query: undefined;
+    body: T.CvDecisionsUpdate;
+    response: T.CvDecisions;
   };
   post_api_cv_upload: {
     path: undefined;
@@ -112,6 +138,12 @@ export interface OperationTypes {
     body: T.IngestPosting;
     response: T.IngestResponse;
   };
+  get_api_ingest_v1_status: {
+    path: undefined;
+    query: undefined;
+    body: undefined;
+    response: T.IngestStatus;
+  };
   get_api_integrations_name: {
     path: {
       name: "alerts" | "gmail" | "apollo" | "tiers";
@@ -157,6 +189,14 @@ export interface OperationTypes {
     body: T.JobPatch;
     response: T.Job;
   };
+  get_api_jobs_id_contacts: {
+    path: {
+      id: string;
+    };
+    query: undefined;
+    body: undefined;
+    response: T.Contact[];
+  };
   post_api_jobs_id_contacts: {
     path: {
       id: string;
@@ -180,6 +220,14 @@ export interface OperationTypes {
     query: undefined;
     body: undefined;
     response: T.DocumentInfo[];
+  };
+  get_api_jobs_id_evaluation: {
+    path: {
+      id: string;
+    };
+    query: undefined;
+    body: undefined;
+    response: T.Evaluation;
   };
   get_api_jobs_id_events: {
     path: {
@@ -211,7 +259,7 @@ export interface OperationTypes {
     };
     query: undefined;
     body: undefined;
-    response: T.ScoreRecord[];
+    response: T.JobScore[];
   };
   get_api_network_log: {
     path: undefined;
@@ -312,6 +360,18 @@ export interface OperationTypes {
     query: undefined;
     body: T.SecretPut;
     response: T.SecretInfo;
+  };
+  delete_api_session: {
+    path: undefined;
+    query: undefined;
+    body: undefined;
+    response: void;
+  };
+  post_api_session: {
+    path: undefined;
+    query: undefined;
+    body: T.SessionLogin;
+    response: void;
   };
   get_api_settings: {
     path: undefined;
@@ -420,8 +480,12 @@ export interface OperationTypes {
 }
 
 export const operations = {
+  post_api_apollo_reveal: { method: "POST", path: "/api/apollo/reveal", success: 201, kind: "json", body: "json" },
+  post_api_apollo_search: { method: "POST", path: "/api/apollo/search", success: 200, kind: "json", body: "json" },
   delete_api_contacts_id: { method: "DELETE", path: "/api/contacts/{id}", success: 204, kind: "empty", body: "none" },
   get_api_cv_base: { method: "GET", path: "/api/cv/base", success: 200, kind: "json", body: "none" },
+  get_api_cv_decisions: { method: "GET", path: "/api/cv/decisions", success: 200, kind: "json", body: "none" },
+  put_api_cv_decisions: { method: "PUT", path: "/api/cv/decisions", success: 200, kind: "json", body: "json" },
   post_api_cv_upload: { method: "POST", path: "/api/cv/upload", success: 202, kind: "json", body: "multipart" },
   post_api_delete_everything: { method: "POST", path: "/api/delete-everything", success: 202, kind: "json", body: "json" },
   get_api_documents_id_download: { method: "GET", path: "/api/documents/{id}/download", success: 200, kind: "stream", body: "none" },
@@ -437,14 +501,17 @@ export const operations = {
   delete_api_ingest_tokens_id: { method: "DELETE", path: "/api/ingest-tokens/{id}", success: 204, kind: "empty", body: "none" },
   post_api_ingest_v1_events: { method: "POST", path: "/api/ingest/v1/events", success: 202, kind: "empty", body: "json" },
   post_api_ingest_v1_postings: { method: "POST", path: "/api/ingest/v1/postings", success: 201, kind: "json", body: "json" },
+  get_api_ingest_v1_status: { method: "GET", path: "/api/ingest/v1/status", success: 200, kind: "json", body: "none" },
   get_api_integrations_name: { method: "GET", path: "/api/integrations/{name}", success: 200, kind: "json", body: "none" },
   put_api_integrations_name: { method: "PUT", path: "/api/integrations/{name}", success: 200, kind: "json", body: "json" },
   get_api_jobs: { method: "GET", path: "/api/jobs", success: 200, kind: "json", body: "none" },
   get_api_jobs_id: { method: "GET", path: "/api/jobs/{id}", success: 200, kind: "json", body: "none" },
   patch_api_jobs_id: { method: "PATCH", path: "/api/jobs/{id}", success: 200, kind: "json", body: "json" },
+  get_api_jobs_id_contacts: { method: "GET", path: "/api/jobs/{id}/contacts", success: 200, kind: "json", body: "none" },
   post_api_jobs_id_contacts: { method: "POST", path: "/api/jobs/{id}/contacts", success: 201, kind: "json", body: "json" },
   get_api_jobs_id_cv_diff: { method: "GET", path: "/api/jobs/{id}/cv/diff", success: 200, kind: "json", body: "none" },
   get_api_jobs_id_documents: { method: "GET", path: "/api/jobs/{id}/documents", success: 200, kind: "json", body: "none" },
+  get_api_jobs_id_evaluation: { method: "GET", path: "/api/jobs/{id}/evaluation", success: 200, kind: "json", body: "none" },
   get_api_jobs_id_events: { method: "GET", path: "/api/jobs/{id}/events", success: 200, kind: "json", body: "none" },
   get_api_jobs_id_guard_report: { method: "GET", path: "/api/jobs/{id}/guard-report", success: 200, kind: "json", body: "none" },
   post_api_jobs_id_reviewed: { method: "POST", path: "/api/jobs/{id}/reviewed", success: 200, kind: "json", body: "none" },
@@ -463,6 +530,8 @@ export const operations = {
   get_api_secrets: { method: "GET", path: "/api/secrets", success: 200, kind: "json", body: "none" },
   delete_api_secrets_name: { method: "DELETE", path: "/api/secrets/{name}", success: 204, kind: "empty", body: "none" },
   put_api_secrets_name: { method: "PUT", path: "/api/secrets/{name}", success: 200, kind: "json", body: "json" },
+  delete_api_session: { method: "DELETE", path: "/api/session", success: 204, kind: "empty", body: "none" },
+  post_api_session: { method: "POST", path: "/api/session", success: 204, kind: "empty", body: "json" },
   get_api_settings: { method: "GET", path: "/api/settings", success: 200, kind: "json", body: "none" },
   put_api_settings: { method: "PUT", path: "/api/settings", success: 200, kind: "json", body: "json" },
   get_api_sources: { method: "GET", path: "/api/sources", success: 200, kind: "json", body: "none" },

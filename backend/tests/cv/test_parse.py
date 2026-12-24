@@ -11,12 +11,13 @@ from jhp.cv.facts import FactStore
 from jhp.cv.parse import CvParser, ParseFailed, chunk_text
 from tests.cv.fakes import FakeLLM, FakeRender
 from tests.cv.sample_tex import sample_cv
+from tests.cv.pairs import pairs
 
 NOW = datetime(2026, 12, 9, tzinfo=timezone.utc)
 PDF_TEXT = "Alex Rivera\nData Engineer, Northwind Freight Ltd, Jan 2022 - present\nAirflow, Kafka, PostgreSQL experience in logistics.\n"
 GOOD = {"facts": [
-    {"kind": "skill", "data": {"name": "Kafka"}, "source_quote": "Kafka"},
-    {"kind": "skill", "data": {"name": "Rust"}, "source_quote": "Rust expert"},
+    {"kind": "skill", "data": pairs({"name": "Kafka"}), "source_quote": "Kafka"},
+    {"kind": "skill", "data": pairs({"name": "Rust"}), "source_quote": "Rust expert"},
 ]}
 
 
@@ -50,7 +51,7 @@ def test_pdf_upload_parses_into_unverified_cards(env):
 
 def test_tex_upload_adds_bullet_cards_and_sends_text_as_untrusted(env):
     doc = upload(env, "base.tex", sample_cv().encode(), "base_cv_tex")
-    llm = FakeLLM({"parse_cv": {"facts": [{"kind": "skill", "data": {"name": "Airflow"}, "source_quote": "Airflow"}]}})
+    llm = FakeLLM({"parse_cv": {"facts": [{"kind": "skill", "data": pairs({"name": "Airflow"}), "source_quote": "Airflow"}]}})
     run(parser(env, llm).parse_document(doc))
     kinds = [c.kind for c in env["facts"].list()]
     assert kinds.count("bullet") == 6 and "skill" in kinds

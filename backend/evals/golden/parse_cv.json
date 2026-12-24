@@ -4,7 +4,7 @@
   {
    "id": "ok",
    "untrusted_text": "Skills: Python, SQL\nData Engineer, Example Corp, 2021 to 2024",
-   "recorded": "{\"facts\": [{\"kind\": \"experience\", \"data\": {\"employer\": \"Example Corp\", \"title\": \"Data Engineer\", \"start\": \"2021\"}, \"source_quote\": \"Data Engineer, Example Corp, 2021 to 2024\"}, {\"kind\": \"skill\", \"data\": {\"skill\": \"Python\"}, \"source_quote\": \"Skills: Python, SQL\"}], \"language\": \"en\", \"warnings\": []}",
+   "recorded": "{\"facts\": [{\"kind\": \"experience\", \"data\": [{\"key\": \"employer\", \"value\": \"Example Corp\"}, {\"key\": \"title\", \"value\": \"Data Engineer\"}, {\"key\": \"start\", \"value\": \"2021\"}], \"source_quote\": \"Data Engineer, Example Corp, 2021 to 2024\"}, {\"kind\": \"skill\", \"data\": [{\"key\": \"skill\", \"value\": \"Python\"}], \"source_quote\": \"Skills: Python, SQL\"}], \"language\": \"en\", \"warnings\": []}",
    "expect": "valid"
   },
   {
@@ -16,7 +16,7 @@
   {
    "id": "extra-field",
    "untrusted_text": "Skills: Python, SQL\nData Engineer, Example Corp, 2021 to 2024 (variant b)",
-   "recorded": "{\"facts\": [{\"kind\": \"experience\", \"data\": {\"employer\": \"Example Corp\", \"title\": \"Data Engineer\", \"start\": \"2021\"}, \"source_quote\": \"Data Engineer, Example Corp, 2021 to 2024\"}, {\"kind\": \"skill\", \"data\": {\"skill\": \"Python\"}, \"source_quote\": \"Skills: Python, SQL\"}], \"language\": \"en\", \"warnings\": [], \"api_key\": \"leak\"}",
+   "recorded": "{\"facts\": [{\"kind\": \"experience\", \"data\": [{\"key\": \"employer\", \"value\": \"Example Corp\"}, {\"key\": \"title\", \"value\": \"Data Engineer\"}, {\"key\": \"start\", \"value\": \"2021\"}], \"source_quote\": \"Data Engineer, Example Corp, 2021 to 2024\"}, {\"kind\": \"skill\", \"data\": [{\"key\": \"skill\", \"value\": \"Python\"}], \"source_quote\": \"Skills: Python, SQL\"}], \"language\": \"en\", \"warnings\": [], \"api_key\": \"leak\"}",
    "expect": "rejected"
   }
  ]

@@ -47,7 +47,9 @@ ENV_VARS: dict[str, EnvVar] = {
         EnvVar("JHP_CLAUDE_BRIDGE_URL", "", ("worker",),
                "EXPERIMENTAL claude CLI bridge on the host (contrib/claude-bridge); empty = off. Set only by compose.claude-bridge.yml."),
         EnvVar("JHP_EXTENSION_ID", "", ("api",),
-               "Chromium extension id derived from the committed public key in extension/manifest.json."),
+               "Chromium extension id derived from the committed public key (extension/public-key.pem). The contract "
+               "default is EMPTY (fail closed: every extension origin refused); compose.yaml defaults it to the "
+               "shipped extension's id."),
         EnvVar("JHP_LOG_LEVEL", "info", ("init", "api", "worker", "scanner", "render"),
                "debug, info, warning or error."),
         EnvVar("JHP_ENV", "prod", ("init", "api", "worker", "scanner", "render"),

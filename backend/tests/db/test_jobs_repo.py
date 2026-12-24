@@ -46,13 +46,13 @@ def test_known_url_key_is_a_duplicate_not_a_second_job(repo):
 
 def test_merge_fills_only_empty_fields_adds_sighting_and_keeps_status(repo):
     repo.create_or_merge(upsert(location=None, city_key=None, apply_url=None))
-    repo.set_status("J-0001", "Applied", "user")
+    repo.set_status("J-0001", "Queued", "system")
     merged = repo.create_or_merge(upsert(
         merge_into="J-0001", location="Abu Dhabi", city_key="abu dhabi", apply_url="https://example.com/apply",
         url_keys=["example.org/other"], source=JobSourceRef(source_id=2, label="Other board", url="https://example.org/x")))
     assert (merged.status, merged.job_id) == ("merged", "J-0001")
     job = repo.get("J-0001")
-    assert job.status == "Applied" and job.location == "Abu Dhabi" and job.apply_url == "https://example.com/apply"
+    assert job.status == "Queued" and job.location == "Abu Dhabi" and job.apply_url == "https://example.com/apply"
     # a second merge with other values does not overwrite what is now filled
     repo.create_or_merge(upsert(merge_into="J-0001", location="Sharjah", url_keys=["example.org/other"],
                                 source=JobSourceRef(source_id=2, label="Other board", url="https://example.org/x")))
@@ -157,3 +157,73 @@ def test_events_unknown_job(repo):
     with pytest.raises(NotFoundError):
         repo.events("J-0404")
     assert repo.get("J-0404") is None
+
+
+OTHER_SOURCE = JobSourceRef(source_id=2, label="Other board", url="https://example.org/x")
+
+
+@pytest.mark.parametrize("status", ["Applied", "Skipped", "Interview", "Rejected", "Offer"])
+def test_merge_into_a_user_owned_job_writes_only_url_keys_and_a_source_row(repo, engine, status):
+    repo.create_or_merge(upsert(location=None, city_key=None, apply_url=None))
+    repo.set_status("J-0001", status, "user")
+    before = repo.get("J-0001")
+    merged = repo.create_or_merge(upsert(
+        merge_into="J-0001", location="Abu Dhabi", city_key="abu dhabi", apply_url="https://example.com/apply",
+        listing_key="greenhouse:1", possible_duplicate_of="J-0009", url_keys=["example.org/other"], source=OTHER_SOURCE))
+    assert (merged.status, merged.job_id) == ("merged", "J-0001")
+    assert repo.get("J-0001") == before  # nothing the user sees changed
+    with engine.connect() as conn:
+        row = conn.exec_driver_sql(
+            "SELECT location, city_key, apply_url, listing_key, possible_duplicate_of, status FROM jobs").one()
+        assert tuple(row) == (None, None, None, None, None, status)
+        assert conn.exec_driver_sql("SELECT url_key FROM job_url_keys WHERE job_id='J-0001' ORDER BY url_key").all() == [
+            ("example.com/jobs/1",), ("example.org/other",)]
+        assert conn.exec_driver_sql("SELECT COUNT(*) FROM job_sources WHERE job_id='J-0001'").scalar() == 2
+    assert [e.to_status for e in repo.events("J-0001")] == ["Needs scoring", status]
+
+
+def test_merge_into_a_user_owned_job_with_nothing_new_is_a_duplicate(repo):
+    repo.create_or_merge(upsert())
+    repo.set_status("J-0001", "Applied", "user")
+    again = repo.create_or_merge(upsert(merge_into="J-0001", location="Sharjah"))
+    assert (again.status, again.job_id) == ("duplicate", "J-0001")
+    assert repo.get("J-0001").location == "Dubai"
+
+
+def test_find_by_url_keys_maps_known_keys_to_their_jobs_including_user_owned_ones(repo):
+    repo.create_or_merge(upsert())
+    repo.create_or_merge(upsert(url_keys=["example.com/jobs/2", "example.com/jobs/2b"], url="https://example.com/jobs/2"))
+    repo.set_status("J-0002", "Applied", "user")
+    found = repo.find_by_url_keys(["example.com/jobs/2b", "example.com/jobs/1", "unknown.example/none"])
+    assert sorted(found) == ["example.com/jobs/1", "example.com/jobs/2b"]
+    assert found["example.com/jobs/1"].job_id == "J-0001"
+    assert found["example.com/jobs/2b"].job_id == "J-0002" and found["example.com/jobs/2b"].status == "Applied"
+
+
+def test_find_by_url_keys_edge_cases(repo):
+    repo.create_or_merge(upsert())
+    assert repo.find_by_url_keys([]) == {}
+    assert repo.find_by_url_keys(["example.com/jobs/1", "example.com/jobs/1"]).keys() == {"example.com/jobs/1"}
+    with pytest.raises(ValueError):
+        repo.find_by_url_keys([f"k{i}" for i in range(51)])
+    assert repo.find_by_url_keys(["x' OR '1'='1"]) == {}  # parameterised, never interpolated
+    assert repo.get("J-0001") is not None
+
+
+def test_jobs_for_company_lists_every_status_newest_first_and_only_that_company(repo):
+    times = iter(datetime(2026, 12, 1, 8, minute, tzinfo=UTC) for minute in range(10))
+    timed = SqlJobsRepo(repo._engine, now=lambda: next(times))
+    for number in (1, 2, 3):
+        timed.create_or_merge(upsert(url_keys=[f"example.com/jobs/{number}"], url=f"https://example.com/jobs/{number}"))
+    timed.create_or_merge(upsert(company="Other Co", company_key="otherco", url_keys=["example.com/jobs/9"],
+                                 url="https://example.com/jobs/9"))
+    timed.set_status("J-0002", "Rejected", "user")
+    jobs = timed.jobs_for_company("examplecorp")
+    assert [j.job_id for j in jobs] == ["J-0003", "J-0002", "J-0001"]
+    assert jobs[1].status == "Rejected"
+    assert [j.job_id for j in timed.jobs_for_company("examplecorp", limit=2)] == ["J-0003", "J-0002"]
+    assert timed.jobs_for_company("nobody") == [] and timed.jobs_for_company("") == []
+    with pytest.raises(ValueError):
+        timed.jobs_for_company("examplecorp", limit=0)
+    with pytest.raises(ValueError):
+        timed.jobs_for_company("examplecorp", limit=201)

@@ -1,4 +1,4 @@
-{# prompt_version: evaluate-v1 #}
+{# prompt_version: evaluate-v2 #}
 {# Original text for this project: the full evaluation. Scores, bands and the apply decision are computed in code, never taken from the model. #}
 {% block system %}You evaluate one job posting for a candidate and answer with one JSON object that matches the required schema. You judge evidence; code computes the final score.
 
@@ -8,7 +8,7 @@ posting: copy company, role, location, workplace_type, posting_language, adverti
 
 gates (verdict PASS, FAIL or FLAG with a short note): eligibility, language (list the languages the posting requires in `required`), location, work_auth. Silence is not permission: if the posting does not say sponsorship or the right to work is covered, the verdict is FLAG, not PASS. A language the posting requires that the candidate does not list is FAIL.
 
-dimensions (one entry per id: {{ dimension_ids | join(", ") }}): score_0_100, evidence_level (supported, partial or unknown), a rationale of at most 240 characters, and up to 6 evidence quotes. A quote with source "jd" must be copied verbatim from the posting; a quote with source "profile" must be copied verbatim from the confirmed facts below. If you cannot quote it, the evidence level is "unknown".
+dimensions: exactly {{ dimension_ids | length }} entries, one per id and no id twice ({{ dimension_ids | join(", ") }}). Each has score_0_100, evidence_level (supported, partial or unknown), a rationale of at most 240 characters, and evidence: at least 1 and up to 6 verbatim quotes per dimension. A quote with source "jd" must be copied verbatim from the posting; a quote with source "profile" must be copied verbatim from the confirmed facts below. Never paraphrase, shorten with your own words or merge two passages in one quote. Only when nothing in the posting or the confirmed facts speaks to a dimension, keep its entry, set evidence_level to "unknown" and return an empty evidence list: code treats a dimension without a verified quote as unknown and caps it, so an invented quote only lowers the score.
 
 requirements (at most 12): requirement, jd_quote copied verbatim from the posting, importance (critical, high, meaningful, preferred, low_signal), evidence_tier (stated, structural, inferred; an inferred requirement is never critical), match (yes, partial, no), and fact_ids of the confirmed facts that support it (empty when none).
 

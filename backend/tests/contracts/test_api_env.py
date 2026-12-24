@@ -69,8 +69,10 @@ def test_secret_name_path_is_constrained_to_registry():
     spec = api_stub.build_openapi()
     params = spec["paths"]["/api/secrets/{name}"]["put"]["parameters"]
     schema = json.dumps(params)
-    for name in models.SECRET_NAMES:
+    for name in models.USER_SECRET_NAMES:
         assert name in schema
+    for name in models.INTERNAL_SECRET_NAMES:  # internal rows are never reachable through the secrets API
+        assert name not in schema
 
 
 def test_every_env_var_is_documented_both_ways():
@@ -186,7 +188,7 @@ def _model_classes(annotation):
 
 
 def test_every_api_model_has_a_fixture_for_the_frontend_mocks():
-    covered = set(FIXTURE_MODELS.values())
+    covered = set(FIXTURE_MODELS.values()) | {api_models.SessionLogin}  # SessionLogin holds a secret: tested directly
     missing = set()
     for body, response, _ in api_stub.MODELS.values():
         for annotation in (body, response):
@@ -247,3 +249,149 @@ def test_integration_body_is_discriminated_by_name():
         adapter.validate_python({"name": "apollo", "credits_per_run": 11})
     with pytest.raises(pydantic.ValidationError):
         adapter.validate_python({"name": "slack"})
+
+
+# --------------------------------------------------------------------------- contract follow-up: session, planned, security
+
+PLANNED = {
+    ("GET", "/api/jobs/{id}/contacts"), ("GET", "/api/cv/decisions"),
+    ("PUT", "/api/cv/decisions"), ("GET", "/api/ingest/v1/status"), ("POST", "/api/apollo/search"),
+    ("POST", "/api/apollo/reveal"),
+}
+
+
+def test_planned_endpoints_are_exactly_the_contract_only_ones_and_flagged_in_openapi():
+    assert {(e.method, e.path) for e in endpoints.ENDPOINTS if e.planned} == PLANNED
+    spec = api_stub.build_openapi()
+    for e in endpoints.ENDPOINTS:
+        assert spec["paths"][e.path][e.method.lower()].get("x-planned", False) == e.planned, e
+
+
+def test_session_endpoints_are_documented():
+    spec = api_stub.build_openapi()
+    login = spec["paths"]["/api/session"]["post"]
+    assert login["requestBody"]["content"]["application/json"]["schema"]["$ref"].endswith("/SessionLogin")
+    assert {"204", "401"} <= set(login["responses"])
+    assert "jhp_access" in json.dumps(login["responses"]["204"])
+    assert "HttpOnly" in json.dumps(login["responses"]["204"]) and "SameSite=Strict" in json.dumps(login["responses"]["204"])
+    assert "204" in spec["paths"]["/api/session"]["delete"]["responses"]
+
+
+def test_security_schemes_and_per_operation_requirements():
+    spec = api_stub.build_openapi()
+    schemes = spec["components"]["securitySchemes"]
+    assert schemes["AccessToken"] == {**schemes["AccessToken"], "type": "apiKey", "in": "header", "name": "X-Access-Token"}
+    assert (schemes["AccessCookie"]["in"], schemes["AccessCookie"]["name"]) == ("cookie", "jhp_access")
+    assert (schemes["IngestBearer"]["type"], schemes["IngestBearer"]["scheme"]) == ("http", "bearer")
+    open_routes, ingest_routes = set(), set()
+    for e in endpoints.ENDPOINTS:
+        security = spec["paths"][e.path][e.method.lower()]["security"]
+        if security == []:
+            open_routes.add((e.method, e.path))
+        elif security == [{"IngestBearer": []}]:
+            ingest_routes.add((e.method, e.path))
+        else:
+            assert security == [{"AccessToken": []}, {"AccessCookie": []}], e
+    assert open_routes == {("GET", "/healthz"), ("POST", "/api/session"), ("GET", "/api/oauth/gmail/callback")}
+    assert ingest_routes == {(e.method, e.path) for e in endpoints.ENDPOINTS if e.path.startswith("/api/ingest/v1/")}
+
+
+def test_ingest_status_is_token_authenticated_and_returns_client_and_tiers():
+    spec = api_stub.build_openapi()
+    op = spec["paths"]["/api/ingest/v1/status"]["get"]
+    assert "requestBody" not in op
+    assert op["responses"]["200"]["content"]["application/json"]["schema"]["$ref"].endswith("/IngestStatus")
+    assert {"401", "403", "429"} <= set(op["responses"])
+    status = load_fixture("ingest_status.json")
+    assert status.client == "contrib" and status.tiers.t3 and status.accepting
+
+
+@pytest.mark.parametrize(("client", "tiers", "accepting", "valid"), [
+    ("contrib", {"t3": True}, True, True), ("contrib", {"t3": False}, False, True), ("contrib", {"t3": False}, True, False),
+    ("contrib", {"t2": True, "t3": False}, True, False),
+    ("extension", {"t2": True}, True, True), ("extension", {"t2": False, "t3": True}, True, False),
+])
+def test_ingest_status_accepting_must_match_the_clients_tier(client, tiers, accepting, valid):
+    raw = {"client": client, "tiers": tiers, "accepting": accepting}
+    if valid:
+        assert api_models.IngestStatus.model_validate(raw)
+    else:
+        with pytest.raises(pydantic.ValidationError):
+            api_models.IngestStatus.model_validate(raw)
+
+
+def test_export_result_shape_is_published_and_task_results_are_mapped():
+    spec = api_stub.build_openapi()
+    assert spec["components"]["schemas"]["ExportResult"]["required"] == ["document_id"]
+    from jhp.export.service import ExportResult as ProducedResult  # what WP1's handler really returns validates
+    produced = ProducedResult(document_id=3, file_name="e.zip", rows={"jobs": 1}, files_included=0, files_skipped=1)
+    assert api_models.ExportResult.model_validate(produced.as_task_result()).document_id == 3
+    assert spec["x-task-results"]["export"] == {"$ref": "#/components/schemas/ExportResult"}
+    assert load_fixture("export_result.json").document_id == 17
+    assert api_models.ExportResult.model_validate({"document_id": 1}).rows is None  # only document_id is required
+    with pytest.raises(pydantic.ValidationError):
+        api_models.ExportResult.model_validate({"file_name": "x.zip"})
+    with pytest.raises(pydantic.ValidationError):
+        api_models.ExportResult.model_validate({"document_id": 1, "path": "/etc"})
+
+
+def test_cv_decisions_contract():
+    spec = api_stub.build_openapi()
+    get = spec["paths"]["/api/cv/decisions"]["get"]
+    assert {p["name"]: p["required"] for p in get["parameters"]} == {"job_id": True}
+    put = spec["paths"]["/api/cv/decisions"]["put"]
+    assert put["requestBody"]["content"]["application/json"]["schema"]["$ref"].endswith("/CvDecisionsUpdate")
+    raw = load_fixture_json("cv_decisions_update.json")
+    raw["decisions"].append(dict(raw["decisions"][0]))  # same slot twice
+    with pytest.raises(pydantic.ValidationError):
+        api_models.CvDecisionsUpdate.model_validate(raw)
+    for bad in ({"slot_id": "s", "decision": "maybe"}, {"slot_id": "", "decision": "accepted"}):
+        with pytest.raises(pydantic.ValidationError):
+            api_models.CvDecision.model_validate(bad)
+    raw = load_fixture_json("cv_decisions_update.json")
+    raw["decisions"] = [{"slot_id": f"s{i}", "decision": "accepted"} for i in range(201)]
+    with pytest.raises(pydantic.ValidationError):
+        api_models.CvDecisionsUpdate.model_validate(raw)
+
+
+def test_apollo_reveal_needs_an_explicit_true_confirmation():
+    spec = api_stub.build_openapi()
+    assert spec["paths"]["/api/apollo/reveal"]["post"]["x-planned"] is True
+    for confirm in (False, "true", 1, None):
+        raw = {**load_fixture_json("apollo_reveal_request.json"), "confirm": confirm}
+        with pytest.raises(pydantic.ValidationError):
+            api_models.ApolloRevealRequest.model_validate(raw)
+    with pytest.raises(pydantic.ValidationError):  # no confirm field at all
+        api_models.ApolloRevealRequest.model_validate({"job_id": "J-0042", "person_id": "ap-1"})
+
+
+def test_planned_marker_round_trips_through_the_markdown_block():
+    block = endpoints.render_markdown_block()
+    assert block.count("[planned]") == len(PLANNED)
+    parsed = endpoints.parse_markdown(block)
+    assert parsed == list(endpoints.ENDPOINTS)
+
+
+def test_session_login_token_is_secret_and_bounded():
+    login = api_models.SessionLogin.model_validate({"token": "x" * 20})
+    assert "x" * 20 not in repr(login) and "x" * 20 not in str(login.model_dump())
+    for bad in ("short", "x" * 201):
+        with pytest.raises(pydantic.ValidationError):
+            api_models.SessionLogin.model_validate({"token": bad})
+
+
+def test_extension_id_default_stays_empty_in_the_contract_and_is_defaulted_by_compose_and_documented():
+    """Fail-closed contract default (reviewers); compose and env.md carry the shipped id (tests/test_compose_policy.py)."""
+    assert env.ENV_VARS["JHP_EXTENSION_ID"].default == ""
+    row = next(line for line in (CONTRACTS_DIR / "env.md").read_text(encoding="utf-8").splitlines()
+               if line.startswith("| `JHP_EXTENSION_ID`"))
+    assert "empty" in row and "compose.yaml" in row and "hogeicidbjdfgomkbbgefmkfeedfdpdn" in row
+
+
+def test_operation_notes_carry_the_ingest_status_guard_rule_and_the_untrusted_evaluation_rule():
+    spec = api_stub.build_openapi()
+    status = spec["paths"]["/api/ingest/v1/status"]["get"]["description"]
+    assert "EXACT-path" in status and "prefix" in status and "bearer" in status
+    evaluation = spec["paths"]["/api/jobs/{id}/evaluation"]["get"]["description"]
+    assert "UNTRUSTED" in evaluation and "plain text" in evaluation and "jd_quote" in evaluation
+    assert set(api_stub.NOTES) <= {(e.method, e.path) for e in endpoints.ENDPOINTS}

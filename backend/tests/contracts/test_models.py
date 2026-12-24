@@ -1,13 +1,14 @@
 """Contract tests for contracts/models.py and contracts/ports.py (plan section A3, A4, A5-A7, A9)."""
 import inspect
 import json
+import typing
 import uuid
 
 import pydantic
 import pytest
 
 import store
-from contracts import api_models, jsonschemas, llm_outputs, models, ports
+from contracts import api_models, env, jsonschemas, llm_outputs, models, ports
 from contracts.fixtures import FIXTURE_MODELS, fixture_path, load_fixture, load_fixture_json
 
 
@@ -211,6 +212,26 @@ def test_evaluation_caps_requirements_and_strengths():
         models.Evaluation.model_validate(raw)
 
 
+def test_evaluation_dimensions_are_exactly_the_five_rubric_dimensions():
+    raw = load_fixture_json("evaluation.json")
+    assert sorted(d["id"] for d in raw["dimensions"]) == sorted(typing.get_args(models.DimensionId))
+    assert models.Evaluation.model_validate(raw)
+    short = {**raw, "dimensions": raw["dimensions"][:4]}
+    with pytest.raises(pydantic.ValidationError):
+        models.Evaluation.model_validate(short)
+    extra = {**raw, "dimensions": [*raw["dimensions"], raw["dimensions"][0]]}
+    with pytest.raises(pydantic.ValidationError):
+        models.Evaluation.model_validate(extra)
+
+
+def test_evaluation_rejects_a_duplicated_dimension_id_even_with_five_entries():
+    raw = load_fixture_json("evaluation.json")
+    dimensions = [dict(d) for d in raw["dimensions"]]
+    dimensions[4]["id"] = dimensions[0]["id"]  # five entries, one id twice, one id missing
+    with pytest.raises(pydantic.ValidationError, match="unique"):
+        models.Evaluation.model_validate({**raw, "dimensions": dimensions})
+
+
 def test_tailored_cv_has_no_identity_fields():
     fields = set(models.TailoredCV.model_fields) | set(models.EntryEdit.model_fields)
     for forbidden in ("header", "name", "email", "phone", "dates", "employer", "title", "education"):
@@ -223,10 +244,22 @@ def test_slot_text_needs_a_fact():
 
 
 def test_secret_names_registry():
-    assert set(models.SECRET_NAMES) == {
+    user_names = {
         "ai:anthropic", "ai:gemini", "apollo", "gmail:client_id", "gmail:client_secret", "gmail:refresh_token",
         "claude_bridge_token",
     }
+    assert set(models.USER_SECRET_NAMES) == user_names
+    assert set(models.SECRET_NAMES) == user_names | {"gmail:oauth_pending"}
+    assert set(typing.get_args(models.SecretName)) == user_names  # what the API accepts and lists
+    stored = {name for literal in typing.get_args(models.StoredSecretName) for name in typing.get_args(literal)}
+    assert stored == set(models.SECRET_NAMES)
+    assert len(set(models.SECRET_NAMES)) == len(models.SECRET_NAMES)
+
+
+def test_oauth_pending_is_an_internal_secret_the_api_never_names():
+    assert "gmail:oauth_pending" in models.INTERNAL_SECRET_NAMES
+    assert "gmail:oauth_pending" not in models.USER_SECRET_NAMES
+    assert env.secrets_aad("gmail:oauth_pending", 1) == b"secrets|gmail:oauth_pending|v1"
 
 
 def test_secret_put_never_echoes_value():
@@ -304,13 +337,77 @@ def test_parsed_cv_facts_need_a_source_quote_and_bounded_data():
     with pytest.raises(pydantic.ValidationError):
         llm_outputs.ParsedCv.model_validate(raw)
     raw = load_fixture_json("parsed_cv.json")
-    raw["facts"][0]["data"] = {f"k{i}": i for i in range(21)}
+    raw["facts"][0]["data"] = [{"key": f"k{i}", "value": i} for i in range(21)]
     with pytest.raises(pydantic.ValidationError):
         llm_outputs.ParsedCv.model_validate(raw)
     raw = load_fixture_json("parsed_cv.json")
-    raw["facts"][0]["data"] = {"nested": {"x": 1}}
+    raw["facts"][0]["data"] = [{"key": "nested", "value": {"x": 1}}]
     with pytest.raises(pydantic.ValidationError):
         llm_outputs.ParsedCv.model_validate(raw)
+
+
+def test_parsed_fact_data_is_a_list_of_key_value_pairs_not_an_object():
+    raw = load_fixture_json("parsed_cv.json")
+    assert isinstance(raw["facts"][0]["data"], list)
+    raw["facts"][0]["data"] = {"name": "PyTorch"}  # the old shape: an object has no declared properties
+    with pytest.raises(pydantic.ValidationError):
+        llm_outputs.ParsedCv.model_validate(raw)
+
+
+@pytest.mark.parametrize("key", ["Name", "1st", "has space", "", "x" * 41, "a-b"])
+def test_parsed_fact_rejects_malformed_keys(key):
+    with pytest.raises(pydantic.ValidationError):
+        llm_outputs.FactDatum.model_validate({"key": key, "value": 1})
+
+
+def test_parsed_fact_rejects_duplicate_keys():
+    raw = load_fixture_json("parsed_cv.json")
+    raw["facts"][0]["data"] = [{"key": "name", "value": "A"}, {"key": "name", "value": "B"}]
+    with pytest.raises(pydantic.ValidationError, match="duplicate"):
+        llm_outputs.ParsedCv.model_validate(raw)
+
+
+def test_fact_data_converts_between_pairs_and_dict_both_ways():
+    fact = llm_outputs.ParsedCv.model_validate(load_fixture_json("parsed_cv.json")).facts[1]
+    as_dict = llm_outputs.fact_data_to_dict(fact.data)
+    assert as_dict == {"employer": "Example Analytics Co", "title": "Data Scientist", "start": "2021-03", "end": None}
+    pairs = llm_outputs.fact_data_from_dict(as_dict)
+    assert llm_outputs.fact_data_to_dict(pairs) == as_dict
+    assert [p.key for p in pairs] == list(as_dict)
+    with pytest.raises(pydantic.ValidationError):
+        llm_outputs.fact_data_from_dict({"Bad Key": 1})
+
+
+def test_proposed_template_rubric_weights_is_a_list_of_dimension_weights():
+    raw = load_fixture_json("proposed_template.json")
+    assert isinstance(raw["rubric_weights"], list)
+    template = llm_outputs.ProposedTemplate.model_validate(raw)
+    weights = llm_outputs.rubric_weights_to_dict(template.rubric_weights)
+    assert weights == {
+        "skills_match": 0.35, "experience_level": 0.25, "culture_behavioral": 0.1, "career_direction": 0.15,
+        "compensation": 0.15,
+    }
+    assert llm_outputs.rubric_weights_to_dict(None) is None
+    assert llm_outputs.rubric_weights_from_dict(None) is None
+    assert llm_outputs.rubric_weights_to_dict(llm_outputs.rubric_weights_from_dict(weights)) == weights
+    raw["rubric_weights"] = {"skills_match": 1.0}
+    with pytest.raises(pydantic.ValidationError):
+        llm_outputs.ProposedTemplate.model_validate(raw)
+    raw["rubric_weights"] = None
+    assert llm_outputs.ProposedTemplate.model_validate(raw).rubric_weights is None
+
+
+@pytest.mark.parametrize("pairs", [
+    [{"key": "skills_match", "value": 0.5}, {"key": "skills_match", "value": 0.5}],  # duplicate
+    [{"key": "unknown_dimension", "value": 0.5}],
+    [{"key": "skills_match", "value": -0.1}],
+    [{"key": "skills_match", "value": float("inf")}],
+])
+def test_proposed_template_rejects_bad_rubric_weights(pairs):
+    raw = load_fixture_json("proposed_template.json")
+    raw["rubric_weights"] = pairs
+    with pytest.raises(pydantic.ValidationError):
+        llm_outputs.ProposedTemplate.model_validate(raw)
 
 
 def test_proposed_template_and_answers_are_capped():
@@ -335,7 +432,7 @@ def test_ports_are_protocols():
     for name in (
         "LLMProvider", "LLMRouter", "SecretStore", "ScannerClient", "IngestService", "Scorer", "CvBuilder",
         "Drafts", "RenderClient", "ApolloClient", "AlertsSource", "Clock", "JobsRepo", "ContactsRepo",
-        "SettingsRepo", "ProfileRepo", "DocumentsRepo",
+        "SettingsRepo", "ProfileRepo", "DocumentsRepo", "PromptRenderPort",
     ):
         proto = getattr(ports, name)
         assert getattr(proto, "_is_protocol", False), f"{name} is not a Protocol"
@@ -534,3 +631,66 @@ def test_maximal_ingest_body_fits_the_ingest_body_cap():
     raw["capture"]["page_title"] = char * 300
     models.IngestPosting.model_validate(raw)
     assert len(json.dumps(raw, ensure_ascii=False).encode("utf-8")) <= models.MAX_INGEST_BODY_BYTES
+
+
+def test_job_score_mirrors_the_job_scores_table_without_internal_columns():
+    from contracts import tables
+    fields = set(models.JobScore.model_fields)
+    columns = {c.name for c in tables.job_scores.columns}
+    assert fields <= columns, fields - columns
+    assert columns - fields == {"input_hash", "run_step_id", "evaluation"}  # server-side only
+
+
+def test_job_score_accepts_a_triage_row_with_only_its_own_columns_and_rejects_bad_values():
+    minimal = {"id": 1, "job_id": "J-0001", "scorer": "triage", "triage_5": 3.5, "created_at": "2026-12-09T09:00:00Z"}
+    row = models.JobScore.model_validate(minimal)
+    assert row.fit_100 is None and row.gates is None
+    for bad in ({"scorer": "magic"}, {"fit_100": 101}, {"score_5": 5.5}, {"job_id": "7"}, {"unknown": 1}):
+        with pytest.raises(pydantic.ValidationError):
+            models.JobScore.model_validate({**minimal, **bad})
+
+
+def test_scores_endpoint_returns_job_score_rows():
+    from contracts import api_stub
+    schema = api_stub.build_openapi()["paths"]["/api/jobs/{id}/scores"]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
+    assert schema["items"]["$ref"].endswith("/JobScore")
+
+
+def test_prompt_render_port_documents_that_the_untrusted_delimiter_must_be_escaped():
+    doc = ports.PromptRenderPort.__doc__ or ""
+    assert "MUST escape" in doc and "untrusted" in doc and "per-request id" in doc
+    assert callable(ports.PromptRenderPort.build_request)
+
+
+def test_claude_cli_is_a_known_ai_provider_with_its_own_token_secret():
+    """WP12 (Claude CLI bridge): provider id `claude_cli`; its bridge token is a write-only user-facing secret."""
+    assert "claude_cli" in typing.get_args(models.AiSettingsUpdate.model_fields["provider"].annotation)
+    assert models.AiSettings.model_validate({"provider": "claude_cli"}).provider == "claude_cli"
+    assert "claude_bridge_token" in typing.get_args(models.SecretName)
+    assert env.secrets_aad("claude_bridge_token", 1) == b"secrets|claude_bridge_token|v1"
+    with pytest.raises(pydantic.ValidationError):
+        models.AiSettings.model_validate({"provider": "claude_code"})
+
+
+_URL = pydantic.TypeAdapter(models.HttpsUrl)
+
+
+@pytest.mark.parametrize("url", [
+    "https://example.com/jobs/1", "https://jobs.example.com:8443/a?b=c#d", "https://example.com", "https://a.b.c.example.org/x",
+    "https://" + "a" * 63 + ".example.com/j", "https://example.com:65535/j", "https://example.com:1/j", "https://xn--bcher-kva.example/j",
+])
+def test_https_url_accepts_ordinary_urls(url):
+    assert _URL.validate_python(url) == url
+
+
+@pytest.mark.parametrize("url", [
+    "https://x..example/j",                      # empty label: no key can be derived from it
+    "https://example.com:99999/j", "https://example.com:65536/j", "https://example.com:0/j",
+    "https://" + "a" * 64 + ".example.com/j",    # label longer than 63
+    "https://" + ".".join(["a" * 63] * 4) + "/j",  # host longer than 253
+    "https://-bad.example/j", "https://bad-.example/j", "https://.example/j", "https://example.com./j",
+    "http://example.com/j", "https://exa mple.com/j", "https://user@example.com/j",
+])
+def test_https_url_rejects_urls_no_url_key_can_be_derived_from(url):
+    with pytest.raises(pydantic.ValidationError):
+        _URL.validate_python(url)

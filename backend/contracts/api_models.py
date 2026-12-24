@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Annotated, Any, Literal, Union
 
-from pydantic import AfterValidator, Field, StringConstraints, model_validator
+from pydantic import AfterValidator, Field, SecretStr, StringConstraints, field_validator, model_validator
 
 from contracts.env import INGEST_TOKEN_PATTERN
 from contracts.models import (
@@ -401,6 +401,111 @@ class IngestTokenCreated(IngestTokenInfo):
     """Response of POST /api/ingest-tokens: the plaintext token, shown exactly once."""
 
     token: Annotated[str, StringConstraints(pattern=INGEST_TOKEN_PATTERN)]
+
+
+class IngestStatus(Contract):
+    """GET /api/ingest/v1/status (ingest bearer token): lets the contrib CLI check its tier before any LinkedIn request.
+
+    `accepting` is true when the tier for the token's own client is on (extension: t2, contrib: t3); the CLI must stop
+    when it is false. No body is read and nothing is stored.
+    """
+
+    client: IngestClient
+    tiers: SourceTiers
+    accepting: bool
+
+    @model_validator(mode="after")
+    def _accepting_matches_the_tier(self) -> IngestStatus:
+        tier_on = self.tiers.t2 if self.client == "extension" else self.tiers.t3
+        if self.accepting != tier_on:
+            raise ValueError("accepting must equal the tier switch of the token's client")
+        return self
+
+
+# --------------------------------------------------------------------------- access session, export result, CV decisions
+
+class SessionLogin(Contract):
+    """POST /api/session: the access token from the login link fragment (`#access=...`). Answers 204 and sets the
+    `jhp_access` cookie (HttpOnly, SameSite=Strict, Path=/); 401 for a wrong token."""
+
+    token: SecretStr = Field(min_length=10, max_length=200)
+
+
+class ExportResult(Contract):
+    """`Task.result` of a succeeded `export` task: the export_zip document, fetched via /api/documents/{id}/download."""
+
+    document_id: int  # the only field clients may rely on; the rest is informational
+    file_name: str | None = Field(None, max_length=200)
+    rows: dict[str, int] | None = None  # exported row count per table
+    files_included: int | None = Field(None, ge=0)
+    files_skipped: int | None = Field(None, ge=0)
+
+
+CvDecisionValue = Literal["accepted", "dismissed"]
+
+
+class CvDecision(Contract):
+    slot_id: str = Field(min_length=1, max_length=64)  # CvChange.slot_id of the job's current diff
+    decision: CvDecisionValue
+
+
+class CvDecisionsUpdate(Contract):
+    """PUT /api/cv/decisions: replaces every decision of one job (an empty list clears them)."""
+
+    job_id: JobId
+    decisions: list[CvDecision] = Field(max_length=200)
+
+    @model_validator(mode="after")
+    def _one_decision_per_slot(self) -> CvDecisionsUpdate:
+        slots = [d.slot_id for d in self.decisions]
+        if len(set(slots)) != len(slots):
+            raise ValueError("one decision per slot_id")
+        return self
+
+
+class CvDecisionInfo(CvDecision):
+    decided_at: datetime
+
+
+class CvDecisions(Contract):
+    job_id: JobId
+    decisions: list[CvDecisionInfo] = Field(max_length=200)
+
+
+# --------------------------------------------------------------------------- Apollo (contract only: planned)
+
+class ApolloSearchRequest(Contract):
+    job_id: JobId
+
+
+class ApolloPerson(Contract):
+    """A search hit: no email yet (revealing one spends a credit)."""
+
+    person_id: str = Field(min_length=1, max_length=80)
+    name: str = Field(max_length=200)
+    title: str | None = Field(None, max_length=200)
+    linkedin_url: HttpsUrl | None = None
+    has_email: bool = False
+
+
+class ApolloSearchResult(Contract):
+    job_id: JobId
+    people: list[ApolloPerson] = Field(max_length=25)
+
+
+class ApolloRevealRequest(Contract):
+    """The human click that spends a credit: `confirm` must be literally true. Never callable from the pipeline."""
+
+    job_id: JobId
+    person_id: str = Field(min_length=1, max_length=80)
+    confirm: Literal[True]
+
+    @field_validator("confirm", mode="before")
+    @classmethod
+    def _only_a_real_true(cls, value: object) -> object:
+        if value is not True:  # not 1, "true" or "yes": a credit is spent only by an explicit boolean
+            raise ValueError("confirm must be the boolean true")
+        return value
 
 
 # --------------------------------------------------------------------------- server-sent events (GET /api/events)

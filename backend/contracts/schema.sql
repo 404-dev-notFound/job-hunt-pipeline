@@ -1,5 +1,6 @@
--- Shared SQLite schema, contract A2 of the local-first build plan (revision 0001).
--- WP1 turns this file into Alembic revision 0001; its test asserts `alembic upgrade head` == this file.
+-- Shared SQLite schema, contract A2 of the local-first build plan: the state at Alembic head.
+-- Revision 0001 is the original DDL, later revisions (backend/jhp/db/migrations/versions) change it; a test asserts
+-- `alembic upgrade head` == this file.
 -- Rules: timestamps are UTC ISO-8601 text; JSON is text guarded by CHECK(json_valid(...));
 -- "owner" implements every write to the table; other packages go through its repository port or a
 -- column-level INSERT (contracts/tables.py TABLE_OWNERS, REPO_PORTS, SHARED_WRITERS, WRITE_PATHS).
@@ -105,7 +106,9 @@ CREATE TABLE job_scores(id INTEGER PRIMARY KEY, job_id TEXT NOT NULL, scorer TEX
   risk_flags TEXT CHECK(risk_flags IS NULL OR json_valid(risk_flags)), legitimacy_tier TEXT, triage_5 REAL,
   weights TEXT CHECK(weights IS NULL OR json_valid(weights)), penalties INTEGER,
   rubric_version TEXT, prompt_version TEXT, profile_version INTEGER, input_hash TEXT, model TEXT, tokens_in INTEGER,
-  tokens_out INTEGER, filter_fail TEXT, run_step_id INTEGER, created_at TEXT NOT NULL);
+  tokens_out INTEGER, filter_fail TEXT, run_step_id INTEGER, created_at TEXT NOT NULL,
+  evaluation TEXT CHECK(evaluation IS NULL OR json_valid(evaluation)));
+  -- evaluation = the verified models.Evaluation JSON of an `evaluate` row; GET /api/jobs/{id}/evaluation returns the latest
 
 -- owner WP4
 CREATE TABLE ai_usage(ts TEXT, run_step_id INTEGER, provider TEXT, model TEXT, tier TEXT, tokens_in INTEGER,
@@ -122,6 +125,10 @@ CREATE TABLE fact_base(id INTEGER PRIMARY KEY, kind TEXT CHECK(kind IN ('contact
 CREATE TABLE documents(id INTEGER PRIMARY KEY, job_id TEXT, kind TEXT CHECK(kind IN ('cv_upload','base_cv_tex','tailored_tex',
   'tailored_pdf','answers_md','outreach_md','cover_md','launch_html','export_zip')), path TEXT NOT NULL, sha256 TEXT,
   size INTEGER, mime TEXT, guard_report TEXT CHECK(guard_report IS NULL OR json_valid(guard_report)), created_at TEXT NOT NULL);
+-- owner WP5
+CREATE TABLE cv_decisions(job_id TEXT NOT NULL REFERENCES jobs(job_id) ON DELETE CASCADE, slot_id TEXT NOT NULL,
+  decision TEXT NOT NULL CHECK(decision IN ('accepted','dismissed')), decided_at TEXT NOT NULL, PRIMARY KEY(job_id, slot_id));
+  -- the user's accept/dismiss marks on a job's suggested CV changes (CvChange.slot_id); PUT /api/cv/decisions replaces a job's rows
 
 -- owner WP6
 CREATE TABLE schedule(id INTEGER PRIMARY KEY CHECK(id=1), slot_times TEXT NOT NULL DEFAULT '09:30,13:30,17:30,21:30',
@@ -139,8 +146,11 @@ CREATE TABLE run_steps(id INTEGER PRIMARY KEY, run_id INTEGER NOT NULL, name TEX
   -- run-level steps store job_id '' (RUN_LEVEL_JOB_ID): SQLite treats NULLs as distinct in UNIQUE
 
 -- owner WP9
-CREATE TABLE ingest_tokens(id INTEGER PRIMARY KEY, token_sha256 TEXT UNIQUE NOT NULL, label TEXT, scope TEXT DEFAULT 'ingest',
-  created_at TEXT NOT NULL, last_used_at TEXT, revoked_at TEXT);
+CREATE TABLE ingest_tokens(id INTEGER PRIMARY KEY, token_sha256 TEXT UNIQUE NOT NULL, label TEXT,
+  scope TEXT NOT NULL DEFAULT 'ingest' CHECK(scope='ingest'), created_at TEXT NOT NULL, last_used_at TEXT, revoked_at TEXT,
+  client TEXT CHECK(client IS NULL OR client IN ('extension','contrib')), expires_at TEXT);
+  -- client NULL = legacy row whose client lives in the stopgap integrations row `ingest_token_meta` (WP9 removes it);
+  -- the ingest gateway treats a token with no client at all as unusable
 -- owner WP9
 CREATE TABLE source_events(id INTEGER PRIMARY KEY, source TEXT, type TEXT, wall TEXT CHECK(wall IN ('login','captcha',
   'human_check','blocked','rate_limited','extraction_failed')), url TEXT, evidence TEXT, at TEXT NOT NULL);

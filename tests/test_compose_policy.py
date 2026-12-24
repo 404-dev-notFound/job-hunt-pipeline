@@ -7,6 +7,8 @@ renders it (`docker compose -f compose.yaml config --format json`, see
 scripts/check_compose.py); the raw-YAML fallback is used only without docker.
 Mutations that must be rejected live in tests/test_compose_mutations.py.
 """
+import base64
+import hashlib
 import re
 import subprocess
 from pathlib import Path
@@ -130,6 +132,44 @@ def test_no_secret_values_in_environment(services):
             assert key in A1_ENV_NAMES, f"{name} sets {key}, which is not in the A1 registry (contracts/env.md)"
             assert not re.search(r"sk-|AIza|ya29\.|Bearer", str(value)), f"{name} env {key} holds a credential"
         assert env.get("JHP_ENV") == "prod", f"{name}: JHP_ENV is fixed to prod in compose"
+
+
+def _extension_id_from_public_key() -> str:
+    """Chromium's id for the committed public key (same derivation as extension/tools/extension-id.mjs)."""
+    pem = (ROOT / "extension" / "public-key.pem").read_text(encoding="utf-8")
+    der = base64.b64decode(re.sub(r"-----(BEGIN|END) PUBLIC KEY-----|\s+", "", pem))
+    return "".join(chr(ord("a") + int(c, 16)) for c in hashlib.sha256(der).hexdigest()[:32])
+
+
+def test_compose_defaults_jhp_extension_id_to_the_committed_extension_key():
+    text = (ROOT / "compose.yaml").read_text(encoding="utf-8")
+    defaults = re.findall(r"^\s*JHP_EXTENSION_ID:\s*\$\{JHP_EXTENSION_ID-([^}]*)\}\s*$", text, flags=re.MULTILINE)
+    assert defaults == [_extension_id_from_public_key()], "the api service must default JHP_EXTENSION_ID to the shipped extension id"
+    assert re.fullmatch(r"[a-p]{32}", defaults[0])
+    assert "${JHP_EXTENSION_ID:-" not in text, "`:-` would also replace an EMPTY value and defeat the off switch"
+
+
+def _rendered_extension_id(**env) -> str | None:
+    command = ["docker", "compose", "-f", check_compose.COMPOSE_FILE, "config", "--format", "json"]
+    result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False,
+                            env={**check_compose._clean_env(), **env})
+    assert result.returncode == 0, result.stderr[:300]
+    import json
+    return json.loads(result.stdout)["services"]["api"]["environment"].get("JHP_EXTENSION_ID")
+
+
+@pytest.mark.skipif(not check_compose.docker_available(), reason="docker compose is not available")
+def test_rendered_extension_id_is_the_shipped_id_when_unset_empty_when_empty_and_the_value_when_set():
+    shipped = _extension_id_from_public_key()
+    assert _rendered_extension_id() == shipped
+    assert _rendered_extension_id(JHP_EXTENSION_ID="") in ("", None)  # the documented off switch stays off
+    custom = "abcdefghijklmnopabcdefghijklmnop"
+    assert _rendered_extension_id(JHP_EXTENSION_ID=custom) == custom
+
+
+def test_only_the_api_service_receives_the_extension_id(services):
+    holders = [name for name, service in services.items() if "JHP_EXTENSION_ID" in (service.get("environment") or {})]
+    assert holders == ["api"]
 
 
 def test_images_use_ghcr_names_with_build_fallback(services):

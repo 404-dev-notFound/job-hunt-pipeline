@@ -1,0 +1,7 @@
+{
+  "job_id": "J-0042",
+  "people": [
+    {"person_id": "ap-00001", "name": "Sam Example", "title": "Engineering Manager", "linkedin_url": "https://www.example.com/in/sam-example", "has_email": true},
+    {"person_id": "ap-00002", "name": "Alex Example", "title": null, "linkedin_url": null, "has_email": false}
+  ]
+}

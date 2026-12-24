@@ -24,7 +24,7 @@ def test_every_owned_endpoint_is_routed_with_the_contract_status(env):
     spec = _openapi()
     from jhp.api.app import discover_routers
     routes = {(m, r.path): r for router in discover_routers() for r in router.routes for m in r.methods}
-    for endpoint in (e for e in ENDPOINTS if e.owner == "WP1"):
+    for endpoint in (e for e in ENDPOINTS if e.owner == "WP1" and not e.planned):
         route = routes.get((endpoint.method, endpoint.path))
         assert route is not None, f"{endpoint.method} {endpoint.path} is not implemented"
         contract_status = {int(code) for code in spec["paths"][endpoint.path][endpoint.method.lower()]["responses"]
