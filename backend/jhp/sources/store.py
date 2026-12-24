@@ -6,8 +6,8 @@ Health rules (pinned by backend/tests/sources/test_store.py):
   * `rate_limited` is the site telling us to slow down, not a broken source: scrape_status is recorded, fail_count
     is neither raised nor reset;
   * any other result raises fail_count; at AUTO_DISABLE_AFTER consecutive failures the source is disabled and an
-    `event_log` row (`source.auto_disabled`, with the status that tripped it) records why. A source the user turns
-    on again starts from fail_count 0.
+    `event_log` row (`source.auto_disabled`, with the status that tripped it) records why, and the row is marked
+    user_modified so the seed import leaves it off. A source the user turns on again starts from fail_count 0.
 """
 from __future__ import annotations
 
@@ -138,7 +138,9 @@ class SourcesStore:
                 fails += 1
                 values["fail_count"] = fails
                 if fails >= AUTO_DISABLE_AFTER and row.enabled:
-                    values["enabled"], disabled = 0, True
+                    # user_modified: the seed import keeps a row's `enabled` once it is set, so a restart does not switch a
+                    # broken source back on (and log it as disabled again). The user can re-enable it (PATCH /api/sources).
+                    values["enabled"], values["user_modified"], disabled = 0, 1, True
             conn.execute(update(S).where(S.c.id == source_id).values(**values))
             if disabled:
                 conn.execute(insert(tables.event_log).values(

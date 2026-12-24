@@ -79,3 +79,28 @@ def test_wizard_choices_switch_seed_employers_off_once_and_never_override_the_us
     assert apply_wizard_choices(engine, FakeSettings([a, b])) == 0  # the user's later enable stands
     assert count(engine, tables.sources.c.seed_id == a, tables.sources.c.enabled == 1) == 1
     assert apply_wizard_choices(engine, FakeSettings([])) == 0 and apply_wizard_choices(engine, FakeSettings(["x"] * 3)) == 0
+
+
+def test_an_auto_disabled_source_stays_off_across_restarts(engine):
+    from jhp.sources.store import AUTO_DISABLE_AFTER
+
+    import_default_seed(engine)
+    store = SourcesStore(engine)
+    target = next(s for s in store.list() if s.enabled and s.provider)
+    for _ in range(AUTO_DISABLE_AFTER):
+        store.record_result(target.id, "network")
+    assert not store.get(target.id).enabled
+    before = _events(engine)
+    for _ in range(3):  # every api and worker start imports the seed again
+        import_default_seed(engine)
+    after = store.get(target.id)
+    assert not after.enabled and after.fail_count == AUTO_DISABLE_AFTER
+    assert _events(engine) == before == 1
+    store.set_enabled([target.id], True)  # the user's choice still wins, and forgives the streak
+    import_default_seed(engine)
+    assert store.get(target.id).enabled and store.get(target.id).fail_count == 0
+
+
+def _events(engine):
+    with engine.connect() as conn:
+        return conn.execute(select(func.count()).select_from(tables.event_log).where(tables.event_log.c.action == "source.auto_disabled")).scalar()
