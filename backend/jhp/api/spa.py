@@ -54,11 +54,18 @@ def _clean_segments(relative: str) -> bool:
                    for part in relative.split("/"))
 
 
+MAX_PATH_CHARS = 512
+MAX_SEGMENT_CHARS = 128
+
+
 def _safe_file(root: Path, relative: str) -> Path | None:
-    if not _clean_segments(relative):
-        return None
-    target = (root / relative).resolve()
-    if not target.is_relative_to(root) or not target.is_file():
+    if not _clean_segments(relative) or len(relative) > MAX_PATH_CHARS or any(len(p) > MAX_SEGMENT_CHARS for p in relative.split("/")):
+        return None  # no shipped file has such a name; also keeps the file system from raising on absurd names
+    try:
+        target = (root / relative).resolve()
+        if not target.is_relative_to(root) or not target.is_file():
+            return None
+    except (OSError, ValueError):
         return None
     return target
 
