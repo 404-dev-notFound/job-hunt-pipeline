@@ -16,7 +16,7 @@ access, can push to `main` directly.
 
 ## Required checks
 
-A pull request can merge only when all of these pass:
+All of these must pass before a pull request is merged:
 
 - `test (3.12)` and `test (3.x)`: the backend tests on the oldest and newest supported Python
 - `lint`: code style and static checks
@@ -39,7 +39,15 @@ A pull request can merge only when all of these pass:
 - `contrib-claude-bridge`: unit tests of the opt-in `contrib/claude-bridge` tool (fake `claude`, no dependencies, no network)
 - `notices`: trademark, NOTICE and "api makes no outbound calls" checks
 
+The tools in `contrib/` have their own checks (named `contrib-...`), which run on every pull request. Which checks GitHub
+itself enforces is a repository setting. The maintainer merges only when every check on the pull request is green,
+whether GitHub enforces it or not.
+
 If a check fails, fix the cause. Do not ask for the check to be skipped.
+
+Two workflows never run for a pull request: `e2e` (weekly, and by hand) and `release` (only for a version tag; by hand
+it is a dry run that publishes nothing). If you change the pipeline, run `python tests/e2e/run_e2e.py` yourself. It
+needs Docker and no AI key.
 
 The `frontend` bundle check allows only URL strings listed one by one in `scripts/bundle_url_allowlist.json` (vendored libraries' error-message links and similar text the browser never fetches). To propose an entry, add the exact string, its regex context, the npm library and a one-line reason in your pull request; the owner reviews every change, and entries that stop matching must be removed. Policy details are in the header of `scripts/check_bundle_urls.py`.
 
@@ -71,6 +79,12 @@ ruff check backend scripts tests
 `python -m pytest tests` runs the repository policy tests; the backend run skips the tests that
 compile LaTeX. Those are marked `slow` and need `pdflatex`; run `python -m pytest -m slow` in
 `backend` if you have it installed.
+
+## Code from other projects
+
+Copy only code whose licence allows it (MIT, BSD, Apache-2.0 or similar). Start the file with a comment that says
+`Portions derived from ...`, list the file in [NOTICE](NOTICE), and put the licence text in
+`third_party/<name>/LICENSE`. The `notices` check fails when one of these is missing.
 
 ## Reporting problems
 

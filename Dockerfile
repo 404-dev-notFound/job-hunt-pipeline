@@ -6,7 +6,7 @@
 # Base images pinned by digest (Dependabot docker ecosystem keeps it current).
 
 # Stage 1: build the single-page app from the lockfile (no install scripts); `npm run build` also enforces the bundle budget.
-FROM node:22-trixie-slim@sha256:8aab0e10f343ab58893adc2250a47ec2bd1d3bf0d255e2d971a3045abbaea4e1 AS frontend
+FROM node:22-trixie-slim@sha256:45721e27b64d8e502e2f73c1662ecc4ec1e21da6c750402cbff7b508b4e42298 AS frontend
 WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --ignore-scripts
@@ -15,13 +15,13 @@ COPY frontend/ ./
 COPY backend/contracts/ /src/backend/contracts/
 RUN npm run build
 
-FROM python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS build
+FROM python:3.12-slim-trixie@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS build
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONDONTWRITEBYTECODE=1
 COPY backend/requirements-lock.txt /tmp/requirements-lock.txt
 RUN python -m venv /opt/venv \
     && /opt/venv/bin/pip install --no-cache-dir --require-hashes --no-deps -r /tmp/requirements-lock.txt
 
-FROM python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS runtime
+FROM python:3.12-slim-trixie@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS runtime
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -37,6 +37,9 @@ COPY --chmod=0755 backend/contracts/ /app/contracts/
 COPY --from=frontend --chmod=0755 /src/frontend/dist/ /app/jhp/static/
 # The shipped source seed (jhp.sources.seeds reads /app/seeds/<region>/<version>/sources.json).
 COPY --chmod=0755 seeds/ /app/seeds/
+# Licence notices of the code in this image (the bundled npm packages are in static/.vite/license.md).
+COPY --chmod=0755 LICENSE NOTICE /app/licenses/
+COPY --chmod=0755 third_party/ /app/licenses/third_party/
 WORKDIR /app
 USER 10001:10001
 EXPOSE 8765

@@ -1,0 +1,59 @@
+Job Hunt Pipeline
+Copyright (c) 2026 404-dev-notFound
+Licensed under the MIT License (see LICENSE).
+
+This file names the third-party work that is copied into this repository, and the licences of the
+packages the project installs. Licence texts of copied work are in third_party/<name>/LICENSE.
+
+
+1. COPIED OR PORTED INTO THIS REPOSITORY
+
+career-ops
+  Copyright (c) 2026 Santiago Fernández de Valderrama. MIT License: third_party/career-ops/LICENSE
+  https://github.com/career-ops-hq/career-ops
+  Used in: scanner/vendor/ (list of files and changes in scanner/vendor/VENDOR.md),
+  scanner/lib/ip-guard.mjs, backend/jhp/cv/claims.py, backend/jhp/cv/fact_gate.py,
+  backend/jhp/domain/{dedup,filters,url_key}.py, backend/jhp/scoring/{bands,triage}.py,
+  backend/jhp/security/trust.py and their tests.
+  This project is not affiliated with or endorsed by career-ops.
+
+ai-job-search
+  Copyright (c) 2026 Mads Lorentzen. MIT License: third_party/ai-job-search/LICENSE
+  https://github.com/ai-job-search-dev/ai-job-search
+  Used in: backend/jhp/cv/ats_check.py, backend/jhp/domain/job_key.py,
+  backend/jhp/scoring/{gates,rank_state,weights}.py, backend/jhp/security/{css_hidden,posting_guard}.py
+  and their tests, contrib/linkedin-guest/src/, and (through career-ops) scanner/vendor/lib/robots-check.mjs.
+
+bklit-ui
+  Copyright (c) 2026 uixmat. MIT License: third_party/bklit-ui/LICENSE
+  Used in: frontend/src/components/charts/ (funnel chart).
+
+geist-font
+  Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font).
+  SIL Open Font License 1.1: third_party/geist-font/LICENSE
+  Used in: frontend/src/assets/fonts/*.woff2 (Geist and Geist Mono, latin subsets).
+
+Contributor Covenant 2.1
+  CC BY 4.0, https://www.contributor-covenant.org. Used in: CODE_OF_CONDUCT.md.
+
+
+2. INSTALLED PACKAGES THAT SHIP IN THE CONTAINER IMAGES
+
+Exact versions are in the lockfiles. The licence of each package stays with the package:
+
+  app image, Python    backend/requirements-lock.txt. MIT, BSD, Apache-2.0, PSF-2.0 and MIT-0, and one
+                       MPL-2.0 package (certifi, unmodified). Texts: the *.dist-info folders in /opt/venv.
+  app image, web UI    frontend/package-lock.json, "dependencies". MIT, ISC (lucide-react),
+                       Apache-2.0 (class-variance-authority) and 0BSD (tslib).
+                       Texts: /app/static/.vite/license.md, written by the build.
+  scanner image        scanner/package-lock.json. undici (MIT). Text: /app/node_modules/undici/LICENSE.
+  edge image           Go standard library and runtime only (go, BSD-3-Clause: third_party/go/LICENSE).
+  base images          Debian, Python, Node.js and, in the render image, TeX Live and Poppler (GPL), all
+                       unmodified distribution packages. Texts: /usr/share/doc/*/copyright in each image.
+
+
+3. DEVELOPMENT AND TEST TOOLS (not in any image)
+
+Among them two MPL-2.0 packages, both unmodified: axe-core (accessibility tests) and lightningcss (used by
+the CSS build). frontend/mock-public/mockServiceWorker.js is the worker script of msw (MIT), used only by
+the mock development mode.

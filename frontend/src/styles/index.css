@@ -2,7 +2,7 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* Self-hosted variable fonts (SIL OFL 1.1, see src/assets/fonts/OFL-Geist.txt). No runtime font requests leave the app. */
+/* Self-hosted variable fonts (SIL OFL 1.1, see third_party/geist-font/LICENSE). No runtime font requests leave the app. */
 @font-face {
   font-family: "Geist Variable";
   font-style: normal;

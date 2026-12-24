@@ -23,11 +23,18 @@ advisory if you want it.
 
 ## Scope
 
-In scope: the code in this repository and its GitHub Actions workflows.
+In scope: the code in this repository, its GitHub Actions workflows and the container images it publishes.
 
 Out of scope: vulnerabilities in third-party services or libraries (report those to their
 maintainers), and social engineering of the maintainer or contributors.
 
 ## Supported versions
 
-The project is early and has no releases yet. Security fixes go to `main`.
+The project is early. Security fixes go to `main` and into the next release. Only the newest release is supported;
+older versions get no fixes. Until the first release exists, use `main`.
+
+## Known and accepted risks
+
+These are documented, so a report about them needs something new: see "Residual risks" in
+[docs/threat-model.md](docs/threat-model.md) and "Known limits" in the [README](README.md). The most important one: use
+only LaTeX CV templates that you wrote or trust.

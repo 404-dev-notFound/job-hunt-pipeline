@@ -1,4 +1,4 @@
-// Derived from Bklit UI (c) 2026 uixmat, MIT. Copied via the shadcn registry (bklit.com/r), see LICENSE-bklit-ui.
+// Derived from Bklit UI (c) 2026 uixmat, MIT. Copied via the shadcn registry (bklit.com/r), see third_party/bklit-ui/LICENSE.
 // Local changes: none to logic; colours come from the --chart-* tokens in src/styles/index.css.
 "use client";
 
