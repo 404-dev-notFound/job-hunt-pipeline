@@ -1,17 +1,18 @@
 name: release
 
-# Scaffold: stays inert until the repository gains a Dockerfile (root or backend/).
-# Runs only when a version tag is pushed. Every job after `gate` is skipped
-# while no Dockerfile exists. Signing is keyless (GitHub OIDC); the only
-# credential used is the built-in GITHUB_TOKEN.
+# Publishes the four images that compose.yaml uses (app, edge, scanner, render) to GHCR for
+# linux/amd64 and linux/arm64. Runs only when the owner pushes a version tag. Signing is keyless
+# (GitHub OIDC); the only credential used is the built-in GITHUB_TOKEN.
 #
 # Build once, ship what was scanned:
-#   build-scan (read-only)  builds the image once, exports it as a tarball,
-#                           scans it (Trivy) and writes its SBOM (Syft),
-#                           then publishes the tarball + its sha256 as outputs.
-#   publish (write + OIDC)  runs no third-party scanner: it verifies the
-#                           tarball checksum, loads and pushes that exact
-#                           image, then attests and signs the pushed digest.
+#   gate        (read-only)     the tag, the app version and the changelog agree, and the commit is on main.
+#   build-scan  (read-only)     one job per image and architecture, on a native runner: builds the image once into a
+#                               tarball, scans it (Trivy), writes its SBOM (Syft) and uploads both. The tarball's
+#                               sha256 travels separately, as a job output.
+#   publish     (write + OIDC)  one job per image, after ALL scans passed; runs no scanner and builds nothing: verifies
+#                               the checksums, pushes those exact images, joins them into one multi-arch index,
+#                               then attests and signs by digest.
+#   promote     (packages only) moves `latest` once every image is published and signed. Skipped for pre-releases.
 on:
   push:
     tags: ["v*"]
@@ -23,57 +24,56 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
+env:
+  # Must match the `image:` names in compose.yaml (GHCR names are lower case); a test compares them.
+  IMAGE_PREFIX: ghcr.io/404-dev-notfound/job-hunt-pipeline
+
 jobs:
-  # `hashFiles()` is not available in job-level `if:`, so a tiny job publishes
-  # the answer as an output and the real job gates on it.
   gate:
     name: gate
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
     outputs:
-      has_dockerfile: ${{ steps.check.outputs.has_dockerfile }}
-      dockerfile: ${{ steps.check.outputs.dockerfile }}
-      context: ${{ steps.check.outputs.context }}
+      version: ${{ steps.check.outputs.version }}
+      prerelease: ${{ steps.check.outputs.prerelease }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Look for a Dockerfile
+          fetch-depth: 0 # the ancestry check below needs main
+      - name: The tagged commit must be on main
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - name: Tag, app version and changelog must agree
         id: check
-        run: |
-          if [ -f Dockerfile ]; then
-            { echo "has_dockerfile=true"; echo "dockerfile=Dockerfile"; echo "context=."; } >> "$GITHUB_OUTPUT"
-          elif [ -f backend/Dockerfile ]; then
-            { echo "has_dockerfile=true"; echo "dockerfile=backend/Dockerfile"; echo "context=backend"; } >> "$GITHUB_OUTPUT"
-          else
-            echo "has_dockerfile=false" >> "$GITHUB_OUTPUT"
-            echo "No Dockerfile found; the release jobs are skipped."
-          fi
+        run: python3 scripts/check_release.py "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
 
   build-scan:
-    name: build-scan
+    name: build-scan (${{ matrix.image }}, ${{ matrix.arch }})
     needs: gate
-    if: needs.gate.outputs.has_dockerfile == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    strategy:
+      matrix:
+        image: [app, edge, scanner, render]
+        arch: [amd64, arm64]
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 45
     permissions:
       contents: read
+    # Each matrix job sets only its own output, so the jobs do not overwrite each other.
     outputs:
-      image_name: ${{ steps.image.outputs.name }}
-      tags: ${{ steps.meta.outputs.tags }}
-      tar_sha256: ${{ steps.checksum.outputs.sha256 }}
+      app_amd64: ${{ steps.checksum.outputs.app_amd64 }}
+      app_arm64: ${{ steps.checksum.outputs.app_arm64 }}
+      edge_amd64: ${{ steps.checksum.outputs.edge_amd64 }}
+      edge_arm64: ${{ steps.checksum.outputs.edge_arm64 }}
+      scanner_amd64: ${{ steps.checksum.outputs.scanner_amd64 }}
+      scanner_arm64: ${{ steps.checksum.outputs.scanner_arm64 }}
+      render_amd64: ${{ steps.checksum.outputs.render_amd64 }}
+      render_arm64: ${{ steps.checksum.outputs.render_arm64 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Resolve image name
-        id: image
-        env:
-          REPOSITORY: ${{ github.repository }}
-        run: echo "name=ghcr.io/${REPOSITORY,,}" >> "$GITHUB_OUTPUT"
 
       # `runner` is not available in job-level env, so the paths are exported here.
       - name: Prepare bundle directory
@@ -86,35 +86,38 @@ jobs:
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
-      - name: Image metadata
-        id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
-        with:
-          images: ${{ steps.image.outputs.name }}
-
       # The only build: the image goes to a tarball, never to a registry here.
       - name: Build image (single build, exported as a tarball)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: ${{ needs.gate.outputs.context }}
-          file: ${{ needs.gate.outputs.dockerfile }}
+          context: ${{ matrix.image == 'app' && '.' || format('./{0}', matrix.image) }}
+          platforms: linux/${{ matrix.arch }}
           push: false
           provenance: false
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          tags: ${{ env.IMAGE_PREFIX }}-${{ matrix.image }}:${{ needs.gate.outputs.version }}-${{ matrix.arch }}
+          labels: |
+            org.opencontainers.image.title=job-hunt-pipeline-${{ matrix.image }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.gate.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
           outputs: type=docker,dest=${{ env.IMAGE_TAR }}
 
       - name: Record image checksum
         id: checksum
-        run: echo "sha256=$(sha256sum "$IMAGE_TAR" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+        env:
+          OUTPUT_NAME: ${{ matrix.image }}_${{ matrix.arch }}
+        run: echo "${OUTPUT_NAME}=$(sha256sum "$IMAGE_TAR" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
-      - name: Scan image with Trivy (fail on HIGH/CRITICAL)
+      # Findings without a published fix are not a gate: Debian always has some, so nothing could ever ship.
+      - name: Scan image with Trivy (fail on fixable HIGH/CRITICAL)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           version: v0.70.0
           cache: "false"
           input: ${{ env.IMAGE_TAR }}
+          scanners: vuln
           severity: HIGH,CRITICAL
+          ignore-unfixed: "true"
           exit-code: "1"
           format: table
 
@@ -131,51 +134,65 @@ jobs:
       - name: Upload image and SBOM
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release-bundle
+          name: release-${{ matrix.image }}-${{ matrix.arch }}
           path: ${{ runner.temp }}/bundle
           if-no-files-found: error
           retention-days: 7
 
   publish:
-    name: publish
+    name: publish (${{ matrix.image }})
     needs: [gate, build-scan]
-    if: needs.gate.outputs.has_dockerfile == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    strategy:
+      matrix:
+        image: [app, edge, scanner, render]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write # push the image to GHCR
       id-token: write # keyless cosign signing and attestations via GitHub OIDC
       attestations: write # store the provenance and SBOM attestations
+    outputs:
+      app: ${{ steps.push.outputs.app }}
+      edge: ${{ steps.push.outputs.edge }}
+      scanner: ${{ steps.push.outputs.scanner }}
+      render: ${{ steps.push.outputs.render }}
     env:
-      IMAGE_NAME: ${{ needs.build-scan.outputs.image_name }}
+      IMAGE: ${{ matrix.image }}
+      VERSION: ${{ needs.gate.outputs.version }}
     steps:
-      - name: Set bundle paths
+      - name: Set paths and names
         run: |
           {
-            echo "IMAGE_TAR=${RUNNER_TEMP}/bundle/image.tar"
-            echo "SBOM_FILE=${RUNNER_TEMP}/bundle/sbom.spdx.json"
+            echo "BUNDLES=${RUNNER_TEMP}/bundles"
+            echo "IMAGE_NAME=${IMAGE_PREFIX}-${IMAGE}"
           } >> "$GITHUB_ENV"
 
-      - name: Download image and SBOM
+      - name: Download images and SBOMs
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: release-bundle
-          path: ${{ runner.temp }}/bundle
+          pattern: release-${{ matrix.image }}-*
+          path: ${{ runner.temp }}/bundles
 
-      # The tarball that was scanned must be the one that ships.
-      - name: Verify image checksum
+      # The tarballs that were scanned must be the ones that ship.
+      - name: Verify image checksums
         env:
-          EXPECTED_SHA256: ${{ needs.build-scan.outputs.tar_sha256 }}
+          CHECKSUMS: ${{ toJSON(needs.build-scan.outputs) }}
         run: |
-          if ! [[ "$EXPECTED_SHA256" =~ ^[0-9a-f]{64}$ ]]; then
-            echo "build-scan did not provide a valid sha256" >&2
-            exit 1
-          fi
-          echo "${EXPECTED_SHA256}  ${IMAGE_TAR}" | sha256sum --check --strict -
+          for arch in amd64 arm64; do
+            expected="$(jq -r --arg key "${IMAGE}_${arch}" '.[$key] // ""' <<< "$CHECKSUMS")"
+            if ! [[ "$expected" =~ ^[0-9a-f]{64}$ ]]; then
+              echo "build-scan did not provide a valid sha256 for ${IMAGE} ${arch}" >&2
+              exit 1
+            fi
+            echo "${expected}  ${BUNDLES}/release-${IMAGE}-${arch}/image.tar" | sha256sum --check --strict -
+          done
 
-      - name: Load verified image
-        run: docker load --input "$IMAGE_TAR"
+      - name: Load verified images
+        run: |
+          for arch in amd64 arm64; do
+            docker load --input "${BUNDLES}/release-${IMAGE}-${arch}/image.tar"
+          done
 
       - name: Log in to GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -184,29 +201,35 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Push loaded image
+      - name: Push loaded images and join them into one index
         id: push
-        env:
-          TAGS: ${{ needs.build-scan.outputs.tags }}
         run: |
-          first_tag=""
-          while IFS= read -r tag; do
-            [ -n "$tag" ] || continue
-            case "$tag" in
-              "${IMAGE_NAME}:"*) ;;
-              *) echo "unexpected tag outside ${IMAGE_NAME}: ${tag}" >&2; exit 1 ;;
-            esac
+          sources=()
+          for arch in amd64 arm64; do
+            tag="${IMAGE_NAME}:${VERSION}-${arch}"
             docker push "$tag"
-            first_tag="${first_tag:-$tag}"
-          done <<< "$TAGS"
-          [ -n "$first_tag" ] || { echo "no tags to push" >&2; exit 1; }
-          repo_digest="$(docker image inspect --format '{{index .RepoDigests 0}}' "$first_tag")"
-          digest="${repo_digest#*@}"
-          if ! [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
-            echo "could not read the pushed digest" >&2
+            repo_digest="$(docker image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$tag" \
+              | grep -F "${IMAGE_NAME}@" | head -n 1)"
+            digest="${repo_digest#*@}"
+            if ! [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "could not read the pushed digest of ${tag}" >&2
+              exit 1
+            fi
+            echo "digest_${arch}=${digest}" >> "$GITHUB_OUTPUT"
+            sources+=("${IMAGE_NAME}@${digest}")
+          done
+          docker buildx imagetools create --tag "${IMAGE_NAME}:${VERSION}" "${sources[@]}"
+          index="$(docker buildx imagetools inspect "${IMAGE_NAME}:${VERSION}" --format '{{json .Manifest}}')"
+          platforms="$(jq -r '[.manifests[].platform | .os + "/" + .architecture] | sort | join(",")' <<< "$index")"
+          index_digest="$(jq -r .digest <<< "$index")"
+          if [ "$platforms" != "linux/amd64,linux/arm64" ] || ! [[ "$index_digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "unexpected index: platforms=${platforms} digest=${index_digest}" >&2
             exit 1
           fi
-          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
+          {
+            echo "digest=${index_digest}"
+            echo "${IMAGE}=${index_digest}"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Attest build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
@@ -215,19 +238,63 @@ jobs:
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true
 
-      - name: Attest SBOM
+      - name: Attest SBOM (amd64)
         uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
         with:
           subject-name: ${{ env.IMAGE_NAME }}
-          subject-digest: ${{ steps.push.outputs.digest }}
-          sbom-path: ${{ env.SBOM_FILE }}
+          subject-digest: ${{ steps.push.outputs.digest_amd64 }}
+          sbom-path: ${{ env.BUNDLES }}/release-${{ matrix.image }}-amd64/sbom.spdx.json
+          push-to-registry: true
+
+      - name: Attest SBOM (arm64)
+        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        with:
+          subject-name: ${{ env.IMAGE_NAME }}
+          subject-digest: ${{ steps.push.outputs.digest_arm64 }}
+          sbom-path: ${{ env.BUNDLES }}/release-${{ matrix.image }}-arm64/sbom.spdx.json
           push-to-registry: true
 
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           cosign-release: v3.1.5
 
-      - name: Sign image by digest (keyless, OIDC)
+      # --recursive also signs the two per-architecture images the index points to.
+      - name: Sign index by digest (keyless, OIDC)
         env:
           IMAGE_DIGEST: ${{ steps.push.outputs.digest }}
-        run: cosign sign --yes "${IMAGE_NAME}@${IMAGE_DIGEST}"
+        run: cosign sign --yes --recursive "${IMAGE_NAME}@${IMAGE_DIGEST}"
+
+  # compose.yaml pulls `latest` by default, so it moves only when all four images are ready.
+  promote:
+    name: promote
+    needs: [gate, publish]
+    if: needs.gate.outputs.prerelease == 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      packages: write # move the `latest` tag
+    steps:
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Point latest at the signed digests
+        env:
+          DIGESTS: ${{ toJSON(needs.publish.outputs) }}
+        run: |
+          for image in app edge scanner render; do
+            digest="$(jq -r --arg key "$image" '.[$key] // ""' <<< "$DIGESTS")"
+            if ! [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "publish did not provide a digest for ${image}" >&2
+              exit 1
+            fi
+          done
+          for image in app edge scanner render; do
+            digest="$(jq -r --arg key "$image" '.[$key]' <<< "$DIGESTS")"
+            name="${IMAGE_PREFIX}-${image}"
+            docker buildx imagetools create --tag "${name}:latest" "${name}@${digest}"
+            moved="$(docker buildx imagetools inspect "${name}:latest" --format '{{json .Manifest}}' | jq -r .digest)"
+            [ "$moved" = "$digest" ] || { echo "latest of ${image} is ${moved}, expected ${digest}" >&2; exit 1; }
+          done
