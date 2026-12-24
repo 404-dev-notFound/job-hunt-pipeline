@@ -18,6 +18,7 @@ const OTHER = "other";
 const PROPOSE_WAIT_MS = 120_000;
 const LIMITS = { titles: 30, locations: 30, keywords: 100, languages: 20 }; // ProfileUpdate in backend/contracts/models.py
 const PLACES = ["Dubai", "Abu Dhabi", "Sharjah", "Remote"];
+const LANGUAGES = ["English", "Arabic", "Hindi"];
 const MODES = [["remote", "Remote"], ["hybrid", "Hybrid"], ["onsite", "On site"]] as const;
 
 type Draft = Required<Pick<T.ProfileUpdate, "target_titles" | "target_locations" | "include_keywords" | "exclude_keywords" | "role_families" | "languages" | "work_modes">> &
@@ -94,7 +95,7 @@ function HuntForm({ profile, templates }: { profile: T.Profile; templates: T.Job
     await finish(STEP, { hunt: { template_id: draft.template_id, other_description: isOther ? description.trim() : null, proposal_confirmed: isOther } });
   };
 
-  const missing = !draft.template_id ? "Choose a job type." : isOther && !proposed ? "Ask for suggestions first, then check them." : !draft.target_titles.length ? "Add at least one job title." : !draft.target_locations.length ? "Add at least one location." : null;
+  const missing = !draft.template_id ? "Choose a job type." : isOther && !proposed ? "Ask for suggestions first, then check them." : !draft.target_titles.length ? "Add at least one job title." : !draft.target_locations.length ? "Add at least one location." : !draft.languages.length ? "Add at least one language you speak." : null;
   const hasProposal = Boolean(state.data?.proposal) && proposed;
 
   return (
@@ -109,7 +110,7 @@ function HuntForm({ profile, templates }: { profile: T.Profile; templates: T.Job
         <div className="grid gap-3 sm:grid-cols-2">
           {templates.map((template) => (
             <div key={template.id} className="flex items-start gap-3">
-              <input type="radio" name="template" id={`template-${template.id}`} className="mt-1 size-4 accent-accent" checked={draft.template_id === template.id} onChange={() => pick(template)} aria-describedby={`template-${template.id}-note`} />
+              <input type="radio" name="template" id={`template-${template.id}`} className="mt-1 size-4 shrink-0 accent-accent" checked={draft.template_id === template.id} onChange={() => pick(template)} aria-describedby={`template-${template.id}-note`} />
               <div>
                 <Label htmlFor={`template-${template.id}`}>{template.name}</Label>
                 <p id={`template-${template.id}-note`} className="text-meta text-text-muted">{template.description}</p>
@@ -140,10 +141,10 @@ function HuntForm({ profile, templates }: { profile: T.Profile; templates: T.Job
           ))}
         </div>
       </fieldset>
-      <Field id="visa" label="Work permit or visa (optional)" hint="For example: needs a sponsored work permit in the UAE. Used to check postings for a mismatch.">
+      <Field id="visa" label="Work permit or visa (only if you need sponsorship)" hint="For example: needs a sponsored work permit in the UAE. If you fill this in, jobs that do not mention sponsorship wait for your decision and are not prepared automatically. Leave it empty if you can already work there.">
         <Input id="visa" maxLength={200} value={draft.visa} aria-describedby="visa-hint" onChange={(e) => update({ visa: e.target.value })} />
       </Field>
-      <TokenList id="languages" label="Languages" hint="With your level, for example English (C1)." items={draft.languages} max={LIMITS.languages} onChange={(languages) => update({ languages })} />
+      <TokenList id="languages" label="Languages" hint="With your level, for example English (C1). Without this the app cannot check language requirements and prepares nothing by itself." items={draft.languages} max={LIMITS.languages} suggestions={LANGUAGES} onChange={(languages) => update({ languages })} />
       <TokenList id="include" label="Keywords to look for" hint="Words that good postings contain." items={draft.include_keywords} max={LIMITS.keywords} onChange={(include_keywords) => update({ include_keywords })} />
       <TokenList id="exclude" label="Keywords to avoid" hint="Postings with these words are ranked down or skipped." items={draft.exclude_keywords} max={LIMITS.keywords} onChange={(exclude_keywords) => update({ exclude_keywords })} />
     </StepFrame>

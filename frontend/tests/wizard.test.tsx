@@ -22,7 +22,7 @@ function almostDone(patch: Record<string, unknown> = {}): void {
   state.secrets = [{ name: "ai:anthropic", last4: "wxyz", status: "ok" }];
   state.facts = state.parsedFacts;
   state.baseCv = { bootstrap: false, document_id: 1, file_name: "cv.pdf", kind: "cv_upload", slots: 0, uploaded_at: "2026-12-09T09:00:00Z" };
-  state.profile = { ...state.profile, template_id: "ai-ml", target_titles: ["Machine Learning Engineer"], target_locations: ["Dubai"] };
+  state.profile = { ...state.profile, template_id: "ai-ml", target_titles: ["Machine Learning Engineer"], target_locations: ["Dubai"], languages: ["English (C1)"] };
   const { provider, models, quality_opus, caps } = state.settings.ai!;
   state.wizard = {
     step: 9,
@@ -87,6 +87,9 @@ describe("first run, start to finish", () => {
     expect(button("Continue")).toBeDisabled();
     await click("Add Dubai");
     await userEvent.type(screen.getByLabelText("Locations"), "Remote");
+    // Without a language the backend flags most postings and prepares none of them.
+    expect(screen.getByText("Add at least one language you speak.")).toBeInTheDocument();
+    await click("Add English");
     await click("Continue");
 
     await heading(5);
@@ -108,7 +111,7 @@ describe("first run, start to finish", () => {
     const state = getMockState();
     expect(state.runs[0]).toMatchObject({ status: "queued", dry_run: false });
     expect(state.wizard.completed_steps).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
-    expect(state.profile).toMatchObject({ template_id: "ai-ml", target_locations: ["Dubai", "Remote"] });
+    expect(state.profile).toMatchObject({ template_id: "ai-ml", target_locations: ["Dubai", "Remote"], languages: ["English"] });
     expect(state.schedule).toMatchObject({ enabled: true, slot_times: ["08:00"] });
     expect(state.requests.every((r) => r.headers["x-app"] === "1")).toBe(true);
     expectNoKeyAnywhere();
@@ -389,6 +392,17 @@ describe("jobs, sources and options", () => {
     await click("Save and continue");
     await heading(3);
     expect(getMockState().settings.apollo).toMatchObject({ enabled: true, credits_per_run: 4 });
+  });
+
+  it("says so when a finished run chose no job", async () => {
+    almostDone();
+    const state = getMockState();
+    state.facts = state.facts.map((f) => ({ ...f, status: "confirmed" }));
+    server.use(http.get("/api/runs/:id", () => HttpResponse.json({ id: 20, status: "succeeded", trigger: "manual", counts: { qualified: 0 } })));
+    renderApp("/setup/9");
+    await waitFor(() => expect(button("Finish and run now")).toBeEnabled());
+    await click("Finish and run now");
+    expect(await screen.findByText(/No job was a clear enough match/)).toBeInTheDocument();
   });
 
   it("lists what is missing and keeps the run closed", async () => {

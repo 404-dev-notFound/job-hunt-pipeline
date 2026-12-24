@@ -24,6 +24,14 @@ const RUN_TEXT: Record<Run["status"], string> = {
 };
 const isActive = (status: Run["status"] | undefined): boolean => status === undefined || status === "queued" || status === "running";
 
+/** What a finished run chose, in words: a run can work and still find nothing good enough to prepare. */
+function outcomeText(run: Run | undefined): string {
+  const chosen = run?.counts?.qualified;
+  if (!run || isActive(run.status) || chosen === undefined) return "Prepared jobs appear on the Today page for you to review. Nothing is sent.";
+  if (chosen === 0) return "No job was a clear enough match to prepare by itself this time. The Jobs page shows everything that was found, with the reasons.";
+  return `${chosen === 1 ? "1 job was" : `${chosen} jobs were`} chosen to prepare. Review them on the Today page. Nothing is sent.`;
+}
+
 function RunProgress({ id }: { id: number }) {
   const run = useQuery({
     queryKey: ["runs", id],
@@ -33,7 +41,7 @@ function RunProgress({ id }: { id: number }) {
   return (
     <Card aria-label="Your first run" className="flex flex-col gap-3">
       <p role="status" className="font-medium">{run.data ? RUN_TEXT[run.data.status] : run.isError ? friendlyError(run.error) : "The run is waiting to start."}</p>
-      <p className="text-text-secondary">Prepared jobs appear on the Today page for you to review. Nothing is sent.</p>
+      <p className="text-text-secondary">{outcomeText(run.data)}</p>
       <div><Link className={buttonVariants()} to="/">Go to Today</Link></div>
     </Card>
   );
@@ -92,6 +100,7 @@ export function FinishStep() {
     ["Confirmed facts", unchecked ? `${confirmed}, and ${unchecked} still to check` : String(confirmed)],
     ["Job titles", titles.join(", ") || "None"],
     ["Locations", locations.join(", ") || "None"],
+    ["Languages", (profile.data?.languages ?? []).join(", ") || "None: no job will be prepared by itself"],
     ["Run times", Array.isArray(times) ? `${times.join(", ")} (${String(zone)})` : "None"],
     ["Job sources on", String((sources.data ?? []).filter((s) => s.enabled && !s.retired).length)],
   ];

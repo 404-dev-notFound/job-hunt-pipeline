@@ -28,7 +28,7 @@ const MAIN_PROVIDERS: ReadonlyArray<{ id: Provider; name: string; note: string }
 function ProviderOption({ id, name, note, checked, onSelect }: { id: Provider; name: string; note: string; checked: boolean; onSelect: () => void }) {
   return (
     <div className="flex items-start gap-3">
-      <input type="radio" id={`provider-${id}`} name="provider" className="mt-1 size-4 accent-accent" checked={checked} onChange={onSelect} aria-describedby={`provider-${id}-note`} />
+      <input type="radio" id={`provider-${id}`} name="provider" className="mt-1 size-4 shrink-0 accent-accent" checked={checked} onChange={onSelect} aria-describedby={`provider-${id}-note`} />
       <div>
         <Label htmlFor={`provider-${id}`}>{name}</Label>
         <p id={`provider-${id}-note`} className="text-text-secondary">{note}</p>
