@@ -1,0 +1,90 @@
+"""The pipeline's scan step (WP2 owns it, WP11 wires it): ask the scanner, land postings in `inbox`, keep source health.
+
+Implements `jhp.pipeline.ports.ScanStage`. For one run it sends the enabled sources to the scanner sidecar and reads
+the NDJSON stream:
+  * `job` lines become NormalizedPostings written to `inbox` through the PostingSink (idempotent per URL); a line that
+    does not validate is counted and skipped, one bad posting never stops the scan;
+  * `net` lines are relayed to `network_log` (host only) through the NetLogSink;
+  * `source_result` lines update the source's health (SourcesStore.record_result: 429 is not a failure, N consecutive
+    failures disable the source with the reason recorded);
+  * the cycle (sources total/ok/failed, new postings) is written to `scan_cycles`.
+The scanner being unreachable raises; the pipeline records the step as failed and the run goes on.
+Posting text from the scanner is hostile data: nothing here reads it, WP3's ingest guard does.
+"""
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable
+from uuid import uuid4
+
+from pydantic import ValidationError
+
+from contracts.models import ScannerJobLine, ScannerNetLine, ScanRequest, SourceResultLine
+from contracts.ports import ScannerClient
+from jhp.pipeline.ports import NetLogSink, PostingSink, ScanSummary
+from jhp.pipeline.scan_stage import MAX_POSTINGS_PER_SCAN, to_normalized
+from jhp.sources.store import HEALTHY, NOT_A_FAILURE, SourcesStore
+
+log = logging.getLogger("jhp.sources")
+MAX_SOURCES_PER_SCAN = 1000
+
+
+class SourceScanStage:
+    def __init__(self, scanner: ScannerClient, store: SourcesStore, sink: PostingSink, netlog: NetLogSink | None = None,
+                 budget_s: int = 600, since_days: int = 3, prepare: Callable[[], object] | None = None) -> None:
+        self.scanner, self.store, self.sink, self.netlog = scanner, store, sink, netlog
+        self.prepare = prepare  # runs before each scan (e.g. apply the wizard's source choices)
+        self.budget_s, self.since_days = budget_s, since_days
+
+    def run(self, run_id: int) -> ScanSummary:
+        if self.prepare is not None:
+            self.prepare()
+        sources = self.store.scannable()[:MAX_SOURCES_PER_SCAN]
+        if not sources:
+            return ScanSummary(notes=("scan: no enabled sources",))
+        labels = {s.source_id: s.provider for s in sources}
+        request = ScanRequest(scan_id=uuid4(), budget_s=self.budget_s, since_days=self.since_days, sources=sources)
+        cycle = self.store.start_cycle(run_id, len(sources))
+        postings = skipped = ok = rate_limited = 0
+        failed: list[dict[str, str]] = []
+        try:
+            for line in self.scanner.scan(request):
+                if isinstance(line, ScannerJobLine):
+                    added, dropped = self._land(line, labels, postings)
+                    postings, skipped = postings + added, skipped + dropped
+                elif isinstance(line, ScannerNetLine):
+                    self._relay(line)
+                elif isinstance(line, SourceResultLine):
+                    kind = self._result(line)
+                    ok, rate_limited = ok + (kind == "ok"), rate_limited + (kind == "limited")
+                    if kind == "failed":
+                        failed.append({"source_id": str(line.source_id), "status": line.status})
+        finally:
+            self.store.finish_cycle(cycle, ok + rate_limited, failed, postings)
+        notes = (f"scan: {rate_limited} source(s) rate limited, will retry next run",) if rate_limited else ()
+        return ScanSummary(sources_ok=ok + rate_limited, sources_failed=len(failed), postings=postings, skipped_lines=skipped, notes=notes)
+
+    def _land(self, line: ScannerJobLine, labels: dict[int, str], postings: int) -> tuple[int, int]:
+        if postings >= MAX_POSTINGS_PER_SCAN:
+            return 0, 1
+        try:
+            self.sink.add(to_normalized(line, labels.get(line.source_id, "scanner")))
+            return 1, 0
+        except (ValidationError, ValueError):
+            return 0, 1
+
+    def _result(self, line: SourceResultLine) -> str:
+        outcome = self.store.record_result(line.source_id, line.status)
+        if outcome is not None and outcome.auto_disabled:
+            log.warning("source disabled after repeated failures", extra={"source_id": line.source_id, "status": line.status})
+        if line.status in NOT_A_FAILURE:
+            return "limited"
+        return "ok" if line.status in HEALTHY else "failed"
+
+    def _relay(self, line: ScannerNetLine) -> None:
+        if self.netlog is None:
+            return
+        try:
+            self.netlog.record("scanner", line.host, line.purpose, line.status, line.bytes)
+        except Exception:
+            log.exception("network_log relay failed")

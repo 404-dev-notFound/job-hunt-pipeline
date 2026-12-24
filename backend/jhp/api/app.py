@@ -15,14 +15,16 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from types import ModuleType
 
-from fastapi import APIRouter, FastAPI, Request
+from fastapi import APIRouter, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from jhp import __version__
 from jhp.api import routers as routers_package
 from jhp.api.guards import GuardMiddleware
+from jhp.api.routers.scores import build_router as build_scores_router
 from jhp.api.spa import mount_spa
+from jhp.api.wiring import unwire_api, wire_api
 from jhp.core.config import AppConfig, load_config
 from jhp.core.redaction import configure_logging
 from jhp.db.bootstrap import open_services
@@ -62,6 +64,13 @@ async def _bad_settings(_: Request, exc: SettingsError) -> JSONResponse:
     return _json(422, str(exc))
 
 
+def _engine(app: FastAPI):
+    engine = getattr(app.state, "engine", None)
+    if engine is None:
+        raise HTTPException(status_code=503, detail="service is starting")
+    return engine
+
+
 def create_app(config: AppConfig | None = None, static_dir: Path | None = None) -> FastAPI:
     config = config or load_config()
     configure_logging(config.log_level)
@@ -71,9 +80,11 @@ def create_app(config: AppConfig | None = None, static_dir: Path | None = None) 
         services = open_services(config)
         app.state.services = services
         app.state.access_token = services.access_token
+        wire_api(app, services)
         try:
             yield
         finally:
+            unwire_api(app)
             app.state.access_token = None
             app.state.services = None
             services.close()
@@ -89,6 +100,7 @@ def create_app(config: AppConfig | None = None, static_dir: Path | None = None) 
     app.add_exception_handler(SettingsError, _bad_settings)
     for router in discover_routers():
         app.include_router(router)
+    app.include_router(build_scores_router(lambda: _engine(app)))  # WP3: score history and the verified evaluation
     mount_spa(app, static_dir)  # last: the catch-all must never shadow a route
     return app
 

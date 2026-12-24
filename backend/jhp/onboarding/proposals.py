@@ -13,6 +13,7 @@ from pydantic import Field, ValidationError
 from contracts.llm_outputs import ProposedTemplate
 from contracts.models import Contract, PlainText, Tier
 from contracts.ports import LLMRequest, LLMRouter
+from jhp.llm.prompts import SPECS
 from jhp.onboarding.steps import MAX_DESCRIPTION_CHARS
 from jhp.onboarding.wizard import WizardService
 
@@ -45,6 +46,7 @@ async def run_propose_template(payload: dict[str, Any], *, service: WizardServic
         untrusted_text=parsed.description,
         output_model=f"{ProposedTemplate.__module__}.{ProposedTemplate.__qualname__}",
         max_output_tokens=MAX_OUTPUT_TOKENS,
+        timeout_s=SPECS["propose_template"].timeout_s,
     )
     result = await llm.complete(request)
     service.store_proposal(result.parsed)

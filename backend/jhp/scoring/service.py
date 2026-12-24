@@ -50,6 +50,7 @@ class PromptSpec:
     version: str
     system: str
     max_output_tokens: int
+    timeout_s: int = 60  # a slow honest answer must not be cut off: the library says 120 s for evaluate
 
 
 class PromptSource(Protocol):
@@ -142,7 +143,7 @@ class SqlScorer:
         request = LLMRequest(
             tier=tier, prompt_name=spec.name, prompt_version=spec.version, system=spec.system,
             prefix_blocks=[profile_brief(profile)], untrusted_text=untrusted, output_model=output_model,
-            max_output_tokens=spec.max_output_tokens,
+            max_output_tokens=spec.max_output_tokens, timeout_s=spec.timeout_s,
         )
         return await self.router.complete(request)
 
