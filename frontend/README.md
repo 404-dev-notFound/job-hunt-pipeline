@@ -26,8 +26,8 @@ react-router (hash routes, so any static server can host it).
   `access.ts` (login link `#access=` exchange), `hooks.ts` (queries and mutations), `proposed.ts` (reads the
   contract does not define yet).
 - `src/mocks`: MSW handlers and an in-memory state built from the contract fixtures (never in production builds).
-- `src/features/*`: one folder per screen. `features/wizard/WizardRoutes.tsx` is the slot for the first-run wizard
-  (WP8), mounted at `/setup/*`.
+- `src/features/*`: one folder per screen. `features/wizard` is the first-run wizard, mounted at `/setup/*`: `steps.ts`
+  (order and rules, compared with the backend in `tests/wizard-contract.test.ts`), `api.ts` (saving), `steps/` (screens).
 - `src/components/ui`: shadcn-style base components. `src/components/charts`: Bklit UI funnel (MIT, see its LICENSE).
 
 ## Rules this code keeps
