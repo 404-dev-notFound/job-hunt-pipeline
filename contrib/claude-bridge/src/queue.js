@@ -6,6 +6,13 @@ export class QueueFullError extends Error {
   }
 }
 
+export class AbortedError extends Error {
+  constructor() {
+    super("caller went away");
+    this.name = "AbortedError";
+  }
+}
+
 export class SerialQueue {
   #tail = Promise.resolve();
   #pending = 0; // running + waiting
@@ -19,11 +26,19 @@ export class SerialQueue {
     return this.#pending;
   }
 
-  /** @template T @param {() => Promise<T>} job @returns {Promise<T>} */
-  run(job) {
+  /**
+   * @template T
+   * @param {() => Promise<T>} job
+   * @param {AbortSignal} [signal] when it is aborted before the job starts, the job is dropped (AbortedError)
+   * @returns {Promise<T>}
+   */
+  run(job, signal) {
     if (this.#pending > this.#maxQueued) throw new QueueFullError();
     this.#pending += 1;
-    const result = this.#tail.then(job);
+    const result = this.#tail.then(() => {
+      if (signal?.aborted) throw new AbortedError();
+      return job();
+    });
     const settled = result.then(
       () => undefined,
       () => undefined,

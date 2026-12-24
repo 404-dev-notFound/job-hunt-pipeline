@@ -9,6 +9,7 @@ export const LIMITS = Object.freeze({
   maxStdoutBytes: 1024 * 1024, // what the CLI may print before it is killed
   maxStderrBytes: 16 * 1024,
   maxQueued: 4, // waiting requests behind the one that is running
+  minDeadlineS: 5, // smallest deadline_s a caller may ask for
   defaultTimeoutS: 180,
   maxTimeoutS: 600,
   maxTurnsWithSchema: 2, // the model answers through one built-in StructuredOutput call: that is turn 1, the reply is turn 2

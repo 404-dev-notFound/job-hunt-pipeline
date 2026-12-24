@@ -56,17 +56,21 @@ bridge with `--bind <docker bridge address>` (a private address such as 172.17.0
   `host.docker.internal` on its own port. A web page cannot talk to it.
 - **No tools.** `claude` runs with `--tools ""`, `--disallowedTools mcp__*`, `--permission-prompts none` and
   `--max-turns` 1 or 2. It cannot read files, run commands or browse. Job-posting text cannot make it do anything.
-- **Nothing extra loads.** `--safe-mode`, `--strict-mcp-config` and `--disable-slash-commands` switch off your plugins,
-  hooks, skills, rules, CLAUDE.md, memory and MCP servers. Without them, one call on the maintainer's machine ran 52
+- **Nothing extra loads.** `--safe-mode`, `--setting-sources ""`, `--strict-mcp-config` and `--disable-slash-commands` switch off your plugins,
+  hooks, skills, rules, CLAUDE.md, memory and MCP servers, and they stop an `env` block in your own
+  `~/.claude/settings.json` (for example an `ANTHROPIC_API_KEY`) from changing how `claude` is billed. Without them, one call on the maintainer's machine ran 52
   hooks and loaded 476 tools. With them: 0 and 0. See `contrib/claude-bridge/scripts/prove-isolation.mjs`.
 - **Empty folder.** Each call runs in a new empty temporary folder that is deleted afterwards.
 - **Scrubbed environment.** The child gets only PATH, your home folder, a few Windows variables and fixed switches. It
   never gets `ANTHROPIC_API_KEY` (that would bill the API, not your plan), proxies, base-URL overrides or other keys.
 - **No logs of content.** The bridge logs only the time, the path, the status and how long it took.
 - **Limits.** 256 KB per request, one request at a time, 4 waiting, a time limit per call (default 180 s) and a cap on
-  the size of the answer. A call that runs too long is killed with everything it started.
+  the size of the answer. A call that runs too long is killed with everything it started. The bridge gives up a few seconds
+  before the app does, and if the app hangs up the bridge kills the running `claude` and drops queued work.
 - **No login handling.** The bridge never reads or copies your Claude login. `claude` keeps it.
-- **No dollars counted.** The app counts calls (200 a day) and tokens. The dollar figure `claude` reports is shown for
+- **No dollars counted.** The app counts every call attempt (200 a day), including failed and timed-out ones and the
+  one repair call, and tokens when `claude` reports them. It never retries a call by itself: one app call starts at
+  most one `claude` run (plus one counted repair call when the answer is unusable). The dollar figure `claude` reports is shown for
   information only and is never counted against your money limits.
 
 ## What it does NOT protect

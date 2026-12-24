@@ -18,6 +18,8 @@ export function checkModelAlias(value) {
  *  --tools ""                no built-in tools at all
  *  --disallowedTools mcp__*  belt and braces: no MCP tool even if one were configured
  *  --strict-mcp-config       load no MCP servers (none are passed)
+ *  --setting-sources ""      load no user, project or local settings file (an `env` block in ~/.claude/settings.json,
+ *                            e.g. ANTHROPIC_API_KEY or ANTHROPIC_BASE_URL, still applied under --safe-mode alone)
  *  --disable-slash-commands  no skills or commands
  *  --permission-prompts none anything that would ask for permission is denied (nobody answers)
  *  --no-session-persistence  nothing saved to disk
@@ -33,6 +35,7 @@ export function buildArgs({ model, tier, schemaJson, systemFile }) {
     "--tools", "",
     "--disallowedTools", "mcp__*",
     "--strict-mcp-config",
+    "--setting-sources", "",
     "--disable-slash-commands",
     "--permission-prompts", "none",
     "--no-session-persistence",

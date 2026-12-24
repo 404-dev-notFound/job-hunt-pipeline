@@ -32,8 +32,12 @@ export function killTree(child) {
  * Runs the CLI with `argv` and `stdin`, returns { stdout, exitCode, timedOut, tooLarge, spawnFailed }.
  * `command` is { file, prefixArgs } so tests can run a fake CLI through node.
  */
-export function execute({ command, argv, stdin, env, cwd, timeoutMs }) {
+export function execute({ command, argv, stdin, env, cwd, timeoutMs, signal }) {
   return new Promise((resolve) => {
+    if (signal?.aborted) {
+      resolve({ stdout: "", exitCode: null, aborted: true });
+      return;
+    }
     let child;
     try {
       child = spawn(command.file, [...command.prefixArgs, ...argv], {
@@ -54,6 +58,12 @@ export function execute({ command, argv, stdin, env, cwd, timeoutMs }) {
     let timedOut = false;
     let tooLarge = false;
     let spawnFailed = false;
+    let aborted = false;
+    const onAbort = () => {
+      aborted = true;
+      killTree(child);
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
     const timer = setTimeout(() => {
       timedOut = true;
       killTree(child);
@@ -78,7 +88,8 @@ export function execute({ command, argv, stdin, env, cwd, timeoutMs }) {
     });
     child.on("close", (exitCode) => {
       clearTimeout(timer);
-      resolve({ stdout: Buffer.concat(out).toString("utf8"), exitCode, timedOut, tooLarge, spawnFailed });
+      signal?.removeEventListener("abort", onAbort);
+      resolve({ stdout: Buffer.concat(out).toString("utf8"), exitCode, timedOut, tooLarge, spawnFailed, aborted });
     });
     child.stdin.end(stdin, "utf8");
   });
@@ -89,10 +100,10 @@ async function removeScratch(dir) {
 }
 
 /**
- * @param {{ system?: string, user: string, json_schema?: object, max_output_tokens?: number, model_tier: string }} request
+ * @param {{ system?: string, user: string, json_schema?: object, max_output_tokens?: number, model_tier: string, deadline_s?: number }} request
  * @param {{ command: {file: string, prefixArgs: string[]}, models: Record<string,string>, timeoutMs: number, parentEnv: Record<string,string|undefined> }} config
  */
-export async function runClaude(request, config) {
+export async function runClaude(request, config, signal) {
   const scratch = await mkdtemp(join(tmpdir(), SCRATCH_PREFIX));
   try {
     const systemFile = join(scratch, "system.txt");
@@ -100,7 +111,11 @@ export async function runClaude(request, config) {
     const schemaJson = request.json_schema === undefined ? undefined : JSON.stringify(request.json_schema);
     const argv = buildArgs({ model: config.models[request.model_tier], tier: request.model_tier, schemaJson, systemFile });
     const env = buildChildEnv(config.parentEnv, { scratchDir: scratch, maxOutputTokens: Math.min(request.max_output_tokens + THINKING_HEADROOM[DEFAULT_EFFORT[request.model_tier]], LIMITS.maxOutputTokens) });
-    const run = await execute({ command: config.command, argv, stdin: request.user, env, cwd: scratch, timeoutMs: config.timeoutMs });
+    // The caller's own deadline (a little shorter than its own timeout) caps the run: the app must never give up
+    // on a call while the CLI is still running it.
+    const timeoutMs = request.deadline_s === undefined ? config.timeoutMs : Math.min(config.timeoutMs, request.deadline_s * 1000);
+    const run = await execute({ command: config.command, argv, stdin: request.user, env, cwd: scratch, timeoutMs, signal });
+    if (run.aborted) return { ok: false, error_kind: "bridge_error", message: MESSAGES.bridge_error };
     if (run.spawnFailed) return { ok: false, error_kind: "bridge_error", message: MESSAGES.bridge_error };
     if (run.timedOut) return { ok: false, error_kind: "timeout", message: MESSAGES.timeout };
     if (run.tooLarge) return { ok: false, error_kind: "bad_output", message: MESSAGES.too_large };

@@ -25,6 +25,7 @@ export function makeFake(parentEnv = { PATH: process.env.PATH }) {
     config,
     lastCall: () => JSON.parse(readFileSync(join(dir, "last-call.json"), "utf8")),
     hasCall: () => existsSync(join(dir, "last-call.json")),
+    runs: () => (existsSync(join(dir, "calls.log")) ? readFileSync(join(dir, "calls.log"), "utf8").split("\n").filter(Boolean).length : 0),
     reset: () => rmSync(join(dir, "last-call.json"), { force: true }),
     logOut: () => writeFileSync(join(dir, "logged-out"), ""),
     grandchildPid: () => Number(readFileSync(join(dir, "grandchild.pid"), "utf8")),

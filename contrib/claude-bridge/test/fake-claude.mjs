@@ -2,7 +2,7 @@
 // (stdin), because the bridge scrubs the environment, so env vars cannot steer it. It records what it was given
 // to `last-call.json` next to this file (tests copy the file into a temp dir first).
 import { spawn } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -41,6 +41,7 @@ writeFileSync(
   }),
 );
 
+appendFileSync(join(here, "calls.log"), "run\n"); // one line per model run (not for --version or auth status)
 const marker = /\[\[FAKE:([a-z_]+)\]\]/.exec(prompt)?.[1] ?? "ok";
 const base = {
   type: "result",

@@ -4,7 +4,7 @@ import http from "node:http";
 import { loginStatus } from "./info.js";
 import { LIMITS } from "./limits.js";
 import { MESSAGES } from "./parse.js";
-import { QueueFullError, SerialQueue } from "./queue.js";
+import { AbortedError, QueueFullError, SerialQueue } from "./queue.js";
 import { runClaude } from "./runner.js";
 import { validateCompleteRequest } from "./validate.js";
 
@@ -84,14 +84,21 @@ export function createBridge({ token, port, config, log = () => {}, extraHosts =
       send(res, 400, { ok: false, error_kind: "bad_request", message: checked.message });
       return [400, "bad_request"];
     }
+    // A caller that hangs up must not leave work behind: a queued job is dropped, a running claude is killed.
+    const gone = new AbortController();
+    res.on("close", () => {
+      if (!res.writableFinished) gone.abort();
+    });
     let answer;
     try {
-      answer = await queue.run(() => run(checked.value, config));
+      answer = await queue.run(() => run(checked.value, config, gone.signal), gone.signal);
     } catch (error) {
+      if (error instanceof AbortedError) return [499, "client_closed"];
       if (!(error instanceof QueueFullError)) throw error;
       send(res, 503, { ok: false, error_kind: "busy", message: "The bridge is handling other requests. Try again shortly." });
       return [503, "busy"];
     }
+    if (gone.signal.aborted) return [499, "client_closed"];
     const status = answer.ok ? 200 : (STATUS_FOR_KIND[answer.error_kind] ?? 502);
     send(res, status, answer);
     return [status, answer.ok ? "ok" : answer.error_kind];
@@ -113,7 +120,7 @@ export function createBridge({ token, port, config, log = () => {}, extraHosts =
       else if (req.method === "POST" && url.pathname === "/v1/complete") outcome = await complete(req, res);
       else if (req.method === "GET" && url.pathname === "/v1/status") outcome = await status(res);
       else outcome = [url.pathname === "/v1/complete" || url.pathname === "/v1/status" ? 405 : 404, "not_found"];
-      if (!res.headersSent) send(res, outcome[0], { ok: false, error_kind: outcome[1], message: MESSAGES[outcome[1]] ?? outcome[1] });
+      if (!res.headersSent && !res.destroyed) send(res, outcome[0], { ok: false, error_kind: outcome[1], message: MESSAGES[outcome[1]] ?? outcome[1] });
     } catch (error) {
       outcome = error instanceof QueueFullError ? [503, "busy"] : [500, "internal"];
       if (!res.headersSent) send(res, outcome[0], { ok: false, error_kind: outcome[1], message: outcome[1] });
