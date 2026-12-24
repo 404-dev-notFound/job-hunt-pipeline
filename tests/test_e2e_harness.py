@@ -1,0 +1,41 @@
+"""The end-to-end harness stays a harness: it never leaks into what ships, and it cannot weaken the stack it checks."""
+import importlib.util
+import re
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+OVERLAY = ROOT / "tests" / "e2e" / "compose.e2e.yaml"
+SHIPPED = [ROOT / "compose.yaml", ROOT / "Dockerfile", ROOT / "scanner" / "Dockerfile", ROOT / ".dockerignore"]
+HARNESS_NAMES = ("JHP_E2E_FAKES", "fake_llm", "ScriptedProvider", "fake_scanner", "sitecustomize", "tests/e2e")
+FORBIDDEN_KEYS = {"networks", "network_mode", "cap_add", "cap_drop", "privileged", "user", "read_only", "security_opt",
+                  "image", "build", "devices", "pid", "ipc"}
+
+
+def test_nothing_shipped_mentions_the_harness():
+    shipped = list(SHIPPED) + sorted((ROOT / "backend" / "jhp").rglob("*.py")) + sorted((ROOT / "scanner").glob("*.mjs"))
+    offenders = [(p.name, n) for p in shipped for n in HARNESS_NAMES if n in p.read_text(encoding="utf-8")]
+    assert offenders == []
+
+
+def test_the_overlay_only_adds_fakes_and_a_port_and_touches_no_hardening():
+    services = yaml.safe_load(OVERLAY.read_text(encoding="utf-8").replace("!override", ""))["services"]
+    assert set(services) == {"worker", "scanner", "edge"}
+    for name, definition in services.items():
+        assert not FORBIDDEN_KEYS & set(definition), (name, FORBIDDEN_KEYS & set(definition))
+    for volume in services["worker"]["volumes"] + services["scanner"]["volumes"]:
+        assert volume.endswith(":ro"), volume  # fakes and fixtures are read-only mounts
+    assert services["worker"]["environment"]["JHP_E2E_FAKES"] == "1"
+    assert all(re.fullmatch(r"127\.0\.0\.1:.*:8765", p) for p in services["edge"]["ports"])  # still loopback only
+
+
+def test_the_runner_is_importable_and_parses_its_arguments(capsys):
+    spec = importlib.util.spec_from_file_location("run_e2e", ROOT / "tests" / "e2e" / "run_e2e.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    with pytest.raises(SystemExit) as stop:
+        module.main(["--help"])
+    assert stop.value.code == 0
+    assert module.KEY_CANARY.startswith("sk-ant-api03-E2ECANARY")
