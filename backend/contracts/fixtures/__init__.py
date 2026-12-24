@@ -24,6 +24,7 @@ FIXTURE_MODELS: dict[str, type[BaseModel]] = {
     "triage_output.json": models.TriageOutput,
     "evaluation.json": models.Evaluation,
     "score_record.json": models.ScoreRecord,
+    "job_score.json": models.JobScore,
     "tailored_cv.json": models.TailoredCV,
     "ai_settings.json": models.AiSettings,
     "settings.json": models.Settings,
@@ -97,6 +98,13 @@ FIXTURE_MODELS: dict[str, type[BaseModel]] = {
     "delete_everything.json": models.DeleteEverything,
     "secret_put.json": models.SecretPut,
     "job_patch.json": models.JobPatch,
+    "cv_decisions.json": api_models.CvDecisions,
+    "cv_decisions_update.json": api_models.CvDecisionsUpdate,
+    "ingest_status.json": api_models.IngestStatus,
+    "export_result.json": api_models.ExportResult,
+    "apollo_search_request.json": api_models.ApolloSearchRequest,
+    "apollo_search_result.json": api_models.ApolloSearchResult,
+    "apollo_reveal_request.json": api_models.ApolloRevealRequest,
 }
 
 

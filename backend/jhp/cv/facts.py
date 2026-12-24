@@ -15,7 +15,7 @@ from datetime import datetime
 from typing import Any
 
 from contracts import tables
-from contracts.llm_outputs import FactKey, FactValue, ParsedCv
+from contracts.llm_outputs import FactKey, FactValue, ParsedCv, fact_data_to_dict
 from contracts.models import FactCard, FactPatch
 from pydantic import TypeAdapter, ValidationError
 from sqlalchemy import Engine, select, update
@@ -118,11 +118,11 @@ def build_cards(parsed: ParsedCv, cv_text: str, document_id: int | None, start_o
     seen: set[str] = set()
     cards: list[FactCard] = []
     for fact in parsed.facts:
-        key = canonical(fact.kind, dict(fact.data))
+        data = fact_data_to_dict(fact.data)
+        key = canonical(fact.kind, data)
         if key in seen:
             continue
         seen.add(key)
-        data = dict(fact.data)
         if looks_unsafe(data, fact.source_quote):
             provenance, quote = "user_cannot_confirm", None
         elif quote_is_substring(fact.source_quote, cv_text) and data_supported_by_quote(data, fact.source_quote):

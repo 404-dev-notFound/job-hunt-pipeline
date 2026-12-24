@@ -9,10 +9,9 @@ from jhp.llm.schema import (
 # strictly below both limits, and evaluate may not grow.
 AT_LIMIT_TODAY = {"evaluate": {"union": MAX_UNION_PARAMS}}
 
-# Contract models whose free-form dict fields become `properties: {}` under transform_schema, so the Anthropic
-# adapter can only get {} for them (contract follow-up: [{key, value}] arrays). The test fails when this changes,
-# in either direction, so the set is removed with the fix.
-KNOWN_ISSUES = {"parse_cv": 1, "propose_template": 1}
+# No outgoing schema may contain an object without declared properties: under the Anthropic transform the model
+# could then only return {} for it (this was ParsedFact.data and ProposedTemplate.rubric_weights, now [{key, value}]).
+KNOWN_ISSUES: dict[str, int] = {}
 
 
 def schema_for(prompt):
@@ -42,5 +41,6 @@ def test_complexity_counter_counts_unions_and_optionals_with_refs_expanded():
 
 
 @pytest.mark.parametrize("prompt", sorted(PROMPT_OUTPUT_MODELS))
-def test_outgoing_schemas_with_empty_objects_are_exactly_the_known_issues(prompt):
-    assert empty_object_schemas(schema_for(prompt)) == KNOWN_ISSUES.get(prompt, 0)
+def test_outgoing_schemas_have_no_empty_objects(prompt):
+    assert KNOWN_ISSUES == {}
+    assert empty_object_schemas(schema_for(prompt)) == 0

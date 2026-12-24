@@ -1,5 +1,5 @@
 import { CircleAlert, CircleCheck, CircleX } from "lucide-react";
-import type { Job, ScoreRecord } from "@/api/generated/types";
+import type { Job, JobScore } from "@/api/generated/types";
 import type { Evaluation, Gate } from "@/api/proposed";
 import { EvidenceLine, ScoreMeter } from "@/components/app/primitives";
 import { Badge, Card } from "@/components/ui/misc";
@@ -29,7 +29,7 @@ function GateRow({ name, gate }: { name: string; gate: Gate }) {
   );
 }
 
-export function FitPanel({ job, score, evaluation, evaluationMissing }: { job: Job; score: ScoreRecord | undefined; evaluation: Evaluation | null | undefined; evaluationMissing: boolean }) {
+export function FitPanel({ job, score, evaluation, evaluationMissing }: { job: Job; score: JobScore | undefined; evaluation: Evaluation | null | undefined; evaluationMissing: boolean }) {
   return (
     <Card aria-labelledby="fit-heading" className="border-accent">
       <h2 id="fit-heading" className="text-base font-medium">Fit explanation</h2>

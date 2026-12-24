@@ -27,10 +27,57 @@ def _words(text: str) -> int:
     return len(text.split())
 
 
+class FactDatum(Contract):
+    """One key/value pair of a parsed fact. Pairs, not an object: under Anthropic structured outputs a free-form
+    dict becomes an object with empty `properties`, so the model could only return {}."""
+
+    key: FactKey
+    value: FactValue
+
+
+class RubricWeight(Contract):
+    """One dimension weight of a proposed template (a list of pairs for the same reason as FactDatum)."""
+
+    key: DimensionId
+    value: float = Field(ge=0, allow_inf_nan=False)
+
+
+def _reject_duplicate_keys(pairs: list[FactDatum] | list[RubricWeight] | None, what: str) -> None:
+    keys = [pair.key for pair in pairs or ()]
+    duplicates = sorted({key for key in keys if keys.count(key) > 1})
+    if duplicates:
+        raise ValueError(f"duplicate {what} key: {', '.join(duplicates)}")
+
+
+def fact_data_to_dict(data: list[FactDatum]) -> dict[str, FactValue]:
+    """ParsedFact.data -> {key: value}, in the order the model returned them (keys are unique by validation)."""
+    return {pair.key: pair.value for pair in data}
+
+
+def fact_data_from_dict(data: dict[str, FactValue]) -> list[FactDatum]:
+    """{key: value} -> ParsedFact.data; keys and values are validated like model output."""
+    return [FactDatum(key=key, value=value) for key, value in data.items()]
+
+
+def rubric_weights_to_dict(weights: list[RubricWeight] | None) -> dict[DimensionId, float] | None:
+    """ProposedTemplate.rubric_weights -> {dimension id: weight} (None stays None)."""
+    return None if weights is None else {pair.key: pair.value for pair in weights}
+
+
+def rubric_weights_from_dict(weights: dict[DimensionId, float] | None) -> list[RubricWeight] | None:
+    """{dimension id: weight} -> ProposedTemplate.rubric_weights (None stays None)."""
+    return None if weights is None else [RubricWeight(key=key, value=value) for key, value in weights.items()]
+
+
 class ParsedFact(Contract):
     kind: FactKind
-    data: dict[FactKey, FactValue] = Field(max_length=20)
+    data: list[FactDatum] = Field(max_length=20)  # unique keys; fact_data_to_dict() gives the dict
     source_quote: str = Field(min_length=1, max_length=2000)  # must be a substring of the extracted CV text
+
+    @model_validator(mode="after")
+    def _unique_keys(self) -> ParsedFact:
+        _reject_duplicate_keys(self.data, "data")
+        return self
 
 
 class ParsedCv(Contract):
@@ -49,8 +96,13 @@ class ProposedTemplate(Contract):
     target_titles: list[Short] = Field(min_length=1, max_length=30)
     include_keywords: list[Keyword] = Field(max_length=100)
     exclude_keywords: list[Keyword] = Field(max_length=100)
-    rubric_weights: dict[DimensionId, float] | None = None
+    rubric_weights: list[RubricWeight] | None = Field(None, max_length=5)  # unique ids; rubric_weights_to_dict()
     rationale: str = Field(max_length=600)
+
+    @model_validator(mode="after")
+    def _unique_dimensions(self) -> ProposedTemplate:
+        _reject_duplicate_keys(self.rubric_weights, "rubric_weights")
+        return self
 
 
 class Answer(Contract):

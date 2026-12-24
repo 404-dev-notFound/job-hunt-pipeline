@@ -45,7 +45,9 @@ ENV_VARS: dict[str, EnvVar] = {
         EnvVar("JHP_OLLAMA_URL", "http://host.docker.internal:11434", ("worker",),
                "Local Ollama, used only when the user picks it (triage tier only)."),
         EnvVar("JHP_EXTENSION_ID", "", ("api",),
-               "Chromium extension id derived from the committed public key in extension/manifest.json."),
+               "Chromium extension id derived from the committed public key (extension/public-key.pem). The contract "
+               "default is EMPTY (fail closed: every extension origin refused); compose.yaml defaults it to the "
+               "shipped extension's id."),
         EnvVar("JHP_LOG_LEVEL", "info", ("init", "api", "worker", "scanner", "render"),
                "debug, info, warning or error."),
         EnvVar("JHP_ENV", "prod", ("init", "api", "worker", "scanner", "render"),

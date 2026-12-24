@@ -68,7 +68,11 @@ class TaskKind(StrEnum):
 # --------------------------------------------------------------------------- shared field types
 
 # Host (no userinfo), optional port, optional path/query/fragment; IDN hosts arrive punycoded.
-_HTTPS_URL = re.compile(r"^https://[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?(?::\d{1,5})?(?:[/?#]\S*)?$")
+# https only; no userinfo; host = dot-separated labels of 1..63 letters, digits and inner hyphens (no empty label, at most
+# 253 characters); optional port 1..65535. A URL outside this shape has no usable url key (the ingest keys would be empty).
+_HOST_LABEL = r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+_PORT = r"(?:6553[0-5]|655[0-2]\d|65[0-4]\d{2}|6[0-4]\d{3}|[1-5]\d{4}|[1-9]\d{0,3})"
+_HTTPS_URL = re.compile(rf"^https://(?=[A-Za-z0-9.-]{{1,253}}(?:[:/?#]|\Z)){_HOST_LABEL}(?:\.{_HOST_LABEL})*(?::{_PORT})?(?:[/?#]\S*)?\Z")
 _HTML_TAG = re.compile(r"<\s*(?:[A-Za-z][A-Za-z0-9-]*(?:\s[^<>]*)?|/\s*[A-Za-z][A-Za-z0-9-]*\s*|!--.*?--|![A-Za-z][^<>]*)>", re.S)
 
 
@@ -144,10 +148,21 @@ FlagCode = Literal[
     "injection_attempt",
 ]
 
-SecretName = Literal["ai:anthropic", "ai:gemini", "apollo", "gmail:client_id", "gmail:client_secret", "gmail:refresh_token"]
-SECRET_NAMES: tuple[str, ...] = (
-    "ai:anthropic", "ai:gemini", "apollo", "gmail:client_id", "gmail:client_secret", "gmail:refresh_token"
+# SecretName: what the user manages through PUT/DELETE/GET /api/secrets and what SecretInfo lists.
+# InternalSecretName: rows the app writes for itself; the secrets API never names, lists or accepts them.
+# SecretStore (A9) and contracts.env.secrets_aad take every StoredSecretName.
+SecretName = Literal[
+    "ai:anthropic", "ai:gemini", "apollo", "gmail:client_id", "gmail:client_secret", "gmail:refresh_token",
+    "claude_bridge_token",  # WP12: authenticates the app to the user-run Claude CLI bridge (provider `claude_cli`)
+]
+InternalSecretName = Literal["gmail:oauth_pending"]  # WP9: PKCE verifier + one-time OAuth code, deleted after the exchange
+StoredSecretName = SecretName | InternalSecretName
+USER_SECRET_NAMES: tuple[str, ...] = (
+    "ai:anthropic", "ai:gemini", "apollo", "gmail:client_id", "gmail:client_secret", "gmail:refresh_token",
+    "claude_bridge_token",
 )
+INTERNAL_SECRET_NAMES: tuple[str, ...] = ("gmail:oauth_pending",)
+SECRET_NAMES: tuple[str, ...] = (*USER_SECRET_NAMES, *INTERNAL_SECRET_NAMES)
 SecretStatus = Literal["untested", "ok", "invalid_key", "no_credit", "rate_limited", "org_not_allowed", "network"]
 
 
@@ -364,7 +379,7 @@ class Evaluation(Contract):
     prompt_version: str = Field(max_length=40)
     posting: PostingSummary
     gates: Gates
-    dimensions: list[Dimension] = Field(min_length=1, max_length=5)
+    dimensions: list[Dimension] = Field(min_length=5, max_length=5)  # exactly one per DimensionId (validated below)
     requirements: list[Requirement] = Field(max_length=12)
     risk_flags: list[RiskFlag] = Field(default_factory=list, max_length=12)
     legitimacy: Legitimacy
@@ -373,6 +388,13 @@ class Evaluation(Contract):
     archetype: str = Field(max_length=80)
     positioning_band: Literal["challenge", "target", "safety_net", "out_of_scope"]
     next_action: Literal["apply", "tailor_and_apply", "research_first", "review", "skip"]
+
+    @model_validator(mode="after")
+    def _one_of_each_dimension(self) -> Evaluation:
+        ids = [dimension.id for dimension in self.dimensions]
+        if len(set(ids)) != len(ids):
+            raise ValueError("dimensions must have unique ids")
+        return self
 
 
 class ScoreRecord(Contract):
@@ -385,6 +407,35 @@ class ScoreRecord(Contract):
     confidence: Literal["high", "medium", "low"]
     penalties: int = Field(ge=0, le=30)
     weights_used: dict[str, float]
+
+
+class JobScore(Contract):
+    """One `job_scores` row as GET /api/jobs/{id}/scores returns it (newest first). Mirrors the columns the UI may see:
+    `input_hash`, `run_step_id` and the evaluation JSON (its own endpoint) stay server-side. Triage rows only carry
+    `triage_5`; evaluate rows carry the computed record plus gates and flags. WP3 writes it, WP1 never edits it."""
+
+    id: int
+    job_id: JobId
+    scorer: Literal["rules", "triage", "evaluate", "import_career_ops", "import_ai_job_search"]
+    fit_100: int | None = Field(None, ge=0, le=100)
+    score_5: float | None = Field(None, ge=0, le=5)
+    band: str | None = Field(None, max_length=20)
+    verdict: str | None = Field(None, max_length=40)
+    confidence: str | None = Field(None, max_length=20)
+    gates: dict[str, Any] | None = None
+    risk_flags: list[dict[str, Any]] | None = Field(None, max_length=20)
+    legitimacy_tier: str | None = Field(None, max_length=40)
+    triage_5: float | None = Field(None, ge=0, le=5)
+    weights: dict[str, float] | None = None
+    penalties: int | None = Field(None, ge=0, le=100)
+    rubric_version: str | None = Field(None, max_length=40)
+    prompt_version: str | None = Field(None, max_length=40)
+    profile_version: int | None = Field(None, ge=0)
+    model: str | None = Field(None, max_length=80)
+    tokens_in: int | None = Field(None, ge=0)
+    tokens_out: int | None = Field(None, ge=0)
+    filter_fail: list[str] | None = Field(None, max_length=20)
+    created_at: datetime
 
 
 # --------------------------------------------------------------------------- CV tailoring (port plan 4, step 4)
@@ -455,7 +506,7 @@ SpendCaps = Caps
 class AiSettingsUpdate(Contract):
     """What the client may set (PUT /api/settings); `status` is server-owned (key test, circuit breaker)."""
 
-    provider: Literal["anthropic", "gemini", "ollama"] = "anthropic"
+    provider: Literal["anthropic", "gemini", "ollama", "claude_cli"] = "anthropic"
     models: dict[Tier, str] = Field(default_factory=lambda: dict(DEFAULT_MODELS))
     quality_opus: bool = False
     caps: Caps = Field(default_factory=Caps)

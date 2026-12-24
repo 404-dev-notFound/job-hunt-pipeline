@@ -7,6 +7,7 @@ the same transaction. Derived from the legacy tracker store of this project (sam
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from datetime import date, datetime
 from typing import Any
 
@@ -27,6 +28,8 @@ _URL = TypeAdapter(HttpsUrl)
 _JOB_NUMBER = re.compile(r"^J-(\d+)$")
 _FILLABLE = ("location", "city_key", "work_mode", "apply_url", "listing_key")
 MAX_CV_FLAG = 40
+MAX_LOOKUP_KEYS = 50
+MAX_COMPANY_JOBS = 200
 
 
 def _url_or_none(value: str | None) -> str | None:
@@ -66,6 +69,29 @@ class SqlJobsRepo:
         with read_connection(self._engine) as conn:
             row = conn.execute(select(J).where(J.c.job_id == job_id)).first()
         return row_to_job(row) if row else None
+
+    def find_by_url_keys(self, url_keys: Sequence[str]) -> dict[str, Job]:
+        keys = list(dict.fromkeys(url_keys))
+        if len(keys) > MAX_LOOKUP_KEYS:
+            raise ValueError(f"at most {MAX_LOOKUP_KEYS} url keys per lookup")
+        if not keys:
+            return {}
+        with read_connection(self._engine) as conn:
+            rows = conn.execute(
+                select(tables.job_url_keys.c.url_key, J)
+                .join(J, J.c.job_id == tables.job_url_keys.c.job_id)
+                .where(tables.job_url_keys.c.url_key.in_(keys))).all()
+        return {row.url_key: row_to_job(row) for row in rows}
+
+    def jobs_for_company(self, company_key: str, limit: int = 100) -> list[Job]:
+        if not 1 <= limit <= MAX_COMPANY_JOBS:
+            raise ValueError(f"limit must be between 1 and {MAX_COMPANY_JOBS}")
+        if not company_key:
+            return []
+        with read_connection(self._engine) as conn:
+            rows = conn.execute(select(J).where(J.c.company_key == company_key)
+                                .order_by(J.c.created_at.desc(), J.c.job_id.desc()).limit(limit)).all()
+        return [row_to_job(row) for row in rows]
 
     def list_jobs(self, *, status: str | None = None, min_score: float | None = None, q: str | None = None,
                   source: str | None = None, page: int = 1, limit: int = 50) -> JobsPage:
@@ -204,6 +230,8 @@ class SqlJobsRepo:
             return IngestResult(status="rejected", job_id=None, reasons=["unknown job"])
         now = to_text(self._now())
         changed = self._record_sighting(conn, row.job_id, job, now)
+        if row.status in USER_OWNED:  # contract: url keys and a source row only, nothing the user can see changes
+            return IngestResult(status="merged" if changed else "duplicate", job_id=row.job_id, reasons=[])
         fills = {f: getattr(job, f) for f in _FILLABLE if getattr(job, f) and not getattr(row, f)}
         if job.possible_duplicate_of and not row.possible_duplicate_of:
             fills["possible_duplicate_of"] = job.possible_duplicate_of
