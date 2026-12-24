@@ -1,0 +1,23 @@
+# End-to-end harness overlay (tests only; never used by `docker compose up` of a user):
+#   docker compose -p jhp-e2e -f compose.yaml -f tests/e2e/compose.e2e.yaml up -d --build --wait
+# - worker: PYTHONPATH gets the fakes directory; JHP_E2E_FAKES=1 makes its sitecustomize swap the AI provider for the
+#   scripted fake. No key ever leaves the machine and nothing reaches an AI provider.
+# - scanner: the real image, but running the fake scanner instead of the real one.
+# - edge: published on JHP_E2E_PORT (default 18765) so a running dev stack on 8765 is not disturbed; the driver sends
+#   the public Host/Origin of the app itself.
+# Egress networks, hardening and volumes of compose.yaml are untouched (the driver asserts that).
+services:
+  worker:
+    environment:
+      PYTHONPATH: /app:/e2e
+      JHP_E2E_FAKES: "1"
+    volumes:
+      - ./tests/e2e/fakes:/e2e:ro
+  scanner:
+    command: ["node", "/e2e/fake_scanner.mjs"]
+    volumes:
+      - ./tests/e2e/fakes:/e2e:ro
+      - ./backend/contracts/fixtures:/fixtures:ro
+  edge:
+    ports: !override
+      - "127.0.0.1:${JHP_E2E_PORT:-18765}:8765"

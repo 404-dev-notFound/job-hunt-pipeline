@@ -23,6 +23,7 @@ from jhp import __version__
 from jhp.api import routers as routers_package
 from jhp.api.guards import GuardMiddleware
 from jhp.api.spa import mount_spa
+from jhp.api.wiring import unwire_api, wire_api
 from jhp.core.config import AppConfig, load_config
 from jhp.core.redaction import configure_logging
 from jhp.db.bootstrap import open_services
@@ -71,9 +72,11 @@ def create_app(config: AppConfig | None = None, static_dir: Path | None = None) 
         services = open_services(config)
         app.state.services = services
         app.state.access_token = services.access_token
+        wire_api(app, services)
         try:
             yield
         finally:
+            unwire_api(app)
             app.state.access_token = None
             app.state.services = None
             services.close()

@@ -47,6 +47,9 @@ class Services:
     budget: BudgetPort | None = None
     liveness: LivenessStage | None = None
     exporter: Exporter | None = None
+    # Read by task handlers (ctx.services): WP9's HandlerContext and WP5's CvParser, bound by jhp/wiring.py.
+    integrations: Any = None
+    cv_parser: Any = None
 
 
 async def acall(fn: Any, *args: Any) -> Any:
