@@ -26,7 +26,8 @@ GOOD = {"ok": True, "structured": GOOD_TRIAGE, "usage": USAGE, "notional_cost_us
 
 def make(rec, secrets=None, **kw):
     secrets = FakeSecrets({"claude_bridge_token": BRIDGE_TOKEN}) if secrets is None else secrets
-    return ClaudeCliProvider(models=MODELS, secrets=secrets, base_url=URL, transport=rec.transport, sleep=no_sleep, **kw)
+    return ClaudeCliProvider(models=MODELS, secrets=secrets, base_url=URL, transport=rec.transport, sleep=no_sleep,
+                             require_gate=False, **kw)
 
 
 def run(coro):
@@ -96,8 +97,9 @@ def test_posts_one_bearer_request_with_trusted_and_untrusted_text_kept_apart():
     assert (request.method, str(request.url)) == ("POST", f"{URL}/v1/complete")
     assert request.headers["authorization"] == f"Bearer {BRIDGE_TOKEN}"
     body = rec.bodies()[0]
-    assert set(body) == {"system", "user", "json_schema", "max_output_tokens", "model_tier"}
+    assert set(body) == {"system", "user", "json_schema", "max_output_tokens", "model_tier", "deadline_s"}
     assert body["model_tier"] == "triage" and body["max_output_tokens"] == 600
+    assert body["deadline_s"] == 25, "the bridge gives up 5 s before the app's own 30 s timeout"
     assert "Senior ML engineer" not in body["system"] and "Senior ML engineer" in body["user"]
     assert "Rubric and confirmed profile." in body["system"]
     assert "$defs" not in json.dumps(body["json_schema"]) and "$ref" not in json.dumps(body["json_schema"])
@@ -127,14 +129,14 @@ def test_every_prompt_schema_fits_the_bridge_limit_once_inlined(prompt):
 # ---------------------------------------------------------------------------------------------- errors
 
 @pytest.mark.parametrize(("kind", "status", "code", "calls"), [
-    ("rate_limited", 429, "rate_limited", 3),
+    ("rate_limited", 429, "rate_limited", 1),
     ("not_logged_in", 502, "invalid_key", 1),
-    ("timeout", 504, "timeout", 3),
-    ("busy", 503, "overloaded", 3),
+    ("timeout", 504, "timeout", 1),
+    ("busy", 503, "overloaded", 1),
     ("bad_output", 502, "bad_output", 1),
-    ("bridge_error", 502, "network", 3),
+    ("bridge_error", 502, "network", 1),
     ("unauthorized", 401, "invalid_key", 1),
-    ("unknown_host", 421, "network", 3),
+    ("unknown_host", 421, "network", 1),
     ("bad_request", 400, "bad_output", 1),
 ])
 def test_bridge_error_kinds_map_to_the_shared_taxonomy(kind, status, code, calls):
@@ -153,9 +155,10 @@ def test_not_logged_in_and_bad_token_say_what_to_do():
 
 
 def test_connection_refused_is_network_with_the_start_the_bridge_hint():
+    rec = rec_of(httpx.ConnectError("refused"))
     with pytest.raises(LLMError) as err:
-        run(make(rec_of(httpx.ConnectError("refused"))).complete(make_request()))
-    assert err.value.code == "network" and str(err.value) == BRIDGE_DOWN_HELP
+        run(make(rec).complete(make_request()))
+    assert err.value.code == "network" and str(err.value) == BRIDGE_DOWN_HELP and len(rec.requests) == 1
 
 
 def test_missing_token_is_invalid_key_and_no_request_is_made():
@@ -261,7 +264,8 @@ def servers():
 
 
 def real_provider(url):
-    return ClaudeCliProvider(models=MODELS, secrets=FakeSecrets({"claude_bridge_token": BRIDGE_TOKEN}), base_url=url, sleep=no_sleep)
+    return ClaudeCliProvider(models=MODELS, secrets=FakeSecrets({"claude_bridge_token": BRIDGE_TOKEN}), base_url=url, sleep=no_sleep,
+                             require_gate=False)
 
 
 def test_redirects_are_not_followed_so_the_token_never_reaches_another_origin(servers):

@@ -18,6 +18,7 @@ import httpx
 from contracts.models import SecretName, Tier
 from contracts.ports import LLMRequest, TestResult
 
+from jhp.llm.attempts import begin_attempt
 from jhp.llm.catalog import Usage
 from jhp.llm.errors import ProviderError
 from jhp.llm.providers.base import BaseProvider, KeyHolder, Prepared, Reply, Repair, repair_text
@@ -26,7 +27,8 @@ URL_ENV = "JHP_CLAUDE_BRIDGE_URL"
 ALLOWED_HOSTS = frozenset({"127.0.0.1", "localhost", "::1", "host.docker.internal", "host-gateway"})
 CONNECT_TIMEOUT_S = 3.0
 STATUS_TIMEOUT_S = 35.0  # the bridge runs `claude auth status` (up to 30 s) before it answers
-HTTP_SLACK_S = 10.0  # the bridge's own timeout fires before ours; ours only guards a hung socket
+DEADLINE_MARGIN_S = 5  # the bridge must give up (and kill claude) this long before the app does
+MIN_DEADLINE_S = 5
 MAX_BRIDGE_SCHEMA_BYTES = 16 * 1024  # the bridge refuses bigger schemas (they travel in an argv element)
 MAX_REPLY_BYTES = 1_048_576
 NOT_LOGGED_IN_HELP = "the claude CLI on the host is not logged in: run `claude` once on the host and log in"
@@ -121,8 +123,12 @@ class ClaudeCliProvider(BaseProvider):
     allowed_tiers = frozenset(Tier)
 
     def __init__(self, *, base_url: str | None = None, transport: httpx.AsyncBaseTransport | None = None,
-                 **kwargs: Any) -> None:
+                 require_gate: bool = True, **kwargs: Any) -> None:
+        # No automatic retries: every retry would start another claude run on the user's subscription. A failed or
+        # timed-out call is reported once; only the single repair call (also counted) follows an unusable answer.
+        kwargs.setdefault("max_retries", 0)
         super().__init__(**kwargs)
+        self._require_gate = require_gate
         self._base_url = validate_bridge_url(base_url) if base_url else bridge_url_from_env()
         self.host = urlsplit(self._base_url).hostname or "" if self._base_url else ""
         self._transport = transport
@@ -134,8 +140,9 @@ class ClaudeCliProvider(BaseProvider):
         flat = inline_schema(schema)
         if len(str(flat).encode("utf-8")) > MAX_BRIDGE_SCHEMA_BYTES:
             raise ProviderError("bad_output", "the output schema is too large for the claude bridge")
+        deadline = max(MIN_DEADLINE_S, int(req.timeout_s) - DEADLINE_MARGIN_S)  # shorter than the app's own timeout
         return {"system": system, "user": user, "json_schema": flat, "max_output_tokens": req.max_output_tokens,
-                "model_tier": req.tier.value}
+                "model_tier": req.tier.value, "deadline_s": deadline}
 
     def _client(self, secret: KeyHolder, timeout_s: float) -> httpx.AsyncClient:
         """Our own client: no redirects (a redirect target must never see the token), no environment proxies or CAs."""
@@ -172,8 +179,11 @@ class ClaudeCliProvider(BaseProvider):
 
     async def _send(self, secret: KeyHolder | None, model: str, req: LLMRequest, prepared: Prepared,
                     schema: dict[str, Any], repair: Repair | None) -> Reply:
+        self._require_url()  # nothing is counted when no request can be made
         payload = self.build_request(model, req, prepared, schema, repair)
-        outcome = await self._call(secret, "POST", "/v1/complete", req.timeout_s + HTTP_SLACK_S, payload)
+        if self._require_gate:
+            begin_attempt()  # counted BEFORE it is sent, and counted even if it then fails or times out
+        outcome = await self._call(secret, "POST", "/v1/complete", req.timeout_s, payload)
         if isinstance(outcome, ProviderError):
             raise outcome
         return reply_from(outcome)
