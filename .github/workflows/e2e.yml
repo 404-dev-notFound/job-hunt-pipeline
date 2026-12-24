@@ -1,0 +1,33 @@
+name: e2e
+
+# Runs the whole product (scripted fake AI model, fake scanner) through its real HTTP API: tests/e2e/run_e2e.py.
+# Weekly and by hand only. It is not a required check and never runs for a pull request: it is slow, and it can
+# only read this repository.
+on:
+  schedule:
+    - cron: "41 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  e2e:
+    name: e2e
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Same step as in docs/quickstart.md for Linux: the containers run as uid 10001.
+      - name: Give the containers the workspace folder
+        run: |
+          mkdir -p workspace/cv workspace/applications
+          sudo chown -R 10001:10001 workspace
+      - name: Build the stack, run the scenario, remove the stack
+        run: python3 tests/e2e/run_e2e.py

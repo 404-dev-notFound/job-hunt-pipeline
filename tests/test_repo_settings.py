@@ -6,6 +6,7 @@ which the tests replace with fakes.
 
 import copy
 import fnmatch
+import itertools
 import json
 import re
 import subprocess
@@ -24,7 +25,7 @@ ADMIN_ROLE_ID = 5
 # --------------------------------------------------------------------------- helpers
 
 
-MATRIX_PLACEHOLDER = "${{ matrix.python }}"
+MATRIX_PLACEHOLDER = re.compile(r"\$\{\{ matrix\.([a-z_]+) \}\}")
 
 
 # Triggers that make a workflow report check runs on a pull request.
@@ -48,8 +49,8 @@ def _workflow_job_names(directory: Path = WORKFLOWS_DIR) -> list[tuple[str, bool
 
     Check names are as GitHub reports them: a job without `name:` is reported under
     its job id. Shapes whose check name would have to be guessed (reusable-workflow
-    calls, matrix keys other than `python`, nameless matrix jobs, other `${{ }}`
-    expressions in a name) fail loudly instead, so a new job can never slip past
+    calls, matrix `include`/`exclude` or computed matrices, matrix keys missing from
+    the name, other `${{ }}` expressions in a name) fail loudly instead, so a new job can never slip past
     the required-checks test.
     """
     found: list[tuple[str, bool, set[str]]] = []
@@ -60,18 +61,17 @@ def _workflow_job_names(directory: Path = WORKFLOWS_DIR) -> list[tuple[str, bool
             where = f"{path.name} job {job_id!r}"
             assert "uses" not in job, f"{where} is a reusable-workflow call; its check names cannot be derived"
             matrix = (job.get("strategy") or {}).get("matrix") or {}
-            unknown = set(matrix) - {"python"}
-            assert not unknown, f"{where} has unsupported matrix key(s) {sorted(unknown)}; extend this helper"
+            plain = isinstance(matrix, dict) and all(isinstance(values, list) for values in matrix.values())
+            assert plain and not {"include", "exclude"} & set(matrix), f"{where} has an unsupported matrix"
             name = job.get("name") or job_id
-            if "${{" in name:
-                versions = matrix.get("python")
-                assert name.count("${{") == 1 and MATRIX_PLACEHOLDER in name and versions, (
-                    f"{where} has an unsupported name expression: {name!r}"
-                )
-                names.update(name.replace(MATRIX_PLACEHOLDER, str(v)) for v in versions)
-            else:
-                assert not matrix, f"{where} has a matrix but its name does not use it; check names are ambiguous"
-                names.add(name)
+            used = MATRIX_PLACEHOLDER.findall(name)
+            assert name.count("${{") == len(used) and set(used) <= set(matrix), (
+                f"{where} has an unsupported name expression: {name!r}"
+            )
+            assert set(used) == set(matrix), f"{where} has a matrix key its name does not use; check names are ambiguous"
+            for values in itertools.product(*matrix.values()):
+                row = dict(zip(matrix, values, strict=True))
+                names.add(MATRIX_PLACEHOLDER.sub(lambda match, row=row: str(row[match[1]]), name))
         found.append((path.name, bool(_triggers(workflow) & PR_TRIGGERS), names))
     return found
 
@@ -306,7 +306,7 @@ def test_required_checks_match_workflow_job_names():
 
 def test_real_non_pr_workflows_are_exempt_automatically():
     by_file = {name: (on_pr, jobs) for name, on_pr, jobs in _workflow_job_names()}
-    for filename in ("scorecard.yml", "release.yml"):
+    for filename in ("scorecard.yml", "release.yml", "e2e.yml"):
         on_pr, jobs = by_file[filename]
         assert on_pr is False, f"{filename} unexpectedly triggers on pull requests"
         assert jobs and jobs.isdisjoint(ars.REQUIRED_CHECKS)
@@ -399,20 +399,31 @@ def test_python_matrix_name_is_expanded(tmp_path):
     assert _rendered_job_names(tmp_path) == {"test (3.12)", "test (3.x)"}
 
 
+def test_two_matrix_keys_expand_to_every_combination(tmp_path):
+    job = {
+        "name": "build (${{ matrix.image }}, ${{ matrix.arch }})",
+        "strategy": {"matrix": {"image": ["a", "b"], "arch": ["x", "y"]}},
+        "runs-on": "x",
+    }
+    _write_workflow(tmp_path, "b.yml", {"b": job})
+    assert _rendered_job_names(tmp_path) == {"build (a, x)", "build (a, y)", "build (b, x)", "build (b, y)"}
+
+
 @pytest.mark.parametrize(
     "job, message",
     [
         (
-            {"name": "t (${{ matrix.os }})", "strategy": {"matrix": {"os": ["a", "b"]}}, "runs-on": "x"},
-            "unsupported matrix key",
+            {"name": "t (${{ matrix.os }})", "strategy": {"matrix": {"os": "${{ fromJSON(x) }}"}}, "runs-on": "x"},
+            "unsupported matrix",
         ),
+        ({"name": "t (${{ matrix.os }})", "strategy": {"matrix": {"python": ["3"]}}}, "unsupported name expression"),
         (
-            {"name": "t", "strategy": {"matrix": {"python": ["3.12"], "os": ["a"]}}, "runs-on": "x"},
-            "unsupported matrix key",
+            {"name": "t (${{ matrix.os }})", "strategy": {"matrix": {"python": ["3.12"], "os": ["a"]}}, "runs-on": "x"},
+            "ambiguous",
         ),
         (
             {"name": "t (${{ matrix.python }})", "strategy": {"matrix": {"python": ["3.12"], "include": []}}},
-            "unsupported matrix key",
+            "unsupported matrix",
         ),
         ({"uses": "./.github/workflows/reusable.yml"}, "reusable-workflow"),
         ({"name": "t (${{ github.event_name }})", "runs-on": "x"}, "unsupported name expression"),
