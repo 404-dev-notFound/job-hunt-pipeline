@@ -8,6 +8,7 @@ site enforces its terms.
 | Tool | What it does | Risk |
 |---|---|---|
 | `linkedin-guest/` (T3) | reads LinkedIn's public guest job pages slowly, without logging in, and posts them to your app | LinkedIn forbids automated access; your IP may be throttled or blocked |
+| `claude-bridge/` | lets the app use your own logged-in `claude` CLI through a loopback bridge (no API key): EXPERIMENTAL | Anthropic may treat automated use of a subscription as against its terms; your plan limits apply. See `docs/CLAUDE_BRIDGE.md` |
 | `profile-helper/` (T4) | design notes only, nothing shipped | would use a logged-in browser profile: account restriction risk |
 
 Common rules: pacing of 8 to 15 seconds between requests, stop at the first wall (login, CAPTCHA, "verify you are

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import threading
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -32,12 +33,16 @@ def month_start(now: datetime) -> str:
     return now.astimezone(timezone.utc).strftime("%Y-%m-01T00:00:00Z")
 
 
+ATTEMPT_MARK = ":attempt"  # model suffix of the zero-token rows that count call attempts (see jhp.llm.attempts)
+
+
 class UsageLedger:
     """ai_usage: one row per provider call (including calls that failed after spending tokens)."""
 
     def __init__(self, engine: Engine, clock: Clock) -> None:
         self._engine = engine
         self._clock = clock
+        self._attempt_lock = threading.Lock()
 
     def record(self, *, run_step_id: int | None, provider: str, model: str, tier: str, tokens_in: int,
                tokens_out: int, tokens_cached: int, est_cost_usd: float) -> None:
@@ -56,6 +61,27 @@ class UsageLedger:
         with self._engine.connect() as conn:
             usd, tokens = conn.execute(query).one()
         return float(usd), int(tokens)
+
+    def calls_since(self, since_iso: str, provider: str) -> int:
+        """Attempts counted since `since_iso` (rows written by reserve_attempt, successful or not)."""
+        usage = tables.ai_usage
+        query = select(func.count()).select_from(usage).where(
+            usage.c.ts >= since_iso, usage.c.provider == provider, usage.c.model.like(f"%{ATTEMPT_MARK}"))
+        with self._engine.connect() as conn:
+            return int(conn.execute(query).scalar_one())
+
+    def calls_today(self, provider: str) -> int:
+        return self.calls_since(day_start(self._clock.now()), provider)
+
+    def reserve_attempt(self, *, provider: str, model: str, tier: str, run_step_id: int | None, limit: int) -> bool:
+        """Counts one call attempt BEFORE it is sent: False (and no row) when today's cap is already reached.
+        The row has zero tokens and zero cost; it exists only so that failed and timed-out attempts are counted."""
+        with self._attempt_lock:
+            if self.calls_today(provider) >= limit:
+                return False
+            self.record(run_step_id=run_step_id, provider=provider, model=f"{model}{ATTEMPT_MARK}", tier=tier,
+                        tokens_in=0, tokens_out=0, tokens_cached=0, est_cost_usd=0.0)
+        return True
 
     def today(self) -> tuple[float, int]:
         return self.totals_since(day_start(self._clock.now()))
