@@ -2,7 +2,18 @@
 #   init   python -m jhp.init_main      (one-shot, creates master.key + scanner.token)
 #   api    uvicorn jhp.api.app:app      (published on 127.0.0.1:8765 by compose)
 #   worker python -m jhp.worker.main
-# Base image pinned by digest (Dependabot docker ecosystem keeps it current).
+# The api image also carries the built UI (frontend/dist -> /app/jhp/static), served by the api itself.
+# Base images pinned by digest (Dependabot docker ecosystem keeps it current).
+
+# Stage 1: build the single-page app from the lockfile (no install scripts); `npm run build` also enforces the bundle budget.
+FROM node:22-trixie-slim@sha256:8aab0e10f343ab58893adc2250a47ec2bd1d3bf0d255e2d971a3045abbaea4e1 AS frontend
+WORKDIR /src/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --ignore-scripts
+COPY frontend/ ./
+# The UI's mock fixtures are imported from ../backend/contracts (relative to /src/frontend/src/mocks).
+COPY backend/contracts/ /src/backend/contracts/
+RUN npm run build
 
 FROM python:3.12-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016 AS build
 ENV PIP_DISABLE_PIP_VERSION_CHECK=1 PYTHONDONTWRITEBYTECODE=1
@@ -23,6 +34,7 @@ COPY --from=build /opt/venv /opt/venv
 # not writable by the service user) whatever the build host's file modes are, e.g. on Windows.
 COPY --chmod=0755 backend/jhp/ /app/jhp/
 COPY --chmod=0755 backend/contracts/ /app/contracts/
+COPY --from=frontend --chmod=0755 /src/frontend/dist/ /app/jhp/static/
 WORKDIR /app
 USER 10001:10001
 EXPOSE 8765
