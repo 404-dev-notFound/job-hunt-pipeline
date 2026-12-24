@@ -123,7 +123,9 @@ class ScanStage(Protocol):
 class PostingSink(Protocol):
     """Where the default scan stage lands a scanner job line (WP2/WP9 own the inbox INSERT)."""
 
-    def add(self, posting: NormalizedPosting) -> None: ...
+    def add(self, posting: NormalizedPosting) -> bool:
+        """False when this posting was already queued by an earlier scan."""
+        ...
 
 
 @runtime_checkable

@@ -80,7 +80,7 @@ class HttpScannerClient:
                         continue
                     try:
                         yield parse_scanner_line(line)
-                    except (ValueError, ValidationError):
+                    except (ValueError, ValidationError, RecursionError):  # RecursionError: thousands of nested brackets
                         self.skipped_lines += 1
         except httpx.HTTPError as err:
             raise ScannerError(f"scanner unreachable ({type(err).__name__})") from err
@@ -94,7 +94,7 @@ class HttpScannerClient:
             raise self._fail(f"refused {path}", response)
         try:
             return response.json()
-        except ValueError as err:
+        except (ValueError, RecursionError) as err:
             raise self._fail(f"answered {path} with invalid JSON") from err
 
     def fetch_posting(self, url: str) -> FetchPostingResponse:

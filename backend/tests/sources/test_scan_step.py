@@ -69,6 +69,8 @@ def test_postings_land_in_the_inbox_once_even_when_reported_again(engine):
     assert tuple(host) == ("jobs.example.com", "scanner")
     stage(engine, Scripted([job_line(a), result(a, "reachable", 1)])).run(2)
     assert count(engine, tables.inbox) == 2  # same URL: not queued twice
+    with engine.connect() as conn:
+        assert conn.execute(select(tables.scan_cycles.c.postings_new).order_by(tables.scan_cycles.c.id)).scalars().all() == [2, 0]
 
 
 def test_the_request_carries_only_enabled_sources_and_a_cycle_is_recorded(engine):
@@ -129,3 +131,32 @@ def test_one_bad_posting_or_a_failing_netlog_never_stops_the_scan(engine):
     step = SourceScanStage(Scripted([net(), job_line(a), result(a, "reachable")]), SourcesStore(engine), Broken(), DeadLog())
     summary = step.run(1)
     assert (summary.postings, summary.skipped_lines, summary.sources_ok) == (0, 1, 1)
+
+
+def test_a_result_for_a_source_that_was_not_asked_about_is_ignored(engine):
+    """A compromised scanner must not be able to switch off sources it was never sent."""
+    asked, off = add_source(engine, "asked"), add_source(engine, "off", enabled=0, fail_count=4)
+    summary = stage(engine, Scripted([result(asked, "reachable"), result(off, "server", 0), result(999_999, "server", 0)])).run(1)
+    assert (summary.sources_ok, summary.sources_failed, summary.skipped_lines) == (1, 0, 2)
+    assert SourcesStore(engine).get(off).fail_count == 4
+
+
+def test_only_the_first_result_of_a_source_counts_in_one_scan(engine):
+    bad = add_source(engine, "bad")
+    summary = stage(engine, Scripted([result(bad, "server", 0)] * 20)).run(1)
+    source = SourcesStore(engine).get(bad)
+    assert source.fail_count == 1 and source.enabled and (summary.sources_failed, summary.skipped_lines) == (1, 19)
+
+
+def test_one_scan_lands_at_most_five_thousand_postings(engine):
+    a = add_source(engine, "alpha")
+    landed = []
+
+    class Memory:
+        def add(self, posting):
+            landed.append(posting.url)
+            return True
+
+    lines = (job_line(a, f"https://jobs.example.com/acme/openings/{n}") for n in range(5003))
+    summary = SourceScanStage(Scripted(lines), SourcesStore(engine), Memory()).run(1)
+    assert len(landed) == summary.postings == 5000 and summary.skipped_lines == 3
