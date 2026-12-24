@@ -38,6 +38,10 @@ class TaskQueue(Protocol):
 
     def enqueue(self, kind: TaskKind, payload: dict[str, Any]) -> int: ...
 
+    def status(self, task_id: int) -> str | None:
+        """The task's status, or None when there is no such task (a read; WP6 stays the only writer of it)."""
+        ...
+
 
 @runtime_checkable
 class ScheduleWriter(Protocol):
