@@ -17,9 +17,10 @@ NONCE_BYTES = 8
 # Unicode tag characters (invisible ASCII smuggling), zero-width and bidi controls, BOM, line/paragraph
 # separators, and C0/C1 controls other than tab and newline.
 _INVISIBLE = re.compile(
+    "(?![\t\n])"
     "[\U000e0000-\U000e007f"
     "\u200b-\u200f\u2028-\u202e\u2060-\u2064\u2066-\u2069\ufeff\u00ad\u061c\u180e"
-    "\x00-\x08\x0b-\x1f\x7f-\x9f]"
+    "\x00-\x1f\x7f-\x9f]"
 )
 # Latin letters of the tag name and the Cyrillic/Greek/other letters that render the same.
 _HOMOGLYPHS = {"u": "\u03c5\u057d", "n": "\u0578", "t": "\u0442\u03c4", "r": "\u0433", "s": "\u0455",
