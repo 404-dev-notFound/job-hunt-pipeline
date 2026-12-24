@@ -268,7 +268,7 @@ def test_saving_another_step_or_a_confirmed_proposal_never_repeats_a_failed_ai_c
 
 def test_a_failed_proposal_does_not_block_saving_a_new_ai_provider(h):
     base = _asked_once(h, "failed")
-    h.settings.update_section("ai", {"status": "invalid"})
+    h.settings.update_section("ai", {"status": "untested"})
     saved = h.service.put_state(state(1, [0], **base, hunt=OTHER))
     assert saved.step == 1 and len(h.tasks.tasks) == 1
 
