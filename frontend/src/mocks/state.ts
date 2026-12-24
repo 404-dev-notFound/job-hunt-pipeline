@@ -8,6 +8,9 @@ export interface MockState {
   settings: T.Settings;
   secrets: T.SecretInfo[];
   facts: T.FactCard[];
+  /** Facts the fake CV parser finds on the next upload. */
+  parsedFacts: T.FactCard[];
+  baseCv: T.BaseCvInfo | null;
   contacts: T.Contact[];
   documents: T.DocumentInfo[];
   documentText: Record<number, string>;
@@ -74,6 +77,8 @@ export function freshState(): MockState {
       { ...fixtures.fact },
       { ...fixtures.fact, id: 4, kind: "experience", data: { employer: "Example Labs", title: "ML Engineer" }, source_quote: "ML Engineer, Example Labs", status: "unverified" },
     ],
+    parsedFacts: [],
+    baseCv: { ...fixtures.baseCv },
     contacts: [{ ...fixtures.contact }],
     documents: [
       doc(13, "tailored_tex", "cv.tex", "application/x-tex"),
@@ -113,3 +118,17 @@ export const getMockState = (): MockState => state;
 export const resetMockState = (): void => {
   state = freshState();
 };
+
+/** The state right after `docker compose up`: nothing saved, no key, no CV, only the shipped sources. */
+export function startFreshInstall(): MockState {
+  const { settings, facts } = state;
+  const unreviewed = facts.map((fact) => ({ ...fact, status: "unverified" as const, confirmed_at: null }));
+  Object.assign(state, {
+    jobs: [], secrets: [], facts: [], parsedFacts: unreviewed, baseCv: null, runs: [], tasks: [],
+    settings: { ...settings, privacy_ack_version: null, ack_at: null, wizard: { step: 0, completed_steps: [], data: {} }, ai: { ...settings.ai, status: "untested" } },
+    wizard: { step: 0, completed_steps: [], data: {} },
+    profile: { version: 1, target_titles: [], target_locations: [], template_id: null },
+    schedule: { ...state.schedule, enabled: false, last_run_at: null, next_run_at: null },
+  } satisfies Partial<MockState>);
+  return state;
+}

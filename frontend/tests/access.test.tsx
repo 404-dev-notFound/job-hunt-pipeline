@@ -1,7 +1,8 @@
-import { screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it } from "vitest";
+import { App } from "@/App";
 import { clearUnauthorized, readAccessFragment } from "@/api/access";
 import { MOCK_ACCESS_TOKEN } from "@/mocks/handlers";
 import { server } from "@/mocks/server";
@@ -30,6 +31,13 @@ describe("access token session", () => {
     expect(window.location.href).not.toContain(MOCK_ACCESS_TOKEN);
     expect(window.localStorage.length).toBe(0);
     expect(JSON.stringify(Object.entries(window.sessionStorage))).not.toContain(MOCK_ACCESS_TOKEN);
+  });
+
+  it("opens the app, not a missing page, from the login link with the real hash router", async () => {
+    window.history.replaceState(null, "", `/#access=${MOCK_ACCESS_TOKEN}`);
+    render(<App />);
+    expect(await screen.findByRole("heading", { level: 1 })).not.toHaveTextContent("Page not found");
+    expect(window.location.hash).toBe("#/");
   });
 
   it("shows the login screen when the link is rejected", async () => {
