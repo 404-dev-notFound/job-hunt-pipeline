@@ -10,7 +10,7 @@ from collections.abc import Awaitable, Callable
 from contracts.models import Caps, Tier
 from contracts.ports import LLMError, LLMRequest, LLMResult
 
-from jhp.llm.budget import BudgetGuard, estimate_call
+from jhp.llm.budget import CALLS_PER_REQUEST, BudgetGuard, estimate_call
 from jhp.llm.catalog import Usage, load_catalog
 from jhp.llm.errors import ProviderError
 from jhp.llm.ledger import UsageLedger
@@ -34,16 +34,26 @@ class Spender:
 
     async def run(self, req: LLMRequest, *, provider_id: str, model: str, caps: Caps,
                   call: Callable[[], Awaitable[LLMResult]]) -> LLMResult:
-        reservation = self._guard.reserve(estimate_call(req, model, provider_id), caps)
+        estimate = estimate_call(req, model, provider_id)
+        reservation = self._guard.reserve(estimate, caps)
         usd, tokens = 0.0, 0
         try:
             result = await call()
         except LLMError as exc:
             spent = exc.spent if isinstance(exc, ProviderError) else None
+            tokens_in = tokens_out = cached = 0
             if spent is not None and (spent.total_in or spent.output_tokens):  # a failed repair still cost money
                 usd = load_catalog().estimate_cost(model, provider_id, spent)
-                tokens = spent.total_in + spent.output_tokens
-                self._ledger_row(req, provider_id, model, spent.total_in, spent.output_tokens, spent.cache_read_tokens, usd)
+                tokens_in, tokens_out, cached = spent.total_in, spent.output_tokens, spent.cache_read_tokens
+            if exc.code == "timeout":
+                # The provider answered nothing, but the request may have been generated and billed. Book one send's
+                # worst case so the run, day and month caps see it (a job that always times out cannot run free).
+                usd += estimate.usd / CALLS_PER_REQUEST
+                tokens_in += estimate.tokens_in // CALLS_PER_REQUEST
+                tokens_out += estimate.tokens_out // CALLS_PER_REQUEST
+            tokens = tokens_in + tokens_out
+            if tokens:
+                self._ledger_row(req, provider_id, model, tokens_in, tokens_out, cached, usd)
             raise
         else:
             usd, tokens = result.est_cost_usd, result.tokens_in + result.tokens_out

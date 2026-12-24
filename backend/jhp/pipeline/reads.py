@@ -5,7 +5,7 @@ import json
 from datetime import datetime, timedelta
 
 from pydantic import ValidationError
-from sqlalchemy import Engine, and_, exists, func, select
+from sqlalchemy import Engine, and_, exists, func, or_, select
 
 from contracts import tables
 from contracts.models import ScanSource
@@ -13,12 +13,28 @@ from jhp.pipeline.clock import from_iso
 from jhp.pipeline.ports import ContactView, DocView, JobView
 
 MAX_SOURCES = 1000
-# Evaluate failures that say nothing about the job itself (provider or budget trouble) never count toward the bound.
-TRANSIENT_CODES = ("rate_limited", "overloaded", "timeout", "network", "invalid_key", "no_credit", "budget_stopped")
+# Failures that say nothing about the job itself (provider or budget trouble) never count toward the bound. A TIMEOUT does
+# count: the request was sent and may have been billed, and the same posting will time out again. So does a step a crashed
+# process left `running` (the run is over but the step never finished).
+TRANSIENT_CODES = ("rate_limited", "overloaded", "network", "invalid_key", "no_credit", "budget_stopped")
+RUN_OVER = ("succeeded", "partial", "failed", "budget_stopped", "skipped_missed", "cancelled")
 MAX_EVALUATE_FAILURES = 3
 BACKOFF_BASE = timedelta(hours=1)
 BACKOFF_CAP = timedelta(hours=24)
 CANDIDATE_FACTOR = 5  # look past jobs that are in backoff
+
+
+def _counted(step_name: str):
+    """SQL condition on run_steps rows that count as a failed attempt of `step_name` for their job."""
+    s, r = tables.run_steps, tables.runs
+    crashed = and_(s.c.status == "running", exists().where(and_(r.c.id == s.c.run_id, r.c.status.in_(RUN_OVER))))
+    return and_(s.c.name == step_name, or_(and_(s.c.status == "failed", s.c.error_code.not_in(TRANSIENT_CODES)), crashed))
+
+
+def _exhausted(step_name: str, job_id_column):
+    """SQL: the job has used up its attempts at `step_name` (checked in the query so dead jobs never fill the window)."""
+    s = tables.run_steps
+    return select(func.count()).where(s.c.job_id == job_id_column, _counted(step_name)).scalar_subquery() >= MAX_EVALUATE_FAILURES
 
 
 def _due(failures: tuple[int, datetime | None] | None, now: datetime) -> bool:
@@ -50,15 +66,13 @@ class SqlPipelineReads:
         evaluated = exists().where(and_(s.c.job_id == j.c.job_id, s.c.name == "evaluate", s.c.status == "succeeded"))
         with self.engine.connect() as conn:
             candidates = [r.job_id for r in conn.execute(
-                select(j.c.job_id).where(j.c.status == "Queued", ~evaluated)
+                select(j.c.job_id).where(j.c.status == "Queued", ~evaluated, ~_exhausted("evaluate", j.c.job_id))
                 .order_by(j.c.created_at, j.c.job_id).limit(limit * CANDIDATE_FACTOR)).all()]
             if not candidates:
                 return []
             failed = {r.job_id: (r.n, from_iso(r.last)) for r in conn.execute(
-                select(s.c.job_id, func.count().label("n"), func.max(s.c.finished_at).label("last"))
-                .where(s.c.name == "evaluate", s.c.status == "failed", s.c.job_id.in_(candidates),
-                       s.c.error_code.not_in(TRANSIENT_CODES))
-                .group_by(s.c.job_id)).all()}
+                select(s.c.job_id, func.count().label("n"), func.max(func.coalesce(s.c.finished_at, s.c.started_at)).label("last"))
+                .where(_counted("evaluate"), s.c.job_id.in_(candidates)).group_by(s.c.job_id)).all()}
         ready = [job_id for job_id in candidates if _due(failed.get(job_id), now)]
         return ready[:limit]
 
