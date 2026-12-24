@@ -216,7 +216,7 @@ STATE = "a" * 32
 def test_oauth_callback_skips_only_the_token_and_validates_its_query(env):
     ok = env.bare.get(f"{CALLBACK}?state={STATE}&code=4%2F0AbCd-ef_gh&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fgmail.readonly"
                       "&authuser=0&prompt=consent&iss=https%3A%2F%2Faccounts.google.com")
-    assert ok.status_code == 404  # passed the guard; no route yet (WP9 adds it)
+    assert ok.status_code not in (400, 401, 403)  # passed the guard; the WP9 route then refuses an unknown state
     assert env.bare.get(f"{CALLBACK}?state={STATE}&error=access_denied").status_code == 404
 
 
@@ -267,9 +267,8 @@ def test_internal_integration_rows_are_not_addressable_through_the_generic_endpo
     assert env.bare.get(f"/api/integrations/{name}").status_code == 401  # and the token still comes first
 
 
-def test_public_integration_names_reach_the_route(env, integrations_probe):
-    # NOTE for WP9: declare the route as `/api/integrations/{name}` (one segment, typed to IntegrationName), never
-    # `{name:path}`; the guard judges the first path segment after /api/integrations/.
+def test_public_integration_names_reach_the_real_route(env):
+    # WP9 declares the route as `/api/integrations/{name}` (one segment, typed to IntegrationName), never `{name:path}`;
+    # the guard judges the first path segment after /api/integrations/.
     for name in ("alerts", "gmail", "apollo", "tiers"):
         assert env.client.get(f"/api/integrations/{name}").status_code == 200
-    assert integrations_probe == ["alerts", "gmail", "apollo", "tiers"]

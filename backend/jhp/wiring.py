@@ -1,0 +1,199 @@
+"""The worker's composition root (WP11): every real implementation is bound here and nowhere else.
+
+`jhp.worker.main.load_services` imports this module and calls `build_services(engine)`. Binding happens once per
+process, in this order: key and secret store, repositories, the LLM router (budget guard, breaker, cache, ledger),
+the module-level handler configuration (test_ai_key, propose_template), then the pipeline `Services`.
+
+A pipeline port whose package is not merged yet stays unbound and `build_services` returns None: the worker then
+keeps serving the schedule and the task queue, and queued runs wait (a warning names what is missing). Nothing
+here is a test double; the doubles of the end-to-end test live in tests/ only.
+"""
+from __future__ import annotations
+
+import logging
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+from sqlalchemy import Engine, func, select
+
+from contracts import tables
+from contracts.env import ENV_VARS
+from contracts.ports import Clock, SettingsRepo
+from jhp.composition import SqlContactLookup, SqlJobContexts, build_wizard_service
+from jhp.core import crypto
+from jhp.core.config import AppConfig, load_config
+from jhp.cv.builder import CvPipeline
+from jhp.cv.documents import BlobStore, DocumentStore
+from jhp.cv.facts import FactStore
+from jhp.cv.parse import CvParser
+from jhp.cv.render_client import SpoolRenderClient
+from jhp.db.contacts_repo import SqlContactsRepo
+from jhp.db.jobs_repo import SqlJobsRepo
+from jhp.db.secret_store import DbSecretStore
+from jhp.db.settings_repo import SqlSettingsRepo
+from jhp.db.integration_secrets import register_integration_secrets
+from jhp.drafts.service import DraftService
+from jhp.integrations.apollo import ApolloLimits
+from jhp.integrations.wiring import IntegrationServices
+from jhp.llm.breaker import BLOCKING_STATUSES, CircuitBreaker
+from jhp.llm.budget import BudgetGuard
+from jhp.llm.factory import default_factory
+from jhp.llm.ledger import CacheStore, SqlEgressLog, UsageLedger
+from jhp.llm.prompts import PromptLibrary
+from jhp.llm.router import Router
+from jhp.onboarding import deps as onboarding_deps
+from jhp.onboarding.store import SqlProfileRepo
+from jhp.pipeline.clock import SystemClock
+from jhp.pipeline.events import DbEventSink
+from jhp.pipeline.ports import BudgetCheck, RunUsage
+from jhp.pipeline.reads import SqlPipelineReads
+from jhp.pipeline.scanner_http import HttpScannerClient
+from jhp.pipeline.services import Services
+from jhp.worker.handlers import ai as ai_handlers
+from jhp.worker.handlers import cv as cv_handlers
+from jhp.worker.handlers.integrations import AlertsSourceImpl, HandlerContext, default_fetcher_factory
+
+log = logging.getLogger("jhp.wiring")
+
+
+class LlmBudget:
+    """The pipeline's BudgetPort over WP4's ledger: ask before an AI step, read the run's spend when closing."""
+
+    def __init__(self, engine: Engine, ledger: UsageLedger, settings: SettingsRepo) -> None:
+        self._engine = engine
+        self._ledger = ledger
+        self._settings = settings
+
+    def usage(self, run_id: int) -> RunUsage:
+        spend, steps = tables.ai_usage, tables.run_steps
+        query = (select(func.coalesce(func.sum(spend.c.tokens_in), 0), func.coalesce(func.sum(spend.c.tokens_out), 0),
+                        func.coalesce(func.sum(spend.c.est_cost_usd), 0.0))
+                 .select_from(spend.join(steps, steps.c.id == spend.c.run_step_id)).where(steps.c.run_id == run_id))
+        with self._engine.connect() as conn:
+            tokens_in, tokens_out, usd = conn.execute(query).one()
+        return RunUsage(tokens_in=int(tokens_in), tokens_out=int(tokens_out), est_cost_usd=float(usd))
+
+    def check(self, run_id: int) -> BudgetCheck:
+        ai = self._settings.get().ai
+        if ai.status in BLOCKING_STATUSES:
+            return BudgetCheck(False, "ai_paused")
+        caps, run = ai.caps, self.usage(run_id)
+        day_usd, day_tokens = self._ledger.today()
+        month_usd, _ = self._ledger.month()
+        for reason, spent, cap in (
+            ("run_usd", run.est_cost_usd, caps.usd_per_run), ("run_tokens", run.tokens_in + run.tokens_out, caps.tokens_per_run),
+            ("day_usd", day_usd, caps.usd_per_day), ("day_tokens", day_tokens, caps.tokens_per_day),
+            ("month_usd", month_usd, caps.usd_per_month),
+        ):
+            if spent >= cap:
+                return BudgetCheck(False, reason)
+        return BudgetCheck(True)
+
+
+@dataclass
+class WorkerWiring:
+    config: AppConfig
+    engine: Engine
+    clock: Clock
+    secrets: DbSecretStore
+    settings: SqlSettingsRepo
+    router: Router
+    library: PromptLibrary
+    budget: LlmBudget
+    cv: CvPipeline
+    drafts: DraftService
+    documents: DocumentStore
+    parser: CvParser
+    integrations: HandlerContext
+
+
+@dataclass
+class _CvStack:
+    cv: CvPipeline
+    drafts: DraftService
+    parser: CvParser
+    docs: DocumentStore
+
+
+def _cv_stack(engine: Engine, config: AppConfig, clock: Clock, router: Router, settings: SqlSettingsRepo) -> _CvStack:
+    """WP5: the CV builder, the drafts service and the parse_cv parser share one fact store, one document store and the
+    spool render client (the render sidecar has no network; the worker talks to it through the spool volume)."""
+    facts, docs = FactStore(engine), DocumentStore(engine, clock.now)
+    blobs = BlobStore(config.data_dir, config.workspace_dir)
+    render = SpoolRenderClient(os.environ.get("JHP_SPOOL_DIR", ENV_VARS["JHP_SPOOL_DIR"].default))
+    contexts, profiles, jobs = SqlJobContexts(engine), SqlProfileRepo(engine), SqlJobsRepo(engine)
+    cv = CvPipeline(llm=router, render=render, facts=facts, docs=docs, blobs=blobs, jobs=jobs, contexts=contexts,
+                    profile=profiles, now=clock.now)
+    drafts = DraftService(llm=router, facts=facts, docs=docs, blobs=blobs, contexts=contexts, profile=profiles,
+                          contacts=SqlContactsRepo(engine), contact_lookup=SqlContactLookup(engine), now=clock.now)
+    return _CvStack(cv, drafts, CvParser(llm=router, render=render, facts=facts, docs=docs, blobs=blobs), docs)
+
+
+def _integrations(engine: Engine, config: AppConfig, secrets: DbSecretStore, settings: SqlSettingsRepo,
+                  clock: Clock) -> HandlerContext:
+    """WP9: the context its task handlers read as `ctx.services.integrations`. Outbound calls go through its SafeFetcher
+    (https/443, public addresses only, host-only network_log rows) or the scanner client (fetch_url)."""
+    register_integration_secrets(engine)
+    services = IntegrationServices.create(engine, secrets, settings, clock=clock, extension_id=config.extension_id,
+                                          public_origin=config.public_origin, contacts=SqlContactsRepo(engine))
+    return HandlerContext(services=services, fetcher_for=default_fetcher_factory(services), scanner=HttpScannerClient(),
+                          apollo_limits=ApolloLimits.load_default())
+
+
+def wire_worker(engine: Engine, config: AppConfig | None = None, master_key: bytes | None = None) -> WorkerWiring:
+    """Open the stores, build the LLM router and bind the module-level handler dependencies."""
+    config = config or load_config()
+    key = master_key or crypto.load_master_key(config.master_key_file)
+    clock = SystemClock()
+    secrets, settings = DbSecretStore(engine, key), SqlSettingsRepo(engine)
+    ledger = UsageLedger(engine, clock)
+    router = Router(settings=settings, factory=default_factory(secrets, SqlEgressLog(engine, clock)), ledger=ledger,
+                    cache=CacheStore(engine, clock), guard=BudgetGuard(ledger), breaker=CircuitBreaker(settings, clock, secrets),
+                    clock=clock)
+    library = PromptLibrary()
+    ai_handlers.configure(ai_handlers.AiHandlerDeps(
+        factory=default_factory(secrets, SqlEgressLog(engine, clock)), secrets=secrets, settings=settings, clock=clock,
+        library=library, spender=router.spender))
+    onboarding_deps.configure(lambda: build_wizard_service(engine, settings, secrets, clock))
+    onboarding_deps.configure_llm(lambda: router)
+    stack = _cv_stack(engine, config, clock, router, settings)
+    cv_handlers.configure(lambda _ctx: stack.parser)
+    return WorkerWiring(config=config, engine=engine, clock=clock, secrets=secrets, settings=settings, router=router,
+                        library=library, budget=LlmBudget(engine, ledger, settings), cv=stack.cv, drafts=stack.drafts,
+                        documents=stack.docs, parser=stack.parser, integrations=_integrations(engine, config, secrets, settings, clock))
+
+
+def assemble_services(wired: WorkerWiring, *, scorer=None, ingest=None, **optional) -> Services | None:
+    """The pipeline's ports over the real repositories. None (and a warning) while a required port is unbound."""
+    required = {"scorer": scorer, "ingest": ingest}
+    missing = sorted(name for name, port in required.items() if port is None)
+    if missing:
+        log.warning("pipeline services are not fully wired (missing: %s); queued runs wait", ", ".join(missing))
+        return None
+    engine, clock = wired.engine, wired.clock
+    return Services(
+        engine=engine, clock=clock, reads=SqlPipelineReads(engine), jobs=SqlJobsRepo(engine), scorer=scorer, ingest=ingest,
+        cv=wired.cv, drafts=wired.drafts, documents=wired.documents, settings=wired.settings, profile=SqlProfileRepo(engine),
+        workspace=Path(wired.config.workspace_dir), events=DbEventSink(engine, clock.now), budget=wired.budget,
+        alerts=AlertsSourceImpl(wired.integrations), integrations=wired.integrations, cv_parser=wired.parser, **optional)
+
+
+@dataclass(frozen=True)
+class TaskServices:
+    """What task handlers read from `ctx.services` while the pipeline Services are not complete: the WP9 context and the
+    WP5 parser. They work (paste-URL fetch, Gmail connect, CV parse) whether or not a run can start."""
+
+    integrations: HandlerContext
+    cv_parser: CvParser
+
+
+def build_runtime(engine: Engine) -> tuple[Services | None, TaskServices]:
+    """Bind everything that exists. Returns the pipeline Services (None while a port is unbound) and the task services."""
+    wired = wire_worker(engine)
+    return assemble_services(wired), TaskServices(integrations=wired.integrations, cv_parser=wired.parser)
+
+
+def build_services(engine: Engine) -> Services | None:
+    """Pipeline Services only (the contract of jhp.worker.main.load_services)."""
+    return build_runtime(engine)[0]

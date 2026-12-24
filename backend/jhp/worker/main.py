@@ -1,8 +1,8 @@
 """Worker entry point: schedule loop, run supervisor and task queue in one process (WP6).
 
 The heartbeat file lets the compose healthcheck tell a live worker from a hung one without opening any port.
-Real service implementations are bound by `jhp.wiring.build_services(engine)` (WP11, Wave 2). Until that module
-exists the worker still serves the schedule, tasks that need no services and the heartbeat; queued runs wait.
+Real service implementations are bound by `jhp.wiring.build_services(engine)` (WP11). While a pipeline port is
+unbound the worker still serves the schedule, the task queue and the heartbeat; queued runs wait.
 """
 from __future__ import annotations
 
@@ -17,8 +17,7 @@ from pathlib import Path
 
 from sqlalchemy import Engine
 
-from jhp.db.engine import database_path
-from jhp.pipeline.engine import make_engine
+from jhp.db.engine import create_db_engine, database_path
 from jhp.pipeline.clock import SystemClock
 from jhp.pipeline.events import DbEventSink
 from jhp.pipeline.runner import PipelineRunner
@@ -79,11 +78,23 @@ def load_services(engine: Engine) -> Services | None:
     return wiring.build_services(engine)
 
 
-def build_service(engine: Engine, data_dir: Path, services: Services | None = None) -> WorkerService:
+def load_runtime(engine: Engine) -> tuple[Services | None, object | None]:
+    """(pipeline Services or None, the services task handlers read). Without jhp.wiring: (None, None)."""
+    try:
+        wiring = importlib.import_module("jhp.wiring")
+    except ModuleNotFoundError as exc:
+        if exc.name != "jhp.wiring":
+            raise
+        log.warning("jhp.wiring is not available; pipeline runs are disabled")
+        return None, None
+    return wiring.build_runtime(engine)
+
+
+def build_service(engine: Engine, data_dir: Path, services: Services | None = None, task_services: object | None = None) -> WorkerService:
     clock = SystemClock()
     store = RunStore(engine)
     events = services.events if services is not None else DbEventSink(engine, clock.now)
-    queue = TaskQueue(engine, clock.now, load_handlers(), services=services, events=events)
+    queue = TaskQueue(engine, clock.now, load_handlers(), services=services if services is not None else task_services, events=events)
     settings = services.settings if services is not None else _SettingsUnavailable()
     return WorkerService(
         store=store, clock=clock, scheduler=Scheduler(store, clock, settings), queue=queue,
@@ -127,8 +138,9 @@ def main(argv: list[str] | None = None) -> int:
     signal.signal(signal.SIGTERM, worker.stop)
     signal.signal(signal.SIGINT, worker.stop)
     path = database_path()
-    engine = make_engine(path)
-    service = build_service(engine, path.parent, load_services(engine))
+    engine = create_db_engine(path)  # WP1's engine: parameters hidden in errors, explicit BEGIN control
+    services, task_services = load_runtime(engine)
+    service = build_service(engine, path.parent, services, task_services)
     asyncio.run(serve(worker, service))
     engine.dispose()
     return 0

@@ -8,6 +8,7 @@ import os
 import sys
 from datetime import datetime, timezone
 
+from jhp.core.redaction import RedactingFormatter
 from jhp.pipeline.redact import redact
 
 _STANDARD = frozenset(logging.LogRecord("x", 0, "", 0, "", (), None).__dict__) | {"message", "asctime"}
@@ -39,7 +40,7 @@ class JsonFormatter(logging.Formatter):
 def configure_logging(level_name: str | None = None) -> None:
     level = LEVELS.get((level_name or os.environ.get("JHP_LOG_LEVEL", "info")).lower(), logging.INFO)
     handler = logging.StreamHandler(sys.stderr)
-    handler.setFormatter(JsonFormatter())
+    handler.setFormatter(RedactingFormatter(JsonFormatter()))  # also masks every registered secret value
     root = logging.getLogger()
     root.handlers = [handler]
     root.setLevel(level)
