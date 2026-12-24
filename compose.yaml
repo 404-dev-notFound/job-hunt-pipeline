@@ -132,7 +132,8 @@ services:
       - jhp_spool:/var/spool/jhp
       - ./workspace:/workspace
     healthcheck:
-      test: ["CMD", "python", "-m", "jhp.worker.main", "--healthcheck"]
+      # Reads the heartbeat file with the standard library only; never import the app here (see the module).
+      test: ["CMD", "python", "-m", "jhp.worker.heartbeat"]
       interval: 60s
       timeout: 5s
       retries: 3

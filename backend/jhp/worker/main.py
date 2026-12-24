@@ -9,7 +9,6 @@ from __future__ import annotations
 import asyncio
 import importlib
 import logging
-import os
 import signal
 import sys
 import time
@@ -23,6 +22,7 @@ from jhp.pipeline.events import DbEventSink
 from jhp.pipeline.runner import PipelineRunner
 from jhp.pipeline.services import Services
 from jhp.pipeline.store import RunStore
+from jhp.worker.heartbeat import HEARTBEAT, TICK_SECONDS, heartbeat_is_fresh
 from jhp.worker.logsetup import configure_logging
 from jhp.worker.loop import TaskQueue
 from jhp.worker.maintenance import Maintenance
@@ -31,10 +31,6 @@ from jhp.worker.scheduler import Scheduler
 from jhp.worker.service import WorkerService
 
 log = logging.getLogger("jhp.worker")
-
-TICK_SECONDS = 30
-HEARTBEAT = Path(os.environ.get("JHP_HEARTBEAT_FILE", "/tmp/worker.heartbeat"))
-MAX_HEARTBEAT_AGE_S = 3 * TICK_SECONDS
 
 
 class Worker:
@@ -58,13 +54,6 @@ class Worker:
             while self.running and time.monotonic() < deadline and (max_ticks is None or ticks < max_ticks):
                 time.sleep(min(1.0, self.tick))
         return ticks
-
-
-def heartbeat_is_fresh(heartbeat: Path = HEARTBEAT, max_age_s: float = MAX_HEARTBEAT_AGE_S) -> bool:
-    try:
-        return time.time() - int(heartbeat.read_text(encoding="ascii")) <= max_age_s
-    except (OSError, ValueError):
-        return False
 
 
 def build_engine(path: Path) -> Engine:
@@ -137,7 +126,7 @@ async def serve(worker: Worker, service: WorkerService, max_ticks: int | None = 
 
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
-    if args == ["--healthcheck"]:
+    if args == ["--healthcheck"]:  # kept for older compose files; compose.yaml runs the light jhp.worker.heartbeat
         return 0 if heartbeat_is_fresh(HEARTBEAT) else 1
     configure_logging()
     worker = Worker()
