@@ -24,7 +24,8 @@ docker compose up -d --wait
 Then open http://127.0.0.1:8765 (today only `/healthz` answers).
 
 On Linux the containers run as uid 10001, so give them the workspace folder once:
-`sudo chown -R 10001:10001 workspace`.
+`sudo chown -R 10001:10001 workspace`. Docker Desktop on Windows and macOS needs nothing here: it shows the folder
+as owned by root inside the containers and lets them write to it.
 
 The `Makefile` has the same commands (`make up`, `make down`, `make logs`).
 
