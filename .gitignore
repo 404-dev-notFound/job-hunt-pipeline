@@ -11,3 +11,7 @@ node_modules/
 frontend/dist/
 workspace/
 .ruff_cache/
+
+# Your own compose settings (docs/quickstart.md); docker compose reads this file by itself.
+compose.override.yaml
+compose.override.yml

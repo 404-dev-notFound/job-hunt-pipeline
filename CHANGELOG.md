@@ -1,0 +1,38 @@
+# Changelog
+
+All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
+and versions follow [Semantic Versioning](https://semver.org/). Before 1.0.0, any minor version may break things.
+
+The release workflow refuses a tag that has no section here.
+
+## [0.1.0] - unreleased
+
+First version meant for people other than the author. Draft: the date is set when the tag is made.
+
+### Added
+
+- **Local stack.** `docker compose up` starts six small services: `init`, `edge`, `api`, `worker`, `scanner` and `render`.
+  One port is published, on `127.0.0.1` only. Only `worker` and `scanner` can reach the internet. All services run as a
+  non-root user, with a read-only file system and no Linux capabilities.
+- **Web app** served by the stack itself: Today, jobs table and board, job detail with drafts and CV changes, CV facts,
+  insights, runs, settings and privacy. It loads nothing from other sites.
+- **Login link.** Every data route needs an access token, which you print on your own machine and can rotate.
+- **AI providers.** Anthropic and Gemini with your own API key; Ollama on your own machine for the first screening step.
+  Spend limits, a usage ledger and a key test are built in.
+- **Experimental Claude CLI bridge**, off by default. Read `docs/CLAUDE_BRIDGE.md` first.
+- **CV pipeline.** Your CV (PDF, Word or LaTeX) becomes a list of facts that you confirm. Tailored CVs are built from
+  confirmed facts only, checked by a guard, and compiled to PDF in a container without network.
+- **Drafts** of screening answers and outreach messages. Nothing is ever sent or submitted.
+- **Job sources.** A scanner for public job boards with an included list for the United Arab Emirates, pasted postings, single posting
+  links, RSS and Google Alerts, CSV import, and optional read-only Gmail alerts with your own Google client.
+- **Optional contact lookup** with your own Apollo key.
+- **Browser extension** (off by default) that saves the job page you are looking at when you click it.
+- **Scoring.** Fixed rules first, then a cheap screening step, then a five-part evaluation with quoted evidence.
+- **Scheduler** with your own run times, catch-up after sleep, and limits on retries.
+- **Your data.** API keys encrypted at rest, a log of every host the app contacted, daily database backups, export to a
+  zip file and "delete everything".
+- **Release workflow** that builds, scans, signs and publishes the images for `linux/amd64` and `linux/arm64`.
+
+### Known limits
+
+See "Known limits" in the README.
