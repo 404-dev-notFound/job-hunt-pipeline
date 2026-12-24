@@ -61,6 +61,7 @@ jobs:
     name: build-scan (${{ matrix.image }}, ${{ matrix.arch }})
     needs: gate
     strategy:
+      fail-fast: false # report the findings of every image, not only the first; publish still needs all of them
       matrix:
         image: [app, edge, scanner, render]
         arch: [amd64, arm64]
