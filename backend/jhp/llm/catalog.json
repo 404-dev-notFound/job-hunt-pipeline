@@ -8,7 +8,8 @@
   "provider_defaults": {
     "anthropic": {"triage": "claude-haiku-5-5", "score": "claude-sonnet-5-5", "tailor": "claude-sonnet-5-5"},
     "gemini": {"triage": "gemini-3.1-flash-lite", "score": "gemini-3.8-flash", "tailor": "gemini-3.8-flash"},
-    "ollama": {"triage": "llama3.1:8b", "score": "llama3.1:8b", "tailor": "llama3.1:8b"}
+    "ollama": {"triage": "llama3.1:8b", "score": "llama3.1:8b", "tailor": "llama3.1:8b"},
+    "claude_cli": {"triage": "haiku", "score": "sonnet", "tailor": "sonnet"}
   },
   "models": {
     "claude-haiku-5-5": {"provider": "anthropic", "in": 0.10, "out": 0.50, "cache_read": 0.01,
@@ -21,6 +22,7 @@
   "unknown_model_price": {
     "anthropic": {"in": 8.00, "out": 40.00, "cache_read": 0.80},
     "gemini": {"in": 4.00, "out": 20.00, "cache_read": 0.40},
-    "ollama": {"in": 0.0, "out": 0.0, "cache_read": 0.0}
+    "ollama": {"in": 0.0, "out": 0.0, "cache_read": 0.0},
+    "claude_cli": {"in": 0.0, "out": 0.0, "cache_read": 0.0}
   }
 }

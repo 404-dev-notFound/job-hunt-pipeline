@@ -8,10 +8,11 @@ from contracts.ports import LLMProvider, SecretStore
 
 from jhp.llm.providers.anthropic import AnthropicProvider
 from jhp.llm.providers.base import EgressPort
+from jhp.llm.providers.claude_cli import ClaudeCliProvider
 from jhp.llm.providers.gemini import GeminiProvider
 from jhp.llm.providers.ollama import OllamaProvider
 
-PROVIDER_IDS = ("anthropic", "gemini", "ollama")
+PROVIDER_IDS = ("anthropic", "gemini", "ollama", "claude_cli")
 
 
 def build_provider(provider_id: str, models: Mapping[Tier, str], *, secrets: SecretStore, egress: EgressPort,
@@ -22,6 +23,8 @@ def build_provider(provider_id: str, models: Mapping[Tier, str], *, secrets: Sec
         return GeminiProvider(models=models, secrets=secrets, egress=egress)
     if provider_id == "ollama":
         return OllamaProvider(models=models, egress=egress)
+    if provider_id == "claude_cli":
+        return ClaudeCliProvider(models=models, secrets=secrets, egress=egress)
     raise ValueError(f"unknown AI provider {provider_id!r}")
 
 

@@ -19,6 +19,7 @@ token or password.
 | `JHP_PUBLIC_ORIGIN` | `http://127.0.0.1:8765` | api | The app's own origin; `http://localhost:8765` is also accepted |
 | `JHP_SCANNER_URL` | `http://scanner:8080` | worker | Scanner sidecar on the internal `core` network |
 | `JHP_OLLAMA_URL` | `http://host.docker.internal:11434` | worker | Local Ollama, triage tier only, used only when chosen |
+| `JHP_CLAUDE_BRIDGE_URL` | empty (off) | worker | EXPERIMENTAL: loopback bridge to the host's own `claude` CLI (`contrib/claude-bridge`); set only by `compose.claude-bridge.yml` |
 | `JHP_EXTENSION_ID` | empty (contract and `jhp/core/config.py`); `compose.yaml` defaults it to `hogeicidbjdfgomkbbgefmkfeedfdpdn` when UNSET | api | Extension id derived from the public key committed in `extension/public-key.pem`. Unset or empty outside compose refuses every extension origin (fail closed). In compose, unset gives the shipped id and `JHP_EXTENSION_ID=` (empty) turns the extension off. A token still needs minting and the T2 tier is off by default |
 | `JHP_LOG_LEVEL` | `info` | all | `debug`, `info`, `warning`, `error` |
 | `JHP_ENV` | `prod` | all | `prod` or `test` (test enables the recorded fake LLM provider) |

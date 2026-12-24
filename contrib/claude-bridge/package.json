@@ -1,0 +1,11 @@
+{
+  "name": "jhp-claude-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "EXPERIMENTAL, OFF BY DEFAULT. Lets the app call your own logged-in `claude` CLI through a loopback-only bridge. Read README.md first.",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "bin": { "jhp-claude-bridge": "src/cli.js" },
+  "scripts": { "test": "node --test \"test/*.test.mjs\"" }
+}

@@ -30,7 +30,7 @@ GATE_POSTINGS = (
     "Senior Data Scientist at Example Labs, remote worldwide. Python, statistics and experimentation. Pay not stated.",
 )
 
-ProviderName = Literal["anthropic", "gemini", "ollama"]
+ProviderName = Literal["anthropic", "gemini", "ollama", "claude_cli"]
 
 
 class TestAiKeyPayload(Contract):
@@ -70,10 +70,10 @@ async def run_key_test(payload: TestAiKeyPayload, *, factory: ProviderFactory, s
     secret_name = SECRET_FOR_PROVIDER.get(provider_id)
     if secret_name is not None:
         secrets.set_status(secret_name, result.status, clock.now(), None if result.ok else result.status)
-    if result.ok and spender is not None:
+    if result.ok and spender is not None and provider_id != "claude_cli":  # its probe is a status check, not a call
         spender.record_probe(provider_id, models[Tier.TRIAGE])
     gate = None
-    if result.ok and payload.run_gate:
+    if result.ok and payload.run_gate and provider_id != "claude_cli":  # the gate would spend subscription quota
         gate = await _model_gate(provider, provider_id, models, current.caps, library or PromptLibrary(), spender)
     if provider_id == current.provider:
         patch: dict[str, object] = {"status": result.status}
