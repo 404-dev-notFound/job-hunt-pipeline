@@ -217,6 +217,7 @@ def test_app_build_context_is_an_allow_list():
     assert rules[0] == "*"
     assert {r for r in rules if r.startswith("!")} == {
         "!backend/jhp/", "!backend/contracts/", "!backend/requirements-lock.txt", "!frontend/", "!seeds/",
+        "!LICENSE", "!NOTICE", "!third_party/",
     }
     for pattern in ("**/.env*", "**/*.sqlite", "**/*.db", "**/*.xlsx", "**/*.pdf"):
         assert pattern in rules
