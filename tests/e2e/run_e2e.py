@@ -122,10 +122,13 @@ def first_run_wizard(api: Api) -> None:
     api.ok("PUT", "/api/wizard", {**from_privacy, "step": 1, "data": {**from_privacy["data"], "ai": ai}})
     task = api.wait_task(api.ok("POST", "/api/wizard/test-ai")["task_id"])
     check(task["status"] == "succeeded" and "sk-ant" not in json.dumps(task), "the AI key test passes against the fake model and never echoes the key")
+    # The hunt step may only be completed once the profile for that job type is saved (titles and locations).
+    profile = api.ok("GET", "/api/profile")
+    api.ok("PUT", "/api/profile", {**{k: v for k, v in profile.items() if k not in ("version", "base_cv_document_id")},
+                                   "template_id": template, "target_titles": ["Machine Learning Engineer"],
+                                   "target_locations": ["Dubai"], "languages": ["English (C1)"]})
     data = {**from_privacy["data"], "ai": ai, "hunt": {"template_id": template}, "schedule": {"slot_times": ["07:00"], "tz": "UTC"}}
     api.ok("PUT", "/api/wizard", {"step": 5, "completed_steps": [0, 1, 4, 5], "data": data})
-    profile = api.ok("GET", "/api/profile")
-    api.ok("PUT", "/api/profile", {k: v for k, v in profile.items() if k not in ("version", "base_cv_document_id")})
     check(api.ok("GET", "/api/wizard")["completed_steps"] == [0, 1, 4, 5], "the required wizard steps are saved")
 
 
@@ -142,7 +145,7 @@ def upload_and_confirm_cv(api: Api) -> None:
     check(confirmed["confirmed"] >= 1, "the user confirms the fact cards")
 
 
-def prepare_a_job(api: Api) -> str:
+def prepare_the_jobs(api: Api) -> list[str]:
     api.ok("POST", "/api/paste", {"text": POSTING})
     run = api.ok("POST", "/api/runs", {"dry_run": False})
     deadline = time.monotonic() + RUN_TIMEOUT_S
@@ -153,15 +156,19 @@ def prepare_a_job(api: Api) -> str:
         time.sleep(POLL_S)
     check(run["status"] in ("succeeded", "partial"), f"the run finishes (status {run['status']})")
     jobs = api.ok("GET", "/api/jobs?status=Ready%20to%20review")["items"]
-    check(len(jobs) == 1, "the pasted posting reaches 'Ready to review'")
-    return jobs[0]["job_id"]
+    check(len(jobs) == 2, f"the pasted posting and the scanner's posting both reach 'Ready to review' ({len(jobs)} jobs)")
+    return [job["job_id"] for job in jobs]
 
 
-def assert_prepared_only(api: Api, job_id: str) -> None:
-    job = api.ok("GET", f"/api/jobs/{job_id}")
-    check(not any(job.get(f) for f in ("applied_at", "emailed_at", "linkedin_at")), "nothing is marked applied, emailed or contacted")
-    kinds = {d["kind"] for d in api.ok("GET", f"/api/jobs/{job_id}/documents")}
-    check({"tailored_pdf", "answers_md"} <= kinds, f"the tailored CV PDF and the answers draft exist ({sorted(kinds)})")
+def assert_prepared_only(api: Api, job_ids: list[str]) -> None:
+    for job_id in job_ids:
+        job = api.ok("GET", f"/api/jobs/{job_id}")
+        check(not any(job.get(f) for f in ("applied_at", "emailed_at", "linkedin_at")), f"{job_id}: nothing is marked applied, emailed or contacted")
+        kinds = {d["kind"] for d in api.ok("GET", f"/api/jobs/{job_id}/documents")}
+        check({"tailored_pdf", "answers_md"} <= kinds, f"{job_id}: the CV PDF ({job.get('cv_flag')}) and the answers draft exist ({sorted(kinds)})")
+        scores = api.ok("GET", f"/api/jobs/{job_id}/scores")
+        check({s["scorer"] for s in scores} >= {"triage", "evaluate"}, f"{job_id}: triage and evaluate scores are recorded")
+        check(api.ok("GET", f"/api/jobs/{job_id}/evaluation")["rubric_version"], f"{job_id}: a verified evaluation is stored")
     hosts = {row["host"] for row in api.ok("GET", "/api/network-log")}
     check(not hosts & {"smtp.gmail.com", "gmail.googleapis.com", "api.apollo.io"}, f"no mail, Gmail or Apollo traffic ({sorted(hosts)})")
 
@@ -234,8 +241,8 @@ def main(argv: list[str] | None = None) -> int:
         api = Api(token)
         first_run_wizard(api)
         upload_and_confirm_cv(api)
-        job_id = prepare_a_job(api)
-        assert_prepared_only(api, job_id)
+        job_ids = prepare_the_jobs(api)
+        assert_prepared_only(api, job_ids)
         assert_network_shape()
         assert_no_leaks(token)
         print("E2E PASSED")
