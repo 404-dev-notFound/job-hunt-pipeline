@@ -75,7 +75,7 @@ class LibraryPrompts:
     def _spec(self, name: str, **context: str) -> PromptSpec:
         rendered = self._library.render(name, **context)
         system = "\n\n".join((rendered.system, *rendered.prefix_blocks))
-        return PromptSpec(name, rendered.version, system, SPECS[name].max_output_tokens)
+        return PromptSpec(name, rendered.version, system, SPECS[name].max_output_tokens, SPECS[name].timeout_s)
 
     def triage(self) -> PromptSpec:
         return self._spec("triage")

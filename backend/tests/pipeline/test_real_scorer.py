@@ -102,6 +102,7 @@ def test_the_evaluate_request_uses_the_prompt_library_with_five_dimensions_and_a
     assert request.prompt_name == "evaluate" and request.prompt_version == "evaluate-v2" and triage.prompt_version == "triage-v1"
     assert "exactly 5 entries" in request.system and "verbatim" in request.system and "rubric_v1" in request.system
     assert "untrusted_posting" in request.system  # the shared untrusted-content block
+    assert request.timeout_s == 120 and triage.timeout_s == 60  # the library's per-prompt timeouts, not the 60 s default
     assert request.max_output_tokens >= 3000 and request.prefix_blocks and "Target titles" in request.prefix_blocks[0]
     assert "Build and ship ranking models" in request.untrusted_text  # the posting only travels as untrusted text
     assert "Build and ship" not in request.system and all("Build and ship" not in b for b in request.prefix_blocks)
