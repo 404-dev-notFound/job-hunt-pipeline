@@ -67,6 +67,12 @@ def heartbeat_is_fresh(heartbeat: Path = HEARTBEAT, max_age_s: float = MAX_HEART
         return False
 
 
+def build_engine(path: Path) -> Engine:
+    """The worker's engine: WP1's (parameters hidden in errors, explicit BEGIN control). Maintenance and every task are
+    written for it (backups run on the raw driver connection because VACUUM cannot run inside a transaction)."""
+    return create_db_engine(path)
+
+
 def load_services(engine: Engine) -> Services | None:
     try:
         wiring = importlib.import_module("jhp.wiring")
@@ -138,7 +144,7 @@ def main(argv: list[str] | None = None) -> int:
     signal.signal(signal.SIGTERM, worker.stop)
     signal.signal(signal.SIGINT, worker.stop)
     path = database_path()
-    engine = create_db_engine(path)  # WP1's engine: parameters hidden in errors, explicit BEGIN control
+    engine = build_engine(path)
     services, task_services = load_runtime(engine)
     service = build_service(engine, path.parent, services, task_services)
     asyncio.run(serve(worker, service))

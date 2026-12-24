@@ -53,8 +53,13 @@ class Maintenance:
             return None
         partial = target.with_suffix(".partial")
         partial.unlink(missing_ok=True)
-        with self.engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
-            conn.exec_driver_sql("VACUUM INTO ?", (str(partial),))
+        # VACUUM cannot run inside a transaction and WP1's engine always opens one: use the raw driver connection (idle,
+        # autocommit), the way the privacy wipe does.
+        raw = self.engine.raw_connection()
+        try:
+            raw.driver_connection.execute("VACUUM INTO ?", (str(partial),))
+        finally:
+            raw.close()
         partial.replace(target)
         for old in sorted(p for p in folder.iterdir() if _BACKUP_NAME.match(p.name))[:-BACKUPS_KEPT]:
             old.unlink()

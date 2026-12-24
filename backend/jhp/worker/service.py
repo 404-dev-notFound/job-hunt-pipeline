@@ -51,8 +51,8 @@ class WorkerService:
 
     def _housekeeping(self) -> None:
         if self._current is None and self.store.active_run() is None:
-            self.maintenance.backup()
-            self.maintenance.prune()
+            for job in (self.maintenance.backup, self.maintenance.prune):  # one failing never stops the other
+                self._guarded(job)
 
     async def _supervise_runs(self) -> None:
         if self._current is not None and self._current.done():
