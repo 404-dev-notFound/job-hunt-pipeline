@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useNavigate } from "react-router";
 import type * as T from "@/api/generated/types";
 import { useAnnouncer } from "@/lib/announcer";
@@ -19,6 +19,8 @@ export interface WizardController {
   saving: boolean;
   error: string | null;
   setError: (message: string | null) => void;
+  /** The screen shown last, so focus moves only when the screen really changes. */
+  shownStep: RefObject<number | null>;
 }
 
 const WizardContext = createContext<WizardController | null>(null);
@@ -28,6 +30,7 @@ export function WizardProvider({ state, settings, completed, children }: { state
   const navigate = useNavigate();
   const { announce } = useAnnouncer();
   const [error, setError] = useState<string | null>(null);
+  const shownStep = useRef<number | null>(null);
 
   const go = useCallback(
     (step: number) => {
@@ -60,7 +63,7 @@ export function WizardProvider({ state, settings, completed, children }: { state
   );
 
   const value = useMemo<WizardController>(
-    () => ({ state, settings, completed, block: (key) => asBlock(state.data?.[key]), save, finish, go, saving: isPending, error, setError }),
+    () => ({ state, settings, completed, block: (key) => asBlock(state.data?.[key]), save, finish, go, saving: isPending, error, setError, shownStep }),
     [state, settings, completed, save, finish, go, isPending, error],
   );
   return <WizardContext.Provider value={value}>{children}</WizardContext.Provider>;
