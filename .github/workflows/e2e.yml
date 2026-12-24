@@ -18,7 +18,8 @@ concurrency:
 jobs:
   e2e:
     name: e2e
-    runs-on: ubuntu-24.04
+    # Same runner as the compose-policy check: older Compose versions render bind mounts in a form it rejects.
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
