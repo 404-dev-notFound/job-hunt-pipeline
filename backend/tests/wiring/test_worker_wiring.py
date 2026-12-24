@@ -19,9 +19,8 @@ class Port:
     """Stands in for a package that is not merged yet: only its presence matters to `assemble_services`."""
 
 
-# Kinds whose package is not wired yet. The test pins this set in both directions: wiring one without removing it here
-# fails, and a new TaskKind without a handler fails.
-NOT_YET_HANDLED = {TaskKind.DETECT_SOURCE}  # WP2 (#27)
+# Kinds with no handler yet (none). A new TaskKind without a handler fails this test; list it here only on purpose.
+NOT_YET_HANDLED: set = set()
 
 
 def test_every_task_kind_has_exactly_one_handler(worker_env):
