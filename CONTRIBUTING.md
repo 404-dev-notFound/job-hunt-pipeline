@@ -36,6 +36,7 @@ All of these must pass before a pull request is merged:
 - `scanner`: scanner sidecar tests, `npm audit`, licence allow-list
 - `extension`: browser extension lint and unit tests
 - `contrib-linkedin-guest`: unit tests of the opt-in `contrib/linkedin-guest` tool (no dependencies, no network)
+- `contrib-claude-bridge`: unit tests of the opt-in `contrib/claude-bridge` tool (fake `claude`, no dependencies, no network)
 - `notices`: trademark, NOTICE and "api makes no outbound calls" checks
 
 The tools in `contrib/` have their own checks (named `contrib-...`), which run on every pull request. Which checks GitHub
