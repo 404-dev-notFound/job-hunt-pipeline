@@ -56,15 +56,20 @@ export const makeQueryClient = () =>
     },
   });
 
+/** Created only after AccessGate has taken the login token out of the address: the hash router would read it as a page. */
+function BrowserRouter() {
+  const [router] = useState(() => createHashRouter(routes));
+  return <RouterProvider router={router} />;
+}
+
 export function App({ router }: { router?: ReturnType<typeof createHashRouter> }) {
   const [client] = useState(makeQueryClient);
-  const [defaultRouter] = useState(() => createHashRouter(routes));
   return (
     <PreferencesProvider>
       <QueryClientProvider client={client}>
         <AnnouncerProvider>
           <AccessGate>
-            <RouterProvider router={router ?? defaultRouter} />
+            {router ? <RouterProvider router={router} /> : <BrowserRouter />}
           </AccessGate>
         </AnnouncerProvider>
       </QueryClientProvider>
