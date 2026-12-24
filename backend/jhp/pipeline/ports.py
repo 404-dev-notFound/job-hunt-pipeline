@@ -60,6 +60,10 @@ class PipelineReads(Protocol):
         """`Needs scoring` jobs whose triage failed 3 times (counted attempts), so they are never planned again."""
         ...
 
+    def jobs_evaluation_exhausted(self, limit: int) -> list[str]:
+        """`Queued` jobs without an evaluation whose evaluate step failed 3 times: they are never planned again."""
+        ...
+
     def jobs_needing_evaluation(self, limit: int, now: datetime) -> list[str]:
         """Queued jobs that never had a successful evaluate step, minus ones in backoff or past the failure bound."""
         ...

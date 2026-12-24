@@ -75,7 +75,7 @@ def test_a_posting_that_makes_evaluate_fail_every_time_costs_a_bounded_number_of
         run(h, clock, 48)
     assert len(evaluate_calls(router)) == 3  # three counted failures, then the job is left alone
     assert len([r for r in router.requests if r.output_model == "contracts.models.TriageOutput"]) == 1
-    assert evaluate_rows(engine) == 0 and job_status(engine) == "Queued"
+    assert evaluate_rows(engine) == 0 and job_status(engine) == "Below threshold"  # parked with the reason, not deleted
 
 
 def test_rate_limits_never_count_so_the_job_is_retried_once_per_run_and_never_dropped(real, clock):

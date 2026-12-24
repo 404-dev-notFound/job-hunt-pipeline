@@ -103,3 +103,32 @@ def test_only_queued_jobs_are_evaluated(h, clock, status):
     h.jobs.add_job("J-0001", status=status)
     run_once(h, clock)
     assert h.scorer.attempts == []
+
+
+def status_and_note(engine):
+    with engine.connect() as conn:
+        status = conn.execute(select(tables.jobs.c.status)).scalar()
+        notes = conn.execute(select(tables.status_events.c.note).order_by(tables.status_events.c.id)).scalars().all()
+    return status, notes[-1] if notes else None
+
+
+def test_a_job_whose_evaluation_keeps_failing_is_parked_with_the_reason(h, clock, engine):
+    h.jobs.add_job("J-0001", status="Queued")
+    h.scorer.error = ValueError("poison")
+    for _ in range(3):
+        run_once(h, clock, hours=48)
+        assert status_and_note(engine)[0] == "Queued"  # still being retried
+    run_once(h, clock, hours=48)
+    status, note = status_and_note(engine)
+    assert status == "Below threshold" and "evaluation failed repeatedly" in note
+
+
+def test_a_job_that_was_evaluated_or_only_hit_rate_limits_is_never_parked(h, clock, engine):
+    h.jobs.add_job("J-0001", status="Queued")
+    h.scorer.error = LLMError("rate_limited", "429")
+    for _ in range(5):
+        run_once(h, clock, hours=0)
+    h.scorer.error = None
+    for _ in range(3):
+        run_once(h, clock, hours=48)
+    assert status_and_note(engine)[0] == "Queued" and h.scorer.inner.evaluated == ["J-0001"]
