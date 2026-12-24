@@ -17,6 +17,7 @@ from jhp.llm.ledger import UsageLedger
 from jhp.pipeline.context import current_run_step_id
 
 log = logging.getLogger("jhp.llm")
+CALL_CAPPED_PROVIDERS = {"claude_cli": 200}  # no dollars on a subscription: the daily cap counts call ATTEMPTS
 PROBE_USAGE = Usage(input_tokens=30, output_tokens=16)  # the key-test connection check is one tiny call
 
 
@@ -37,6 +38,11 @@ class Spender:
         estimate = estimate_call(req, model, provider_id)
         reservation = self._guard.reserve(estimate, caps)
         usd, tokens = 0.0, 0
+        gate_token = None
+        if limit is not None:  # the provider counts every attempt it makes (retry, repair, timeout) through this gate
+            step = req.run_step_id if req.run_step_id is not None else current_run_step_id.get()
+            gate_token = current_attempt_gate.set(AttemptGate(self._ledger, provider=provider_id, model=model,
+                                                              tier=req.tier.value, run_step_id=step, limit=limit))
         try:
             result = await call()
         except LLMError as exc:
@@ -60,6 +66,8 @@ class Spender:
             self._ledger_row(req, provider_id, result.model, result.tokens_in, result.tokens_out, result.tokens_cached, usd)
             return result
         finally:
+            if gate_token is not None:
+                current_attempt_gate.reset(gate_token)
             self._guard.settle(reservation, usd, tokens)
 
     def record_probe(self, provider_id: str, model: str) -> None:

@@ -8,7 +8,8 @@ from jhp.llm.errors import BREAKER_CODES
 
 THRESHOLD = 3
 BLOCKING_STATUSES: frozenset[str] = frozenset({"invalid_key", "no_credit", "org_not_allowed"})
-SECRET_FOR_PROVIDER: dict[str, SecretName] = {"anthropic": "ai:anthropic", "gemini": "ai:gemini"}
+SECRET_FOR_PROVIDER: dict[str, SecretName] = {"anthropic": "ai:anthropic", "gemini": "ai:gemini",
+                                              "claude_cli": "claude_bridge_token"}
 
 
 class CircuitBreaker:
