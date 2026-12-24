@@ -7,6 +7,7 @@ contacts, documents) are never deleted here.
 from __future__ import annotations
 
 import logging
+import os
 import re
 from collections.abc import Callable
 from datetime import datetime, timedelta
@@ -53,6 +54,8 @@ class Maintenance:
             return None
         partial = target.with_suffix(".partial")
         partial.unlink(missing_ok=True)
+        # A backup holds everything the database does: owner-only from the start (VACUUM INTO accepts an empty file).
+        os.close(os.open(partial, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
         # VACUUM cannot run inside a transaction and WP1's engine always opens one: use the raw driver connection (idle,
         # autocommit), the way the privacy wipe does.
         raw = self.engine.raw_connection()
