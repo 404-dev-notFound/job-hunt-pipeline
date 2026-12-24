@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime, timedelta
 
 from pydantic import ValidationError
-from sqlalchemy import Engine, select
+from sqlalchemy import Engine, and_, exists, func, select
 
 from contracts import tables
 from contracts.models import ScanSource
@@ -12,6 +13,22 @@ from jhp.pipeline.clock import from_iso
 from jhp.pipeline.ports import ContactView, DocView, JobView
 
 MAX_SOURCES = 1000
+# Evaluate failures that say nothing about the job itself (provider or budget trouble) never count toward the bound.
+TRANSIENT_CODES = ("rate_limited", "overloaded", "timeout", "network", "invalid_key", "no_credit", "budget_stopped")
+MAX_EVALUATE_FAILURES = 3
+BACKOFF_BASE = timedelta(hours=1)
+BACKOFF_CAP = timedelta(hours=24)
+CANDIDATE_FACTOR = 5  # look past jobs that are in backoff
+
+
+def _due(failures: tuple[int, datetime | None] | None, now: datetime) -> bool:
+    if failures is None:
+        return True
+    count, last = failures
+    if count >= MAX_EVALUATE_FAILURES:
+        return False
+    wait = min(BACKOFF_BASE * 2 ** (count - 1), BACKOFF_CAP)
+    return last is None or now - last >= wait
 
 
 class SqlPipelineReads:
@@ -24,6 +41,26 @@ class SqlPipelineReads:
             rows = conn.execute(select(j.c.job_id).where(j.c.status == "Needs scoring")
                                 .order_by(j.c.created_at, j.c.job_id).limit(max(0, limit))).all()
         return [r.job_id for r in rows]
+
+    def jobs_needing_evaluation(self, limit: int, now: datetime) -> list[str]:
+        """Oldest first; a job whose evaluate failed k times waits BACKOFF_BASE * 2^(k-1) (capped) and is dropped at 3."""
+        if limit <= 0:
+            return []
+        j, s = tables.jobs, tables.run_steps
+        evaluated = exists().where(and_(s.c.job_id == j.c.job_id, s.c.name == "evaluate", s.c.status == "succeeded"))
+        with self.engine.connect() as conn:
+            candidates = [r.job_id for r in conn.execute(
+                select(j.c.job_id).where(j.c.status == "Queued", ~evaluated)
+                .order_by(j.c.created_at, j.c.job_id).limit(limit * CANDIDATE_FACTOR)).all()]
+            if not candidates:
+                return []
+            failed = {r.job_id: (r.n, from_iso(r.last)) for r in conn.execute(
+                select(s.c.job_id, func.count().label("n"), func.max(s.c.finished_at).label("last"))
+                .where(s.c.name == "evaluate", s.c.status == "failed", s.c.job_id.in_(candidates),
+                       s.c.error_code.not_in(TRANSIENT_CODES))
+                .group_by(s.c.job_id)).all()}
+        ready = [job_id for job_id in candidates if _due(failed.get(job_id), now)]
+        return ready[:limit]
 
     def job_status(self, job_id: str) -> str | None:
         with self.engine.connect() as conn:

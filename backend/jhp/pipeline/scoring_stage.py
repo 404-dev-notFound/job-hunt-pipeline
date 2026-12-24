@@ -42,7 +42,9 @@ async def evaluate(ctx: StepRunner, profile: Profile) -> None:
     def plan():
         triaged = [s.job_id for s in ctx.store.steps_for_run(ctx.run.id) if s.name == "triage" and s.status == "succeeded"]
         queued = [j for j in triaged if ctx.svc.reads.job_status(j) == "Queued"]
-        _plan(ctx, "evaluate", cap, queued)
+        # Also Queued jobs from earlier runs that never got an evaluation (it failed, or the run stopped first).
+        leftovers = ctx.svc.reads.jobs_needing_evaluation(cap, ctx.svc.clock.now())
+        _plan(ctx, "evaluate", cap, [*queued, *(j for j in leftovers if j not in queued)])
 
     await ctx.step("evaluate_plan", plan)
     await _work_jobs(ctx, "evaluate", ctx.svc.scorer.evaluate, "evaluated")
