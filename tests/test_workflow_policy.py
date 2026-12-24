@@ -28,6 +28,7 @@ EXPECTED_JOB_NAMES = {
     "scanner",
     "extension",
     "contrib-linkedin-guest",
+    "contrib-claude-bridge",
     "notices",
 }
 # The only write permission allowed on a pull_request-triggered workflow.

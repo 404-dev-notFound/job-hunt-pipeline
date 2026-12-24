@@ -62,6 +62,7 @@ REQUIRED_CHECKS: list[str] = [
     "scanner",
     "extension",
     "contrib-linkedin-guest",
+    "contrib-claude-bridge",
     "notices",
 ]
 
