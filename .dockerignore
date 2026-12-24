@@ -4,9 +4,13 @@
 !backend/jhp/
 !backend/contracts/
 !backend/requirements-lock.txt
+!frontend/
 !seeds/
 
 # Never ship, even inside the allowed folders.
+frontend/node_modules/
+frontend/dist/
+**/node_modules/
 **/__pycache__/
 **/*.pyc
 **/.env*
