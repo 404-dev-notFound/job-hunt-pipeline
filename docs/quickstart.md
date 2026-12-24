@@ -1,8 +1,7 @@
-# Quickstart (developer preview)
+# Quickstart
 
-Status: the stack starts and every service answers its health check, but the
-features are still being built. WP10 turns this page into the full fresh-machine
-guide for Windows (WSL2), macOS and Linux.
+How to install, back up and remove the app on Windows (WSL 2), macOS and Linux. The [README](../README.md) has the
+short version and explains what the app does.
 
 ## Requirements
 
@@ -10,7 +9,7 @@ guide for Windows (WSL2), macOS and Linux.
   Minimum Docker Engine 26.0 (API 1.45) and Docker Compose 2.26.0: the stack mounts single
   secret files with `volume.subpath`, which older versions reject. Mounting a single *file* this
   way is verified on Engine 29.9.3; on Engine 26-29.8 it is UNVERIFIED.
-- About 1.5 GB of free disk for the images.
+- About 5 GB of free disk: the images take 1.7 GB, and building them yourself needs the rest.
 
 ## Start
 
@@ -57,3 +56,64 @@ Never change the port line to `0.0.0.0:8765`: that would expose your CV and keys
 docker compose down        # stop, keep your data
 docker compose down -v     # stop and delete all app data and keys
 ```
+
+The README lists every step to [remove everything](../README.md#back-up-upgrade-remove), including the `workspace`
+folder, which these commands do not touch.
+
+## Back up and restore
+
+A full backup needs three things: the volume with your data, the volume with the encryption key, and the `workspace`
+folder. The backup file holds your data **and** the key that opens it, so store it somewhere safe.
+
+Run these commands in the project folder. In Windows PowerShell they work as written. In Git Bash, put
+`MSYS_NO_PATHCONV=1` in front of each `docker run`.
+
+```
+docker compose stop
+docker run --rm -v jhp_jhp_data:/b/jhp_data:ro -v jhp_jhp_secrets:/b/jhp_secrets:ro -v "${PWD}:/out" debian:trixie-slim tar czf /out/jhp-backup.tgz -C /b .
+docker compose start
+```
+
+Move `jhp-backup.tgz` out of the project folder and copy the `workspace` folder next to it.
+
+To restore on a new computer, or after `docker compose down -v`, put `workspace` and `jhp-backup.tgz` back in the
+project folder and run:
+
+```
+docker compose create
+docker run --rm -v jhp_jhp_data:/b/jhp_data -v jhp_jhp_secrets:/b/jhp_secrets -v "${PWD}:/in:ro" debian:trixie-slim tar xzpf /in/jhp-backup.tgz -C /b
+docker compose up -d --wait
+```
+
+Restore only into empty volumes, and always restore both together. The app refuses to start when the key does not
+belong to the data. Your old login link works again after a restore.
+
+## Keep the key in your own folder (Linux)
+
+By default the encryption key lives in the Docker volume `jhp_secrets`. On Linux you can keep it in a folder of your
+choice instead, for example on an encrypted disk. Do this before the first start:
+
+1. Create the folder. Only the app's user may read it:
+
+   ```
+   sudo install -d -o 10001 -g 10001 -m 0700 /srv/jhp-secrets
+   ```
+
+2. Create `compose.override.yaml` in the project folder. Docker Compose reads it by itself, and git ignores it:
+
+   ```yaml
+   volumes:
+     jhp_secrets:
+       driver: local
+       driver_opts:
+         type: none
+         o: bind
+         device: /srv/jhp-secrets
+   ```
+
+3. Start the app as usual. It creates `master.key` and `scanner.token` in that folder.
+
+`docker compose down -v` does not delete files in your own folder. Delete them yourself when you remove the app.
+
+This does not work with a Windows or macOS folder: file permissions there look open to everyone, and the app refuses
+a key that others can read.

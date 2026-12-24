@@ -10,7 +10,8 @@ It is **experimental**. It is **off by default**. Nothing starts it for you. If 
 
 ## Anthropic's written confirmation
 
-Anthropic's written confirmation: (owner to add link/quote)
+> **PLACEHOLDER. There is no confirmation here yet.**
+> Anthropic's written confirmation: (owner to add link/quote, and whether it also covers other people who run this app)
 
 Until that line is filled in, treat the question as open. Anthropic's terms say apps should use API keys, and that
 Anthropic may enforce them without notice. Using this bridge is your own choice and your own risk. Your account could
@@ -91,6 +92,8 @@ bridge with `--bind <docker bridge address>` (a private address such as 172.17.0
   chat and coding. When it is used up, calls stop with "usage limit reached" and are not counted as failures.
 - Calls are slower than the API (a second or two for a short one) and run one at a time.
 - Every call starts a fresh `claude` process.
+- On Windows, a `claude` that was installed with npm does not work with the bridge. It installs a `.cmd` file, and the
+  bridge starts only real programs. Use Anthropic's own installer.
 
 ## Remove it
 

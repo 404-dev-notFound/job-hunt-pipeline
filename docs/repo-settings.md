@@ -33,7 +33,7 @@ call, the default branch is already protected.
 | Rule | Setting |
 | --- | --- |
 | Pull request required | 1 approving review, code owner review required (`.github/CODEOWNERS`), stale approvals dismissed on new pushes, all review threads resolved, squash merge only, last-push approval not required |
-| Required status checks | The ten checks listed below, each pinned to the GitHub Actions app (`integration_id` 15368) so no other status source can satisfy them, with "branch must be up to date" (strict) on |
+| Required status checks | The checks listed below, each pinned to the GitHub Actions app (`integration_id` 15368) so no other status source can satisfy them, with "branch must be up to date" (strict) on |
 | Force pushes | Blocked (`non_fast_forward`) |
 | Branch deletion | Blocked (`deletion`) |
 | Merge commits | Blocked (`required_linear_history`) |
@@ -42,7 +42,8 @@ call, the default branch is already protected.
 Required status checks (the CI job names): `test (3.12)`, `test (3.x)`, `lint`,
 `gitleaks`, `codeql`, `semgrep`, `dependency-review`, `pip-audit`, `workflow-lint`,
 `repo-guard`, `compose-policy`, `compose-config`, `hadolint`, `container-build`,
-`trivy-config`, `frontend`, `scanner`, `extension`, `notices`. `scorecard` is scheduled-only, so it is not required. A test derives the
+`trivy-config`, `frontend`, `scanner`, `extension`, `contrib-linkedin-guest`, `notices`. This is the list in the code; `check`
+shows whether the live settings match it. `scorecard`, `e2e` and `release` never run for a pull request, so they are not required. A test derives the
 job names from `.github/workflows` and fails if a job is added without being added to
 `REQUIRED_CHECKS`, or if a required name no longer matches a job.
 
