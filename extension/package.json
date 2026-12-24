@@ -15,5 +15,8 @@
   },
   "devDependencies": {
     "linkedom": "0.18.15"
+  },
+  "overrides": {
+    "htmlparser2": "11.0.0"
   }
 }
