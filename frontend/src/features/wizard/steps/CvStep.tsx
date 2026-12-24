@@ -94,7 +94,7 @@ export function CvStep() {
       hint={hint}
     >
       <Card aria-labelledby="add-cv-heading">
-        <h3 id="add-cv-heading" className="text-base font-medium">{base.data ? "Your CV" : "Add your CV"}</h3>
+        <h3 id="add-cv-heading" className="text-base font-medium">{base.data ? "Your CV file" : "Add your CV"}</h3>
         {base.data ? <p className="mt-1 break-all text-text-secondary">Saved: {base.data.file_name}. Adding another one replaces it.</p> : null}
         <Tabs defaultValue="file" className="mt-3">
           <TabsList aria-label="How to add your CV">

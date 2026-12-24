@@ -12,6 +12,10 @@ function sources(dir: string): string[] {
 // Mock handlers and charts vendored from upstream are scanned too, except where noted below.
 const files = sources(SRC);
 
+// The privacy notice has to say this sentence, so exactly this sentence, in exactly that file, is not a finding.
+const NOTICE = "there is no telemetry, no analytics and no crash reporting";
+const NOTICE_FILE = join(SRC, "features", "wizard", "privacy.ts");
+
 describe("CSP and privacy guards (source level)", () => {
   it("never uses dangerouslySetInnerHTML, eval or new Function", () => {
     for (const file of files) {
@@ -28,7 +32,8 @@ describe("CSP and privacy guards (source level)", () => {
 
   it("references no external fonts, CDNs or analytics in application source", () => {
     for (const file of files.filter((f) => !f.includes("components\\charts") && !f.includes("components/charts"))) {
-      const text = readFileSync(file, "utf8").replace(/\/\/ .*$/gm, "");
+      const source = readFileSync(file, "utf8");
+      const text = (file === NOTICE_FILE ? source.replace(NOTICE, "") : source).replace(/\/\/ .*$/gm, "");
       expect(text, file).not.toMatch(/fonts\.googleapis|fonts\.gstatic|cdn\.|googletagmanager|analytics|sentry|segment\.io/i);
       expect(text, file).not.toMatch(/@import url\(["']?https?:/);
     }

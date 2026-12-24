@@ -54,7 +54,7 @@ export function TokenList({ id, label, hint, items, onChange, max, suggestions =
       </div>
       <p id={`${id}-hint`} className="text-meta text-text-muted">{hint}</p>
       {items.length ? (
-        <ul aria-label={label} className="flex flex-wrap gap-2">
+        <ul aria-label={`${label} added`} className="flex flex-wrap gap-2">
           {items.map((item) => (
             <li key={item} className="flex items-center gap-1 rounded-control border border-border bg-surface-2 pl-2 text-sm">
               <span className="break-all">{item}</span>

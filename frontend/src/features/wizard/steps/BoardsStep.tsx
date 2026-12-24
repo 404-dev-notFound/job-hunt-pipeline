@@ -32,7 +32,7 @@ export function BoardsStep() {
       hint={on && !ack ? "Accept the warning to use the extension, or switch it off." : null}
     >
       <Card className="flex flex-col gap-4" aria-labelledby="extension-heading">
-        <h3 id="extension-heading" className="text-base font-medium">Browser extension</h3>
+        <h3 id="extension-heading" className="text-base font-medium">Postings from your browser</h3>
         <div className="flex items-start gap-3">
           <Switch id="tier-t2" checked={on} onCheckedChange={setOn} aria-describedby="tier-t2-note" />
           <div>
