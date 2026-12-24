@@ -1,0 +1,157 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { call } from "@/api/client";
+import type { SecretInfo } from "@/api/generated/types";
+import { keys, usePutSecret, useSecrets, waitForTask } from "@/api/hooks";
+import { SecretField } from "@/components/app/SecretField";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/input";
+import { Badge } from "@/components/ui/misc";
+import { Switch } from "@/components/ui/switch";
+import { useAnnouncer } from "@/lib/announcer";
+import { BRIDGE_WARNING, KEY_LABEL, SECRET_FOR, STATUS_TEXT, type Provider } from "@/lib/ai-providers";
+import { friendlyError } from "@/lib/friendly-error";
+import { taskResult } from "../api";
+import { capDraft, CapsFields, capsText, parseCaps } from "../CapsFields";
+import { useWizard } from "../controller";
+import { asBlock } from "../steps";
+import { StepFrame } from "../StepFrame";
+
+const STEP = 1;
+const TEST_WAIT_MS = 180_000;
+const MAIN_PROVIDERS: ReadonlyArray<{ id: Provider; name: string; note: string }> = [
+  { id: "anthropic", name: "Anthropic (recommended)", note: "Needs an API key from the Anthropic console. You pay for what you use." },
+  { id: "gemini", name: "Google Gemini", note: "Needs an API key from Google AI Studio. On its free tier Google may use what you send, including CV text, to improve its products." },
+  { id: "ollama", name: "Ollama (local model)", note: "Free and stays on this computer, but it only does the first quick screening. Reading your CV, full scoring and drafts need Anthropic or Gemini." },
+];
+
+function ProviderOption({ id, name, note, checked, onSelect }: { id: Provider; name: string; note: string; checked: boolean; onSelect: () => void }) {
+  return (
+    <div className="flex items-start gap-3">
+      <input type="radio" id={`provider-${id}`} name="provider" className="mt-1 size-4 shrink-0 accent-accent" checked={checked} onChange={onSelect} aria-describedby={`provider-${id}-note`} />
+      <div>
+        <Label htmlFor={`provider-${id}`}>{name}</Label>
+        <p id={`provider-${id}-note`} className="text-text-secondary">{note}</p>
+      </div>
+    </div>
+  );
+}
+
+type TestState = { kind: "idle" } | { kind: "running" } | { kind: "passed"; note: string } | { kind: "failed"; note: string };
+
+/** What a finished key test means. Only fixed texts are shown, never the provider's own message. */
+function readTest(result: Record<string, unknown>, succeeded: boolean): TestState {
+  if (!succeeded || result.ok !== true) {
+    const reason = typeof result.status === "string" ? STATUS_TEXT[result.status] : undefined;
+    return { kind: "failed", note: reason ? `Test failed: ${reason}.` : "Test failed. Check the key and your provider account, then try again." };
+  }
+  const gate = asBlock(result.gate);
+  const sample = typeof gate.passed === "number" && typeof gate.total === "number" ? ` ${gate.passed} of ${gate.total} sample postings were read correctly.` : "";
+  return { kind: "passed", note: `Test passed.${sample}` };
+}
+
+export function AiStep() {
+  const { settings, save, finish, saving } = useWizard();
+  const ai = settings.ai ?? {};
+  const client = useQueryClient();
+  const secrets = useSecrets();
+  const putSecret = usePutSecret();
+  const { toast, announce } = useAnnouncer();
+  const [provider, setProvider] = useState<Provider>(ai.provider ?? "anthropic");
+  const [opus, setOpus] = useState(ai.quality_opus ?? false);
+  const [caps, setCaps] = useState(() => capDraft(ai.caps ?? {}));
+  const [test, setTest] = useState<TestState>({ kind: "idle" });
+
+  const secretName = SECRET_FOR[provider];
+  const info = secrets.data?.find((s: SecretInfo) => s.name === secretName);
+  const hasKey = secretName === null || Boolean(info?.last4);
+  const parsedCaps = parseCaps(caps, ai.caps ?? {});
+  const block = { ai: { provider, models: ai.models ?? {}, quality_opus: opus, caps: parsedCaps ?? ai.caps ?? {} } };
+  // A replaced key goes back to "untested" on its own record, so both must be fine.
+  const working = ai.provider === provider && ai.status === "ok" && (secretName === null || info?.status === "ok");
+  const running = test.kind === "running";
+
+  const runTest = async () => {
+    setTest({ kind: "running" });
+    // The test uses the saved provider and limits, so save them first; the step is open again until the test passes.
+    if (!(await save({ blocks: block, reopen: [STEP], step: STEP }))) {
+      setTest({ kind: "idle" });
+      return;
+    }
+    let outcome: TestState;
+    try {
+      const { task_id } = await call("post_api_wizard_test_ai");
+      const task = await waitForTask(task_id, undefined, TEST_WAIT_MS);
+      outcome = readTest(taskResult(task), task.status === "succeeded");
+    } catch (e) {
+      outcome = { kind: "failed", note: friendlyError(e) };
+    }
+    // The worker wrote the result to the settings and to the key record.
+    await Promise.all([client.refetchQueries({ queryKey: keys.settings }), client.refetchQueries({ queryKey: keys.secrets })]);
+    setTest(outcome);
+    if (outcome.kind !== "idle" && outcome.kind !== "running") announce(outcome.note);
+  };
+  const choose = (next: Provider) => {
+    setProvider(next);
+    setTest({ kind: "idle" });
+  };
+
+  return (
+    <StepFrame
+      number={STEP}
+      intro="The app uses an AI model to read your CV, score postings and draft documents. It runs on your own account, so you control the cost."
+      primary={{ label: "Continue", disabled: !working || running || !parsedCaps, onClick: () => void finish(STEP, block) }}
+      hint={working ? null : "Continue opens after a successful test."}
+    >
+      <fieldset className="flex flex-col gap-4" disabled={running}>
+        <legend className="mb-2 text-sm font-medium">Which AI should the app use?</legend>
+        {MAIN_PROVIDERS.map((p) => <ProviderOption key={p.id} {...p} checked={provider === p.id} onSelect={() => choose(p.id)} />)}
+        <details className="rounded-card border border-border p-3" open={provider === "claude_cli" || undefined}>
+          <summary className="cursor-pointer text-sm font-medium">Advanced: experimental option</summary>
+          <div className="mt-3"><ProviderOption id="claude_cli" name="Claude subscription (experimental bridge)" note={BRIDGE_WARNING} checked={provider === "claude_cli"} onSelect={() => choose("claude_cli")} /></div>
+        </details>
+      </fieldset>
+      <p className="font-medium">A Claude subscription is not an API key.</p>
+      {secretName ? (
+        <SecretField
+          key={secretName}
+          id="ai-key"
+          label={KEY_LABEL[provider]}
+          info={info}
+          onSave={(value) =>
+            putSecret.mutateAsync({ name: secretName, value }).then(
+              () => {
+                setTest({ kind: "idle" });
+                toast("Key saved. Now test it.", "success");
+              },
+              (e: unknown) => toast(friendlyError(e), "error"),
+            )
+          }
+        />
+      ) : (
+        <p className="text-text-secondary">Ollama needs no key. Make sure it is running on this computer.</p>
+      )}
+      <p className="text-meta text-text-muted">The key is stored encrypted on this computer. Never paste a password here.</p>
+      {provider === "anthropic" ? (
+        <div className="flex items-center gap-3">
+          <Switch id="opus" checked={opus} onCheckedChange={setOpus} />
+          <Label htmlFor="opus">Use the strongest model for CV writing (costs more)</Label>
+        </div>
+      ) : null}
+      <CapsFields draft={caps} onChange={setCaps} />
+      {provider === "claude_cli" ? <p className="text-text-secondary">The bridge uses your plan, not money: these limits do not apply to it. It stops after 200 calls a day.</p> : null}
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="secondary" onClick={() => void runTest()} disabled={running || saving || !hasKey || !parsedCaps}>{running ? "Testing" : provider === "ollama" || provider === "claude_cli" ? "Test connection" : "Test key"}</Button>
+          <Badge tone={working ? "success" : "neutral"}>{working ? STATUS_TEXT.ok : STATUS_TEXT.untested}</Badge>
+        </div>
+        <p className="text-meta text-text-muted">The test makes a few very small calls.</p>
+        {test.kind === "passed" || test.kind === "failed" ? (
+          <p data-testid="test-result" className={test.kind === "passed" ? "text-success" : "text-danger"}>
+            {test.note}{test.kind === "passed" ? ` Your limits: ${capsText(ai.caps ?? {})}.` : ""}
+          </p>
+        ) : null}
+      </div>
+    </StepFrame>
+  );
+}

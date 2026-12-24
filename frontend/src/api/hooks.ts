@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { call } from "./client";
+import { call, TaskTimeoutError } from "./client";
 import type * as T from "./generated/types";
 import { getContacts, getEvaluation } from "./proposed";
 
@@ -9,6 +9,11 @@ export const keys = {
   settings: ["settings"] as const,
   secrets: ["secrets"] as const,
   schedule: ["schedule"] as const,
+  wizard: ["wizard"] as const,
+  profile: ["profile"] as const,
+  templates: ["templates"] as const,
+  baseCv: ["cv-base"] as const,
+  integration: (name: T.IntegrationInfo["name"]) => ["integration", name] as const,
   runs: ["runs"] as const,
   usage: ["usage"] as const,
   sources: ["sources"] as const,
@@ -72,7 +77,7 @@ export const useUsage = () => useQuery({ queryKey: keys.usage, queryFn: ({ signa
 export const useSources = () => useQuery({ queryKey: keys.sources, queryFn: ({ signal }) => call("get_api_sources", { signal }) });
 export const useSourceHealth = () => useQuery({ queryKey: keys.sourceHealth, queryFn: ({ signal }) => call("get_api_sources_health", { signal }) });
 export const useFacts = () => useQuery({ queryKey: keys.facts, queryFn: ({ signal }) => call("get_api_facts", { signal }) });
-export const useBaseCv = () => useQuery({ queryKey: ["cv-base"], queryFn: ({ signal }) => call("get_api_cv_base", { signal }), retry: false });
+export const useBaseCv = () => useQuery({ queryKey: keys.baseCv, queryFn: ({ signal }) => call("get_api_cv_base", { signal }), retry: false });
 export const useNetworkLog = () => useQuery({ queryKey: keys.networkLog, queryFn: ({ signal }) => call("get_api_network_log", { query: { limit: 200 }, signal }) });
 export const useIngestTokens = () => useQuery({ queryKey: keys.tokens, queryFn: ({ signal }) => call("get_api_ingest_tokens", { signal }) });
 
@@ -188,12 +193,15 @@ export function useSetTiers() {
   });
 }
 
-/** Polls a queued task until it finishes (key tests, export, delete-everything). */
-export async function waitForTask(taskId: number, signal?: AbortSignal): Promise<T.Task> {
-  for (let attempt = 0; attempt < 30; attempt += 1) {
+const POLL_MS = 500;
+const DEFAULT_WAIT_MS = 15_000;
+
+/** Polls a queued task until it finishes (key tests, CV parsing, export, delete-everything). */
+export async function waitForTask(taskId: number, signal?: AbortSignal, waitMs = DEFAULT_WAIT_MS): Promise<T.Task> {
+  for (let waited = 0; waited < waitMs; waited += POLL_MS) {
     const task = await call("get_api_tasks_id", { path: { id: taskId }, signal });
     if (task.status === "succeeded" || task.status === "failed") return task;
-    await new Promise((resolve) => window.setTimeout(resolve, 500));
+    await new Promise((resolve) => window.setTimeout(resolve, POLL_MS));
   }
-  throw new Error("The task is taking longer than expected. Check the Runs screen.");
+  throw new TaskTimeoutError();
 }

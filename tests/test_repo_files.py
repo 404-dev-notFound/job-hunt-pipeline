@@ -44,6 +44,7 @@ REQUIRED_CHECKS = [
     "scanner",
     "extension",
     "contrib-linkedin-guest",
+    "contrib-claude-bridge",
     "notices",
 ]
 
