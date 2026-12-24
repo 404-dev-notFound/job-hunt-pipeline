@@ -227,7 +227,8 @@ class BaseProvider(ABC):
                 return value
             self._egress.record(self.host, "ai", error.code, None)
             log.warning("llm call failed provider=%s op=%s code=%s attempt=%d", self.id, label, error.code, attempt)
-            if not error.retryable or attempt >= limit:
+            # A timed-out request may well have been generated and billed: never send it again (it would double the cost).
+            if not error.retryable or error.code == "timeout" or attempt >= limit:
                 raise error
             await self._sleep(self._backoff(attempt, error.retry_after))
         raise ProviderError("network")  # unreachable: the loop always returns or raises

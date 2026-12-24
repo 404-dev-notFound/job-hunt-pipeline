@@ -1,6 +1,8 @@
 """The worker's composition root binds real implementations (no doubles) and fails closed when a port is missing."""
 import logging
 
+import pytest
+
 from sqlalchemy import insert
 
 from contracts import tables
@@ -161,16 +163,23 @@ def worker_environment(monkeypatch, wired):
         monkeypatch.setenv(name, value)
 
 
-def test_build_services_without_the_other_packages_waits_instead_of_failing(worker_env, monkeypatch):
-    services, wired = worker_env
+def test_build_services_now_binds_every_port_so_the_worker_no_longer_waits(worker_env, monkeypatch):
+    from jhp.domain.ingest import SqlIngestService
+    from jhp.scoring.service import SqlScorer
     from jhp.worker import main as worker_main
+    from jhp.wiring import LibraryPrompts
 
+    services, wired = worker_env
     worker_environment(monkeypatch, wired)
-    assert worker_main.load_services(services.engine) is None
+    built = worker_main.load_services(services.engine)
+    assert isinstance(built, Services) and isinstance(built.scorer, SqlScorer) and isinstance(built.ingest, SqlIngestService)
+    assert isinstance(built.scorer.prompts, LibraryPrompts) and type(built.scorer.router).__name__ == "Router"
+    assert built.scan is not None and built.cv is not None and built.drafts is not None and built.alerts is not None
+    assert worker_main.build_service(services.engine, wired.config.data_dir, built).runner is not None
 
 
-def test_task_handlers_work_before_the_pipeline_is_complete(worker_env, monkeypatch):
-    """paste-URL, Gmail and CV tasks read ctx.services even while a run cannot start (WP3 not wired yet)."""
+def test_task_handlers_read_the_same_dependencies_as_the_pipeline(worker_env, monkeypatch):
+    """paste-URL, Gmail, CV and detect_source tasks read ctx.services: the pipeline Services carry them."""
     from jhp.cv.parse import CvParser
     from jhp.worker import main as worker_main
     from jhp.worker.handlers.integrations import HandlerContext, _handler_context
@@ -179,11 +188,12 @@ def test_task_handlers_work_before_the_pipeline_is_complete(worker_env, monkeypa
     services, wired = worker_env
     worker_environment(monkeypatch, wired)
     pipeline, tasks = worker_main.load_runtime(services.engine)
-    assert pipeline is None and isinstance(tasks.integrations, HandlerContext) and isinstance(tasks.cv_parser, CvParser)
+    assert isinstance(tasks.integrations, HandlerContext) and isinstance(tasks.cv_parser, CvParser)
+    assert pipeline.integrations.services.engine is tasks.integrations.services.engine and isinstance(pipeline.cv_parser, CvParser)
     service = worker_main.build_service(services.engine, wired.config.data_dir, pipeline, tasks)
-    assert service.runner is None and service.queue.services is tasks
+    assert service.runner is not None and service.queue.services is pipeline
     ctx = TaskContext(task_id=1, kind="fetch_url", engine=services.engine, clock=wired.clock.now, services=service.queue.services)
-    assert _handler_context(ctx) is tasks.integrations
+    assert _handler_context(ctx) is pipeline.integrations
     assert tasks.integrations.services.contacts is not None and tasks.integrations.scanner is not None
 
 
@@ -192,3 +202,27 @@ def test_complete_services_carry_the_same_task_dependencies(worker_env):
     built = assemble_services(wired, scorer=Port(), ingest=Port())
     assert built.integrations is wired.integrations and built.cv_parser is wired.parser
     assert type(built.alerts).__name__ == "AlertsSourceImpl" and built.apollo is None  # Apollo is never called by the pipeline
+
+
+def test_the_scan_step_and_detect_source_use_the_one_lazy_scanner_client(worker_env, monkeypatch, tmp_path):
+    from jhp.sources.scan_step import SourceScanStage
+    from jhp.sources.scanner_client import HttpScannerClient, ScannerError
+    from jhp.worker.handlers.sources import _wired_scanner
+    from jhp.worker.registry import TaskContext
+
+    _, wired = worker_env
+    built = assemble_services(wired, scorer=Port(), ingest=Port())
+    assert isinstance(built.scan, SourceScanStage) and built.scan.scanner is wired.scanner and built.scan.store is wired.sources
+    assert wired.integrations.scanner is wired.scanner
+    ctx = TaskContext(task_id=1, kind="detect_source", engine=wired.engine, clock=wired.clock.now, services=built)
+    assert _wired_scanner(ctx) is wired.scanner
+    # Nothing is read at start; the token file is only needed when the scanner is first used, and never shows in the error.
+    token_file = tmp_path / "scanner.token"
+    monkeypatch.setenv("JHP_SCANNER_TOKEN_FILE", str(token_file))
+    with pytest.raises(ScannerError) as missing:
+        wired.scanner.fetch_posting("https://jobs.example.com/x")
+    assert str(token_file) not in str(missing.value)
+    token_file.write_text("b" * 64, encoding="ascii")
+    monkeypatch.setenv("JHP_SCANNER_URL", "http://scanner:8080")
+    assert isinstance(wired.scanner._get(), HttpScannerClient)
+    wired.scanner.close()

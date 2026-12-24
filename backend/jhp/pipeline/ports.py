@@ -54,7 +54,11 @@ class DocView:
 class PipelineReads(Protocol):
     """Read-only queries over tables other packages own (jobs, contacts, documents, sources)."""
 
-    def jobs_needing_scoring(self, limit: int) -> list[str]: ...
+    def jobs_needing_scoring(self, limit: int, now: datetime | None = None) -> list[str]: ...
+
+    def jobs_triage_exhausted(self, limit: int) -> list[str]:
+        """`Needs scoring` jobs whose triage failed 3 times (counted attempts), so they are never planned again."""
+        ...
 
     def jobs_needing_evaluation(self, limit: int, now: datetime) -> list[str]:
         """Queued jobs that never had a successful evaluate step, minus ones in backoff or past the failure bound."""

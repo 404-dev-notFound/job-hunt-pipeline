@@ -5,6 +5,7 @@ from contracts.models import Profile
 from jhp.pipeline.steps import Skip, StepRunner
 
 PENDING_OPEN = ("pending", "running", "failed")
+EXHAUSTED_BATCH = 200
 
 
 def _plan(ctx: StepRunner, name: str, cap: int, candidates: list[str]) -> list[str]:
@@ -30,7 +31,11 @@ async def triage(ctx: StepRunner, profile: Profile) -> None:
     cap = profile.max_score_per_run
 
     def plan():
-        _plan(ctx, "triage", cap, ctx.svc.reads.jobs_needing_scoring(cap))
+        for job_id in ctx.svc.reads.jobs_triage_exhausted(EXHAUSTED_BATCH):
+            # Visible, not silent: the job leaves the scoring queue with its reason (the user can move it back by hand).
+            ctx.svc.jobs.set_status(job_id, "Below threshold", "system", "triage failed repeatedly: the posting could not be scored")
+            ctx.notes.append(f"triage gave up on {job_id}")
+        _plan(ctx, "triage", cap, ctx.svc.reads.jobs_needing_scoring(cap, ctx.svc.clock.now()))
 
     await ctx.step("triage_plan", plan)
     await _work_jobs(ctx, "triage", ctx.svc.scorer.triage, "triaged")
