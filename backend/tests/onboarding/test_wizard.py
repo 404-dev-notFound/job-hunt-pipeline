@@ -121,6 +121,17 @@ def test_ai_test_needs_a_saved_key_except_for_ollama(h):
     assert h.tasks.kinds() == [TaskKind.TEST_AI_KEY]
 
 
+def test_claude_cli_provider_needs_the_bridge_token_not_an_api_key(h):
+    h.acknowledge()
+    h.service.put_state(state(1, [0], privacy=PRIVACY, ai={"provider": "claude_cli"}))
+    with pytest.raises(WizardBlocked) as err:
+        h.service.queue_ai_test()
+    assert err.value.reasons == ["no_key_saved"]
+    h.secrets.put("claude_bridge_token", "jhpcb_test-token-canary-not-a-secret")
+    h.service.queue_ai_test()
+    assert h.tasks.tasks[-1][2] == {"provider": "claude_cli"}
+
+
 # ----------------------------------------------------------------------------- step 2: Apollo (optional)
 
 

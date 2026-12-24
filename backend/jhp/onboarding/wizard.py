@@ -32,6 +32,8 @@ from jhp.onboarding.steps import (
 from jhp.onboarding.store import SqlProfileRepo
 from jhp.onboarding.templates import OTHER_ID, template_catalog
 
+AI_SECRET_FOR = {"anthropic": "ai:anthropic", "gemini": "ai:gemini", "claude_cli": "claude_bridge_token"}
+
 Errors = list[dict[str, Any]]
 
 
@@ -270,7 +272,8 @@ class WizardService:
         settings = self.settings.get()
         self._require_outbound_allowed(settings)
         provider = settings.ai.provider
-        if provider != "ollama" and not self._has_secret(f"ai:{provider}"):
+        secret = AI_SECRET_FOR.get(provider)  # ollama needs none
+        if secret is not None and not self._has_secret(secret):
             raise WizardBlocked(["no_key_saved"])
         return self._queue("test_ai", TaskKind.TEST_AI_KEY, {"provider": provider}, settings)
 
