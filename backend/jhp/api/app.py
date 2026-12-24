@@ -12,6 +12,7 @@ import importlib
 import pkgutil
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 from types import ModuleType
 
 from fastapi import APIRouter, FastAPI, Request
@@ -21,6 +22,7 @@ from fastapi.responses import JSONResponse
 from jhp import __version__
 from jhp.api import routers as routers_package
 from jhp.api.guards import GuardMiddleware
+from jhp.api.spa import mount_spa
 from jhp.api.wiring import unwire_api, wire_api
 from jhp.core.config import AppConfig, load_config
 from jhp.core.redaction import configure_logging
@@ -61,7 +63,7 @@ async def _bad_settings(_: Request, exc: SettingsError) -> JSONResponse:
     return _json(422, str(exc))
 
 
-def create_app(config: AppConfig | None = None) -> FastAPI:
+def create_app(config: AppConfig | None = None, static_dir: Path | None = None) -> FastAPI:
     config = config or load_config()
     configure_logging(config.log_level)
 
@@ -90,6 +92,7 @@ def create_app(config: AppConfig | None = None) -> FastAPI:
     app.add_exception_handler(SettingsError, _bad_settings)
     for router in discover_routers():
         app.include_router(router)
+    mount_spa(app, static_dir)  # last: the catch-all must never shadow a route
     return app
 
 
