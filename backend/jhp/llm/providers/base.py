@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import random
 import time
 from abc import ABC, abstractmethod
@@ -23,7 +24,10 @@ log = logging.getLogger("jhp.llm")
 
 MAX_RETRIES = 2
 BACKOFF_BASE_S = 0.5
+OVERLOAD_BACKOFF_BASE_S = 2.0  # demand spikes outlast the short waits that suit other errors
 BACKOFF_CAP_S = 8.0
+MIN_RETRY_S = 10.0  # with less time than this left, another attempt could not finish
+COMPLETE_BUDGET_S = 280.0  # the call and its repair together: below the worker's task limit, which would hide the real error
 RETRY_AFTER_CAP_S = 30.0
 OUTPUT_INSTRUCTION = (
     "Reply with one JSON object that matches the required schema and nothing else. "
@@ -117,6 +121,7 @@ class BaseProvider(ABC):
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
         rng: Callable[[], float] = random.random,
         max_retries: int = MAX_RETRIES,
+        clock: Callable[[], float] = time.monotonic,
     ) -> None:
         harden_sdk_logging()
         self._models = dict(models)
@@ -125,6 +130,7 @@ class BaseProvider(ABC):
         self._sleep = sleep
         self._rng = rng
         self._max_retries = max_retries
+        self._clock = clock
 
     # ------------------------------------------------------------------ adapter hooks
     @abstractmethod
@@ -150,20 +156,23 @@ class BaseProvider(ABC):
     async def complete(self, req: LLMRequest) -> LLMResult:
         if req.tier not in self.allowed_tiers:
             raise ProviderError("bad_output", f"the {self.id} provider does not support the {req.tier.value} tier")
-        model = self.model_for(req.tier)
+        models = self._candidates(req)
         out_cls = resolve_output_model(req.output_model)
         schema, prepared = json_schema_for(out_cls), prepare(req)
         secret = self._read_secret()
-        spent, repair = Usage(), None
+        spent, cost, repair = Usage(), 0.0, None
+        deadline = self._clock() + COMPLETE_BUDGET_S
         failure: ProviderError | None = None
         try:
             for _ in range(2):  # the original call and at most one repair
-                reply = await self._send_with_retries(secret, model, req, prepared, schema, repair)
+                budget_s = min(float(req.timeout_s), deadline - self._clock())
+                models, reply = await self._send_available(secret, models, req, prepared, schema, repair, budget_s)
                 spent += reply.usage
+                cost += load_catalog().estimate_cost(models[0], self.id, reply.usage)
                 self._reject_unusable(reply, secret)
                 parsed = parse_output(reply.text, out_cls)
                 if parsed is not None:
-                    return self._result(parsed, model, spent)
+                    return self._result(parsed, models[0], spent, cost)
                 repair = Repair(violation_summary(reply.text, out_cls))
             failure = ProviderError("bad_output")
         except ProviderError as exc:
@@ -172,7 +181,7 @@ class BaseProvider(ABC):
             if secret is not None:
                 secret.clear()  # the key lives only for this call
         # raised outside the except block: a fresh error with no __context__ and no frames of the failed call
-        raise failure.with_spent(spent, model)
+        raise failure.with_spent(spent, self.model_for(req.tier))
 
     async def test_connection(self) -> TestResult:
         secret = None
@@ -196,22 +205,50 @@ class BaseProvider(ABC):
         if secret is not None and secret.appears_in(reply.text):
             raise ProviderError("bad_output", "the model output contained secret material and was discarded")
 
-    def _result(self, parsed: dict[str, Any], model: str, usage: Usage) -> LLMResult:
-        cost = load_catalog().estimate_cost(model, self.id, usage)
+    @staticmethod
+    def _result(parsed: dict[str, Any], model: str, usage: Usage, cost: float) -> LLMResult:
         return LLMResult(parsed=parsed, model=model, tokens_in=usage.total_in, tokens_out=usage.output_tokens,
                          tokens_cached=usage.cache_read_tokens, est_cost_usd=cost)
 
-    async def _send_with_retries(self, secret: KeyHolder | None, model: str, req: LLMRequest, prepared: Prepared,
-                                 schema: dict[str, Any], repair: Repair | None) -> Reply:
-        async def attempt() -> Reply:
-            return await asyncio.wait_for(self._send(secret, model, req, prepared, schema, repair), req.timeout_s)
+    def _candidates(self, req: LLMRequest) -> tuple[str, ...]:
+        """The tier's model, then the catalog's fallback for this prompt (same provider), if it names one."""
+        model = self.model_for(req.tier)
+        fallback = load_catalog().overload_fallback(self.id, req.prompt_name)
+        return (model,) if fallback in (None, model) else (model, fallback)
 
-        return await self._attempt_coro(attempt, f"complete:{req.tier.value}")
+    async def _send_available(self, secret: KeyHolder | None, models: tuple[str, ...], req: LLMRequest, prepared: Prepared,
+                              schema: dict[str, Any], repair: Repair | None, budget_s: float) -> tuple[tuple[str, ...], Reply]:
+        """The reply, and the models still in play (the one that answered first). Only `overloaded` moves on to the
+        fallback: the provider said it did not answer, so nothing is paid twice."""
+        ends = self._clock() + budget_s
+        while True:
+            left = ends - self._clock()
+            try:
+                return models, await self._send_with_retries(secret, models[0], req, prepared, schema, repair,
+                                                             left / 2 if len(models) > 1 else left)
+            except ProviderError as exc:
+                if exc.code != "overloaded" or len(models) == 1:
+                    raise
+            log.warning("llm fallback provider=%s prompt=%s from=%s to=%s", self.id, req.prompt_name, models[0], models[1])
+            models = models[1:]
+
+    async def _send_with_retries(self, secret: KeyHolder | None, model: str, req: LLMRequest, prepared: Prepared,
+                                 schema: dict[str, Any], repair: Repair | None, budget_s: float) -> Reply:
+        """All attempts share `budget_s`, so retries cannot add up to several times the request's timeout."""
+        ends = self._clock() + budget_s
+
+        async def attempt() -> Reply:
+            left = ends - self._clock()
+            timed = req.model_copy(update={"timeout_s": max(1, math.ceil(left))})
+            return await asyncio.wait_for(self._send(secret, model, timed, prepared, schema, repair), left)
+
+        return await self._attempt_coro(attempt, f"complete:{req.tier.value}", ends=ends)
 
     async def _attempt(self, coro: Awaitable[Any], label: str) -> Any:
         return await self._attempt_coro(lambda: coro, label, retries=0)
 
-    async def _attempt_coro(self, make: Callable[[], Awaitable[Any]], label: str, retries: int | None = None) -> Any:
+    async def _attempt_coro(self, make: Callable[[], Awaitable[Any]], label: str, retries: int | None = None,
+                            ends: float = math.inf) -> Any:
         limit = self._max_retries if retries is None else retries
         for attempt in range(limit + 1):
             started = time.monotonic()
@@ -226,16 +263,22 @@ class BaseProvider(ABC):
                 log.info("llm call ok provider=%s op=%s ms=%d", self.id, label, (time.monotonic() - started) * 1000)
                 return value
             self._egress.record(self.host, "ai", error.code, None)
-            log.warning("llm call failed provider=%s op=%s code=%s attempt=%d", self.id, label, error.code, attempt)
+            # str(error) is one of our own fixed messages, never provider text
+            log.warning("llm call failed provider=%s op=%s code=%s attempt=%d ms=%d detail=%s", self.id, label, error.code, attempt,
+                        (time.monotonic() - started) * 1000, error)
             # A request that may have been generated and billed (a timeout, a dropped connection) is not retryable: sending
             # it again would double the cost.
             if not error.retryable or attempt >= limit:
                 raise error
-            await self._sleep(self._backoff(attempt, error.retry_after))
+            delay = self._backoff(attempt, error)
+            if self._clock() + delay + MIN_RETRY_S > ends:
+                raise error
+            await self._sleep(delay)
         raise ProviderError("network")  # unreachable: the loop always returns or raises
 
-    def _backoff(self, attempt: int, retry_after: float | None) -> float:
-        delay = min(BACKOFF_CAP_S, BACKOFF_BASE_S * 2**attempt) * (0.5 + self._rng())
-        if retry_after:
-            delay = max(delay, min(retry_after, RETRY_AFTER_CAP_S))
+    def _backoff(self, attempt: int, error: ProviderError) -> float:
+        base = OVERLOAD_BACKOFF_BASE_S if error.code == "overloaded" else BACKOFF_BASE_S
+        delay = min(BACKOFF_CAP_S, base * 2**attempt) * (0.5 + self._rng())
+        if error.retry_after:
+            delay = max(delay, min(error.retry_after, RETRY_AFTER_CAP_S))
         return delay

@@ -74,6 +74,11 @@ class Catalog:
         row = self._data["provider_defaults"][provider]
         return {Tier(tier): model for tier, model in row.items()}
 
+    def overload_fallback(self, provider: str, prompt_name: str) -> str | None:
+        """The model of the same provider that takes over a prompt while the tier's model is overloaded."""
+        model = self._data["overload_fallback"].get(provider, {}).get(prompt_name)
+        return None if model is None else str(model)
+
     def _prices(self, model: str, provider: str, prompt_tokens: int) -> tuple[float, float, float]:
         row = self._data["models"].get(model)
         if row is None:

@@ -24,6 +24,7 @@ BASE_URL = f"https://{HOST}/"  # fixed: GOOGLE_GEMINI_BASE_URL in the environmen
 PROBE_TOKENS = 16
 PROBE_PROMPT = "Reply with the single word OK."
 THINKING_LEVEL = {Tier.TRIAGE: "LOW", Tier.SCORE: "MEDIUM", Tier.TAILOR: "MEDIUM"}
+LOW_THINKING_PROMPTS = frozenset({"parse_cv"})  # copying facts out of a text needs little reasoning, on any tier
 BLOCKED_FINISH = {"SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION", "IMAGE_SAFETY"}
 
 
@@ -43,6 +44,35 @@ def inline_refs(schema: dict[str, Any]) -> dict[str, Any]:
         return {k: walk(v, depth + 1) for k, v in node.items() if k not in ("$defs", "title", "default")}
 
     return walk({k: v for k, v in schema.items() if k != "$defs"})
+
+
+# Gemini compiles the schema into a state machine and answers 400 ("too many states for serving") when it grows too big: a
+# bounded array repeats its item schema once per position, so 300 facts x 20 pairs could never be served. Google's advice
+# is to move such limits into descriptions; parse_output() enforces every one of them on the answer.
+STATE_KEYWORDS = {"minItems": "at least {} items", "maxItems": "at most {} items", "minLength": "at least {} characters",
+                  "maxLength": "at most {} characters", "pattern": "must match the regular expression {}"}
+
+
+def response_schema(schema: dict[str, Any]) -> dict[str, Any]:
+    """The schema as Gemini gets it: local references inlined, size and pattern limits turned into description text."""
+
+    def walk(node: Any) -> Any:
+        if isinstance(node, list):
+            return [walk(item) for item in node]
+        if not isinstance(node, dict):
+            return node
+        kept = {k: {name: walk(sub) for name, sub in v.items()} if k == "properties" else walk(v)
+                for k, v in node.items() if k not in STATE_KEYWORDS}
+        hints = [text.format(node[k]) for k, text in STATE_KEYWORDS.items() if k in node]
+        if not hints:
+            return kept
+        return {**kept, "description": "; ".join([*([kept["description"]] if "description" in kept else []), *hints])}
+
+    return walk(inline_refs(schema))
+
+
+def thinking_level(req: LLMRequest) -> str:
+    return "LOW" if req.prompt_name in LOW_THINKING_PROMPTS else THINKING_LEVEL[req.tier]
 
 
 def classify(exc: Exception) -> ProviderError:
@@ -99,8 +129,8 @@ class GeminiProvider(BaseProvider):
         return types.GenerateContentConfig(
             system_instruction=system, max_output_tokens=req.max_output_tokens + load_catalog().thinking_headroom(model, req.tier),
             temperature=0,
-            response_mime_type="application/json", response_json_schema=inline_refs(schema),
-            thinking_config=types.ThinkingConfig(thinking_level=THINKING_LEVEL[req.tier]),
+            response_mime_type="application/json", response_json_schema=response_schema(schema),
+            thinking_config=types.ThinkingConfig(thinking_level=thinking_level(req)),
         )
 
     def build_contents(self, prepared: Prepared, repair: Repair | None) -> list[types.Content]:

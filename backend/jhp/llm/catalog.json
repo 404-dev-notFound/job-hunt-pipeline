@@ -1,5 +1,5 @@
 {
-  "catalog_version": "2026-12-17.1",
+  "catalog_version": "2026-12-25.1",
   "label": "estimate",
   "note": "USD per million tokens; estimates from public price pages, check the provider console for real spend.",
   "cache_write_multiplier": 1.25,
@@ -10,6 +10,10 @@
     "gemini": {"triage": "gemini-3.1-flash-lite", "score": "gemini-3.8-flash", "tailor": "gemini-3.8-flash"},
     "ollama": {"triage": "llama3.1:8b", "score": "llama3.1:8b", "tailor": "llama3.1:8b"},
     "claude_cli": {"triage": "haiku", "score": "sonnet", "tailor": "sonnet"}
+  },
+  "overload_fallback_note": "Prompt -> model of the SAME provider that answers while the tier's model is overloaded (HTTP 5xx). Logged as 'llm fallback'; the usage ledger names the model that answered. Never another provider.",
+  "overload_fallback": {
+    "gemini": {"parse_cv": "gemini-3.1-flash-lite"}
   },
   "models": {
     "claude-haiku-5-5": {"provider": "anthropic", "in": 0.10, "out": 0.50, "cache_read": 0.01,
