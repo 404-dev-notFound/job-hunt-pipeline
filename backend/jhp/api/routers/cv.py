@@ -15,6 +15,7 @@ from contracts.models import FactCard, FactPatch, GuardReport, Job
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi import Path as PathParam
 
+from jhp.cv.base_cv import GENERATED_BASE, store_generated
 from jhp.cv.bootstrap import bootstrap_base_tex
 from jhp.cv.deps import CvApiServices, get_services
 from jhp.cv.diff import compute_diff
@@ -32,7 +33,6 @@ MIMES = {".tex": "application/x-tex", ".pdf": "application/pdf",
 JobIdParam = Annotated[str, PathParam(pattern=r"^J-\d{4,}$")]
 IntIdParam = Annotated[int, PathParam(ge=1)]
 Services = Annotated[CvApiServices, Depends(get_services)]
-GENERATED_BASE = "blobs/cv/bootstrap/"  # uploads never land here, whatever the user's file is called
 _bootstrap_lock = threading.Lock()  # sync routes run in threads: the newest facts must win
 
 
@@ -138,10 +138,7 @@ def _write_bootstrap(svc: CvApiServices) -> None:
         tex = bootstrap_base_tex(svc.facts.list())
     except ValueError:
         return
-    rel = f"{GENERATED_BASE}{uuid.uuid4().hex[:8]}-bootstrap.tex"
-    sha, size = svc.blobs.write(rel, tex.encode("utf-8"))
-    svc.profile.set_base_cv_document(svc.docs.add(DocumentCreate(job_id=None, kind="base_cv_tex", path=rel, sha256=sha, size=size,
-                                                                 mime="application/x-tex")))
+    store_generated(svc.docs, svc.blobs, svc.profile, tex)
 
 
 @router.get("/api/cv/base", response_model=api.BaseCvInfo)

@@ -20,6 +20,7 @@ D = tables.documents
 
 
 BLOBS_PREFIX = "blobs/"
+CV_KINDS = ("tailored_pdf", "tailored_tex")
 
 
 def locate(config, path: str) -> tuple:
@@ -62,6 +63,7 @@ class SqlDocumentsRepo:
             if conn.execute(select(tables.jobs.c.job_id).where(tables.jobs.c.job_id == job_id)).first() is None:
                 raise NotFoundError(job_id)
             rows = conn.execute(select(D).where(D.c.job_id == job_id).order_by(D.c.id)).all()
+        rows = _current_cv_first(rows)
         return [DocumentInfo(id=r.id, job_id=r.job_id, kind=r.kind, file_name=r.path.rsplit("/", 1)[-1][:200],
                              sha256=r.sha256, size=r.size or 0, mime=r.mime or "application/octet-stream",
                              created_at=parse_ts(r.created_at)) for r in rows]
@@ -75,6 +77,12 @@ class SqlDocumentsRepo:
         with read_connection(self._engine) as conn:
             rows = conn.execute(select(D.c.id, D.c.kind, D.c.path, D.c.mime).order_by(D.c.id)).all()
         return [StoredDocument(r.id, r.kind, r.path, r.mime) for r in rows]
+
+
+def _current_cv_first(rows) -> list:
+    """The CV as PDF, then its LaTeX source, then everything else in order. A rebuilt CV replaces the older one."""
+    newest = {r.kind: r for r in rows if r.kind in CV_KINDS}
+    return [newest[k] for k in CV_KINDS if k in newest] + [r for r in rows if r.kind not in CV_KINDS]
 
 
 def guard_report_json(text: str | None) -> dict | None:

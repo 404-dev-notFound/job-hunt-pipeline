@@ -9,7 +9,6 @@ import pytest
 from contracts.models import FactCard, Tier
 from contracts.ports import resolve_output_model
 from jhp.cv.fact_gate import gate_payload
-from jhp.cv.facts import prompt_block
 from jhp.cv.prompts import tailor_request
 from jhp.cv.slots import parse_slots
 from jhp.llm.prompts import PromptLibrary
@@ -88,7 +87,7 @@ def test_tailor_reorders_the_harness_cv_and_the_real_gate_accepts_it(fake_llm):
     assert len(smap.entries[0].bullets) == 1
     facts = [FactCard(id=n, kind="bullet", data={"text": b.text}, source_quote=b.text, status="confirmed", provenance="cv_quote")
              for n, b in enumerate(smap.bullet_slots, start=1)]
-    parsed = complete(fake_llm, tailor_request(prompt_block(facts), smap, "Acme", "Engineer", POSTING)).parsed
+    parsed = complete(fake_llm, tailor_request(facts, smap, "Acme", "Engineer", POSTING)).parsed
     outcome = gate_payload(parsed, smap, facts)
     assert outcome.edits == 0 and outcome.rearranged and not outcome.use_base
 

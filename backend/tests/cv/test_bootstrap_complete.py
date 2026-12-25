@@ -1,7 +1,7 @@
 """The generated base CV carries every confirmed fact, in the right place, with editable slots."""
 import re
+from pathlib import Path
 
-import pytest
 from contracts.models import FactCard
 
 from jhp.cv.bootstrap import DENSITIES, bootstrap_base_tex
@@ -11,8 +11,7 @@ from jhp.cv.latex_text import latex_to_text
 from jhp.cv.slots import identity_payload, parse_slots, render_payload
 from tests.cv.alex_facts import ROWS, alex_cards
 
-# packages the render image provides; a template that needs anything else never compiles there
-IMAGE_PACKAGES = {"geometry", "fontenc", "inputenc", "charter", "mathptmx", "enumitem", "titlesec", "hyperref"}
+DOCKERFILE = Path(__file__).resolve().parents[3] / "render" / "Dockerfile"
 
 
 def card(kind, data, status="confirmed", **more):
@@ -58,11 +57,15 @@ def test_slots_cover_bullets_and_skills_lines_and_identity_is_byte_equal():
     assert render_payload(smap, identity_payload(smap, 1)) == tex
 
 
-@pytest.mark.parametrize("density", DENSITIES)
-def test_template_uses_only_what_the_render_image_has(density):
-    tex = bootstrap_base_tex(alex_cards(), density)
-    assert scan_tex(tex) == []
-    assert set(re.findall(r"\\usepackage(?:\[[^\]]*\])?\{([^}]*)\}", tex)) <= IMAGE_PACKAGES
+def test_the_render_image_checks_for_every_package_the_template_loads():
+    """The image build fails when one is missing. Without that, no generated CV ever compiled and nothing said so."""
+    checked = re.search(r"for name in ([a-z0-9 ]+); do", DOCKERFILE.read_text(encoding="utf-8")).group(1).split()
+    loaded = set()
+    for density in DENSITIES:
+        tex = bootstrap_base_tex(alex_cards(), density)
+        assert scan_tex(tex) == []
+        loaded |= set(re.findall(r"\\usepackage(?:\[[^\]]*\])?\{([^}]*)\}", tex))
+    assert loaded == set(checked)
 
 
 def test_links_are_clickable_and_unsafe_link_text_stays_plain():

@@ -121,7 +121,7 @@ class JobPreparer:
         folder = folders.ensure_folder(svc.workspace, self.folder)
         answers = _read_text(folder / "answers.md")
         docs = svc.reads.documents(self.job_id)
-        cv_href = next((Path(d.path).name for d in docs if d.kind == "tailored_pdf" and d.path.startswith(self.folder + "/")), None)
+        cv_href = next((Path(d.path).name for d in reversed(docs) if d.kind == "tailored_pdf" and d.path.startswith(self.folder + "/")), None)
         html = build_launch_html(view, svc.reads.contacts(self.job_id), answers, cv_href)
         data = _atomic_write(folder / LAUNCH_FILE, html)
         digest = hashlib.sha256(data).hexdigest()

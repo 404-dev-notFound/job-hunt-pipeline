@@ -6,10 +6,13 @@ structure of the user's own file) go in `prefix_blocks`. Models are asked for JS
 from __future__ import annotations
 
 import unicodedata
+from collections.abc import Sequence
 
-from contracts.models import Tier
+from contracts.models import FactCard, Tier
 from contracts.ports import PROMPT_OUTPUT_MODELS, LLMRequest
 
+from jhp.cv.facts import prompt_block
+from jhp.cv.latex_text import normalize_ws
 from jhp.cv.slots import SlotMap
 from jhp.llm.prompts import SPECS
 
@@ -87,18 +90,29 @@ def parse_request(cv_chunk: str) -> LLMRequest:
     return request("parse_cv", PARSE_SYSTEM, [], cv_chunk, Tier.SCORE, 8000)
 
 
-def slots_block(smap: SlotMap) -> str:
+def _facts_by_text(cards: Sequence[FactCard]) -> dict[str, int]:
+    return {normalize_ws(str(c.data["text"])).casefold(): c.id for c in cards if c.kind == "bullet" and c.id and c.data.get("text")}
+
+
+def slots_block(smap: SlotMap, cards: Sequence[FactCard] = ()) -> str:
+    """The editable parts. A bullet copied from a fact shows that fact's id, so the model cites the right one."""
+    facts = _facts_by_text(cards)
+
+    def source(text: str) -> str:
+        fact_id = facts.get(normalize_ws(text).casefold())
+        return f" [fact {fact_id}]" if fact_id else ""
+
     lines = ["CV slots (the only editable parts; ids are stable):"]
     if smap.summary:
         lines.append(f"summary-0: {smap.summary.text}")
     for entry in smap.entries:
         lines.append(f"entry {entry.id}: {entry.header}")
-        lines.extend(f"  {b.id}: {b.text}" for b in entry.bullets)
+        lines.extend(f"  {b.id}{source(b.text)}: {b.text}" for b in entry.bullets)
     lines.extend(f"{s.id} ({s.label}): {', '.join(s.items)}" for s in smap.skills)
     return "\n".join(lines)[:20000]
 
 
-def tailor_request(facts_block: str, smap: SlotMap, company: str, role: str, posting_text: str) -> LLMRequest:
+def tailor_request(cards: Sequence[FactCard], smap: SlotMap, company: str, role: str, posting_text: str) -> LLMRequest:
     target = "Rewrite for the target role and company given in the untrusted block; cite fact ids for every edited slot."
-    return request("tailor", TAILOR_SYSTEM, [facts_block[:20000], slots_block(smap), target],
+    return request("tailor", TAILOR_SYSTEM, [prompt_block(cards)[:20000], slots_block(smap, cards), target],
                    untrusted_bundle(posting_text, company=company, role=role), Tier.TAILOR, 6000)

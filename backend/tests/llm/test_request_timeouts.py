@@ -26,7 +26,7 @@ def test_the_cv_and_drafts_requests_carry_the_library_timeouts(name):
 
 
 def test_the_tailor_request_has_the_longest_timeout():
-    request = cv_prompts.tailor_request("facts", SlotMap(tex="", summary=None, entries=[], skills=[]), "Acme", "ML", "posting")
+    request = cv_prompts.tailor_request([], SlotMap(tex="", summary=None, entries=[], skills=[]), "Acme", "ML", "posting")
     assert request.timeout_s == 180
 
 

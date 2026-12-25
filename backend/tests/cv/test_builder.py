@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 
 import pytest
 from contracts.api_models import DocumentCreate
-from contracts.models import FactCard, RenderLimits
+from contracts.models import FactCard
 from contracts.ports import CvBuilder, LLMError, RenderOutcome
 from contracts.tables import create_test_engine
 
@@ -80,7 +80,7 @@ def test_tailored_build_end_to_end(world):
     assert "Kafka, Airflow" in tex and "{Data Engineer}{Jan 2022 -- Present}" in tex
     folder = "applications/J-0042-acme-robotics-data-engineer"
     assert jobs.prepared == [("J-0042", "tailored", folder, NOW)]
-    assert world["docs"].get(result.pdf_document_id).path == f"{folder}/cv.pdf"
+    assert world["docs"].get(result.pdf_document_id).path == f"{folder}/Acme_Robotics_Data_Engineer.pdf"
     assert world["docs"].get(result.tex_document_id).guard_report.ok
     assert render.compiled[-1]["main.tex"].decode() == tex
     changes = compute_diff(sample_cv(), tex)
@@ -191,17 +191,12 @@ def test_unknown_job_and_hostile_base(world):
     assert build(pipe).base_used and llm.requests == [] and render.compiled == []
 
 
-def test_render_limits_use_profile_page_cap(world):
-    seen = []
-
-    class Spy(FakeRender):
-        def compile(self, files, limits: RenderLimits):
-            seen.append(limits.max_pages)
-            return super().compile(files, limits)
-
-    spy = Spy(compile_outcome=lambda f: RenderOutcome(ok=True, error_code=None, files=pdf_files(PAGE), pages=1))
-    build(pipeline(world, GOOD_PAYLOAD, spy, max_cv_pages=1)[0])
-    assert set(seen) == {1}
+def test_page_cap_of_the_profile(world):
+    """A tailored CV over the cap is refused; a base over it is still delivered, with a warning, because a PDF is needed."""
+    render = FakeRender(compile_outcome=lambda f: RenderOutcome(ok=True, error_code=None, files=pdf_files(PAGE), pages=2))
+    result = build(pipeline(world, GOOD_PAYLOAD, render, max_cv_pages=1)[0])
+    checks = {c.code: c.severity for c in result.guard_report.checks}
+    assert result.base_used and checks["too_many_pages"] == "block" and checks["page_count"] == "warn" and result.pdf_document_id is not None
 
 
 def test_hostile_role_and_company_stay_out_of_trusted_blocks(world):

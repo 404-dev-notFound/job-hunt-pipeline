@@ -406,6 +406,23 @@ def payload_to_edits(smap: SlotMap, payload: TailoredCV) -> Edits:
     )
 
 
+def without_longer_text(smap: SlotMap, payload: TailoredCV) -> TailoredCV:
+    """The payload with every wording longer than its base text undone and added bullets removed: order and drops stay."""
+    entries = []
+    for entry in payload.entries:
+        kept = []
+        for b in entry.bullets:
+            base = smap.slot(b.slot_id) if b.slot_id else None
+            if base is not None:
+                fits = len(b.text) <= len(base.text) or len(base.text) > MAX_SLOT_TEXT
+                kept.append(b if fits else SlotText(slot_id=b.slot_id, text=base.text, fact_ids=b.fact_ids))
+        entries.append(EntryEdit(entry_id=entry.entry_id, bullets=kept, dropped_slot_ids=list(entry.dropped_slot_ids)))
+    summary = payload.summary
+    if summary and smap.summary and len(summary.text) > len(smap.summary.text):
+        summary = None
+    return TailoredCV(summary=summary, entries=entries, skills=list(payload.skills))
+
+
 def render_payload(smap: SlotMap, payload: TailoredCV) -> str:
     return apply_edits(smap, payload_to_edits(smap, payload))
 
