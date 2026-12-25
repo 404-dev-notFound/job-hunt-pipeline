@@ -37,3 +37,12 @@ package that has to adapt. Packages whose PR is still open: WP2 scanner, WP3 ing
 and a port of 1..65535. URLs such as `https://x..example/j`, `https://example.com:99999/j` or a 64-character label used
 to pass the contract but produce an empty url key, so unrelated postings would share it. `SqlIngestService` also
 refuses a posting whose page URL has no key (`rejected`, reason `invalid_url`) and drops an apply link without one.
+
+## Scoring checked against the confirmed facts
+
+- `Requirement.match` gains `unknown`, and `StrengthGap` gains `fact_ids` (default empty). A `yes` or `partial` counts
+  only with the ids of confirmed facts.
+- `GET /api/jobs/{id}/evaluation` returns `VerifiedEvaluation`: `Evaluation` plus the gates `experience` and `education`
+  (decided in code), an optional `verification` block, and a `strengths` list that may be empty. The model still answers
+  with `Evaluation`; rows stored before this change stay readable.
+- `rubric_v2` marks rows scored under these rules. Jobs whose latest evaluation is older are evaluated once more.

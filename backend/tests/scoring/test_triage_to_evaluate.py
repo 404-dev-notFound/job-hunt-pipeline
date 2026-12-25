@@ -14,7 +14,7 @@ from tests.description_texts import long_enough
 from tests.domain.fakes import FakeJobsRepo
 from tests.pipeline.conftest import FakeClock
 from tests.pipeline.harness import make_harness
-from tests.scoring.conftest import FakeRouter
+from tests.scoring.conftest import FakeRouter, seed_facts
 
 pytestmark = pytest.mark.anyio
 
@@ -70,6 +70,7 @@ async def test_user_owned_status_survives_a_triage_that_would_queue(scorer, engi
 
 def test_the_pipeline_stages_run_the_real_scorer_to_ready_to_review(tmp_path, make_posting):
     engine = create_test_engine(tmp_path / "app.sqlite")
+    seed_facts(engine)
     clock = FakeClock()
     h = make_harness(engine, clock, tmp_path, max_prepare_per_run=2)
     profile = Profile(target_titles=["machine learning engineer"], target_locations=["Dubai"], languages=["English (C1)"])

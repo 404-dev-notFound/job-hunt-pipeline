@@ -11,7 +11,7 @@ from collections.abc import Callable
 from typing import Any
 
 from contracts import tables
-from contracts.models import Evaluation, JobScore
+from contracts.models import JobScore, VerifiedEvaluation
 from fastapi import APIRouter, HTTPException, Path
 from pydantic import ValidationError
 from sqlalchemy import Engine, select
@@ -52,7 +52,7 @@ def list_scores(engine: Engine, job_id: str) -> list[JobScore] | None:
     return [row_to_score(dict(r)) for r in rows]
 
 
-def latest_evaluation(engine: Engine, job_id: str) -> Evaluation | None:
+def latest_evaluation(engine: Engine, job_id: str) -> VerifiedEvaluation | None:
     """The verified Evaluation of the job's newest `evaluate` row that has one; None when there is none."""
     s = tables.job_scores
     with engine.connect() as conn:
@@ -62,7 +62,7 @@ def latest_evaluation(engine: Engine, job_id: str) -> Evaluation | None:
     if raw is None:
         return None
     try:
-        return Evaluation.model_validate_json(raw)
+        return VerifiedEvaluation.model_validate_json(raw)
     except ValidationError:
         return None  # a row written by an older rubric: treated as not available, never partially shown
 
@@ -82,8 +82,8 @@ def build_router(get_engine: Callable[[], Engine]) -> APIRouter:
             raise HTTPException(status_code=404, detail="job not found")
         return scores
 
-    @api.get("/api/jobs/{job_id}/evaluation", response_model=Evaluation)
-    def job_evaluation(job_id: str = Path(pattern=JOB_ID_PATTERN)) -> Evaluation:
+    @api.get("/api/jobs/{job_id}/evaluation", response_model=VerifiedEvaluation)
+    def job_evaluation(job_id: str = Path(pattern=JOB_ID_PATTERN)) -> VerifiedEvaluation:
         engine = get_engine()
         evaluation = latest_evaluation(engine, job_id) if _job_exists(engine, job_id) else None
         if evaluation is None:

@@ -23,6 +23,7 @@ FIXTURE_MODELS: dict[str, type[BaseModel]] = {
     "ingest_result.json": models.IngestResult,
     "triage_output.json": models.TriageOutput,
     "evaluation.json": models.Evaluation,
+    "verified_evaluation.json": models.VerifiedEvaluation,
     "score_record.json": models.ScoreRecord,
     "job_score.json": models.JobScore,
     "tailored_cv.json": models.TailoredCV,

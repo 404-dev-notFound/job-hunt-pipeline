@@ -1,12 +1,14 @@
 import pytest
 from jhp.scoring.evaluate import EvalContext, cap_requirements, sanitize_model_text, score_evaluation
 
+from tests.scoring.conftest import SHEET
+
 TEXT = "Build and ship ranking models. Python, PyTorch, SQL. 3+ years of experience. Office in Dubai, hybrid."
-BRIEF = "Machine learning engineer with PyTorch production experience."
+BRIEF = "Machine learning engineer with PyTorch production experience.\n\n" + SHEET.text
 
 
 def ctx(make_profile, **kw):
-    return EvalContext(posting_text=TEXT, profile=make_profile(), profile_brief=BRIEF, **kw)
+    return EvalContext(posting_text=TEXT, profile=make_profile(), profile_brief=BRIEF, sheet=SHEET, **kw)
 
 
 def test_fixture_scores_in_code(make_eval, make_profile):
@@ -14,8 +16,8 @@ def test_fixture_scores_in_code(make_eval, make_profile):
     # skills 84, experience 75, culture 70 (verified quote, kept), career 88, comp 72 -> 79.49 -> 79, all computed
     # by code; the fixture's comp_not_disclosed flag is information only and costs nothing
     assert result.record.fit_100 == 79 and result.record.penalties == 0
-    assert result.record.band == "consider" and result.record.score_5 == 4.0
-    assert result.record.verdict in {"Consider", "Review"}
+    assert result.record.band == "apply" and result.record.score_5 == 4.0  # the band follows the displayed score
+    assert result.record.verdict == "Apply"
 
 
 def test_fabricated_quote_demotes_dimension(make_eval, make_profile):
@@ -61,7 +63,7 @@ def test_inferred_never_critical(make_eval):
         {"requirement": "Python", "jd_quote": "Python", "importance": "high", "evidence_tier": "stated", "match": "yes", "fact_ids": []},
     ]
     capped = cap_requirements(Evaluation.model_validate(data))
-    assert [r["importance"] for r in capped] == ["meaningful", "high"]
+    assert [r.importance for r in capped] == ["meaningful", "high"]
 
 
 def test_inferred_hard_flag_cannot_stop_a_job(make_eval, make_profile):
@@ -184,7 +186,7 @@ def test_verified_evaluation_keeps_only_verified_quotes_and_the_levels_computed_
     from jhp.scoring.evaluate import verified_evaluation
 
     data = make_eval().model_dump(mode="json")
-    data["dimensions"][0]["evidence"] = [{"quote": "Python, PyTorch, SQL", "source": "jd"},
+    data["dimensions"][0]["evidence"] = [{"quote": "Python, PyTorch, SQL", "source": "jd"}, {"quote": "Python, PyTorch and SQL in production", "source": "profile"},
                                          {"quote": "10 years of Rust at a hyperscaler", "source": "jd"}]
     data["dimensions"][1]["evidence"] = [{"quote": "never written in the posting at all", "source": "jd"}]
     data["dimensions"][1]["evidence_level"] = "supported"  # the model's claim, no verified quote behind it
@@ -193,10 +195,10 @@ def test_verified_evaluation_keeps_only_verified_quotes_and_the_levels_computed_
     outcome = score_evaluation(model_output, context)
     stored = verified_evaluation(model_output, outcome)
     by_id = {d.id: d for d in stored.dimensions}
-    assert [e.quote for e in by_id["skills_match"].evidence] == ["Python, PyTorch, SQL"]
-    assert by_id["skills_match"].evidence_level == "partial"  # one of two quotes dropped: never `supported`
+    assert [e.quote for e in by_id["skills_match"].evidence] == ["Python, PyTorch, SQL", "Python, PyTorch and SQL in production"]
+    assert by_id["skills_match"].evidence_level == "partial"  # one of three quotes dropped: never `supported`
     assert by_id["experience_level"].evidence == [] and by_id["experience_level"].evidence_level == "unknown"
-    assert Evaluation.model_validate_json(stored.model_dump_json()) == stored  # a valid contract Evaluation
+    assert type(stored).model_validate_json(stored.model_dump_json()) == stored  # a valid contract VerifiedEvaluation
 
 
 def test_verified_evaluation_applies_the_code_caps_and_strips_links_from_model_prose(make_eval, make_profile):

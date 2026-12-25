@@ -207,9 +207,12 @@ def test_evaluation_caps_requirements_and_strengths():
     with pytest.raises(pydantic.ValidationError):
         models.Evaluation.model_validate(raw)
     raw = load_fixture_json("evaluation.json")
-    raw["strengths"] = []
+    strength = raw["strengths"][0]
+    raw["strengths"] = [strength] * 4
     with pytest.raises(pydantic.ValidationError):
         models.Evaluation.model_validate(raw)
+    raw["strengths"], raw["gaps"] = [], []  # none is an honest answer
+    assert models.Evaluation.model_validate(raw).gaps == []
 
 
 def test_evaluation_dimensions_are_exactly_the_five_rubric_dimensions():

@@ -15,6 +15,7 @@ from jhp.domain.description import MIN_DESCRIPTION_CHARS
 from jhp.llm.errors import PROVIDER_REJECTED, QUOTA_EXHAUSTED
 from jhp.pipeline.clock import from_iso
 from jhp.pipeline.ports import ContactView, DescribeTarget, DocView, JobView
+from jhp.scoring.weights import RUBRIC_VERSION
 
 MAX_SOURCES = 1000
 # Failures that say nothing about the job itself (provider or budget trouble, a request the provider refuses) never count toward a bound. Everything else
@@ -36,6 +37,7 @@ MAX_DESCRIBE_ATTEMPTS = 5
 DESCRIBE_BACKOFF_BASE = timedelta(hours=3)
 DESCRIBE_BACKOFF_CAP = timedelta(hours=48)
 MAX_DESCRIBE_CANDIDATES = 1000
+RESCORED_STATUSES = ("Ready to review", "Queued", "Below threshold")  # never what the user has decided
 CANDIDATE_FACTOR = 5  # look past jobs that are in backoff
 
 
@@ -92,7 +94,8 @@ def _evaluated(job_id_column):
     a new evaluation, also when the run that triaged it had no room left for it."""
     s, t = tables.run_steps, tables.run_steps.alias("latest_triage")
     triaged = (select(func.coalesce(func.max(t.c.id), 0))
-               .where(t.c.job_id == job_id_column, t.c.name == "triage", t.c.status == "succeeded").scalar_subquery())
+               .where(t.c.job_id == job_id_column, t.c.name == "triage", t.c.status == "succeeded")
+               .correlate(job_id_column.table).scalar_subquery())  # this job's triage: two levels down, SQLAlchemy does not see it
     return exists().where(and_(s.c.job_id == job_id_column, s.c.name == "evaluate", s.c.status == "succeeded", s.c.id > triaged))
 
 
@@ -185,6 +188,25 @@ class SqlPipelineReads:
             candidates = [r.job_id for r in conn.execute(
                 select(j.c.job_id).where(j.c.status == "Queued", ~_evaluated(j.c.job_id), ~_exhausted("evaluate", j.c.job_id))
                 .order_by(_has_failed("evaluate", j.c.job_id), j.c.created_at, j.c.job_id).limit(limit * CANDIDATE_FACTOR)).all()]
+            if not candidates:
+                return []
+            failed = _failures(conn, "evaluate", candidates)
+        return _fresh_first(candidates, failed, now)[:limit]
+
+    def jobs_scored_by_older_rules(self, limit: int, now: datetime) -> list[str]:
+        """Jobs whose latest evaluation was made under an earlier rubric: prepared ones first (the user is about to act on
+        them), then queued ones, best score first. A new evaluation takes a job off this list, so it happens once."""
+        if limit <= 0:
+            return []
+        j, s = tables.jobs, tables.job_scores
+        latest = select(func.max(s.c.id)).where(s.c.scorer == "evaluate").group_by(s.c.job_id)
+        order = case((j.c.status == "Ready to review", 0), (j.c.status == "Queued", 1), else_=2)
+        with self.engine.connect() as conn:
+            candidates = [r.job_id for r in conn.execute(
+                select(j.c.job_id).select_from(j.join(s, s.c.job_id == j.c.job_id))
+                .where(s.c.id.in_(latest), func.coalesce(s.c.rubric_version, "") != RUBRIC_VERSION, j.c.status.in_(RESCORED_STATUSES),
+                       ~_without_description(j.c.posting_id), ~_exhausted("evaluate", j.c.job_id))
+                .order_by(_has_failed("evaluate", j.c.job_id), order, s.c.score_5.desc(), j.c.job_id).limit(limit * CANDIDATE_FACTOR)).all()]
             if not candidates:
                 return []
             failed = _failures(conn, "evaluate", candidates)

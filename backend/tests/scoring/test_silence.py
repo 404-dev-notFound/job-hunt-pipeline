@@ -11,6 +11,8 @@ from jhp.scoring.evaluate import EvalContext, score_evaluation, verified_evaluat
 from jhp.scoring.permits import find_permit_refusal
 from jhp.scoring.triage import compute_triage_5, drop_silence
 
+from tests.scoring.conftest import FACT_QUOTES, SHEET
+
 BRIEF = "AI engineer who ships retrieval systems in production. Visa situation: Needs employer visa sponsorship"
 SILENT = ("Build and ship retrieval agents. Python, FastAPI, SQL. 2+ years of experience. Curious, direct team. "
           "Office in Dubai. Competitive salary and eligibility for equity.")
@@ -25,7 +27,8 @@ def real_shape(make_eval, *, flags=None, gates=None):
     quotes = {"skills_match": (85, "Python, FastAPI, SQL"), "experience_level": (75, "2+ years of experience"),
               "culture_behavioral": (80, "Curious, direct team"), "career_direction": (90, "Build and ship retrieval agents")}
     data["dimensions"] = [{"id": d, "score_0_100": s, "evidence_level": "supported", "rationale": "x",
-                           "evidence": [{"quote": q, "source": "jd"}]} for d, (s, q) in quotes.items()]
+                           "evidence": [{"quote": q, "source": "jd"}, *([{"quote": FACT_QUOTES[d], "source": "profile"}] if d in FACT_QUOTES else [])]}
+                          for d, (s, q) in quotes.items()]
     data["dimensions"].append({"id": "compensation", "score_0_100": 0, "evidence_level": "unknown", "rationale": "x", "evidence": []})
     data["gates"] = {
         "eligibility": {"verdict": "PASS", "note": "No restriction found.", "quote": None},
@@ -41,7 +44,7 @@ def flag(code, quote=None, severity="soft"):
 
 
 def run(evaluation, make_profile, text=SILENT, visa_signal="none", **profile):
-    context = EvalContext(posting_text=text, profile=make_profile(**(profile or NEEDS_VISA)), profile_brief=BRIEF, visa_signal=visa_signal)
+    context = EvalContext(posting_text=text, profile=make_profile(**(profile or NEEDS_VISA)), profile_brief=BRIEF + "\n\n" + SHEET.text, sheet=SHEET, visa_signal=visa_signal)
     return score_evaluation(evaluation, context)
 
 
@@ -86,7 +89,7 @@ def test_undisclosed_pay_is_information_only_even_with_a_quote(make_eval, make_p
 
 
 def test_other_soft_flags_still_cost_points(make_eval, make_profile):
-    flags = [flag("visa_not_offered"), flag("comp_not_disclosed"), flag("seniority_mismatch"), flag("contract_only")]
+    flags = [flag("visa_not_offered"), flag("comp_not_disclosed"), flag("repost"), flag("contract_only")]
     assert run(real_shape(make_eval, flags=flags), make_profile).record.penalties == 20
 
 
