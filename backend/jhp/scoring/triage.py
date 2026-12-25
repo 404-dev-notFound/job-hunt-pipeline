@@ -3,12 +3,18 @@
 Derived from the upstream scanner project (c) Santiago Fernandez de Valderrama, MIT (modes/triage.md at f71ce045): weights
 0.35 archetype, 0.25 comp, 0.25 location, 0.15 CV match; an unknown term is left out and the others rescale;
 -0.5 per soft red flag; a hard disqualifier caps the score at 2.5; rounded to 0.1.
+
+Triage flags carry no quotes, so drop_silence checks the two that models raise for silence (visa, pay) against the
+posting before the score is computed.
 """
 from __future__ import annotations
 
 from fractions import Fraction
 
 from contracts.models import TriageOutput
+
+from jhp.scoring.permits import find_permit_refusal
+from jhp.scoring.weights import INFORMATION_ONLY_FLAGS
 
 TRIAGE_WEIGHTS: dict[str, Fraction] = {
     "archetype_fit": Fraction(35, 100),
@@ -18,6 +24,14 @@ TRIAGE_WEIGHTS: dict[str, Fraction] = {
 }
 SOFT_FLAG_ADJUSTMENT = Fraction(1, 2)
 DQ_CAP = Fraction(5, 2)
+
+
+def drop_silence(out: TriageOutput, posting_text: str) -> TriageOutput:
+    """`out` without the flags that only say the posting is silent: undisclosed pay always, "visa not offered" unless
+    the posting really refuses sponsorship or restricts who may work there."""
+    ignored = INFORMATION_ONLY_FLAGS if find_permit_refusal(posting_text) else INFORMATION_ONLY_FLAGS | {"visa_not_offered"}
+    return out.model_copy(update={"soft_flags": [c for c in out.soft_flags if c not in ignored],
+                                  "hard_dq": None if out.hard_dq in ignored else out.hard_dq})
 
 
 def compute_triage_5(out: TriageOutput) -> float:
