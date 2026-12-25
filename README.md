@@ -63,6 +63,10 @@ Bring your own AI key. It is yours, you pay the provider directly, and nobody el
 | **Ollama** on your computer | [Ollama](https://ollama.com/) running, with a model pulled | Free and private, but it only does the first quick screening. Reading your CV, scoring in depth and writing need one of the other ways. |
 | **Claude CLI bridge** (experimental) | the `claude` command, logged in with your subscription | EXPERIMENTAL. Use it at your own risk. We have not confirmed that Anthropic permits using a Claude subscription this way for this app; check Anthropic's current terms yourself. It is off by default. Read [docs/CLAUDE_BRIDGE.md](docs/CLAUDE_BRIDGE.md) first. |
 
+**Free Gemini keys:** Google may use what the app sends, including your CV and the job texts, to improve its products. A key from a
+project with billing enabled does not have this, so prefer one for your CV. Free keys also have low daily limits: see
+[docs/gemini.md](docs/gemini.md).
+
 The costs shown in the app are estimates. The provider's own page is the truth.
 
 ## Where things are kept

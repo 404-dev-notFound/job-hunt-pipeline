@@ -153,6 +153,19 @@ def test_invalid_key_stops_ai_and_marks_run_partial(h, engine):
     assert "sk-ant" not in detail
 
 
+def test_requests_the_provider_rejects_never_count_against_jobs_and_stop_the_run_after_a_few(h, engine):
+    from jhp.llm.errors import ProviderError
+
+    for n in range(1, 7):
+        h.jobs.add_job(f"J-000{n}")
+    h.scorer.llm_error = ProviderError("bad_output", rejected=True)
+    run = h.new_run()
+    assert h.execute(run) == "partial"
+    failed = [s.error_code for s in steps(engine, run.id) if s.status == "failed"]
+    assert failed == ["provider_rejected"] * 3
+    assert "a bug in this app, not in your jobs" in h.store.get_run(run.id).notes
+
+
 def test_resume_from_last_step_no_double_spend(h, engine):
     for n in range(1, 4):
         h.jobs.add_job(f"J-000{n}")

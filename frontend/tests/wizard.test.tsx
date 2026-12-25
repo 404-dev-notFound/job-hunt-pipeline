@@ -281,6 +281,58 @@ describe("CV facts", () => {
     await click("Use this LaTeX");
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/No text was found/));
   });
+
+  it.each([
+    ["timeout", "gemini", /took too long/],
+    ["overloaded", "gemini", /overloaded or has an outage/],
+    ["bad_output", "gemini", /could not use the answer/],
+    ["provider_rejected", "gemini", /bug in the app/],
+    ["quota_exhausted", "gemini", /daily limit for this key is used up.*midnight Pacific time \(about \d\d:\d\d your time\)/],
+    ["bad_output", "ollama", /Ollama option cannot read CVs/],
+    ["invalid_key", "gemini", /rejected your key/],
+    ["network", "gemini", /could not reach the AI provider/],
+    ["something_new", "gemini", /could not be read/],
+  ] as const)("says what went wrong when reading a CV fails with %s on %s", async (code, provider, message) => {
+    almostDone();
+    getMockState().settings.ai = { ...getMockState().settings.ai!, provider };
+    server.use(http.get("/api/tasks/:id", () => HttpResponse.json({ id: 1, kind: "parse_cv", status: "failed", error_code: code, created_at: "2026-12-09T09:00:00Z" })));
+    renderApp("/setup/3");
+    await userEvent.upload(await screen.findByLabelText("CV file"), new File(["x"], "cv.pdf"));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(message);
+    if (provider !== "ollama") expect(alert).not.toHaveTextContent(/Ollama/);
+  });
+});
+
+describe("AI key test", () => {
+  it.each([
+    ["ok", /One full evaluation also worked\./],
+    ["failed", /scoring jobs did not work with this provider/],
+    ["busy", /too busy to try a full evaluation/],
+    ["skipped", /spend limit/],
+  ])("says how the sample evaluation went: %s", async (evaluate, message) => {
+    almostDone();
+    server.use(http.get("/api/tasks/:id", () => HttpResponse.json({ id: 1, kind: "test_ai_key", status: "succeeded", created_at: "2026-12-09T09:00:00Z", result: { ok: true, status: "ok", models: [], detail: null, gate: { passed: 3, total: 3, triage_model: "m", evaluate }, daily: { jobs: 64, better_cvs: 14 } } })));
+    renderApp("/setup/1");
+    await screen.findByText("Which AI should the app use?");
+    await click("Test key");
+    expect(await screen.findByTestId("test-result")).toHaveTextContent(message);
+    expect(screen.getByTestId("test-result")).toHaveTextContent("about 64 prepared jobs a day; the larger model can write about 14 of the CVs");
+  });
+
+  it("tells Gemini users what Google may do with a free key, and nobody else", async () => {
+    almostDone();
+    renderApp("/setup/1");
+    await screen.findByText("Which AI should the app use?");
+    await userEvent.click(screen.getByLabelText("Anthropic (recommended)"));
+    expect(screen.queryByTestId("gemini-privacy")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText("Google Gemini"));
+    const notice = screen.getByTestId("gemini-privacy");
+    expect(notice).toHaveTextContent("Google may use what the app sends (your CV and job texts) to improve its products");
+    expect(notice).toHaveTextContent("prefer a billing-enabled key");
+    expect(notice).toHaveTextContent("docs/gemini.md");
+    expect(within(notice).queryByRole("link")).not.toBeInTheDocument(); // the app links to no other site (scripts/check_bundle_urls.py)
+  });
 });
 
 describe("jobs, sources and options", () => {

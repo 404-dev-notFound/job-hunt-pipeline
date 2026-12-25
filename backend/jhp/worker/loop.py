@@ -15,6 +15,7 @@ from contracts.api_models import SseTaskFinished
 from contracts.models import TaskKind
 from contracts.ports import LLMError
 from jhp.db.engine import write_transaction
+from jhp.llm.errors import stored_code
 from jhp.pipeline.clock import to_iso
 from jhp.pipeline.context import current_task_id
 from jhp.pipeline.events import EventSink, NullEventSink
@@ -87,7 +88,9 @@ class TaskQueue:
             result = await asyncio.wait_for(invoke(handler, ctx, payload), self.timeout_s)
         except asyncio.TimeoutError:
             return "failed", None, "timeout"
-        except (LLMError, TaskFailed) as exc:
+        except LLMError as exc:
+            return "failed", None, stored_code(exc)
+        except TaskFailed as exc:
             return "failed", None, exc.code
         except Exception as exc:
             log.error("task handler failed", extra={"task_id": row.id, "kind": row.kind, "detail": error_detail(exc)})

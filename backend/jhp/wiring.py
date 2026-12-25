@@ -40,6 +40,7 @@ from jhp.integrations.wiring import IntegrationServices
 from jhp.llm.breaker import BLOCKING_STATUSES, CircuitBreaker
 from jhp.llm.budget import BudgetGuard
 from jhp.llm.factory import default_factory
+from jhp.llm.governor import DailyCalls, Governor, limits_from_env
 from jhp.llm.ledger import CacheStore, SqlEgressLog, UsageLedger
 from jhp.llm.prompts import SPECS, PromptLibrary
 from jhp.llm.router import Router
@@ -66,7 +67,7 @@ log = logging.getLogger("jhp.wiring")
 
 
 class LibraryPrompts:
-    """WP3's `PromptSource` over WP4's prompt library: versioned templates (evaluate-v2: five dimensions, at least one
+    """WP3's `PromptSource` over WP4's prompt library: versioned templates (evaluate-v4: five dimensions, at least one
     verbatim quote each) instead of the scorer's static stand-in. The profile brief stays the scorer's own prefix block,
     so the library renders no profile context here; the posting travels only in `untrusted_text` (the provider wraps it)."""
 
@@ -155,6 +156,7 @@ class WorkerWiring:
     router: Router
     library: PromptLibrary
     budget: LlmBudget
+    daily: DailyCalls
     cv: CvPipeline
     drafts: DraftService
     documents: DocumentStore
@@ -204,13 +206,15 @@ def wire_worker(engine: Engine, config: AppConfig | None = None, master_key: byt
     clock = SystemClock()
     secrets, settings = DbSecretStore(engine, key), SqlSettingsRepo(engine)
     ledger = UsageLedger(engine, clock)
-    router = Router(settings=settings, factory=default_factory(secrets, SqlEgressLog(engine, clock)), ledger=ledger,
+    governor = Governor(ledger, limits_from_env(os.environ), clock.now)
+    daily = DailyCalls(governor, settings)
+    factory = default_factory(secrets, SqlEgressLog(engine, clock), governor)
+    router = Router(settings=settings, factory=factory, ledger=ledger,
                     cache=CacheStore(engine, clock), guard=BudgetGuard(ledger), breaker=CircuitBreaker(settings, clock, secrets),
                     clock=clock)
     library = PromptLibrary()
     ai_handlers.configure(ai_handlers.AiHandlerDeps(
-        factory=default_factory(secrets, SqlEgressLog(engine, clock)), secrets=secrets, settings=settings, clock=clock,
-        library=library, spender=router.spender))
+        factory=factory, secrets=secrets, settings=settings, clock=clock, library=library, spender=router.spender, daily=daily))
     onboarding_deps.configure(lambda: build_wizard_service(engine, settings, secrets, clock))
     onboarding_deps.configure_llm(lambda: router)
     stack = _cv_stack(engine, config, clock, router, settings)
@@ -218,7 +222,7 @@ def wire_worker(engine: Engine, config: AppConfig | None = None, master_key: byt
     import_default_seed(engine)
     cv_handlers.configure(lambda _ctx: stack.parser)
     return WorkerWiring(config=config, engine=engine, clock=clock, secrets=secrets, settings=settings, router=router,
-                        library=library, budget=LlmBudget(engine, ledger, settings), cv=stack.cv, drafts=stack.drafts,
+                        library=library, budget=LlmBudget(engine, ledger, settings), daily=daily, cv=stack.cv, drafts=stack.drafts,
                         documents=stack.docs, parser=stack.parser, integrations=_integrations(engine, config, secrets, settings, clock, scanner),
                         scanner=scanner, sources=SourcesStore(engine, clock.now))
 
@@ -234,7 +238,7 @@ def assemble_services(wired: WorkerWiring, *, scorer=None, ingest=None, **option
     return Services(
         engine=engine, clock=clock, reads=SqlPipelineReads(engine), jobs=SqlJobsRepo(engine), scorer=scorer, ingest=ingest,
         cv=wired.cv, drafts=wired.drafts, documents=wired.documents, settings=wired.settings, profile=SqlProfileRepo(engine),
-        workspace=Path(wired.config.workspace_dir), events=DbEventSink(engine, clock.now), budget=wired.budget,
+        workspace=Path(wired.config.workspace_dir), events=DbEventSink(engine, clock.now), budget=wired.budget, daily_calls=wired.daily,
         alerts=AlertsSourceImpl(wired.integrations), integrations=wired.integrations, cv_parser=wired.parser,
         scan=SourceScanStage(wired.scanner, wired.sources, InboxSink(engine, clock), NetworkLogSink(engine),
                              prepare=lambda: apply_wizard_choices(engine, wired.settings)), **optional)

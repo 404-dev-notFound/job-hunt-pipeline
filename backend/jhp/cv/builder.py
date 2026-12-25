@@ -27,6 +27,7 @@ from jhp.cv.latex_policy import scan_tex
 from jhp.cv.ports import JobContextProvider
 from jhp.cv.slots import EditError, SlotMap, apply_edits, parse_slots, payload_to_edits
 from jhp.cv.workspace import application_folder
+from jhp.llm.errors import stored_code
 
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 FATAL_LLM = frozenset({"budget_stopped", "invalid_key", "no_credit"})
@@ -164,8 +165,9 @@ class CvPipeline:
         except LLMError as err:
             if err.code in FATAL_LLM:
                 raise
-            out.checks.append(_check("llm_failed", "block", f"the AI call failed ({err.code}); the base CV is used"))
+            out.checks.append(_check("llm_failed", "block", f"the AI call failed ({stored_code(err)}); the base CV is used"))
             return None
+        out.checks.append(_check("model_used", "info", f"tailored by {result.model}"))
         try:
             return TailoredCV.model_validate(result.parsed)
         except ValidationError:

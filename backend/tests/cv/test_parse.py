@@ -9,6 +9,7 @@ from contracts.tables import create_test_engine
 from jhp.cv.documents import BlobStore, DocumentStore
 from jhp.cv.facts import FactStore
 from jhp.cv.parse import CvParser, ParseFailed, chunk_text
+from jhp.llm.errors import ProviderError
 from tests.cv.fakes import FakeLLM, FakeRender
 from tests.cv.sample_tex import sample_cv
 from tests.cv.pairs import pairs
@@ -67,7 +68,8 @@ def test_forbidden_tex_is_refused_before_any_llm_call(env):
     assert err.value.code == "forbidden_content" and llm.requests == []
 
 
-@pytest.mark.parametrize(("llm_error", "code"), [(LLMError("no_credit"), "no_credit"), (LLMError("invalid_key"), "invalid_key")])
+@pytest.mark.parametrize(("llm_error", "code"), [(LLMError("no_credit"), "no_credit"), (LLMError("invalid_key"), "invalid_key"),
+                                                 (ProviderError("bad_output", rejected=True), "provider_rejected")])
 def test_provider_errors_surface_as_task_codes(env, llm_error, code):
     doc = upload(env, "cv.pdf", b"%PDF-1.5", "cv_upload")
     with pytest.raises(ParseFailed) as err:
@@ -97,3 +99,23 @@ def test_long_cv_is_chunked_and_capped(env):
     with pytest.raises(ParseFailed) as err:
         run(parser(env, FakeLLM({"parse_cv": GOOD}), FakeRender("w " * 60000)).parse_document(doc))
     assert err.value.code == "too_long"
+
+
+def test_a_long_cv_stops_before_the_worker_would_cancel_the_task(env, monkeypatch):
+    from jhp.cv import parse
+    from jhp.llm.pacing import call_time_limit
+    from jhp.worker.loop import TASK_TIMEOUT_S
+
+    now, limits = [0.0], []
+    monkeypatch.setattr(parse.time, "monotonic", lambda: now[0])
+
+    class Slow(FakeLLM):
+        async def complete(self, req):
+            limits.append(call_time_limit.get())
+            now[0] += 130
+            return await super().complete(req)
+
+    doc = upload(env, "cv.pdf", b"%PDF-1.5", "cv_upload")
+    with pytest.raises(ParseFailed) as err:
+        run(parser(env, Slow({"parse_cv": GOOD}), FakeRender("Kafka line of a long CV\n" * 2000)).parse_document(doc))
+    assert err.value.code == "timeout" and limits == [270, 140] and parse.PARSE_TOTAL_S < TASK_TIMEOUT_S

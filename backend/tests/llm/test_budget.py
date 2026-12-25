@@ -111,8 +111,8 @@ def test_key_test_calls_are_capped_and_ledgered(engine):
     outcome = asyncio.run(run_key_test(TestAiKeyPayload(), factory=lambda p, m: provider, secrets=FakeSecrets(),
                                        settings=h.settings, clock=h.clock, spender=h.router.spender))
     rows = usage_rows(engine)
-    assert outcome.gate.passed == 3 and len(rows) == 4  # the probe plus three gate calls
-    assert {r["tier"] for r in rows} == {"triage"}
+    assert outcome.gate.passed == 3 and len(rows) == 5  # the probe, three triage samples, one evaluation
+    assert [r["tier"] for r in rows] == ["triage"] * 4 + ["score"]
 
 
 def test_key_test_gate_stops_at_the_cap_without_calling_the_provider(engine):

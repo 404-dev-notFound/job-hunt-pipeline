@@ -18,10 +18,10 @@ import { asBlock } from "../steps";
 import { StepFrame } from "../StepFrame";
 
 const STEP = 1;
-const TEST_WAIT_MS = 180_000;
+const TEST_WAIT_MS = 300_000;
 const MAIN_PROVIDERS: ReadonlyArray<{ id: Provider; name: string; note: string }> = [
   { id: "anthropic", name: "Anthropic (recommended)", note: "Needs an API key from the Anthropic console. You pay for what you use." },
-  { id: "gemini", name: "Google Gemini", note: "Needs an API key from Google AI Studio. On its free tier Google may use what you send, including CV text, to improve its products." },
+  { id: "gemini", name: "Google Gemini", note: "Needs an API key from Google AI Studio." },
   { id: "ollama", name: "Ollama (local model)", note: "Free and stays on this computer, but it only does the first quick screening. Reading your CV, full scoring and drafts need Anthropic or Gemini." },
 ];
 
@@ -39,6 +39,23 @@ function ProviderOption({ id, name, note, checked, onSelect }: { id: Provider; n
 
 type TestState = { kind: "idle" } | { kind: "running" } | { kind: "passed"; note: string } | { kind: "failed"; note: string };
 
+/** The one full evaluation of the test (GateResult.evaluate in backend/jhp/llm/keytest.py). */
+const EVALUATE_NOTE: Record<string, string> = {
+  ok: " One full evaluation also worked.",
+  failed: " But scoring jobs did not work with this provider. Your key is fine: update the app, or choose another provider.",
+  busy: " The provider was too busy to try a full evaluation. Test again later to be sure.",
+  skipped: " The full evaluation was not tried, because of your spend limit.",
+};
+
+function GeminiPrivacy() {
+  return (
+    <p data-testid="gemini-privacy" className="rounded-card border border-border p-3">
+      Free Google AI Studio keys: Google may use what the app sends (your CV and job texts) to improve its products. A key from a project with
+      billing enabled does not have this. For your CV, prefer a billing-enabled key. docs/gemini.md has the link to Google&apos;s own page.
+    </p>
+  );
+}
+
 /** What a finished key test means. Only fixed texts are shown, never the provider's own message. */
 function readTest(result: Record<string, unknown>, succeeded: boolean): TestState {
   if (!succeeded || result.ok !== true) {
@@ -47,7 +64,11 @@ function readTest(result: Record<string, unknown>, succeeded: boolean): TestStat
   }
   const gate = asBlock(result.gate);
   const sample = typeof gate.passed === "number" && typeof gate.total === "number" ? ` ${gate.passed} of ${gate.total} sample postings were read correctly.` : "";
-  return { kind: "passed", note: `Test passed.${sample}` };
+  const daily = asBlock(result.daily);
+  const day = typeof daily.jobs === "number" && typeof daily.better_cvs === "number"
+    ? ` Google's daily limits are enough for about ${daily.jobs} prepared jobs a day; the larger model can write about ${daily.better_cvs} of the CVs. To raise the limits, see docs/gemini.md.`
+    : "";
+  return { kind: "passed", note: `Test passed.${sample}${typeof gate.evaluate === "string" ? (EVALUATE_NOTE[gate.evaluate] ?? "") : ""}${day}` };
 }
 
 export function AiStep() {
@@ -117,6 +138,7 @@ export function AiStep() {
           <div className="mt-3"><ProviderOption id="claude_cli" name="Claude subscription (experimental bridge)" note={BRIDGE_WARNING} checked={provider === "claude_cli"} onSelect={() => choose("claude_cli")} /></div>
         </details>
       </fieldset>
+      {provider === "gemini" ? <GeminiPrivacy /> : null}
       <p className="font-medium">A Claude subscription is not an API key.</p>
       {secretName ? (
         <SecretField
@@ -151,7 +173,7 @@ export function AiStep() {
           <Button variant="secondary" onClick={() => void runTest()} disabled={running || saving || !hasKey || !parsedCaps}>{running ? "Testing" : provider === "ollama" || provider === "claude_cli" ? "Test connection" : "Test key"}</Button>
           <Badge tone={working ? "success" : "neutral"}>{working ? STATUS_TEXT.ok : STATUS_TEXT.untested}</Badge>
         </div>
-        <p className="text-meta text-text-muted">The test makes a few very small calls.</p>
+        <p className="text-meta text-text-muted">The test makes a few small calls.</p>
         {test.kind === "passed" || test.kind === "failed" ? (
           <p data-testid="test-result" className={test.kind === "passed" ? "text-success" : "text-danger"}>
             {test.note}{test.kind === "passed" ? ` Your limits: ${capsText(ai.caps ?? {})}.` : ""}

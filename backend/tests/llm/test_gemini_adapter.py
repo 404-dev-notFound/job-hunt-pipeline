@@ -74,14 +74,14 @@ def test_safety_block_and_truncation_fail_closed(gsecrets):
         rec = rec_of(gen('{"x"', finish=finish))
         with pytest.raises(LLMError) as err:
             run(make(rec, gsecrets).complete(make_request()))
-        assert err.value.code == "bad_output" and len(rec.requests) == 1
+        assert err.value.code == "bad_output" and len(rec.requests) == (2 if finish == "MAX_TOKENS" else 1)
 
 
 @pytest.mark.parametrize(("response", "code", "calls"), [
     (error(400, "INVALID_ARGUMENT", "API key not valid. Please pass a valid API key."), "invalid_key", 1),
     (error(403, "PERMISSION_DENIED", "denied"), "invalid_key", 1),
-    (error(429, "RESOURCE_EXHAUSTED", "quota"), "rate_limited", 3),
-    (error(503, "UNAVAILABLE", "overloaded"), "overloaded", 3),
+    (error(429, "RESOURCE_EXHAUSTED", "quota"), "rate_limited", 10),
+    (error(503, "UNAVAILABLE", "overloaded"), "overloaded", 10),
 ])
 def test_error_mapping_and_retry_policy(gsecrets, response, code, calls):
     rec = rec_of(response)

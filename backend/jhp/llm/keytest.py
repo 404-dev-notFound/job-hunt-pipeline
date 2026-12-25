@@ -2,7 +2,8 @@
 
 The key is read by the provider through the SecretStore; the task payload carries only the provider name.
 After a successful connection the cheap tier is exercised on three synthetic postings (the model gate); if
-it cannot produce valid structured output, triage falls back to the SCORE-tier model.
+it cannot produce valid structured output, triage falls back to the SCORE-tier model. One full evaluation follows,
+because its much larger answer schema can fail where triage works; its result is reported, it changes no setting.
 """
 from __future__ import annotations
 
@@ -16,11 +17,15 @@ from pydantic import Field
 
 from jhp.llm.breaker import SECRET_FOR_PROVIDER
 from jhp.llm.catalog import model_for_tier
+from jhp.llm.errors import stored_code
+from jhp.llm.governor import DailyCalls
+from jhp.llm.pacing import limit_call_time
 from jhp.llm.prompts import PromptLibrary
 from jhp.llm.spend import Spender
 
 log = logging.getLogger("jhp.llm")
 GATE_SIZE = 3
+TRIAGE_CALL_S, EVALUATE_CALL_S = 50.0, 100.0  # all sample calls together end before the worker's 300 s task limit
 GATE_PROFILE = "Target roles: machine learning engineer. Locations: UAE or remote. Visa: needs employer sponsorship."
 GATE_POSTINGS = (
     "Machine Learning Engineer at Example Analytics, Dubai (hybrid). Requires 3+ years of Python and model serving. "
@@ -42,10 +47,19 @@ class TestAiKeyPayload(Contract):
     run_gate: bool = True
 
 
+EvaluateCheck = Literal["ok", "failed", "busy", "skipped"]
+
+
 class GateResult(Contract):
     passed: int = Field(ge=0)
     total: int = Field(ge=0)
     triage_model: str
+    evaluate: EvaluateCheck | None = None  # None: the provider does not do evaluations
+
+
+class DailyResult(Contract):
+    jobs: int = Field(ge=0)
+    better_cvs: int = Field(ge=0)
 
 
 class KeyTestOutcome(Contract):
@@ -54,6 +68,7 @@ class KeyTestOutcome(Contract):
     models: list[str]
     detail: str | None
     gate: GateResult | None = None
+    daily: DailyResult | None = None  # Gemini only: what the daily request limits are enough for
 
 
 ProviderFactory = Callable[[str, Mapping[Tier, str]], LLMProvider]
@@ -61,7 +76,7 @@ ProviderFactory = Callable[[str, Mapping[Tier, str]], LLMProvider]
 
 async def run_key_test(payload: TestAiKeyPayload, *, factory: ProviderFactory, secrets: SecretStore,
                        settings: SettingsRepo, clock: Clock, spender: Spender,
-                       library: PromptLibrary | None = None) -> KeyTestOutcome:
+                       library: PromptLibrary | None = None, daily: DailyCalls | None = None) -> KeyTestOutcome:
     current = settings.get().ai
     provider_id = payload.provider or current.provider
     models = {tier: model_for_tier(tier, current.models, current.quality_opus, provider_id) for tier in Tier}
@@ -81,7 +96,9 @@ async def run_key_test(payload: TestAiKeyPayload, *, factory: ProviderFactory, s
             patch["models"] = {t.value: (gate.triage_model if t is Tier.TRIAGE else m) for t, m in models.items()}
         settings.update_section("ai", patch)
     log.info("ai key test provider=%s status=%s", provider_id, result.status)
-    return KeyTestOutcome(ok=result.ok, status=result.status, models=result.models, detail=result.detail, gate=gate)
+    plan = daily.plan() if daily is not None and result.ok and provider_id == "gemini" else None
+    return KeyTestOutcome(ok=result.ok, status=result.status, models=result.models, detail=result.detail, gate=gate,
+                          daily=DailyResult(jobs=plan.jobs, better_cvs=plan.better_cvs) if plan else None)
 
 
 async def _model_gate(provider: LLMProvider, provider_id: str, models: Mapping[Tier, str], caps: Caps,
@@ -90,14 +107,35 @@ async def _model_gate(provider: LLMProvider, provider_id: str, models: Mapping[T
     for posting in GATE_POSTINGS[:GATE_SIZE]:
         request = library.build_request("triage", untrusted_text=posting, context={"profile_summary": GATE_PROFILE})
         try:
-            await spender.run(request, provider_id=provider_id, model=models[Tier.TRIAGE], caps=caps,
-                              call=lambda r=request: provider.complete(r))  # capped and ledgered like any other call
+            with limit_call_time(TRIAGE_CALL_S):  # capped and ledgered like any other call
+                await spender.run(request, provider_id=provider_id, model=models[Tier.TRIAGE], caps=caps,
+                                  call=lambda r=request: provider.complete(r))
             passed += 1
         except LLMError as exc:
-            invalid += exc.code == "bad_output"  # transient errors (rate limit, network) say nothing about the model
-            log.warning("model gate call failed code=%s", exc.code)
+            invalid += stored_code(exc) == "bad_output"  # rate limits, network and rejected requests say nothing about the model
+            log.warning("model gate call failed code=%s", stored_code(exc))
     triage_model = models[Tier.TRIAGE]
     fallback = models[Tier.SCORE]
     if invalid and fallback != triage_model:
         triage_model = fallback  # the cheap tier cannot hold the schema: triage with the SCORE-tier model
-    return GateResult(passed=passed, total=GATE_SIZE, triage_model=triage_model)
+    evaluate = None
+    if provider_id != "ollama":  # it only does triage
+        # A larger Gemini model has few requests a day: the test must not use one up.
+        tier = Tier.TRIAGE if provider_id == "gemini" else Tier.SCORE
+        evaluate = await _evaluate_check(provider, provider_id, tier, models[tier], caps, library, spender)
+    return GateResult(passed=passed, total=GATE_SIZE, triage_model=triage_model, evaluate=evaluate)
+
+
+async def _evaluate_check(provider: LLMProvider, provider_id: str, tier: Tier, model: str, caps: Caps,
+                          library: PromptLibrary, spender: Spender) -> EvaluateCheck:
+    request = library.build_request("evaluate", untrusted_text=GATE_POSTINGS[0], context={"profile_summary": GATE_PROFILE},
+                                    tier=tier)
+    try:
+        with limit_call_time(EVALUATE_CALL_S):
+            await spender.run(request, provider_id=provider_id, model=model, caps=caps, call=lambda: provider.complete(request))
+    except LLMError as exc:
+        log.warning("model gate evaluation failed code=%s", stored_code(exc))
+        if exc.code == "budget_stopped":
+            return "skipped"
+        return "failed" if exc.code == "bad_output" else "busy"
+    return "ok"

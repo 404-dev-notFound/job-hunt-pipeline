@@ -5,6 +5,10 @@ Router, budget guard, adapters (Anthropic, Gemini, Ollama), prompt library, key 
 - `router.Router` implements `LLMRouter`: tier -> model, circuit-breaker gate, `llm_cache`, spend caps, `ai_usage` ledger.
 - `providers/{anthropic,gemini,ollama}.py` implement `LLMProvider`: tool-less, schema-constrained, retries with backoff,
   repair once, fail closed with `LLMError(bad_output)`. Keys are read through the `SecretStore` for the duration of one call.
+- Time: all attempts of one call share a time budget; every wait and limit is in `pacing.py`.
+- `governor.py` keeps Gemini calls inside Google's limits per model. `catalog.json` names the models: `better_models` (scarce, for
+  CVs and drafts while enough of the day is left), `provider_defaults`, `fallback_models`. See `docs/gemini.md`.
+- Gemini gets schemas without array, length and pattern limits (it answers 400 "too many states" otherwise); `parse_output` enforces them.
 - `prompts/*.j2` are versioned (`{# prompt_version: name-vN #}`); every prompt includes `_untrusted.j2`. Posting text always
   travels in `LLMRequest.untrusted_text` and is wrapped in `<untrusted_posting>` in the user turn only.
 - `catalog.json` is the price table (versioned, labelled "estimate"). Unknown models are priced at the provider maximum.

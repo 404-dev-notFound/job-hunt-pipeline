@@ -7,6 +7,7 @@ from typing import Any
 from contracts.models import TaskKind
 from contracts.ports import Clock, SecretStore, SettingsRepo
 
+from jhp.llm.governor import DailyCalls
 from jhp.llm.keytest import ProviderFactory, TestAiKeyPayload, run_key_test
 from jhp.llm.prompts import PromptLibrary
 from jhp.llm.spend import Spender
@@ -20,6 +21,7 @@ class AiHandlerDeps:
     clock: Clock
     spender: Spender  # required: a key test without it would spend outside the caps and the ledger
     library: PromptLibrary | None = None
+    daily: DailyCalls | None = None
 
 
 _deps: AiHandlerDeps | None = None
@@ -36,7 +38,7 @@ async def handle_test_ai_key(payload: dict[str, Any]) -> dict[str, Any]:
         raise RuntimeError("the AI task handlers are not wired")
     request = TestAiKeyPayload.model_validate(payload)
     outcome = await run_key_test(request, factory=_deps.factory, secrets=_deps.secrets, settings=_deps.settings,
-                                 clock=_deps.clock, library=_deps.library, spender=_deps.spender)
+                                 clock=_deps.clock, library=_deps.library, spender=_deps.spender, daily=_deps.daily)
     return outcome.model_dump(mode="json")
 
 

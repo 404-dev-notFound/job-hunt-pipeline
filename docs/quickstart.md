@@ -58,6 +58,7 @@ Good to know:
   way for this app; check Anthropic's current terms yourself. It is off by default. Read
   [CLAUDE_BRIDGE.md](CLAUDE_BRIDGE.md) first.
 - Your key is write-only: after you save it, the page shows only its last four characters.
+- Gemini: which models the app uses, and what a free key allows, is in [gemini.md](gemini.md).
 - Ollama only does the first quick screening. Reading your CV and writing documents need Anthropic or Gemini.
 - Jobs that need your decision are not prepared by themselves, for example when you wrote a work permit note and the
   posting says it does not sponsor visas or is for citizens only. You find them on the Jobs page.

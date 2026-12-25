@@ -7,9 +7,11 @@ from contracts.ports import LLMError, TestResult
 from pydantic import ValidationError
 
 from jhp.llm.errors import ProviderError
-from jhp.llm.keytest import TestAiKeyPayload, run_key_test
+from jhp.llm.keytest import GATE_POSTINGS, TestAiKeyPayload, run_key_test
+from jhp.llm.pacing import call_time_limit
 from jhp.llm.providers.anthropic import AnthropicProvider
 from jhp.worker.handlers import ai as handler
+from jhp.worker.loop import TASK_TIMEOUT_S
 from tests.llm.helpers import (
     CANARY_KEY, GOOD_TRIAGE, FakeSecrets, FakeSettings, FixedClock, Recorder, anthropic_message, fixture,
     json_response, memory_spender, no_sleep, triage_result,
@@ -49,7 +51,7 @@ OK = TestResult(ok=True, status="ok", models=["claude-haiku-5-5"])
 def test_success_records_status_and_runs_the_three_posting_gate():
     provider = ScriptedProvider(OK)
     outcome, secrets, settings = run({}, provider)
-    assert outcome.ok and outcome.gate.passed == 3 and provider.calls == 3
+    assert outcome.ok and outcome.gate.passed == 3 and provider.calls == 4 and outcome.gate.evaluate == "ok"
     assert secrets.statuses == [("ai:anthropic", "ok", None)]
     assert settings.settings.ai.status == "ok"
     assert settings.settings.ai.models[Tier.TRIAGE] == "claude-haiku-5-5"
@@ -77,6 +79,60 @@ def test_transient_errors_in_the_gate_do_not_change_models():
     outcome, _, settings = run({}, provider)
     assert outcome.gate.passed == 2 and outcome.gate.triage_model == "claude-haiku-5-5"
     assert settings.settings.ai.models[Tier.TRIAGE] == "claude-haiku-5-5"
+
+
+@pytest.mark.parametrize(("error", "result"), [
+    (ProviderError("bad_output"), "failed"), (ProviderError("bad_output", rejected=True), "failed"),
+    (ProviderError("overloaded"), "busy"), (ProviderError("timeout"), "busy"), (LLMError("budget_stopped"), "skipped"),
+])
+def test_the_key_test_also_tries_one_full_evaluation(error, result):
+    """The first real Gemini run passed the triage-only test while no evaluation could work."""
+    provider = ScriptedProvider(OK, [triage_result()] * 3 + [error])
+    outcome, _, settings = run({}, provider)
+    assert outcome.ok and outcome.gate.passed == 3 and outcome.gate.evaluate == result
+    assert settings.settings.ai.models[Tier.TRIAGE] == "claude-haiku-5-5"
+
+
+def test_the_evaluation_sample_is_synthetic_and_every_sample_call_has_little_time():
+    provider = ScriptedProvider(OK)
+    seen, limits = [], []
+    complete = provider.complete
+
+    async def spy(req):
+        seen.append(req)
+        limits.append(call_time_limit.get())
+        return await complete(req)
+
+    provider.complete = spy
+    run({}, provider)
+    assert [r.prompt_name for r in seen] == ["triage"] * 3 + ["evaluate"]
+    assert seen[3].tier is Tier.SCORE and seen[3].untrusted_text == GATE_POSTINGS[0]
+    assert sum(limits) + 30 < TASK_TIMEOUT_S  # 30 s: the connection check before them
+
+
+def test_the_key_test_never_uses_the_scarce_gemini_model():
+    provider = ScriptedProvider(OK)
+    tiers, complete = [], provider.complete
+
+    async def spy(req):
+        tiers.append(req.tier)
+        return await complete(req)
+
+    provider.complete = spy
+    settings = FakeSettings({"provider": "gemini", "models": {"score": "gemini-3.8-flash", "tailor": "gemini-3.8-flash"}})
+    outcome, _, _ = run({}, provider, settings=settings)
+    assert outcome.gate.evaluate == "ok" and tiers == [Tier.TRIAGE] * 4
+
+
+def test_ollama_is_not_asked_for_an_evaluation_it_does_not_support():
+    provider = ScriptedProvider(OK)
+    outcome, _, _ = run({"provider": "ollama"}, provider)
+    assert outcome.gate.evaluate is None and provider.calls == 3
+
+
+def test_a_rejected_triage_request_does_not_change_the_model():
+    outcome, _, _ = run({}, ScriptedProvider(OK, [ProviderError("bad_output", rejected=True)]))
+    assert outcome.gate.passed == 0 and outcome.gate.triage_model == "claude-haiku-5-5"
 
 
 def test_gate_can_be_skipped():

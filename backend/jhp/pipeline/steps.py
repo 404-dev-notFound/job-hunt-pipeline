@@ -10,6 +10,7 @@ from typing import Any
 from contracts.api_models import SseRunStep
 from contracts.models import Run
 from contracts.ports import LLMError
+from jhp.llm.errors import PROVIDER_REJECTED, QUOTA_EXHAUSTED, stored_code
 from jhp.pipeline.context import current_run_id, current_run_step_id
 from jhp.pipeline.redact import error_detail
 from jhp.pipeline.services import Services, acall
@@ -18,6 +19,8 @@ from jhp.pipeline.store import RUN_LEVEL, RunStore
 log = logging.getLogger("jhp.pipeline")
 _JOB_ID = re.compile(r"^J-\d{4,}$")
 AI_STOP_CODES = ("budget_stopped", "no_credit", "invalid_key")
+MAX_REJECTED_PER_RUN = 3  # these never count against a job, so the run bounds them; one odd posting does not stop it
+REJECTED_NOTE = "the AI provider rejected requests of this app: a bug in this app, not in your jobs"
 
 
 @dataclass(frozen=True)
@@ -40,6 +43,7 @@ class StepRunner:
         self.ai_stop: str | None = None
         self.failures: list[str] = []
         self.notes: list[str] = []
+        self._rejected = 0
 
     @property
     def budget_stopped(self) -> bool:
@@ -82,7 +86,7 @@ class StepRunner:
         try:
             value = await acall(body)
         except LLMError as exc:
-            return self._failed(state.id, name, job_id, exc.code, exc, stop=exc.code in AI_STOP_CODES)
+            return self._failed(state.id, name, job_id, stored_code(exc), exc, stop=self._stops_ai(exc))
         except Exception as exc:  # a failing step never aborts the run: it is recorded and the run goes on
             return self._failed(state.id, name, job_id, type(exc).__name__, exc)
         finally:
@@ -95,6 +99,18 @@ class StepRunner:
         self.store.finish_step(state.id, "succeeded", clock.now())
         self._emit(name, "succeeded", job_id)
         return StepResult("succeeded", value)
+
+    def _stops_ai(self, exc: LLMError) -> bool:
+        """Whether this error ends the AI work of the whole run."""
+        code = stored_code(exc)
+        if code == QUOTA_EXHAUSTED:
+            self.notes.append(str(exc))  # one of our own texts: it says when the day starts again
+        if code != PROVIDER_REJECTED:
+            return code == QUOTA_EXHAUSTED or code in AI_STOP_CODES
+        self._rejected += 1
+        if self._rejected == MAX_REJECTED_PER_RUN:
+            self.notes.append(REJECTED_NOTE)
+        return self._rejected >= MAX_REJECTED_PER_RUN
 
     def _failed(self, step_id: int, name: str, job_id: str, code: str, exc: BaseException, stop: bool = False) -> StepResult:
         status = "budget_stopped" if code == "budget_stopped" else "failed"

@@ -81,6 +81,21 @@ class UsageLedger:
         with self._engine.connect() as conn:
             return int(conn.execute(query).scalar_one())
 
+    def requests_since(self, since: datetime, provider: str, model: str) -> int:
+        """Rows of exactly this model id (the governor passes the id with ATTEMPT_MARK)."""
+        usage = tables.ai_usage
+        query = select(func.count()).select_from(usage).where(
+            usage.c.ts >= iso(since), usage.c.provider == provider, usage.c.model == model)
+        with self._engine.connect() as conn:
+            return int(conn.execute(query).scalar_one())
+
+    def last_request(self, provider: str, model: str) -> datetime | None:
+        usage = tables.ai_usage
+        query = select(func.max(usage.c.ts)).where(usage.c.provider == provider, usage.c.model == model)
+        with self._engine.connect() as conn:
+            ts = conn.execute(query).scalar()
+        return datetime.strptime(ts, TS_FORMAT).replace(tzinfo=timezone.utc) if ts else None
+
     def calls_today(self, provider: str) -> int:
         return self.calls_since(day_start(self._clock.now()), provider)
 
