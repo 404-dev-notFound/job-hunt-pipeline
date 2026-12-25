@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Caps } from "@/api/generated/types";
 import { Field, Input } from "@/components/ui/input";
 import { formatUsd } from "@/lib/jobs";
@@ -18,6 +19,28 @@ const isAmount = (text: string): boolean => text.trim() !== "" && Number.isFinit
 export function parseCaps(draft: CapDraft, saved: Caps): Caps | null {
   if (!CAP_FIELDS.every(([key]) => isAmount(draft[key]))) return null;
   return { ...saved, ...Object.fromEntries(CAP_FIELDS.map(([key]) => [key, Number(draft[key])])) };
+}
+
+/** Only the limits the user changed on this screen, as numbers: the rest stays as it is live. */
+export function editedCaps(draft: CapDraft, initial: CapDraft): Caps {
+  return Object.fromEntries(CAP_FIELDS.filter(([key]) => draft[key] !== initial[key]).map(([key]) => [key, Number(draft[key])]));
+}
+
+/**
+ * The typed limits, and which of them were changed since the last save. The baseline moves to what was sent after every
+ * successful save, so a limit set to 10 and back to its first value is a change again and is sent.
+ */
+export function useCapsDraft(saved: Caps) {
+  const [baseline, setBaseline] = useState(() => capDraft(saved));
+  const [draft, setDraft] = useState(baseline);
+  return {
+    draft,
+    setDraft,
+    /** Limits changed on this screen, as numbers: the rest stays as it is live. */
+    edited: (): Caps => editedCaps(draft, baseline),
+    /** Call after a save that sent `sent` (the draft as it was when saving started). */
+    markSaved: (sent: CapDraft): void => setBaseline(sent),
+  };
 }
 
 export const capsText = (caps: Caps): string =>

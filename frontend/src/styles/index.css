@@ -116,6 +116,21 @@
 @layer base {
   html {
     scroll-padding-top: 72px; /* WCAG 2.4.11: sticky header must not hide focused elements */
+    scrollbar-gutter: stable; /* the page does not shift when an open dialog hides the scrollbar */
+  }
+  /* Page scroll lock of dialogs, menus and lists (src/lib/remove-scroll-bar.tsx): a stylesheet rule, because the CSP blocks injected <style>. */
+  /* What Radix's Select adds as an inline <style> (blocked by the CSP): no scrollbar on the open list. */
+  [data-radix-select-viewport] {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  [data-radix-select-viewport]::-webkit-scrollbar {
+    display: none;
+  }
+  body[data-scroll-locked] {
+    overflow: hidden;
+    overscroll-behavior: contain;
   }
   body {
     background: var(--bg);

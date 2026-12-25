@@ -19,7 +19,10 @@ function LoginRequired({ result }: { result: LoginResult }) {
   );
 }
 
-/** Exchanges a `#access=` login fragment before anything renders, and shows the login screen on 401. */
+/**
+ * Exchanges a `#access=` login fragment before anything renders (also when one arrives later), and shows the login screen on 401.
+ * The router is created only after the exchange, so it never reads the token as a page.
+ */
 export function AccessGate({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(() => !window.location.hash.includes("access="));
   const [result, setResult] = useState<LoginResult>("none");
@@ -32,6 +35,15 @@ export function AccessGate({ children }: { children: ReactNode }) {
       setReady(true);
     });
   }, [ready]);
+
+  // A login link opened in a tab where the app already runs only changes the fragment: the page is not loaded again.
+  useEffect(() => {
+    const onHashChange = () => {
+      if (window.location.hash.includes("access=")) setReady(false);
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
 
   if (!ready) return <p role="status" className="p-6 text-text-muted">Signing in</p>;
   if (unauthorized || result === "rejected" || result === "error") return <LoginRequired result={result} />;

@@ -10,6 +10,12 @@ const json = (body: unknown, status = 200) => HttpResponse.json(body as never, {
 const notFound = () => json({ detail: "not found" }, 404);
 const nowIso = () => new Date().toISOString();
 
+/** Like _refresh_bootstrap in backend/jhp/api/routers/cv.py: a PDF or Word upload gets an editable template only when a confirmed contact fact has a name. */
+function bootstrapBaseCv(state: ReturnType<typeof getMockState>): void {
+  const named = state.facts.some((f) => f.kind === "contact" && f.status === "confirmed" && typeof f.data.name === "string" && f.data.name.trim() !== "");
+  if (state.baseCv?.kind === "cv_upload" && named) state.baseCv = { ...state.baseCv, kind: "base_cv_tex", file_name: "cv-bootstrap.tex", slots: 6, bootstrap: true };
+}
+
 function addTask(kind: T.TaskKind, result: Record<string, unknown> | null = { ok: true }): T.Task {
   const state = getMockState();
   const task: T.Task = {
@@ -164,12 +170,15 @@ export const handlers: HttpHandler[] = [
     if (!fact) return notFound();
     const updated = { ...fact, ...body, confirmed_at: body.status === "confirmed" ? nowIso() : fact.confirmed_at } as T.FactCard;
     state.facts = state.facts.map((f) => (f.id === fact.id ? updated : f));
+    // _refresh_after_patch in the API: the first template is built when no fact is left to check.
+    if (!state.facts.some((f) => f.status === "unverified")) bootstrapBaseCv(state);
     return json(updated);
   }),
   http.post("/api/facts/confirm-all", () => {
     const state = getMockState();
     const pending = state.facts.filter((f) => f.status === "unverified");
     state.facts = state.facts.map((f) => (f.status === "unverified" ? { ...f, status: "confirmed" } : f));
+    bootstrapBaseCv(state);
     return json({ confirmed: pending.length });
   }),
   http.get("/api/cv/base", () => (getMockState().baseCv ? json(getMockState().baseCv) : notFound())),

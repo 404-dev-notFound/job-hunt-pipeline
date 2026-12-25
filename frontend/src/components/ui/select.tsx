@@ -32,7 +32,12 @@ export function SelectContent({ className, children, ...props }: ComponentProps<
         className={cn("z-50 min-w-[var(--radix-select-trigger-width)] rounded-card border border-border bg-surface p-1 shadow-pop", className)}
         {...props}
       >
-        <SelectPrimitive.Viewport>{children}</SelectPrimitive.Viewport>
+        {/*
+          The Viewport has to stay: it renders the collection slot Radix uses to find the items, so without it ArrowUp, ArrowDown, Home, End and
+          typing do nothing in an open list. It also adds a small <style> element (hides the list's scrollbar), which the page's CSP blocks: that is
+          one harmless console message when a list opens. The same rule is in src/styles/index.css, so nothing looks different.
+        */}
+        <SelectPrimitive.Viewport className="max-h-[var(--radix-select-content-available-height)]">{children}</SelectPrimitive.Viewport>
       </SelectPrimitive.Content>
     </SelectPrimitive.Portal>
   );

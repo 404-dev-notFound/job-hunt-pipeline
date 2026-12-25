@@ -2,38 +2,18 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { WizardState } from "@/api/generated/types";
 import { PRIVACY_VERSION } from "@/features/wizard/privacy";
 import { MOCK_ACCESS_TOKEN } from "@/mocks/handlers";
 import { server } from "@/mocks/server";
 import { getMockState, startFreshInstall } from "@/mocks/state";
 import { expectNoA11yViolations, renderApp } from "./helpers";
+import { almostDone } from "./wizard-helpers";
 
 const KEY = "sk-ant-synthetic-key-1111-wxyz";
 const STEP_TITLES = ["Welcome", "AI provider", "Apollo contacts", "Your CV", "Jobs you want", "Schedule", "Job sources", "Gmail alerts", "Browser extension", "Check and run"];
 const heading = (step: number) => screen.findByRole("heading", { level: 2, name: STEP_TITLES[step] });
 const click = async (name: string | RegExp) => userEvent.click(await screen.findByRole("button", { name }));
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
-
-/** Everything saved up to the last screen, so any screen can be opened directly. */
-function almostDone(patch: Record<string, unknown> = {}): void {
-  const state = startFreshInstall();
-  state.settings = { ...state.settings, privacy_ack_version: PRIVACY_VERSION, ai: { ...state.settings.ai, status: "ok" } };
-  state.secrets = [{ name: "ai:anthropic", last4: "wxyz", status: "ok" }];
-  state.facts = state.parsedFacts;
-  state.baseCv = { bootstrap: false, document_id: 1, file_name: "cv.pdf", kind: "cv_upload", slots: 0, uploaded_at: "2026-12-09T09:00:00Z" };
-  state.profile = { ...state.profile, template_id: "ai-ml", target_titles: ["Machine Learning Engineer"], target_locations: ["Dubai"], languages: ["English (C1)"] };
-  const { provider, models, quality_opus, caps } = state.settings.ai!;
-  state.wizard = {
-    step: 9,
-    completed_steps: [0, 1, 2, 3, 4, 5, 6, 7, 8],
-    data: {
-      privacy: { acknowledged: true, version: PRIVACY_VERSION }, ai: { provider, models, quality_opus, caps }, apollo: { skipped: true }, cv: { choice: "uploaded" },
-      hunt: { template_id: "ai-ml" }, schedule: { slot_times: ["08:00"], tz: "UTC", catch_up_window_h: 12 }, sources: { disabled_seed_ids: [] }, gmail: { choice: "skipped" },
-      boards: { choice: "skipped" }, ...patch,
-    },
-  } satisfies WizardState;
-}
 
 function expectNoKeyAnywhere(): void {
   expect(document.documentElement.outerHTML).not.toContain(KEY);

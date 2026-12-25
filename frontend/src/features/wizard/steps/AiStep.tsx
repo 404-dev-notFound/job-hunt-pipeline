@@ -11,8 +11,8 @@ import { Switch } from "@/components/ui/switch";
 import { useAnnouncer } from "@/lib/announcer";
 import { BRIDGE_WARNING, KEY_LABEL, SECRET_FOR, STATUS_TEXT, type Provider } from "@/lib/ai-providers";
 import { friendlyError } from "@/lib/friendly-error";
-import { taskResult } from "../api";
-import { capDraft, CapsFields, capsText, parseCaps } from "../CapsFields";
+import { taskResult, type BlockInput } from "../api";
+import { CapsFields, capsText, parseCaps, useCapsDraft } from "../CapsFields";
 import { useWizard } from "../controller";
 import { asBlock } from "../steps";
 import { StepFrame } from "../StepFrame";
@@ -59,14 +59,18 @@ export function AiStep() {
   const { toast, announce } = useAnnouncer();
   const [provider, setProvider] = useState<Provider>(ai.provider ?? "anthropic");
   const [opus, setOpus] = useState(ai.quality_opus ?? false);
-  const [caps, setCaps] = useState(() => capDraft(ai.caps ?? {}));
+  // What the last save sent: the switch is sent only when it differs from this, so another tab's choice is not turned back.
+  const [opusSaved, setOpusSaved] = useState(opus);
+  const { draft: caps, setDraft: setCaps, edited: editedCaps, markSaved } = useCapsDraft(ai.caps ?? {});
   const [test, setTest] = useState<TestState>({ kind: "idle" });
 
   const secretName = SECRET_FOR[provider];
   const info = secrets.data?.find((s: SecretInfo) => s.name === secretName);
   const hasKey = secretName === null || Boolean(info?.last4);
   const parsedCaps = parseCaps(caps, ai.caps ?? {});
-  const block = { ai: { provider, models: ai.models ?? {}, quality_opus: opus, caps: parsedCaps ?? ai.caps ?? {} } };
+  // Built from the live settings at the moment of saving: a limit changed in Settings or another tab is kept unless it was edited here.
+  const edited = editedCaps();
+  const block: Record<string, BlockInput> = { ai: ({ settings: live }) => ({ provider, models: live.ai?.models ?? {}, quality_opus: opus === opusSaved ? live.ai?.quality_opus : opus, caps: { ...live.ai?.caps, ...edited } }) };
   // A replaced key goes back to "untested" on its own record, so both must be fine.
   const working = ai.provider === provider && ai.status === "ok" && (secretName === null || info?.status === "ok");
   const running = test.kind === "running";
@@ -78,6 +82,8 @@ export function AiStep() {
       setTest({ kind: "idle" });
       return;
     }
+    markSaved(caps);
+    setOpusSaved(opus);
     let outcome: TestState;
     try {
       const { task_id } = await call("post_api_wizard_test_ai");

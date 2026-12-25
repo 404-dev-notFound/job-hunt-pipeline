@@ -9,6 +9,7 @@ import { Card, Skeleton } from "@/components/ui/misc";
 import { Switch } from "@/components/ui/switch";
 import { useAnnouncer } from "@/lib/announcer";
 import { friendlyError } from "@/lib/friendly-error";
+import { tiersBlock } from "../api";
 import { AddSource } from "../AddSource";
 import { useWizard } from "../controller";
 import { canScan, idsToSwitch, regionGroups, YC_PROVIDER, type RegionGroup } from "../source-groups";
@@ -53,7 +54,7 @@ function RegionSwitch({ group, disabled, onToggle }: { group: RegionGroup; disab
 }
 
 export function SourcesStep() {
-  const { block, finish, settings } = useWizard();
+  const { block, finish } = useWizard();
   const client = useQueryClient();
   const sources = useSources();
   const patch = usePatchSources();
@@ -82,11 +83,10 @@ export function SourcesStep() {
     }
   };
   const next = () => {
-    const { t2 = false, t3 = false, t4 = false } = settings.sources_tiers ?? {};
-    const tiers = { t2, t3, t4 };
     const saved = block("sources");
     // Switches on this screen are saved at once through /api/sources; the wizard only records that the step is done.
-    void finish(STEP, { sources: { disabled_seed_ids: saved.disabled_seed_ids ?? [], tiers, tos_acknowledged: Object.entries(tiers).filter(([, on]) => on).map(([tier]) => tier) } });
+    // The tiers are the live ones at the moment of saving, so a tier switched on in Settings or another tab stays on.
+    void finish(STEP, { sources: ({ settings: live }) => ({ disabled_seed_ids: saved.disabled_seed_ids ?? [], ...tiersBlock(live.sources_tiers) }) });
   };
 
   return (

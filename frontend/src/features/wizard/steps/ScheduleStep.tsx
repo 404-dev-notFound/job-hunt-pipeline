@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { useWizard } from "../controller";
+import { useScheduleAnswers, type ScheduleAnswers } from "../schedule-answers";
 import { StepFrame } from "../StepFrame";
 
 const STEP = 5;
@@ -24,11 +25,16 @@ export const parseSlots = (text: string): string[] | null => {
 };
 
 export function ScheduleStep() {
-  const { block, finish } = useWizard();
-  const saved = block("schedule");
-  const [times, setTimes] = useState(Array.isArray(saved.slot_times) ? saved.slot_times.join(", ") : "08:00, 18:00");
-  const [zone, setZone] = useState(typeof saved.tz === "string" ? saved.tz : localZone);
-  const [catchUp, setCatchUp] = useState(String(saved.catch_up_window_h ?? 12));
+  const answers = useScheduleAnswers();
+  // The form starts from the answers once they are known and is not rebuilt while the user types.
+  return answers.ready ? <ScheduleForm answers={answers} /> : <StepFrame number={STEP} intro="Reading your current schedule." primary={{ label: "Continue", disabled: true, onClick: () => undefined }}><p role="status" className="text-text-muted">Loading schedule</p></StepFrame>;
+}
+
+function ScheduleForm({ answers }: { answers: ScheduleAnswers }) {
+  const { finish } = useWizard();
+  const [times, setTimes] = useState(answers.slot_times ? answers.slot_times.join(", ") : "08:00, 18:00");
+  const [zone, setZone] = useState(answers.tz ?? localZone);
+  const [catchUp, setCatchUp] = useState(String(answers.catch_up_window_h ?? 12));
   const slots = parseSlots(times);
   const zoneOk = isZone(zone.trim());
   const catchUpOk = /^\d{1,2}$/.test(catchUp) && Number(catchUp) <= MAX_CATCH_UP_H;
