@@ -4,15 +4,17 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from urllib.parse import urlsplit
 
 from pydantic import ValidationError
 from sqlalchemy import Engine, and_, case, exists, func, or_, select
 
 from contracts import tables
 from contracts.models import ScanSource
+from jhp.domain.description import MIN_DESCRIPTION_CHARS
 from jhp.llm.errors import PROVIDER_REJECTED, QUOTA_EXHAUSTED
 from jhp.pipeline.clock import from_iso
-from jhp.pipeline.ports import ContactView, DocView, JobView
+from jhp.pipeline.ports import ContactView, DescribeTarget, DocView, JobView
 
 MAX_SOURCES = 1000
 # Failures that say nothing about the job itself (provider or budget trouble, a request the provider refuses) never count toward a bound. Everything else
@@ -29,6 +31,11 @@ BACKOFF_BASE = timedelta(hours=1)
 BACKOFF_CAP = timedelta(hours=24)
 TIMEOUT_BACKOFF_BASE = timedelta(hours=4)
 TIMEOUT_BACKOFF_CAP = timedelta(hours=48)
+SCANNER_DOWN = "scanner_unreachable"  # a describe step that says nothing about the posting
+MAX_DESCRIBE_ATTEMPTS = 5
+DESCRIBE_BACKOFF_BASE = timedelta(hours=3)
+DESCRIBE_BACKOFF_CAP = timedelta(hours=48)
+MAX_DESCRIBE_CANDIDATES = 1000
 CANDIDATE_FACTOR = 5  # look past jobs that are in backoff
 
 
@@ -81,8 +88,31 @@ def _has_failed(step_name: str, job_id_column):
 
 
 def _evaluated(job_id_column):
-    s = tables.run_steps
-    return exists().where(and_(s.c.job_id == job_id_column, s.c.name == "evaluate", s.c.status == "succeeded"))
+    """SQL: the job was evaluated after its latest triage. A job that is triaged again (its description arrived) is due for
+    a new evaluation, also when the run that triaged it had no room left for it."""
+    s, t = tables.run_steps, tables.run_steps.alias("latest_triage")
+    triaged = (select(func.coalesce(func.max(t.c.id), 0))
+               .where(t.c.job_id == job_id_column, t.c.name == "triage", t.c.status == "succeeded").scalar_subquery())
+    return exists().where(and_(s.c.job_id == job_id_column, s.c.name == "evaluate", s.c.status == "succeeded", s.c.id > triaged))
+
+
+def _short_text():
+    return func.length(func.coalesce(tables.postings.c.description_text, "")) < MIN_DESCRIPTION_CHARS
+
+
+def _without_description(job_posting_id):
+    p = tables.postings
+    return exists().where(and_(p.c.id == job_posting_id, _short_text()))
+
+
+def _scored_by(scorer: str, job_id_column):
+    s = tables.job_scores
+    return exists().where(and_(s.c.job_id == job_id_column, s.c.scorer == scorer))
+
+
+def _waits_for_text(j):
+    """SQL: triaged on its title only. It is triaged again when a description arrives, not in every run."""
+    return and_(_without_description(j.c.posting_id), _scored_by("triage", j.c.job_id))
 
 
 def _fresh_first(candidates: list[str], failed: dict[str, Failures], now: datetime) -> list[str]:
@@ -117,7 +147,7 @@ class SqlPipelineReads:
         j = tables.jobs
         with self.engine.connect() as conn:
             candidates = [r.job_id for r in conn.execute(
-                select(j.c.job_id).where(j.c.status == "Needs scoring", ~_exhausted("triage", j.c.job_id))
+                select(j.c.job_id).where(j.c.status == "Needs scoring", ~_exhausted("triage", j.c.job_id), ~_waits_for_text(j))
                 .order_by(_has_failed("triage", j.c.job_id), j.c.created_at, j.c.job_id).limit(limit * CANDIDATE_FACTOR if now else limit)).all()]
             if not candidates or now is None:
                 return candidates[:limit]
@@ -153,6 +183,34 @@ class SqlPipelineReads:
                 return []
             failed = _failures(conn, "evaluate", candidates)
         return _fresh_first(candidates, failed, now)[:limit]
+
+    def jobs_needing_description(self, now: datetime) -> list[DescribeTarget]:
+        """Oldest first, like jobs_needing_scoring. The `describe` steps of earlier runs are the retry counter: a page that
+        could not be read waits longer each time and is left to the user after MAX_DESCRIBE_ATTEMPTS."""
+        j, p, s = tables.jobs, tables.postings, tables.run_steps
+        tried = (select(s.c.job_id, func.count().label("times"), func.max(func.coalesce(s.c.finished_at, s.c.started_at)).label("last"))
+                 .where(s.c.name == "describe", s.c.status.in_(("skipped", "failed")), func.coalesce(s.c.error_code, "") != SCANNER_DOWN)
+                 .group_by(s.c.job_id).subquery())
+        query = (select(j.c.job_id, p.c.url, tried.c.times, tried.c.last)
+                 .select_from(j.join(p, p.c.id == j.c.posting_id).outerjoin(tried, tried.c.job_id == j.c.job_id))
+                 .where(j.c.status == "Needs scoring", _short_text(), func.coalesce(tried.c.times, 0) < MAX_DESCRIBE_ATTEMPTS)
+                 .order_by(j.c.created_at, j.c.job_id).limit(MAX_DESCRIBE_CANDIDATES))
+        with self.engine.connect() as conn:
+            rows = conn.execute(query).all()
+        due = [r for r in rows if not r.times
+               or now - (from_iso(r.last) or now) >= _backoff(r.times, DESCRIBE_BACKOFF_BASE, DESCRIBE_BACKOFF_CAP)]
+        return [DescribeTarget(r.job_id, (urlsplit(r.url or "").hostname or "").lower()) for r in due]
+
+    def jobs_scored_without_description(self, limit: int) -> list[str]:
+        """`Queued` or `Below threshold` jobs without a usable description that an earlier version evaluated or queued on the
+        title alone. Setting them back to `Needs scoring` takes them off this list, so it happens once. A job the filters
+        rejected, or that has a description, is not on it."""
+        j = tables.jobs
+        judged = or_(j.c.status == "Queued", and_(j.c.status == "Below threshold", _scored_by("evaluate", j.c.job_id)))
+        with self.engine.connect() as conn:
+            rows = conn.execute(select(j.c.job_id).where(judged, _without_description(j.c.posting_id))
+                                .order_by(j.c.created_at, j.c.job_id).limit(max(0, limit))).all()
+        return [r.job_id for r in rows]
 
     def triage_scores(self, job_ids: list[str]) -> dict[str, float]:
         s = tables.job_scores

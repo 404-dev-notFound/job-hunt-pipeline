@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Protocol, runtime_checkable
+from typing import Literal, Protocol, runtime_checkable
 
 from contracts.models import NormalizedPosting, ScanSource
 
@@ -50,6 +50,29 @@ class DocView:
     sha256: str | None
 
 
+@dataclass(frozen=True)
+class DescribeTarget:
+    job_id: str
+    host: str  # of the posting page; "" when it has none
+
+
+@dataclass(frozen=True)
+class DescribeOutcome:
+    status: Literal["described", "unavailable", "scanner_down"]
+    reason: str | None = None
+
+
+@runtime_checkable
+class Describer(Protocol):
+    """Fetches the text of a posting that was listed without it (jhp.sources.describe implements it)."""
+
+    def describe(self, job_id: str) -> DescribeOutcome: ...
+
+    def adopt_pasted(self) -> int:
+        """Use text the user pasted for a job without a description; returns how many jobs got one."""
+        ...
+
+
 @runtime_checkable
 class PipelineReads(Protocol):
     """Read-only queries over tables other packages own (jobs, contacts, documents, sources)."""
@@ -66,6 +89,14 @@ class PipelineReads(Protocol):
 
     def jobs_needing_evaluation(self, limit: int, now: datetime) -> list[str]:
         """Queued jobs that never had a successful evaluate step, minus ones in backoff or past the failure bound."""
+        ...
+
+    def jobs_needing_description(self, now: datetime) -> list[DescribeTarget]:
+        """`Needs scoring` jobs without a usable description whose page is due for a (first or repeated) look, oldest first."""
+        ...
+
+    def jobs_scored_without_description(self, limit: int) -> list[str]:
+        """Jobs an earlier version evaluated or queued although their posting has no usable description."""
         ...
 
     def triage_scores(self, job_ids: list[str]) -> dict[str, float]:

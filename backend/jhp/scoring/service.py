@@ -9,6 +9,7 @@ Invariants (tested):
   the stored description right before the call (so a tampered row is cleaned again);
 * posting text never goes into `system` or `prefix_blocks`; those hold fixed instructions and the user's own profile;
 * the model's output is parsed against a contracts model and never supplies a total, band or verdict;
+* a posting without a usable description is never evaluated and never discarded (it waits as `Needs scoring`);
 * status only moves between the rescorable statuses; user-owned statuses are never touched (JobsRepo refuses too).
 """
 from __future__ import annotations
@@ -27,6 +28,7 @@ from contracts.ports import Clock, JobsRepo, LLMError, LLMRequest, LLMResult, LL
 from pydantic import ValidationError
 from sqlalchemy import Engine, func, insert, select
 
+from jhp.domain.description import DescriptionMissing, has_description, needs_description_summary, unavailable_reason
 from jhp.scoring.bands import NOT_AUTO_PREPARED, band_for_fit, triage_verdict
 from jhp.scoring.evaluate import EvalContext, EvaluationResult, sanitize_model_text, score_evaluation, verified_evaluation
 from jhp.scoring.triage import TRIAGE_WEIGHTS, compute_triage_5, drop_silence
@@ -182,7 +184,9 @@ class SqlScorer:
                              weights_used={k: float(v * 100) for k, v in TRIAGE_WEIGHTS.items()})
         self._store(job_id, "triage", record, triage_5=triage_5, result=result, spec=spec, profile=profile,
                     input_hash=self._hash(untrusted, profile), risk=[{"code": c, "severity": "soft"} for c in out.soft_flags])
-        if verdict == "FAIL":
+        if not has_description(posting["description_text"]):
+            self._hold(job, posting, triage_5)
+        elif verdict == "FAIL":
             self.jobs.set_score(job_id, triage_5, sanitize_model_text(out.reason), None)
             self._move(job, "Below threshold", f"triage {triage_5}")
         else:  # PASS and MARGINAL go on to the full evaluation (the pipeline plans `evaluate` for Queued jobs)
@@ -194,6 +198,9 @@ class SqlScorer:
         job, posting = self._load(job_id)
         profile = self._profile()
         report = self._report(posting)
+        if not has_description(posting["description_text"]):  # a title is not enough to judge a job: no tokens spent
+            self._hold(job, posting, job["score_5"] or 0.0)
+            raise DescriptionMissing(job_id)
         guarded = guard_text_for_llm(posting["description_text"] or "")
         untrusted = _untrusted(job, guarded)
         spec = self.prompts.evaluate()
@@ -237,6 +244,12 @@ class SqlScorer:
     @staticmethod
     def _hash(untrusted: str, profile: Profile) -> str:
         return hashlib.sha256((untrusted + "\x00" + profile_brief(profile)).encode("utf-8")).hexdigest()
+
+    def _hold(self, job: dict[str, Any], posting: dict[str, Any], score_5: float) -> None:
+        """A posting without a description is neither queued nor discarded: it stays visible, saying what is missing."""
+        summary = needs_description_summary(unavailable_reason(posting.get("guard_report")))
+        self.jobs.set_score(job["job_id"], score_5, summary, None)
+        self._move(job, "Needs scoring", "no job description yet")
 
     def _move(self, job: dict[str, Any], status: str, note: str) -> None:
         if job["status"] in RESCORABLE and job["status"] != status:

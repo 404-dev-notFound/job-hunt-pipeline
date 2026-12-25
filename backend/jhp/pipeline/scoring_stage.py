@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 
 from contracts.models import Profile
+from jhp.domain.description import NO_DESCRIPTION_FOUND, DescriptionMissing
 from jhp.pipeline.steps import Skip, StepRunner
 
 log = logging.getLogger("jhp.pipeline")
@@ -55,8 +56,10 @@ async def triage(ctx: StepRunner, profile: Profile) -> None:
     def plan():
         for job_id in ctx.svc.reads.jobs_triage_exhausted(EXHAUSTED_BATCH):
             _park(ctx, job_id, "triage")
-        room = _affordable(ctx, "triage", cap, TRIAGE_CALLS)
-        _plan(ctx, "triage", room, ctx.svc.reads.jobs_needing_scoring(room, ctx.svc.clock.now()))
+        room, now = _affordable(ctx, "triage", cap, TRIAGE_CALLS), ctx.svc.clock.now()
+        # Their page has not been read yet (limits of the describe step): triaged next run, with the text.
+        unread = {t.job_id for t in ctx.svc.reads.jobs_needing_description(now)} if ctx.svc.describer else set()
+        _plan(ctx, "triage", room, [j for j in ctx.svc.reads.jobs_needing_scoring(room + len(unread), now) if j not in unread])
 
     await ctx.step("triage_plan", plan)
     await _work_jobs(ctx, "triage", ctx.svc.scorer.triage, "triaged")
@@ -80,7 +83,14 @@ async def evaluate(ctx: StepRunner, profile: Profile) -> None:
         _plan(ctx, "evaluate", room, waiting)
 
     await ctx.step("evaluate_plan", plan)
-    await _work_jobs(ctx, "evaluate", ctx.svc.scorer.evaluate, "evaluated")
+
+    async def judge(job_id: str):
+        try:
+            return await ctx.svc.scorer.evaluate(job_id)
+        except DescriptionMissing:
+            return Skip(NO_DESCRIPTION_FOUND)
+
+    await _work_jobs(ctx, "evaluate", judge, "evaluated")
 
 
 async def select_top(ctx: StepRunner, profile: Profile) -> None:

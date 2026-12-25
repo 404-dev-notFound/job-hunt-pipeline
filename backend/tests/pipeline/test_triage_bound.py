@@ -12,6 +12,7 @@ from jhp.domain.ingest import SqlIngestService
 from jhp.llm.prompts import PromptLibrary
 from jhp.scoring.service import SqlScorer
 from jhp.wiring import LibraryPrompts
+from tests.description_texts import long_enough
 from tests.domain.fakes import FakeJobsRepo
 from tests.pipeline.harness import make_harness
 from tests.scoring.conftest import FakeRouter
@@ -40,7 +41,7 @@ def board(engine, clock, tmp_path):
     def post(n, text):
         h.inbox.add(NormalizedPosting.model_validate({**BASE, "company": f"Example{n} Corp", "url": f"https://jobs{n}.example.com/p/{n}",
                                                      "apply_url": None, "listing_identity": None, "requisition_id": None,
-                                                     "description_text": text}))
+                                                     "description_text": long_enough(text)}))
 
     return h, router, post
 

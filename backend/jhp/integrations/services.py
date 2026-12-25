@@ -67,7 +67,8 @@ class SourceImporter:
 
     def paste_text(self, text: str) -> PasteAccepted:
         posting = posting_from_text(text)
-        client_id = client_id_for(posting.origin, posting.url)
+        # The same text twice is one paste; a corrected or longer text for the same link is a new one.
+        client_id = client_id_for(posting.origin, f"{posting.url}\n{posting.description_text}")
         self._inbox.add(posting, client_id)
         return PasteAccepted(status="queued", inbox_id=self._inbox.inbox_id(client_id))
 

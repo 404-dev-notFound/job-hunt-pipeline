@@ -22,9 +22,10 @@ from sqlalchemy import Engine
 
 from jhp.domain import filters
 from jhp.domain.dedup import Candidate, Sighting, find_match, is_repost, requisition_ids, source_host
+from jhp.domain.description import NO_DESCRIPTION_FOUND, has_description
 from jhp.domain.job_key import make_key
 from jhp.domain.normalize import city_key, company_key, role_key
-from jhp.domain.store import MAX_ATTEMPTS, InboxRow, InboxStore, PostingStore, PostingWrite, SqlJobIndex
+from jhp.domain.store import MAX_ATTEMPTS, SKIPPED_VISA, InboxRow, InboxStore, PostingStore, PostingWrite, SqlJobIndex
 from jhp.domain.url_key import canonical_job_key, normalize_url
 from jhp.security.gate import inspect_posting
 
@@ -104,6 +105,7 @@ class SqlIngestService:
     # ------------------------------------------------------------------ public port
     def ingest(self, p: NormalizedPosting) -> IngestResult:
         now = self.clock.now()
+        p = self._as_known_page(p)
         outcome = inspect_posting(p)  # 1. guard first: nothing below sees raw HTML or uncleaned text
         if outcome.css_over_limit:  # hidden and visible text cannot be told apart: skipped, nothing is stored
             log.warning("posting skipped (%s): its style sheets are too large to check (origin %s, source %s)",
@@ -181,6 +183,43 @@ class SqlIngestService:
             source=JobSourceRef(source_id=p.source_id, label=p.source_label[:80], url=p.url))
         result = self.jobs.create_or_merge(upsert)
         return self._decorate(result, match.mode, blocked, by_url=match.by_url)
+
+    def _as_known_page(self, p: NormalizedPosting) -> NormalizedPosting:
+        """Text the user pastes for a posting we already list describes THAT posting: the title and employer guessed from the
+        pasted lines are replaced by the stored ones, so a first line like 'About the job' cannot fail the title filter."""
+        if p.origin != "paste":
+            return p
+        row = self.postings.find_page(canonical_job_key(p.url) or normalize_url(p.url), p.url)
+        if row is None:
+            return p
+        return p.model_copy(update={"title": row["role"] or p.title, "company": row["company"] or p.company,
+                                    "location": p.location or row["location"], "country": row["country"], "workplace": row["work_mode"]})
+
+    def attach_description(self, posting_id: int, text: str, html: str | None) -> str | None:
+        """Give a posting that has no description the text of its own page. Same guard as at ingest (raw HTML is dropped
+        after it). Returns None when the posting now has a description, else the reason code."""
+        row = self.postings.get(posting_id)
+        if row is None:
+            return "unknown_posting"
+        if has_description(row["description_text"]):
+            return None
+        posting = NormalizedPosting(
+            origin="scanner", source_id=row["source_id"], source_label="description", title=row["role"], company=row["company"],
+            url=row["url"], apply_url=row["apply_url"], location=row["location"], country=row["country"], workplace=row["work_mode"],
+            posted_at=None, closes_at=None, listing_identity=None, salary=None, trust=None, description_text=text, description_html_raw=html)
+        outcome = inspect_posting(posting)
+        if outcome.css_over_limit:
+            return REASON_CSS_OVER_LIMIT
+        if not has_description(outcome.description_text):
+            return NO_DESCRIPTION_FOUND
+        verdict = filters.apply_filters(posting, self._filter_config(self._profile()), company_key=row["company_key"] or "",
+                                       now=self.clock.now(), description=outcome.description_text)
+        # Title, place and age were judged when the job was created; only what the text itself says is new.
+        stored = [f for f in self.postings.report(row).get("filters") or [] if f != SKIPPED_VISA]
+        self.postings.attach_description(posting_id, outcome, {
+            "filters": [*stored, *(f for f in verdict.reasons if f == SKIPPED_VISA)],
+            "visa_signal": verdict.visa_signal, "relocation_signal": verdict.relocation_signal})
+        return None
 
     def process_inbox(self, limit: int) -> list[IngestResult]:
         """Work through up to `limit` pending rows, ONE at a time: claim a row, count its attempt, ingest it. Returns the

@@ -19,11 +19,13 @@ from jhp.llm.router import Router
 from jhp.pipeline.reads import MAX_FAILED_ATTEMPTS, SqlPipelineReads
 from jhp.scoring.service import SqlScorer
 from jhp.wiring import LibraryPrompts, LlmBudget
+from tests.description_texts import long_enough
 from tests.domain.fakes import FakeJobsRepo
 from tests.llm.helpers import GOOD_TRIAGE, FakeSecrets, FakeSettings, anthropic_message, no_sleep
 from tests.pipeline.harness import make_harness
 
 BASE = json.loads((Path(__file__).resolve().parents[2] / "contracts" / "fixtures" / "normalized_posting.json").read_text("utf-8"))
+BASE = {**BASE, "description_text": long_enough(BASE["description_text"])}
 
 
 def build(engine, clock, tmp_path, jobs, caps=None):
