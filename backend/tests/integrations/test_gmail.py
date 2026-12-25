@@ -10,7 +10,7 @@ import pytest
 
 from contracts import tables
 from jhp.integrations.gmail import (
-    GMAIL_SCOPE, GmailError, GmailIntegration, ReconnectNeeded, _trusted_sender,
+    GMAIL_SCOPE, REVOKE_UNCONFIRMED_MESSAGE, GmailError, GmailIntegration, ReconnectNeeded, _trusted_sender,
 )
 from jhp.integrations.safe_http import SafeFetcher
 from jhp.integrations.store import IntegrationsStore, NetworkLog
@@ -401,3 +401,70 @@ def test_spam_label_and_a_different_from_domain_are_untrusted():
     good = "mx.google.com; dmarc=pass header.from=linkedin.com"
     assert _trusted([good], labels=("SPAM",)) is False
     assert _trusted([good], address="jobs@e.linkedin.com") is False, "header.from must equal the From domain"
+
+
+# ------------------------------------------------------------------------------------------------ revoke leaves nothing behind
+
+def _assert_nothing_left(engine, secrets_store):
+    assert "gmail:refresh_token" not in secrets_store.values and "gmail:oauth_pending" not in secrets_store.values
+    store = IntegrationsStore(engine)
+    assert store.get("gmail_state") is None and store.get("gmail_oauth") is None
+    assert store.get("gmail").status == "off"
+
+
+def test_revoke_also_removes_a_half_finished_sign_in(gmail, google, secrets_store, engine):
+    connect(gmail, google)
+    fields = google.begin_auth(gmail.start_authorization())  # a second sign-in, back from Google but not exchanged yet
+    outcome = gmail.receive_callback(state=fields["state"], code=fields["code"], error=None)
+    assert "gmail:oauth_pending" in secrets_store.values  # verifier and one-time code
+    gmail.revoke()
+    _assert_nothing_left(engine, secrets_store)
+    with pytest.raises(GmailError, match="expired"):
+        gmail.exchange(outcome.state_id)  # the queued exchange task finds nothing: revoked stays revoked
+    assert "gmail:refresh_token" not in secrets_store.values
+
+
+@pytest.mark.parametrize("failure", [400, 429, 500, 503, httpx.ConnectError("down"), RuntimeError("unexpected")])
+def test_revoke_removes_everything_local_whatever_google_answers(gmail, google, secrets_store, engine, failure):
+    connect(gmail, google)
+    gmail.start_authorization()
+    original = google.handler
+
+    def handler(request):
+        if request.url.path == "/revoke":
+            if isinstance(failure, Exception):
+                raise failure
+            return httpx.Response(failure, json={"error": "x"})
+        return original(request)
+
+    gmail._fetcher._transport = httpx.MockTransport(handler)
+    if isinstance(failure, RuntimeError):
+        with pytest.raises(RuntimeError):
+            gmail.revoke()
+    else:
+        gmail.revoke()
+    _assert_nothing_left(engine, secrets_store)
+    error = IntegrationsStore(engine).get("gmail").last_error
+    if failure == 400:  # Google no longer knows the token: it is revoked
+        assert error is None
+    else:
+        assert error == REVOKE_UNCONFIRMED_MESSAGE
+
+
+def test_revoke_twice_and_without_a_connection_is_harmless(gmail, google, secrets_store, engine):
+    gmail.revoke()
+    connect(gmail, google)
+    gmail.revoke()
+    gmail.revoke()
+    assert google.revoked == [google.refresh_token]
+    _assert_nothing_left(engine, secrets_store)
+
+
+def test_the_verifier_and_the_code_are_masked_in_logs_on_their_own_not_only_as_part_of_the_stored_json(gmail, google):
+    from jhp.core.redaction import redact
+
+    fields = google.begin_auth(gmail.start_authorization())
+    outcome = gmail.receive_callback(state=fields["state"], code=fields["code"], error=None)
+    entry = gmail._secret_entries()[outcome.state_id]
+    assert entry["code"] == fields["code"] and entry["verifier"] not in redact(f"trace {entry['verifier']} end")
+    assert fields["code"] not in redact(f"trace {fields['code']} end")

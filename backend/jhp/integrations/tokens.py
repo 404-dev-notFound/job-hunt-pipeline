@@ -1,9 +1,8 @@
 """App-issued ingest tokens (contract A6).
 
 A token is `jhp_it_` + 43 base64url characters (256 random bits). The plaintext is returned exactly once by
-`issue`; the database keeps only its SHA-256. The `ingest_tokens` DDL has no `client` or `expires_at` column
-yet (contract follow-up), so both live in the internal `integrations` row `ingest_token_meta`, written in the
-same transaction as the token row. A token without metadata is unusable (fail closed).
+`issue`; the database keeps only its SHA-256, next to the token's `client` and `expires_at`. A legacy token with no
+client is unusable (fail closed); it is not listed and does not count towards the cap.
 
 `authenticate` compares digests with `hmac.compare_digest`, also on a miss (against a dummy digest), so a
 caller cannot learn from timing whether a hash prefix exists.
@@ -13,7 +12,6 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
-import json
 import re
 import secrets
 from dataclasses import dataclass
@@ -28,7 +26,6 @@ from contracts.ports import Clock
 from jhp.db.engine import write_transaction
 from jhp.integrations.store import SystemClock, iso, parse_iso
 
-META_ROW = "ingest_token_meta"
 MAX_ACTIVE_TOKENS = 20
 CONTRIB_DEFAULT_LIFETIME = timedelta(days=90)  # contrib tokens sit in shell environments: they expire unless told otherwise
 _PATTERN = re.compile(INGEST_TOKEN_PATTERN)
@@ -55,19 +52,6 @@ class IngestTokenStore:
         self._engine = engine
         self._clock = clock or SystemClock()
 
-    # ----------------------------------------------------------------- metadata row (client, expires_at)
-    def _read_meta(self, conn) -> dict[str, dict[str, str | None]]:
-        row = conn.execute(select(tables.integrations.c.config).where(tables.integrations.c.name == META_ROW)).first()
-        return json.loads(row[0]) if row else {}
-
-    def _write_meta(self, conn, meta: dict[str, dict[str, str | None]]) -> None:
-        text = json.dumps(meta, sort_keys=True)
-        exists = conn.execute(select(tables.integrations.c.name).where(tables.integrations.c.name == META_ROW)).first()
-        if exists:
-            conn.execute(update(tables.integrations).where(tables.integrations.c.name == META_ROW).values(config=text))
-        else:
-            conn.execute(insert(tables.integrations).values(name=META_ROW, config=text, status="internal"))
-
     # ----------------------------------------------------------------- operations
     def issue(self, label: str, client: IngestClient, expires_at: datetime | None) -> IngestTokenCreated:
         now = self._clock.now()
@@ -80,32 +64,24 @@ class IngestTokenStore:
                 raise ValueError("expires_at must be in the future")
         token = INGEST_TOKEN_PREFIX + base64.urlsafe_b64encode(secrets.token_bytes(INGEST_TOKEN_BYTES)).decode().rstrip("=")
         with write_transaction(self._engine) as conn:
-            active = conn.execute(select(tables.ingest_tokens.c.id).where(tables.ingest_tokens.c.revoked_at.is_(None))).all()
+            active = conn.execute(select(tables.ingest_tokens.c.id).where(
+                tables.ingest_tokens.c.revoked_at.is_(None), tables.ingest_tokens.c.client.is_not(None))).all()
             if len(active) >= MAX_ACTIVE_TOKENS:
                 raise TokenLimitError(f"at most {MAX_ACTIVE_TOKENS} active tokens; revoke one first")
             result = conn.execute(insert(tables.ingest_tokens).values(
-                token_sha256=_digest(token), label=label, scope="ingest", created_at=iso(now)))
+                token_sha256=_digest(token), label=label, scope="ingest", created_at=iso(now), client=client,
+                expires_at=iso(expires_at) if expires_at else None))
             token_id = int(result.inserted_primary_key[0])
-            meta = self._read_meta(conn)
-            meta[str(token_id)] = {"client": client, "expires_at": iso(expires_at) if expires_at else None}
-            self._write_meta(conn, meta)
         return IngestTokenCreated(id=token_id, label=label, client=client, created_at=now, expires_at=expires_at,
                                   last_used_at=None, revoked_at=None, token=token)
 
     def list(self) -> list[IngestTokenInfo]:
         with self._engine.connect() as conn:
-            rows = conn.execute(select(tables.ingest_tokens).order_by(tables.ingest_tokens.c.id)).all()
-            meta = self._read_meta(conn)
-        infos = []
-        for row in rows:
-            entry = meta.get(str(row.id))
-            if entry is None:
-                continue
-            infos.append(IngestTokenInfo(
-                id=row.id, label=row.label or "", client=entry["client"], created_at=parse_iso(row.created_at),
-                expires_at=parse_iso(entry.get("expires_at")), last_used_at=parse_iso(row.last_used_at),
-                revoked_at=parse_iso(row.revoked_at)))
-        return infos
+            rows = conn.execute(select(tables.ingest_tokens).where(tables.ingest_tokens.c.client.is_not(None))
+                                .order_by(tables.ingest_tokens.c.id)).all()
+        return [IngestTokenInfo(id=row.id, label=row.label or "", client=row.client, created_at=parse_iso(row.created_at),
+                                expires_at=parse_iso(row.expires_at), last_used_at=parse_iso(row.last_used_at),
+                                revoked_at=parse_iso(row.revoked_at)) for row in rows]
 
     def revoke(self, token_id: int) -> bool:
         with write_transaction(self._engine) as conn:
@@ -126,11 +102,10 @@ class IngestTokenStore:
             stored = row.token_sha256 if row else _DUMMY_DIGEST
             if not hmac.compare_digest(stored, digest) or row is None or row.revoked_at is not None:
                 return None
-            entry = self._read_meta(conn).get(str(row.id))
-            if entry is None or entry.get("client") not in ("extension", "contrib"):
+            if row.client not in ("extension", "contrib"):
                 return None
-            expires = parse_iso(entry.get("expires_at"))
+            expires = parse_iso(row.expires_at)
             if expires is not None and now >= expires:
                 return None
             conn.execute(update(tables.ingest_tokens).where(tables.ingest_tokens.c.id == row.id).values(last_used_at=iso(now)))
-            return AuthenticatedToken(id=row.id, client=entry["client"], label=row.label or "")
+            return AuthenticatedToken(id=row.id, client=row.client, label=row.label or "")

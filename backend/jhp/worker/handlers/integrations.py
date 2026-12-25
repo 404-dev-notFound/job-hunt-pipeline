@@ -26,6 +26,7 @@ from jhp.worker.registry import TaskContext, TaskFailed
 
 GOOGLE_HOSTS = frozenset({"oauth2.googleapis.com", "gmail.googleapis.com"})
 APOLLO_HOSTS = frozenset({"api.apollo.io"})
+ALERTS_STEP_LIMIT = 200  # jhp.pipeline.discover.MAX_ALERT_POSTINGS: the alerts step ingests no more than this per run
 
 
 log = logging.getLogger("jhp.worker")
@@ -174,8 +175,10 @@ def poll_alerts(ctx: HandlerContext) -> AlertsPollResult:
 class AlertsSourceImpl:
     """contracts.ports.AlertsSource: Google Alerts feeds plus Gmail alert mails, as postings for the pipeline.
 
-    The pipeline ingests what `poll` returns, so nothing is written to `inbox` here. One failing source never
-    stops the other; failures are visible in the integration status and the network log.
+    The pipeline ingests what `poll` returns, up to ALERTS_STEP_LIMIT. Gmail postings beyond that are queued in `inbox`
+    (the pipeline's next step works it off) before the Gmail position moves on, because those mails are not read again;
+    a feed is simply polled again. One failing source never stops the other; failures are visible in the integration
+    status and the network log.
     """
 
     def __init__(self, ctx: HandlerContext) -> None:
@@ -194,7 +197,14 @@ class AlertsSourceImpl:
         except Exception as error:
             log.warning("alerts: RSS source failed (%s)", type(error).__name__)
         try:
-            postings.extend(_gmail(ctx).read_new_postings()[0])
+            room = max(0, ALERTS_STEP_LIMIT - len(postings))
+            inbox = InboxWriter(ctx.services.engine, ctx.services.clock)
+
+            def queue_overflow(found: list[NormalizedPosting]) -> None:
+                for posting in found[room:]:
+                    inbox.add(posting, client_id_for("gmail", posting.url))
+
+            postings.extend(_gmail(ctx).read_new_postings(queue_overflow)[0][:room])
         except Exception as error:
             log.warning("alerts: Gmail source failed (%s)", type(error).__name__)
         return postings

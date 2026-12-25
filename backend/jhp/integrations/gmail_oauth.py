@@ -20,6 +20,7 @@ from datetime import timedelta
 from urllib.parse import urlencode
 
 from contracts.models import TaskKind
+from jhp.core.redaction import register_secret
 from jhp.integrations.store import EventLog, IntegrationsStore, TaskQueue, iso, parse_iso
 from jhp.integrations.wiring import IntegrationServices
 
@@ -79,7 +80,17 @@ class GmailAuthorization:
             data = json.loads(raw) if raw else {}
         except ValueError:
             data = {}
-        return data if isinstance(data, dict) else {}
+        entries = data if isinstance(data, dict) else {}
+        self._mask_in_logs(entries)
+        return entries
+
+    @staticmethod
+    def _mask_in_logs(entries: dict[str, dict]) -> None:
+        """The SecretStore registers the stored JSON as one value; each verifier and code must be masked on its own too."""
+        for entry in entries.values():
+            for value in entry.values() if isinstance(entry, dict) else ():
+                if isinstance(value, str):
+                    register_secret(value)
 
     @staticmethod
     def _unsupported() -> GmailError:
@@ -99,7 +110,16 @@ class GmailAuthorization:
         with _SECRET_LOCK:
             entries = self._secret_entries()
             change(entries)
+            self._mask_in_logs(entries)
             self._write_secret_entries(entries)
+
+    def forget_pending_secret(self) -> None:
+        """Delete every waiting verifier and code. A store that does not know the name cannot hold any."""
+        with _SECRET_LOCK:
+            try:
+                self._write_secret_entries({})
+            except GmailError:
+                return
 
     def prune_expired(self) -> None:
         """Forget expired authorisations (row and secret) without waiting for a new start."""
