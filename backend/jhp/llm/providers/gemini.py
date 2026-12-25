@@ -5,6 +5,7 @@ products, which includes CV text.
 """
 from __future__ import annotations
 
+import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import Any
@@ -16,15 +17,20 @@ from google import genai
 from google.genai import errors, types
 
 from jhp.llm.catalog import Usage, load_catalog
-from jhp.llm.errors import ProviderError, connection_failure
+from jhp.llm.errors import ProviderError, connection_failure, request_rejected
 from jhp.llm.providers.base import BaseProvider, KeyHolder, Prepared, Reply, Repair, repair_text
+from jhp.llm.redact import redact
 
+log = logging.getLogger("jhp.llm")
 HOST = "generativelanguage.googleapis.com"
 BASE_URL = f"https://{HOST}/"  # fixed: GOOGLE_GEMINI_BASE_URL in the environment must not redirect the key
 PROBE_TOKENS = 16
 PROBE_PROMPT = "Reply with the single word OK."
 THINKING_LEVEL = {Tier.TRIAGE: "LOW", Tier.SCORE: "MEDIUM", Tier.TAILOR: "MEDIUM"}
-LOW_THINKING_PROMPTS = frozenset({"parse_cv"})  # copying facts out of a text needs little reasoning, on any tier
+MAX_LOGGED_MESSAGE = 160
+# Copying facts out of a text and short drafts need little reasoning on any tier (one outreach call spent 1,218 thinking
+# tokens on a 152-token answer).
+LOW_THINKING_PROMPTS = frozenset({"parse_cv", "answers", "outreach", "cover"})
 BLOCKED_FINISH = {"SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION", "IMAGE_SAFETY"}
 
 
@@ -70,6 +76,12 @@ def thinking_level(req: LLMRequest) -> str:
     return "LOW" if req.prompt_name in LOW_THINKING_PROMPTS else THINKING_LEVEL[req.tier]
 
 
+def _log_rejection(status: int, message: str) -> None:
+    """Provider text is logged only when it is about our schema: any other message may quote the request (CV text)."""
+    detail = redact(message)[:MAX_LOGGED_MESSAGE] if "schema" in message.lower() else "not shown: it may quote the request"
+    log.error("gemini rejected a request of this app http=%d message=%s", status, detail)
+
+
 def classify(exc: Exception) -> ProviderError:
     if isinstance(exc, httpx.TimeoutException):
         return ProviderError("timeout")
@@ -84,7 +96,8 @@ def classify(exc: Exception) -> ProviderError:
             return ProviderError("rate_limited")
         if code >= 500:
             return ProviderError("overloaded")
-        return ProviderError("bad_output", "the provider rejected the request as invalid")
+        _log_rejection(code, str(exc.message or ""))
+        return request_rejected()
     return connection_failure(exc)
 
 

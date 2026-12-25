@@ -20,6 +20,7 @@ from jhp.cv.facts import FactStore, build_cards, bullet_cards
 from jhp.cv.latex_policy import scan_tex
 from jhp.cv.latex_text import latex_to_text
 from jhp.cv.slots import parse_slots
+from jhp.llm.errors import PROVIDER_REJECTED, stored_code
 
 CHUNK_CHARS = 11000
 MAX_CHUNKS = 8
@@ -97,6 +98,8 @@ class CvParser:
             except ValidationError:
                 failures += 1
             except LLMError as err:
+                if stored_code(err) == PROVIDER_REJECTED:
+                    raise ParseFailed(PROVIDER_REJECTED, "the AI provider rejected the request") from err
                 if err.code in {"invalid_key", "no_credit", "budget_stopped", "rate_limited", "network", "timeout", "overloaded"}:
                     raise ParseFailed(err.code, "the AI provider refused or failed") from err
                 failures += 1

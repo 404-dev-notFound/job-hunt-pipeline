@@ -17,7 +17,7 @@ from contracts.models import SecretName
 from contracts.ports import LLMRequest
 
 from jhp.llm.catalog import Usage, load_catalog
-from jhp.llm.errors import ProviderError, connection_failure
+from jhp.llm.errors import ProviderError, connection_failure, request_rejected
 from jhp.llm.providers.base import BaseProvider, KeyHolder, Prepared, Reply, Repair, repair_text
 
 HOST = "api.anthropic.com"
@@ -53,7 +53,7 @@ def classify(exc: Exception) -> ProviderError:
         return ProviderError("rate_limited", retry_after=retry_after)
     if status >= 500:  # 500, 504 and 529 overloaded
         return ProviderError("overloaded", retry_after=retry_after)
-    return ProviderError("bad_output", "the provider rejected the request as invalid")
+    return request_rejected()
 
 
 def _retry_after(response: httpx2.Response) -> float | None:

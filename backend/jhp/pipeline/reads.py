@@ -10,15 +10,16 @@ from sqlalchemy import Engine, and_, case, exists, func, or_, select
 
 from contracts import tables
 from contracts.models import ScanSource
+from jhp.llm.errors import PROVIDER_REJECTED
 from jhp.pipeline.clock import from_iso
 from jhp.pipeline.ports import ContactView, DocView, JobView
 
 MAX_SOURCES = 1000
-# Failures that say nothing about the job itself (provider or budget trouble) never count toward a bound. Everything else
+# Failures that say nothing about the job itself (provider or budget trouble, a request the provider refuses) never count toward a bound. Everything else
 # does, in two kinds. UNUSABLE: the model answered and the answer could not be used, so the posting is the likely cause.
 # NO ANSWER: a timeout, or a step a crashed or cancelled run left `running`. The request may have been billed, but a slow
 # provider looks exactly like that, so it gets more attempts and longer waits.
-TRANSIENT_CODES = ("rate_limited", "overloaded", "network", "invalid_key", "no_credit", "budget_stopped")
+TRANSIENT_CODES = ("rate_limited", "overloaded", "network", "invalid_key", "no_credit", "budget_stopped", PROVIDER_REJECTED)
 TIMEOUT_CODE = "timeout"
 RUN_OVER = ("succeeded", "partial", "failed", "budget_stopped", "skipped_missed", "cancelled")
 MAX_EVALUATE_FAILURES = 3  # unusable answers

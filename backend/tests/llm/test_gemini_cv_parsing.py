@@ -15,9 +15,10 @@ from contracts.ports import LLM_OUTPUT_MODELS, LLMError, resolve_output_model
 from jhp.cv.prompts import parse_request
 from jhp.llm.budget import estimate_call
 from jhp.llm.catalog import load_catalog, model_for_tier
+from jhp.llm.errors import stored_code
 from jhp.llm.prompts import SPECS
 from jhp.llm.providers.base import COMPLETE_BUDGET_S
-from jhp.llm.providers.gemini import GeminiProvider, response_schema
+from jhp.llm.providers.gemini import GeminiProvider, response_schema, thinking_level
 from jhp.llm.schema import json_schema_for
 from jhp.worker.loop import TASK_TIMEOUT_S
 from tests.llm.helpers import CANARY_GEMINI, GOOD_TRIAGE, FakeSecrets, json_response, make_request
@@ -203,6 +204,31 @@ def test_a_rejected_request_is_named_in_the_log_without_provider_text(caplog):
         api.complete(parse_request("Python"))
     assert err.value.code == "bad_output" and len(api.calls) == 1
     assert "rejected the request as invalid" in caplog.text and "provider text" not in caplog.text
+
+
+@pytest.mark.parametrize(("status", "message", "logged"), [
+    (400, "The specified schema produces a constraint that has too many states for serving. " + "x" * 200, True),
+    (400, "Request contains an invalid argument near: Jane Doe, jane@example.com", False),  # may echo the request
+    (404, "models/gone is not found", False),
+])
+def test_a_request_the_provider_rejects_has_its_own_stored_code_and_is_loud(status, message, logged, caplog):
+    body = {"error": {"code": status, "status": "INVALID_ARGUMENT", "message": message}}
+    api = FakeGemini(lite=[(1, json_response(body, status, lib=httpx))])
+    with caplog.at_level(logging.WARNING, logger="jhp.llm"), pytest.raises(LLMError) as err:
+        api.complete(make_request())
+    assert err.value.code == "bad_output" and stored_code(err.value) == "provider_rejected" and len(api.calls) == 1
+    assert [r.levelname for r in caplog.records][0] == "ERROR" and f"http={status}" in caplog.text
+    assert (message[:160] in caplog.text) is logged and message not in caplog.text
+
+
+@pytest.mark.parametrize(("name", "level"), [("answers", "LOW"), ("outreach", "LOW"), ("cover", "LOW"), ("tailor", "MEDIUM")])
+def test_drafting_needs_little_thinking(name, level):
+    req = parse_request("x").model_copy(update={"prompt_name": name, "tier": Tier.TAILOR})
+    assert thinking_level(req) == level
+
+
+def test_an_unusable_answer_keeps_its_code():
+    assert stored_code(LLMError("bad_output")) == "bad_output"
 
 
 def test_the_fallback_is_catalog_data_of_the_same_provider():

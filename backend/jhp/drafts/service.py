@@ -14,7 +14,7 @@ from pathlib import Path
 
 from contracts.api_models import DocumentCreate
 from contracts.llm_outputs import AnswersDraft, CoverDraft, OutreachDraft
-from contracts.models import GuardCheck, GuardReport, Tier
+from contracts.models import GuardCheck, GuardReport
 from contracts.ports import ContactsRepo, LLMError, LLMRouter, ProfileRepo
 from pydantic import BaseModel, ValidationError
 
@@ -25,6 +25,8 @@ from jhp.cv.facts import FactStore, prompt_block
 from jhp.cv.ports import ContactContext, ContactProvider, JobContext, JobContextProvider
 from jhp.cv.workspace import application_folder
 from jhp.drafts.grounding import union_grounding
+from jhp.llm.errors import stored_code
+from jhp.llm.prompts import SPECS
 
 FATAL_LLM = frozenset({"budget_stopped", "invalid_key", "no_credit"})
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
@@ -85,7 +87,7 @@ class DraftService:
 
     async def answers(self, job_id: str) -> Path:
         ctx, grounding, block, ids = self._prepare(job_id)
-        draft = await self._ask("answers", prompts.ANSWERS_SYSTEM, AnswersDraft, block, ctx, Tier.TAILOR)
+        draft = await self._ask("answers", prompts.ANSWERS_SYSTEM, AnswersDraft, block, ctx)
         accepted, checks = [], []
         for item in draft.answers:
             found = unsafe_text_checks(item.question, grounding.allowed_text, f"question-{len(accepted)}") + self._check(item.answer, item.fact_ids, grounding, ids, f"answer-{len(accepted)}")
@@ -103,7 +105,7 @@ class DraftService:
         if contact is None or contact.job_id != job_id:
             raise DraftError("unknown_contact", "the contact does not belong to this job")
         ctx, grounding, block, ids = self._prepare(job_id, extra_entities=f"{contact.name or ''} {contact.title or ''}")
-        draft = await self._ask("outreach", prompts.OUTREACH_SYSTEM, OutreachDraft, block, ctx, Tier.TAILOR, contact)
+        draft = await self._ask("outreach", prompts.OUTREACH_SYSTEM, OutreachDraft, block, ctx, contact)
         found = self._check(draft.subject, draft.fact_ids, grounding, ids, "subject") + self._check(draft.body, draft.fact_ids, grounding, ids, "body")
         if blocked(found):
             raise DraftError("all_rejected", "the outreach draft failed the fact check")
@@ -115,7 +117,7 @@ class DraftService:
         if not self.profile.get().cover_letters_enabled:
             raise DraftError("disabled", "cover letters are switched off in the profile")
         ctx, grounding, block, ids = self._prepare(job_id)
-        draft = await self._ask("cover", prompts.COVER_SYSTEM, CoverDraft, block, ctx, Tier.TAILOR)
+        draft = await self._ask("cover", prompts.COVER_SYSTEM, CoverDraft, block, ctx)
         found = [c for p in draft.paragraphs for c in self._check(p, draft.fact_ids, grounding, ids, "cover")]
         if blocked(found):
             raise DraftError("all_rejected", "the cover letter failed the fact check")
@@ -141,15 +143,15 @@ class DraftService:
                                     posting_text=ctx.posting_text, extra_entities=extra_entities)
         return ctx, grounding, prompt_block(confirmed), {c.id for c in confirmed}
 
-    async def _ask(self, name: str, system: str, model: type[BaseModel], block: str, ctx: JobContext, tier: Tier, contact: ContactContext | None = None):
+    async def _ask(self, name: str, system: str, model: type[BaseModel], block: str, ctx: JobContext, contact: ContactContext | None = None):
         untrusted = prompts.untrusted_bundle(ctx.posting_text, company=ctx.company, role=ctx.role,
                                              contact_name=contact.name if contact else None, contact_title=contact.title if contact else None)
         try:
-            result = await self.llm.complete(prompts.request(name, system, [block], untrusted, tier, 3000))
+            result = await self.llm.complete(prompts.request(name, system, [block], untrusted, SPECS[name].tier, 3000))
         except LLMError as err:
             if err.code in FATAL_LLM:
                 raise
-            raise DraftError("llm_failed", err.code) from err
+            raise DraftError("llm_failed", stored_code(err)) from err
         try:
             return model.model_validate(result.parsed)
         except ValidationError as exc:

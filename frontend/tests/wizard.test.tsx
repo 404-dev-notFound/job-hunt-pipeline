@@ -286,6 +286,7 @@ describe("CV facts", () => {
     ["timeout", "gemini", /took too long/],
     ["overloaded", "gemini", /overloaded or has an outage/],
     ["bad_output", "gemini", /could not use the answer/],
+    ["provider_rejected", "gemini", /bug in the app/],
     ["bad_output", "ollama", /Ollama option cannot read CVs/],
     ["invalid_key", "gemini", /rejected your key/],
     ["network", "gemini", /could not reach the AI provider/],
