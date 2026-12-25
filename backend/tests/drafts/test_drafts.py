@@ -347,6 +347,26 @@ def test_the_launch_pack_copies_answers_without_the_fact_check():
     assert without_checks("## Old file\n\nText\n") == "## Old file\n\nText\n"
 
 
+def test_the_company_may_be_called_by_its_usual_name():
+    from jhp.drafts.grounding import company_names
+
+    assert company_names("Acme9 Group (jobs.acme.example)") == ("Acme9 Group (jobs.acme.example)", "Acme9 Group", "Acme9")
+    assert company_names("Group") == ("Group",) and company_names("") == ()
+
+
+def test_the_short_company_name_passes_and_a_longer_one_does_not(env):
+    contexts = FakeJobs({"J-0042": JobContext("J-0042", "Acme9 Group (jobs.acme.example)", "Data Engineer", None, "Acme9Labs hires.")})
+    for name, passes in (("Acme9", True), ("Acme9Labs", False)):
+        letter = {"paragraphs": [f"I am applying for the Data Engineer role at {name}. I migrated 40 nightly jobs to Airflow."], "fact_ids": [1]}
+        svc, _, _ = service(env, {"cover": letter}, cover=True)
+        svc.contexts = contexts
+        if passes:
+            assert run(svc.cover("J-0042")).exists()
+        else:
+            with pytest.raises(DraftError):
+                run(svc.cover("J-0042"))
+
+
 def card(n, kind, **data):
     return FactCard(id=n, kind=kind, data=data, source_quote=None, status="confirmed", provenance="user_typed")
 
@@ -358,5 +378,6 @@ def test_the_sheet_says_when_bullets_have_no_known_employer():
     bullets = [card(3, "bullet", text="Cut costs by 5%."), card(4, "skill", skills=["SQL", "Go"])]
     assert fact_sheet([jobs[0], bullets[0], jobs[1]]).splitlines()[0] == "[F1] experience: company: Acme"
     assert fact_sheet([*jobs, *bullets]).splitlines()[0] == UNKNOWN_OWNER
+    assert fact_sheet([card(9, "bullet", text="Beat it by 75\u201379%.")]) == "[F9] bullet: Beat it by 75-79%."
     assert "[F4] skill: skills: SQL, Go" in fact_sheet(bullets)
     assert len(fact_sheet([card(n, "bullet", text="word " * 300) for n in range(1, 40)])) <= 20_000

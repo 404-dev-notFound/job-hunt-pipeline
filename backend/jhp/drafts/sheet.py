@@ -1,12 +1,14 @@
 """The fact sheet a draft is written from: one line per confirmed fact, `[F7] bullet: <its words>`, in the order of the CV."""
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Mapping
 
 from contracts.models import FactCard
 
 from jhp.llm.prompts import MAX_CONTEXT_CHARS
 
+_RANGE_DASH = re.compile(r"(?<=\w)[\u2013\u2014](?=\w)")  # "75-79%" with an en dash: copied exactly it would fail the dash rule of the gate
 LEFT_OUT = frozenset({"contact"})  # name, email and phone are no material for a draft
 OWNERS = frozenset({"experience", "project"})
 UNKNOWN_OWNER = "Note: the sheet does not say which employer or project a bullet belongs to. Do not name one next to a bullet."
@@ -17,7 +19,7 @@ def _words(value: object) -> str:
         return "; ".join(f"{k}: {_words(v)}" for k, v in value.items() if v not in (None, "", []))
     if isinstance(value, (list, tuple)):
         return ", ".join(_words(v) for v in value)
-    return " ".join(str(value).split())
+    return " ".join(_RANGE_DASH.sub("-", str(value)).split())
 
 
 def fact_line(card: FactCard) -> str:
