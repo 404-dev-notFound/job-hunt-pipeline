@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Engine, delete, insert, select, update
+from sqlalchemy import Connection, Engine, delete, insert, select, update
 
 from contracts import tables
 from contracts.models import SECRET_NAMES, USER_SECRET_NAMES, SecretInfo
@@ -39,12 +39,12 @@ class DbSecretStore:
         if not plaintext:
             raise ValueError("secret value must not be empty")
         register_secret(plaintext, pinned=True)
-        sealed = crypto.encrypt(self._master_key, name, plaintext.encode("utf-8"), self._current_version())
-        values = {
-            "ciphertext": sealed.ciphertext, "nonce": sealed.nonce, "key_version": sealed.key_version,
-            "last4": _last4(plaintext), "status": "untested", "last_tested_at": None, "last_error_code": None,
-        }
         with write_transaction(self._engine) as conn:
+            sealed = crypto.encrypt(self._master_key, name, plaintext.encode("utf-8"), self._version_for_write(conn))
+            values = {
+                "ciphertext": sealed.ciphertext, "nonce": sealed.nonce, "key_version": sealed.key_version,
+                "last4": _last4(plaintext), "status": "untested", "last_tested_at": None, "last_error_code": None,
+            }
             exists = conn.execute(select(tables.secrets.c.name).where(tables.secrets.c.name == name)).first()
             if exists:
                 conn.execute(update(tables.secrets).where(tables.secrets.c.name == name).values(**values))
@@ -84,7 +84,7 @@ class DbSecretStore:
         row = self._row(crypto.KEYCHECK_NAME)
         if row is None:
             self._reject_orphaned_secrets()
-            self._write_keycheck(1)
+            self._write_keycheck()
             return
         sealed = crypto.Sealed(bytes(row.ciphertext), bytes(row.nonce), row.key_version)
         try:
@@ -95,6 +95,9 @@ class DbSecretStore:
                 "master.key does not match the stored data (was the jhp_secrets volume lost or replaced?). "
                 "Restore the original jhp_secrets volume, or start fresh with `docker compose down -v`."
             ) from exc
+
+    def has_keycheck(self) -> bool:
+        return self._row(crypto.KEYCHECK_NAME) is not None
 
     def keycheck_matches(self) -> bool:
         """True when the stored key-check value opens with this store's key (read-only; False when absent or wrong)."""
@@ -133,9 +136,14 @@ class DbSecretStore:
         sealed = crypto.Sealed(bytes(row.ciphertext), bytes(row.nonce), row.key_version)
         return int(crypto.decrypt(self._master_key, crypto.ACCESS_GEN_NAME, sealed).decode("ascii"))
 
+    def access_token(self) -> str:
+        """The token a login needs right now, derived from the key this store really uses (not one read earlier)."""
+        return crypto.access_token(self._master_key, self.access_generation())
+
     def set_access_generation(self, generation: int) -> None:
-        sealed = crypto.encrypt(self._master_key, crypto.ACCESS_GEN_NAME, str(generation).encode("ascii"), self._current_version())
         with write_transaction(self._engine) as conn:
+            sealed = crypto.encrypt(self._master_key, crypto.ACCESS_GEN_NAME, str(generation).encode("ascii"),
+                                    self._version_for_write(conn))
             conn.execute(delete(tables.secrets).where(tables.secrets.c.name == crypto.ACCESS_GEN_NAME))
             conn.execute(insert(tables.secrets).values(
                 name=crypto.ACCESS_GEN_NAME, ciphertext=sealed.ciphertext, nonce=sealed.nonce,
@@ -149,7 +157,7 @@ class DbSecretStore:
 
     def reset_keycheck(self) -> None:
         """Re-create the key-check row (used after delete-everything emptied the table)."""
-        self._write_keycheck(self._current_version())
+        self._write_keycheck()
 
     # ---- internals
     @staticmethod
@@ -161,15 +169,22 @@ class DbSecretStore:
         with read_connection(self._engine) as conn:
             return conn.execute(select(tables.secrets).where(tables.secrets.c.name == name)).first()
 
-    def _current_version(self) -> int:
-        with read_connection(self._engine) as conn:
-            version = conn.execute(select(tables.secrets.c.key_version).where(
-                tables.secrets.c.name == crypto.KEYCHECK_NAME)).scalar()
-        return version or 1
+    def _version_for_write(self, conn: Connection) -> int:
+        """The key_version to seal with, checked inside the write transaction: a process that kept the old key across a
+        rotation must not store a value that nobody can open afterwards."""
+        row = conn.execute(select(tables.secrets).where(tables.secrets.c.name == crypto.KEYCHECK_NAME)).first()
+        if row is None:
+            return 1
+        try:
+            crypto.decrypt(self._master_key, crypto.KEYCHECK_NAME,
+                           crypto.Sealed(bytes(row.ciphertext), bytes(row.nonce), row.key_version))
+        except crypto.DecryptError as exc:
+            raise KeyMismatchError("master.key was rotated while this service was running: restart it") from exc
+        return row.key_version
 
-    def _write_keycheck(self, version: int) -> None:
-        sealed = crypto.encrypt(self._master_key, crypto.KEYCHECK_NAME, crypto.KEYCHECK_PLAINTEXT, version)
+    def _write_keycheck(self) -> None:
         with write_transaction(self._engine) as conn:
+            sealed = crypto.encrypt(self._master_key, crypto.KEYCHECK_NAME, crypto.KEYCHECK_PLAINTEXT, self._version_for_write(conn))
             conn.execute(delete(tables.secrets).where(tables.secrets.c.name == crypto.KEYCHECK_NAME))
             conn.execute(insert(tables.secrets).values(
                 name=crypto.KEYCHECK_NAME, ciphertext=sealed.ciphertext, nonce=sealed.nonce,
