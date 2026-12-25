@@ -6,8 +6,9 @@ the NDJSON stream:
     does not validate is counted and skipped, one bad posting never stops the scan;
   * `net` lines are relayed to `network_log` (host only) through the NetLogSink;
   * `source_result` lines update the source's health (SourcesStore.record_result: 429 is not a failure, N consecutive
-    failures disable the source with the reason recorded);
-  * the cycle (sources total/ok/failed, new postings) is written to `scan_cycles`.
+    failures disable the source with the reason recorded). Only the first result of a source that was in the request
+    counts: the scanner handles hostile pages, so it must not be able to switch off other sources;
+  * the cycle (sources total/ok/failed, postings not seen in an earlier scan) is written to `scan_cycles`.
 The scanner being unreachable raises; the pipeline records the step as failed and the run goes on.
 Posting text from the scanner is hostile data: nothing here reads it, WP3's ingest guard does.
 """
@@ -45,33 +46,38 @@ class SourceScanStage:
         labels = {s.source_id: s.provider for s in sources}
         request = ScanRequest(scan_id=uuid4(), budget_s=self.budget_s, since_days=self.since_days, sources=sources)
         cycle = self.store.start_cycle(run_id, len(sources))
-        postings = skipped = ok = rate_limited = 0
+        postings = new = skipped = ok = rate_limited = 0
+        awaited = set(labels)
         failed: list[dict[str, str]] = []
         try:
             for line in self.scanner.scan(request):
                 if isinstance(line, ScannerJobLine):
-                    added, dropped = self._land(line, labels, postings)
-                    postings, skipped = postings + added, skipped + dropped
+                    landed = self._land(line, labels, postings)
+                    postings, new, skipped = postings + (landed is not None), new + bool(landed), skipped + (landed is None)
                 elif isinstance(line, ScannerNetLine):
                     self._relay(line)
                 elif isinstance(line, SourceResultLine):
+                    if line.source_id not in awaited:
+                        skipped += 1
+                        continue
+                    awaited.remove(line.source_id)
                     kind = self._result(line)
                     ok, rate_limited = ok + (kind == "ok"), rate_limited + (kind == "limited")
                     if kind == "failed":
                         failed.append({"source_id": str(line.source_id), "status": line.status})
         finally:
-            self.store.finish_cycle(cycle, ok + rate_limited, failed, postings)
+            self.store.finish_cycle(cycle, ok + rate_limited, failed, new)
         notes = (f"scan: {rate_limited} source(s) rate limited, will retry next run",) if rate_limited else ()
         return ScanSummary(sources_ok=ok + rate_limited, sources_failed=len(failed), postings=postings, skipped_lines=skipped, notes=notes)
 
-    def _land(self, line: ScannerJobLine, labels: dict[int, str], postings: int) -> tuple[int, int]:
+    def _land(self, line: ScannerJobLine, labels: dict[int, str], postings: int) -> bool | None:
+        """True: queued. False: already queued by an earlier scan. None: skipped (over the cap or not a valid posting)."""
         if postings >= MAX_POSTINGS_PER_SCAN:
-            return 0, 1
+            return None
         try:
-            self.sink.add(to_normalized(line, labels.get(line.source_id, "scanner")))
-            return 1, 0
+            return self.sink.add(to_normalized(line, labels.get(line.source_id, "scanner")))
         except (ValidationError, ValueError):
-            return 0, 1
+            return None
 
     def _result(self, line: SourceResultLine) -> str:
         outcome = self.store.record_result(line.source_id, line.status)

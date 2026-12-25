@@ -71,11 +71,15 @@ class FakeSecretStore:
 class FakeTaskQueue:
     def __init__(self) -> None:
         self.tasks: list[tuple[int, TaskKind, dict[str, Any]]] = []
+        self.statuses: dict[int, str | None] = {}
 
     def enqueue(self, kind: TaskKind, payload: dict[str, Any]) -> int:
         task_id = len(self.tasks) + 1
         self.tasks.append((task_id, kind, payload))
         return task_id
+
+    def status(self, task_id: int) -> str | None:
+        return self.statuses.get(task_id, "queued")
 
     def kinds(self) -> list[TaskKind]:
         return [kind for _, kind, _ in self.tasks]

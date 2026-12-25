@@ -298,6 +298,23 @@ describe("jobs, sources and options", () => {
     expect(getMockState().profile).toMatchObject({ template_id: "other", target_titles: ["Physics Teacher"], rubric_weights: { skills_match: 1 } });
   });
 
+  it("lets the user ask again with the same words after the AI failed", async () => {
+    almostDone();
+    server.use(http.get("/api/tasks/:id", ({ params }) => {
+      const state = getMockState();
+      state.tasks = state.tasks.map((t) => (t.id === Number(params.id) ? { ...t, status: "failed", error_code: "timeout" } : t));
+      return HttpResponse.json(state.tasks.find((t) => t.id === Number(params.id)));
+    }, { once: true }));
+    renderApp("/setup/4");
+    await userEvent.click(await screen.findByRole("radio", { name: "Other" }));
+    await userEvent.type(screen.getByLabelText("Describe the jobs you want"), "Teach physics");
+    await click("Suggest titles and keywords");
+    expect(await screen.findByRole("alert")).toHaveTextContent("The AI could not suggest anything. Try again, or change the description.");
+    await click("Suggest titles and keywords");
+    expect(await screen.findByText("Physics Teacher")).toBeInTheDocument();
+    expect(getMockState().tasks.filter((t) => t.kind === "propose_template")).toHaveLength(2);
+  });
+
   it("switches regions, single employers and Y Combinator", async () => {
     almostDone();
     renderApp("/setup/6");

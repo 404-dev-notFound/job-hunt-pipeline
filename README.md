@@ -19,7 +19,8 @@ used it. Expect rough edges.
 
 Your data stays on your computer, except for what the app must send to do its work. That is: parts of your CV and the
 job postings go to the AI provider **you** choose, and page requests go to job sites. If you switch on Apollo or Gmail,
-it talks to those too. The Privacy page in the app lists every host it contacted.
+it talks to those too. The Privacy page in the app lists the hosts it contacted. Two cases are
+not in that list yet: the first check of a careers page you add, and a pasted link that could not be loaded.
 
 ## Quickstart (about 5 minutes, plus the first download)
 
@@ -109,8 +110,6 @@ If `docker compose pull` says that an image was not found or access was denied, 
 ## Notes for Windows
 
 - Use Docker Desktop with WSL 2, which is its default.
-- In the log you may see `workspace is owned by uid 0 but the service runs as uid 10001`. On Docker Desktop this
-  is harmless. You do not need to run the command it suggests. On Linux you do.
 - The app runs only while your computer is awake and Docker is running. To have it start by itself, turn on *Start Docker Desktop
   when you sign in*. After a sleep, the app catches up with one run.
 
