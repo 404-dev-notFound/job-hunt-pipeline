@@ -60,6 +60,10 @@ class PipelineReads(Protocol):
         """`Needs scoring` jobs whose triage failed 3 times (counted attempts), so they are never planned again."""
         ...
 
+    def jobs_evaluation_exhausted(self, limit: int) -> list[str]:
+        """`Queued` jobs without an evaluation whose evaluate step failed 3 times: they are never planned again."""
+        ...
+
     def jobs_needing_evaluation(self, limit: int, now: datetime) -> list[str]:
         """Queued jobs that never had a successful evaluate step, minus ones in backoff or past the failure bound."""
         ...
@@ -119,7 +123,9 @@ class ScanStage(Protocol):
 class PostingSink(Protocol):
     """Where the default scan stage lands a scanner job line (WP2/WP9 own the inbox INSERT)."""
 
-    def add(self, posting: NormalizedPosting) -> None: ...
+    def add(self, posting: NormalizedPosting) -> bool:
+        """False when this posting was already queued by an earlier scan."""
+        ...
 
 
 @runtime_checkable

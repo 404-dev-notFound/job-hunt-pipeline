@@ -1,6 +1,9 @@
+import os
 import sqlite3
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
+import pytest
 from sqlalchemy import insert, select
 
 from contracts import tables
@@ -70,6 +73,19 @@ def test_backup_creates_a_consistent_copy_once_per_day(engine, tmp_path):
         assert copy.execute("SELECT count(*) FROM jobs").fetchone()[0] == 1
     finally:
         copy.close()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX file modes")
+def test_a_backup_is_readable_by_its_owner_only_from_the_first_byte(engine, tmp_path, monkeypatch):
+    seen = []
+    replace = Path.replace
+    monkeypatch.setattr(Path, "replace", lambda self, target: (seen.append(self.stat().st_mode & 0o777), replace(self, target))[1])
+    old_umask = os.umask(0o022)
+    try:
+        made = Maintenance(engine, lambda: NOW, tmp_path).backup()
+    finally:
+        os.umask(old_umask)
+    assert seen == [0o600] and made.stat().st_mode & 0o777 == 0o600
 
 
 def test_backups_keep_only_the_newest_seven(engine, tmp_path):

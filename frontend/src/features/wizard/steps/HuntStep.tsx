@@ -70,8 +70,7 @@ function HuntForm({ profile, templates }: { profile: T.Profile; templates: T.Job
       const taskId = asBlock(asBlock(next.data).tasks).propose_template;
       if (typeof taskId !== "number") return setError("The AI could not be asked. Try again.");
       const task = await waitForTask(taskId, undefined, PROPOSE_WAIT_MS);
-      // The API asks the AI once per description, so a retry needs different words.
-      if (task.status === "failed") return setError("The AI could not suggest anything. Change the description a little and try again.");
+      if (task.status === "failed") return setError("The AI could not suggest anything. Try again, or change the description.");
       await client.refetchQueries({ queryKey: keys.wizard });
       const fresh = client.getQueryData<T.WizardState>(keys.wizard);
       update(proposalDraft(asBlock(asBlock(fresh?.data).proposal)));

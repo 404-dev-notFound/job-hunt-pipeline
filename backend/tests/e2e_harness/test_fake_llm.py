@@ -6,8 +6,12 @@ from pathlib import Path
 
 import pytest
 
-from contracts.models import Tier
+from contracts.models import FactCard, Tier
 from contracts.ports import resolve_output_model
+from jhp.cv.fact_gate import gate_payload
+from jhp.cv.facts import prompt_block
+from jhp.cv.prompts import tailor_request
+from jhp.cv.slots import parse_slots
 from jhp.llm.prompts import PromptLibrary
 
 HARNESS = Path(__file__).resolve().parents[3] / "tests" / "e2e" / "fakes"
@@ -76,6 +80,17 @@ def test_tailor_reorders_the_first_entrys_bullets_using_only_cited_confirmed_wor
     [entry] = parsed.entries
     assert entry.entry_id == "exp-0" and [b.slot_id for b in entry.bullets] == ["exp-0-b2", "exp-0-b1"]
     assert [b.fact_ids for b in entry.bullets] == [[9], [7]] and parsed.summary is None
+
+
+def test_tailor_reorders_the_harness_cv_and_the_real_gate_accepts_it(fake_llm):
+    """The first entry of that CV has one bullet: the fake used to give up there, so the end-to-end run never tailored."""
+    smap = parse_slots((HARNESS.parents[2] / "backend/tests/fixtures/base_cv.tex").read_text(encoding="utf-8"))
+    assert len(smap.entries[0].bullets) == 1
+    facts = [FactCard(id=n, kind="bullet", data={"text": b.text}, source_quote=b.text, status="confirmed", provenance="cv_quote")
+             for n, b in enumerate(smap.bullet_slots, start=1)]
+    parsed = complete(fake_llm, tailor_request(prompt_block(facts), smap, "Acme", "Engineer", POSTING)).parsed
+    outcome = gate_payload(parsed, smap, facts)
+    assert outcome.edits == 0 and outcome.rearranged and not outcome.use_base
 
 
 def test_tailor_without_matching_facts_is_the_identity_edit(fake_llm):

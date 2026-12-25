@@ -85,20 +85,18 @@ BULLET_LINE = re.compile(r"^  (\S+): (.+)$", re.MULTILINE)
 
 
 def tailor_for(req: LLMRequest) -> dict[str, Any]:
-    """Reorder the bullets of the first CV entry (same words, each cited to the confirmed fact that holds them). That is
+    """Reorder the bullets of the first CV entry with two or more of them (same words, each cited to the confirmed fact that holds them). That is
     the whole edit: the model never rewrites or invents. Without a matching entry it returns the identity edit."""
     slots = next((b for b in req.prefix_blocks if b.startswith("CV slots")), "")
-    entry = ENTRY_LINE.search(slots)
     by_text = {text: fact_id for fact_id, text in confirmed_facts(req)}
-    if entry is None:
-        return {"summary": None, "entries": [], "skills": []}
-    after = slots[entry.end():]
-    stop = ENTRY_LINE.search(after)
-    bullets = [(m.group(1), m.group(2).strip()) for m in BULLET_LINE.finditer(after[: stop.start()] if stop else after)]
-    cited = [{"slot_id": slot, "text": text, "fact_ids": [by_text[text]]} for slot, text in reversed(bullets) if text in by_text]
-    if len(cited) != len(bullets) or len(bullets) < 2:
-        return {"summary": None, "entries": [], "skills": []}
-    return {"summary": None, "entries": [{"entry_id": entry.group(1), "bullets": cited, "dropped_slot_ids": []}], "skills": []}
+    for entry in ENTRY_LINE.finditer(slots):
+        after = slots[entry.end():]
+        stop = ENTRY_LINE.search(after)
+        bullets = [(m.group(1), m.group(2).strip()) for m in BULLET_LINE.finditer(after[: stop.start()] if stop else after)]
+        cited = [{"slot_id": slot, "text": text, "fact_ids": [by_text[text]]} for slot, text in reversed(bullets) if text in by_text]
+        if len(cited) == len(bullets) >= 2:
+            return {"summary": None, "entries": [{"entry_id": entry.group(1), "bullets": cited, "dropped_slot_ids": []}], "skills": []}
+    return {"summary": None, "entries": [], "skills": []}
 
 
 def draft_for(prompt: str, req: LLMRequest) -> dict[str, Any]:

@@ -127,6 +127,9 @@ class CvPipeline:
         outcome = gate_payload(payload, smap, confirmed, company=ctx.company, role=ctx.role, posting_text=ctx.posting_text, cfg=self.gate)
         out.checks.extend(outcome.checks)
         out.fallbacks = outcome.fallbacks
+        if outcome.unchanged and not outcome.structural_failure:
+            out.checks.append(_check("no_changes", "info", "the AI proposed no changes; the base CV is used"))
+            return out
         if outcome.use_base:
             out.checks.append(_check("too_many_fallbacks" if not outcome.structural_failure else "structural", "block",
                                      "the tailored CV was rejected; the base CV is used"))

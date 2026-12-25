@@ -180,6 +180,7 @@ class InboxSink:
             conn.execute(insert(tables.inbox).values(
                 client_id=f"fake-{self.count}-{posting.url}", origin=posting.origin, source_id=posting.source_id,
                 payload=inbox_payload_json(posting), received_at=to_iso(self.clock.now())))
+        return True
 
 
 class FakeCv:
