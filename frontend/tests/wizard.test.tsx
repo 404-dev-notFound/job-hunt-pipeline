@@ -303,6 +303,35 @@ describe("CV facts", () => {
   });
 });
 
+describe("AI key test", () => {
+  it.each([
+    ["ok", /One full evaluation also worked\./],
+    ["failed", /scoring jobs did not work with this provider/],
+    ["busy", /too busy to try a full evaluation/],
+    ["skipped", /spend limit/],
+  ])("says how the sample evaluation went: %s", async (evaluate, message) => {
+    almostDone();
+    server.use(http.get("/api/tasks/:id", () => HttpResponse.json({ id: 1, kind: "test_ai_key", status: "succeeded", created_at: "2026-12-09T09:00:00Z", result: { ok: true, status: "ok", models: [], detail: null, gate: { passed: 3, total: 3, triage_model: "m", evaluate } } })));
+    renderApp("/setup/1");
+    await screen.findByText("Which AI should the app use?");
+    await click("Test key");
+    expect(await screen.findByTestId("test-result")).toHaveTextContent(message);
+  });
+
+  it("tells Gemini users what Google may do with a free key, and nobody else", async () => {
+    almostDone();
+    renderApp("/setup/1");
+    await screen.findByText("Which AI should the app use?");
+    await userEvent.click(screen.getByLabelText("Anthropic (recommended)"));
+    expect(screen.queryByTestId("gemini-privacy")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByLabelText("Google Gemini"));
+    const notice = screen.getByTestId("gemini-privacy");
+    expect(notice).toHaveTextContent("Google may use what the app sends (your CV and job texts) to improve its products");
+    expect(notice).toHaveTextContent("prefer a billing-enabled key");
+    expect(within(notice).getByRole("link")).toHaveAttribute("href", "https://aistudio.google.com/docs/pricing");
+  });
+});
+
 describe("jobs, sources and options", () => {
   it("asks the AI for the Other job type and saves only what the user accepts", async () => {
     almostDone();
