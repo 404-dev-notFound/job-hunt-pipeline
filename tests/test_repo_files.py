@@ -43,8 +43,6 @@ REQUIRED_CHECKS = [
     "frontend",
     "scanner",
     "extension",
-    "contrib-linkedin-guest",
-    "contrib-claude-bridge",
     "notices",
 ]
 
@@ -128,6 +126,13 @@ def test_contributing_names_every_required_check():
     text = read("CONTRIBUTING.md")
     for check in REQUIRED_CHECKS:
         assert f"`{check}`" in text, f"CONTRIBUTING.md does not mention {check}"
+
+
+def test_contributing_names_the_contrib_checks_as_not_required():
+    required, optional = read("CONTRIBUTING.md").split("## Required checks", 1)[1].split("The tools in `contrib/`", 1)
+    for check in ("contrib-linkedin-guest", "contrib-claude-bridge"):
+        assert f"`{check}`" not in required
+        assert f"`{check}`" in optional
 
 
 def test_security_uses_private_vulnerability_reporting():
