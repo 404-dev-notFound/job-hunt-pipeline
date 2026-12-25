@@ -46,6 +46,28 @@ function send(res, status, body) {
   res.end(payload);
 }
 
+/**
+ * Write lines to a response with back-pressure: resolves when the client has caught up or is gone. Sources write
+ * concurrently, so all of them share ONE pair of listeners while the client is behind.
+ */
+export function lineWriter(res) {
+  let caughtUp = null;
+  return (line) => {
+    if (res.write(line) || res.destroyed) return undefined;
+    caughtUp ??= new Promise((resolve) => {
+      const done = () => {
+        res.off("drain", done);
+        res.off("close", done);
+        caughtUp = null;
+        resolve();
+      };
+      res.on("drain", done);
+      res.on("close", done);
+    });
+    return caughtUp;
+  };
+}
+
 /** Read a JSON body under a byte cap and a total deadline. Rejects with {status, error}. */
 function readJson(req, max, deadlineMs) {
   return new Promise((resolve, reject) => {
@@ -139,7 +161,7 @@ export function createScanner(token, options = {}) {
     const ac = new AbortController();
     res.on("close", () => { if (!res.writableEnded) ac.abort(); });
     res.writeHead(200, { "content-type": "application/x-ndjson", "cache-control": "no-store", "x-content-type-options": "nosniff" });
-    const emit = (line) => (res.write(line) ? undefined : new Promise((resolve) => { res.once("drain", resolve); res.once("close", resolve); }));
+    const emit = lineWriter(res);
     await runScan(request, { transport, providers, emit, signal: ac.signal, log });
     res.end();
   }

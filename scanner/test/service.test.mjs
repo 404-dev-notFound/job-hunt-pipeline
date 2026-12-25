@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createScanner, loadToken, tokenMatches } from "../service.mjs";
+import { EventEmitter } from "node:events";
+import { createScanner, lineWriter, loadToken, tokenMatches } from "../service.mjs";
 
 const TOKEN = "a".repeat(64);
 
@@ -106,4 +107,22 @@ test("body: a stalled body is cut at the deadline and frees its slot (4 slow cli
     server.closeAllConnections?.();
     await new Promise((r) => server.close(r));
   }
+});
+
+test("lines written while the client is behind share one pair of listeners and all resume", async () => {
+  const res = Object.assign(new EventEmitter(), { full: true, destroyed: false, written: [], write(line) { this.written.push(line); return !this.full; } });
+  const emit = lineWriter(res);
+  for (let round = 0; round < 3; round++) {
+    const waits = Array.from({ length: 50 }, (_, i) => emit(`${i}\n`));
+    assert.ok(waits.every((w) => w instanceof Promise));
+    assert.deepEqual([res.listenerCount("drain"), res.listenerCount("close")], [1, 1]);
+    res.emit(round === 2 ? "close" : "drain");
+    await Promise.all(waits);
+    assert.deepEqual([res.listenerCount("drain"), res.listenerCount("close")], [0, 0], "nothing is left behind");
+  }
+  res.full = false;
+  assert.equal(emit("x\n"), undefined);
+  Object.assign(res, { full: true, destroyed: true });
+  assert.equal(emit("x\n"), undefined, "a closed response never drains: nobody may wait for it");
+  assert.equal(res.written.length, 152);
 });
