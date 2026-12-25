@@ -10,7 +10,7 @@ import pytest
 
 from contracts import tables
 from jhp.integrations.gmail import (
-    GMAIL_SCOPE, GmailError, GmailIntegration, ReconnectNeeded, _trusted_sender,
+    GMAIL_SCOPE, REVOKE_UNCONFIRMED_MESSAGE, GmailError, GmailIntegration, ReconnectNeeded, _trusted_sender,
 )
 from jhp.integrations.safe_http import SafeFetcher
 from jhp.integrations.store import IntegrationsStore, NetworkLog
@@ -448,7 +448,7 @@ def test_revoke_removes_everything_local_whatever_google_answers(gmail, google, 
     if failure == 400:  # Google no longer knows the token: it is revoked
         assert error is None
     else:
-        assert "myaccount.google.com" in error and google.refresh_token not in error
+        assert error == REVOKE_UNCONFIRMED_MESSAGE
 
 
 def test_revoke_twice_and_without_a_connection_is_harmless(gmail, google, secrets_store, engine):
