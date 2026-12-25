@@ -11,8 +11,9 @@ import { Switch } from "@/components/ui/switch";
 import { PROVIDER_NAME } from "@/lib/ai-providers";
 import { friendlyError, reasonText } from "@/lib/friendly-error";
 import { useProfile } from "../api";
-import { capDraft, CapsFields, parseCaps } from "../CapsFields";
+import { capDraft, CapsFields, editedCaps, parseCaps } from "../CapsFields";
 import { useWizard } from "../controller";
+import { useScheduleAnswers } from "../schedule-answers";
 import { StepFrame } from "../StepFrame";
 
 const STEP = 9;
@@ -48,14 +49,18 @@ function RunProgress({ id }: { id: number }) {
 }
 
 export function FinishStep() {
-  const { settings, block, completed, save, saving, setError } = useWizard();
+  const { settings, save, saving, setError } = useWizard();
   const ai = settings.ai ?? {};
   const facts = useFacts();
   const profile = useProfile();
   const sources = useSources();
   const runNow = useRunNow();
-  const [caps, setCaps] = useState(() => capDraft(ai.caps ?? {}));
-  const [auto, setAuto] = useState(completed.includes(STEP) && block("enable").enable_schedule === true);
+  const [initialCaps] = useState(() => capDraft(ai.caps ?? {}));
+  const [caps, setCaps] = useState(initialCaps);
+  const schedule = useScheduleAnswers();
+  // null until the user touches the switch: then it follows the live schedule, which Settings may have changed.
+  const [choice, setChoice] = useState<boolean | null>(null);
+  const auto = choice ?? schedule.enabled;
   const [runId, setRunId] = useState<number | null>(null);
   const [finished, setFinished] = useState(false);
 
@@ -73,13 +78,21 @@ export function FinishStep() {
   ];
   const ready = loaded && blockers.length === 0;
   const parsedCaps = parseCaps(caps, ai.caps ?? {});
-  const times = block("schedule").slot_times;
-  const zone = block("schedule").tz;
+  const times = schedule.slot_times;
+  const zone = schedule.tz;
 
   const complete = async (): Promise<boolean> => {
-    const aiBlock = { provider: ai.provider, models: ai.models, quality_opus: ai.quality_opus, caps: parsedCaps ?? ai.caps };
-    // "enable" is applied together with the saved schedule times, so send the times the user sees here.
-    const state = await save({ blocks: { ai: aiBlock, schedule: block("schedule"), enable: { enable_schedule: auto && ready } }, complete: [STEP], step: STEP });
+    // Everything is read again at the moment of saving, so a limit or the schedule changed in Settings or in another tab is kept.
+    // "enable" is applied together with the saved schedule times, which the save takes from the live schedule once it was applied.
+    const edited = editedCaps(caps, initialCaps);
+    const state = await save({
+      blocks: {
+        ai: ({ settings: live }) => ({ provider: live.ai?.provider, models: live.ai?.models, quality_opus: live.ai?.quality_opus, caps: { ...live.ai?.caps, ...edited } }),
+        enable: ({ schedule: now }) => ({ enable_schedule: (choice ?? (schedule.applied ? now.enabled : false)) === true && ready }),
+      },
+      complete: [STEP],
+      step: STEP,
+    });
     return state !== null;
   };
   const finishOnly = async () => {
@@ -130,7 +143,7 @@ export function FinishStep() {
       ) : null}
       <CapsFields draft={caps} onChange={setCaps} />
       <div className="flex items-start gap-3">
-        <Switch id="auto-run" checked={auto && ready} disabled={!ready} onCheckedChange={setAuto} aria-describedby="auto-run-note" />
+        <Switch id="auto-run" checked={auto && ready} disabled={!ready} onCheckedChange={setChoice} aria-describedby="auto-run-note" />
         <div>
           <Label htmlFor="auto-run">Run by itself at these times</Label>
           <p id="auto-run-note" className="text-text-secondary">The app still only prepares documents. You can switch this off in Settings.</p>

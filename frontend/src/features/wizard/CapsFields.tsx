@@ -20,6 +20,11 @@ export function parseCaps(draft: CapDraft, saved: Caps): Caps | null {
   return { ...saved, ...Object.fromEntries(CAP_FIELDS.map(([key]) => [key, Number(draft[key])])) };
 }
 
+/** Only the limits the user changed on this screen, as numbers: the rest stays as it is live. */
+export function editedCaps(draft: CapDraft, initial: CapDraft): Caps {
+  return Object.fromEntries(CAP_FIELDS.filter(([key]) => draft[key] !== initial[key]).map(([key]) => [key, Number(draft[key])]));
+}
+
 export const capsText = (caps: Caps): string =>
   `${formatUsd(caps.usd_per_day ?? DEFAULT_CAPS.usd_per_day)} per day, ${formatUsd(caps.usd_per_month ?? DEFAULT_CAPS.usd_per_month)} per month, ${formatUsd(caps.usd_per_run ?? DEFAULT_CAPS.usd_per_run)} per run`;
 

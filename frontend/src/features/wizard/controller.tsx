@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useRef, useState, type
 import { useNavigate } from "react-router";
 import type * as T from "@/api/generated/types";
 import { useAnnouncer } from "@/lib/announcer";
-import { useSaveWizard, wizardError, type WizardChange } from "./api";
+import { useSaveWizard, wizardError, type BlockInput, type WizardChange } from "./api";
 import { asBlock, LAST_STEP, type Block } from "./steps";
 
 export interface WizardController {
@@ -14,7 +14,7 @@ export interface WizardController {
   /** Saves without leaving the screen. Resolves to the new state, or null when it failed (the error is then shown). */
   save: (change: WizardChange) => Promise<T.WizardState | null>;
   /** Saves one step as finished and opens the next one. */
-  finish: (step: number, blocks: Record<string, Block>) => Promise<boolean>;
+  finish: (step: number, blocks: Record<string, BlockInput>) => Promise<boolean>;
   go: (step: number) => void;
   saving: boolean;
   error: string | null;
@@ -52,7 +52,7 @@ export function WizardProvider({ state, settings, completed, children }: { state
     [mutateAsync],
   );
   const finish = useCallback(
-    async (step: number, blocks: Record<string, Block>) => {
+    async (step: number, blocks: Record<string, BlockInput>) => {
       const next = Math.min(step + 1, LAST_STEP);
       if (!(await save({ blocks, complete: [step], step: next }))) return false;
       announce(`Step ${step + 1} saved.`);
