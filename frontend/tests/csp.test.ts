@@ -39,6 +39,11 @@ describe("CSP and privacy guards (source level)", () => {
     }
   });
 
+  it("locks page scrolling from the stylesheet and does not use Radix parts that inject a <style> element", () => {
+    expect(readFileSync(join(SRC, "styles", "index.css"), "utf8")).toMatch(/body\[data-scroll-locked\]\s*\{[^}]*overflow:\s*hidden/);
+    for (const file of files) expect(readFileSync(file, "utf8"), file).not.toMatch(/\.Viewport\b/);
+  });
+
   it("fetches only relative API paths", () => {
     for (const file of files.filter((f) => /api[\\/](client|proposed)\.ts$/.test(f))) {
       expect(readFileSync(file, "utf8"), file).not.toMatch(/fetch\(\s*["'`]https?:/);
