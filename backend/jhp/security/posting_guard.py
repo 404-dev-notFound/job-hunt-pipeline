@@ -27,7 +27,7 @@ jhp.security.gate for the pipeline policy).
 import html
 import re
 
-from jhp.security.css_hidden import MAX_CSS_CHARS, HiddenRules, strip_css_comments, style_hides
+from jhp.security.css_hidden import HiddenRules, strip_css_comments, style_hides
 from jhp.security.injection_patterns import match_line
 
 EXCERPT = 120
@@ -64,7 +64,6 @@ INNER_TAG = re.compile(r"<[^<>]{1,2000}>")  # tags inside removed content; bound
 PRESTRIP = re.compile(r"<!DOCTYPE[^>]{0,500}>|<\?[^>]{0,500}\?>", re.I)  # bounded: no scan to the end per opener
 COMMENT = re.compile(r"<!--.*?(?:--!?>|\Z)", re.S)  # browsers also end a comment at "--!>"
 BLOCK_OPEN = re.compile(r"<(script|style|noscript|svg|template)\b", re.I)
-MAX_BLOCK_OPENER = 2000  # a block opener longer than this is not a tag; the same bound as TAG
 # Bounded and possessive so hostile markup cannot make the scan quadratic: a tag longer than
 # MAX_TAG_ATTR_CHARS (or a quoted value longer than MAX_QUOTED_CHARS) falls back to _iter_tags' tolerant
 # parse (up to the first '>') instead of being shown: padding an attribute must not un-hide a hidden element.
@@ -235,8 +234,8 @@ def _drop_blocks(markup: str, collect) -> str:
             continue
         if gt != -1 and gt < m.end():
             gt = markup.find(">", m.end())
-        if gt == -1 or gt - m.end() > MAX_BLOCK_OPENER:
-            continue  # not a tag opener: stays text
+        if gt == -1:
+            continue  # never closed: not a tag opener, stays text. However long its attributes are, a closed one is a tag
         closer = _closing_search(m.group(1)).search(markup, gt + 1)
         end = closer.end() if closer else len(markup)
         out.append(markup[pos:m.start()])
@@ -266,11 +265,8 @@ def _style_blocks(markup: str):
         if not m:
             return
         gt = markup.find(">", m.end())
-        if gt == -1 or gt - m.end() > MAX_BLOCK_OPENER:
-            pos = m.end()
-            if gt == -1:
-                return
-            continue
+        if gt == -1:
+            return
         end = closer.search(markup, gt + 1)
         yield markup[gt + 1:end.start() if end else len(markup)]
         pos = end.end() if end else len(markup)
@@ -281,8 +277,9 @@ def _page_rules(markup: str) -> HiddenRules:
     rules = HiddenRules()
     for count, block in enumerate(_style_blocks(markup)):
         if count >= MAX_STYLE_BLOCKS:
+            rules.over_limit = True
             break
-        rules.add_css(strip_css_comments(html.unescape(block[:MAX_CSS_CHARS])))
+        rules.add_css(strip_css_comments(html.unescape(block)))
     return rules
 
 
@@ -323,8 +320,9 @@ def clean_html(markup: str):
     """Visible text and the hidden content that was removed.
 
     Returns (text, findings) with findings["hidden_blocks"] (excerpts of hidden
-    elements) and findings["hidden_text"] (everything removed, for scanning;
-    not reported). The walker keeps a name stack with HTML5 implied end tags, so
+    elements), findings["hidden_text"] (everything removed, for scanning; not
+    reported) and findings["css_over_limit"] (the page's style sheets are too
+    large to say what they hide: the text must not be used). The walker keeps a name stack with HTML5 implied end tags, so
     a stray closer cannot end a hidden element early and an unclosed <li> or
     <p> inside one cannot swallow the rest of the page; a `/>` on a non-void
     tag is ignored, as browsers do; unterminated comments and script/style
@@ -418,7 +416,8 @@ def clean_html(markup: str):
         flush_hidden()
 
     text = html.unescape("".join(visible))
-    return _fold(text), {"hidden_blocks": hidden_blocks, "hidden_text": "\n".join(hidden_parts)}
+    return _fold(text), {"hidden_blocks": hidden_blocks, "hidden_text": "\n".join(hidden_parts),
+                         "css_over_limit": rules.over_limit}
 
 
 def _excerpt(line: str, at: int) -> str:
@@ -536,9 +535,9 @@ def guard_detailed(raw: str, mode: str):
         mode = "html" if HTML_HINT.search(raw) else "text"
     if mode == "html":
         text, hf = clean_html(raw)
-        hidden_text, hidden_blocks = hf["hidden_text"], hf["hidden_blocks"]
+        hidden_text, hidden_blocks, css_over_limit = hf["hidden_text"], hf["hidden_blocks"], hf["css_over_limit"]
     else:
-        text, hidden_text, hidden_blocks = _decode_entities(raw), "", []
+        text, hidden_text, hidden_blocks, css_over_limit = _decode_entities(raw), "", [], False
     text, tf = clean_text(text)
     hidden_text, hidden_tf = clean_text(hidden_text)
     # Invisible characters inside hidden content count and alarm like visible
@@ -550,6 +549,6 @@ def guard_detailed(raw: str, mode: str):
     tf["invisible_flagged"] += hidden_tf["invisible_flagged"]
     tf["invisible_text"] += hidden_tf["invisible_text"]
     hidden_text = "\n".join([hidden_text, *tf["invisible_text"]])
-    findings = {"hidden_blocks": hidden_blocks, **tf, **scan(text, hidden_text)}
+    findings = {"hidden_blocks": hidden_blocks, "css_over_limit": css_over_limit, **tf, **scan(text, hidden_text)}
     findings["verdict"] = verdict(findings)
     return text, findings, hidden_text

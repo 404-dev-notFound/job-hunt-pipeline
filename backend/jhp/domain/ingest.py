@@ -36,6 +36,7 @@ REASON_USER_OWNED = "user_owned"
 REASON_SAME_URL = "same_url"
 REASON_POSSIBLE_DUPLICATE = "possible_duplicate"
 REASON_REPOST = "repost"
+REASON_CSS_OVER_LIMIT = "css_over_limit"
 ORIGIN_TO_JOB_ORIGIN: dict[str, Literal["match", "url", "alert", "board", "import", "paste", "extension"]] = {
     "scanner": "match", "alerts_rss": "alert", "gmail": "alert", "extension": "extension", "guest_cli": "board",
     "helper": "board", "paste": "paste", "url": "url", "import": "import",
@@ -104,6 +105,10 @@ class SqlIngestService:
     def ingest(self, p: NormalizedPosting) -> IngestResult:
         now = self.clock.now()
         outcome = inspect_posting(p)  # 1. guard first: nothing below sees raw HTML or uncleaned text
+        if outcome.css_over_limit:  # hidden and visible text cannot be told apart: skipped, nothing is stored
+            log.warning("posting skipped (%s): its style sheets are too large to check (origin %s, source %s)",
+                        REASON_CSS_OVER_LIMIT, p.origin, p.source_id)
+            return IngestResult(status="rejected", job_id=None, reasons=[REASON_CSS_OVER_LIMIT])
         ckey, rkey, city = company_key(p.company), role_key(p.title), city_key(p.location or "")
         keys, claim_keys = posting_url_keys(p)
         primary_key = canonical_job_key(p.url) or normalize_url(p.url)

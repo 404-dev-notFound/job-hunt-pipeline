@@ -8,6 +8,9 @@ of a property wins, and custom properties (`--x`) never count.
 Hidden: display:none, visibility:hidden|collapse, opacity <= 5%, font-size <= 1px, transparent or fully
 transparent-alpha text colour, white text on an explicitly white background, clip/clip-path that clips everything,
 transform scale(0), content shoved far off screen, and a box collapsed to <= 1px whose overflow is clipped.
+
+Every size limit here fails CLOSED. A style, rule body or value that is too long to check counts as hiding; a style sheet
+that cannot be read in full sets `HiddenRules.over_limit`, and the ingest skips the posting.
 """
 from __future__ import annotations
 
@@ -54,8 +57,13 @@ def unescape_css(text: str) -> str:
     return _ESCAPE.sub(repl, text)
 
 
-MAX_STYLE_CHARS = 4000  # one inline style or one rule body; longer text is cut before any regex sees it
-MAX_VALUE_CHARS = 300  # one declaration value (a hiding value is a few characters)
+MAX_STYLE_CHARS = 4000  # one inline style or one rule body; a longer one is not read, it counts as hiding
+MAX_VALUE_CHARS = 300  # one declaration value after whitespace is folded (a hiding value is a few characters)
+CHECKED_PROPERTIES = frozenset({
+    "display", "visibility", "opacity", "font-size", "color", "background-color", "background", "clip", "clip-path",
+    "transform", "scale", "content-visibility", "filter", "left", "top", "right", "bottom", "margin-left", "margin-top",
+    "text-indent", "height", "max-height", "width", "max-width", "overflow", "overflow-x", "overflow-y",
+})
 
 
 def _strip_important(value: str) -> str:
@@ -67,14 +75,27 @@ def _strip_important(value: str) -> str:
     return value
 
 
-def _declarations(style: str) -> dict[str, str]:
+def _too_long(name: str, value: str) -> bool:
+    """An unreadable value of a property that can hide text. Images and gradients make a `background` long legitimately."""
+    if len(value) <= MAX_VALUE_CHARS or name not in CHECKED_PROPERTIES:
+        return False
+    return name != "background" or not ("url(" in value or "gradient(" in value)
+
+
+def _declarations(style: str) -> dict[str, str] | None:
+    """Property -> value, or None when the style is too long to be read safely."""
+    if len(style) > MAX_STYLE_CHARS:
+        return None
     decls: dict[str, str] = {}
-    for part in unescape_css(style[:MAX_STYLE_CHARS]).split(";"):
+    for part in unescape_css(style).split(";"):
         name, sep, value = part.partition(":")
         name = name.strip().lower()
         if not sep or not name or name.startswith("--"):
             continue
-        decls[name] = _strip_important(value.lower()[:MAX_VALUE_CHARS])  # the last declaration wins
+        value = _strip_important(" ".join(value.lower().split()))
+        if _too_long(name, value):
+            return None
+        decls[name] = value[:MAX_VALUE_CHARS]  # the last declaration wins
     return decls
 
 
@@ -189,6 +210,8 @@ def _filter_hides(value: str) -> bool:
 
 def style_hides(style: str) -> bool:
     d = _declarations(style)
+    if d is None:
+        return True
     if d.get("display") == "none" or d.get("visibility") in ("hidden", "collapse"):
         return True
     if "opacity" in d:
@@ -235,7 +258,6 @@ _SIMPLE_SELECTOR = re.compile(r"^(?:(?P<tag>[a-z][a-z0-9-]*)|\.(?P<cls>[\w-]+)|#
 MAX_RULES = 500
 MAX_CSS_CHARS = 256 * 1024  # total <style> text read per posting
 MAX_SELECTOR_CHARS = 200
-MAX_SELECTORS_PER_RULE = 20
 
 
 class HiddenRules:
@@ -252,20 +274,28 @@ class HiddenRules:
         self.attrs: set[str] = set()
         self._budget = MAX_CSS_CHARS
         self._rules = 0
+        self.over_limit = False  # some rules were not read: nothing can say what this page hides
 
     def add_css(self, css: str) -> None:
-        css = css[: self._budget]
+        if len(css) > self._budget:
+            self.over_limit = True
+            css = css[: self._budget]
         self._budget -= len(css)
         for piece in css.split("}"):
             head, brace, body = piece.rpartition("{")
-            if not brace or self._rules >= MAX_RULES:
+            if not brace:
                 continue
+            if self._rules >= MAX_RULES:
+                self.over_limit = True
+                return
             self._rules += 1
-            if not style_hides(body[:4000]):
+            if not style_hides(body):
                 continue
-            selectors = head.rsplit("{", 1)[-1].split(",")
-            for selector in selectors[:MAX_SELECTORS_PER_RULE]:
-                self._add_selector(selector.strip()[-MAX_SELECTOR_CHARS:])
+            for selector in map(str.strip, head.rsplit("{", 1)[-1].split(",")):
+                if len(selector) > MAX_SELECTOR_CHARS:
+                    self.over_limit = True
+                else:
+                    self._add_selector(selector)
 
     def _add_selector(self, selector: str) -> None:
         simple = _SIMPLE_SELECTOR.match(selector)

@@ -55,6 +55,7 @@ class GuardOutcome:
     trust_flags: tuple[str, ...]
     guard_report: dict[str, Any]
     truncated: bool
+    css_over_limit: bool  # what the page hides cannot be established: the posting must be skipped
 
 
 @dataclass(frozen=True)
@@ -96,6 +97,7 @@ def _merge(parts: list[dict[str, Any]]) -> dict[str, Any]:
         "invisible_text": _dedupe([t for p in parts for t in p["invisible_text"]]),
         "instruction_like": _dedupe([t for p in parts for t in p["instruction_like"]]),
         "hidden_urls": _dedupe([u for p in parts for u in p["hidden_urls"]]),
+        "css_over_limit": any(p["css_over_limit"] for p in parts),
         "homoglyph_runs": _dedupe([w for p in parts for w in p["homoglyph_runs"]]),
     }
 
@@ -209,6 +211,7 @@ def inspect_posting(p: NormalizedPosting) -> GuardOutcome:
         trust_flags=tuple(flags[:MAX_FLAGS]),
         guard_report=_report(findings, severity, truncated),
         truncated=truncated,
+        css_over_limit=findings["css_over_limit"],
     )
 
 
