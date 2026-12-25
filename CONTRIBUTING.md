@@ -35,12 +35,14 @@ All of these must pass before a pull request is merged:
 - `frontend`: UI install from the lockfile, typecheck, tests, build, no third-party URLs in the bundle
 - `scanner`: scanner sidecar tests, `npm audit`, licence allow-list
 - `extension`: browser extension lint and unit tests
-- `contrib-linkedin-guest`: unit tests of the opt-in `contrib/linkedin-guest` tool (no dependencies, no network)
-- `contrib-claude-bridge`: unit tests of the opt-in `contrib/claude-bridge` tool (fake `claude`, no dependencies, no network)
 - `notices`: trademark, NOTICE and "api makes no outbound calls" checks
 
-The tools in `contrib/` have their own checks (named `contrib-...`), which run on every pull request. Which checks GitHub
-itself enforces is a repository setting. The maintainer merges only when every check on the pull request is green,
+The tools in `contrib/` have their own checks, which run on every pull request but are not required by GitHub:
+
+- `contrib-linkedin-guest`: unit tests of the opt-in `contrib/linkedin-guest` tool (no dependencies, no network)
+- `contrib-claude-bridge`: unit tests of the opt-in `contrib/claude-bridge` tool (fake `claude`, no dependencies, no network)
+
+Which checks GitHub itself enforces is a repository setting. The maintainer merges only when every check on the pull request is green,
 whether GitHub enforces it or not.
 
 If a check fails, fix the cause. Do not ask for the check to be skipped.
