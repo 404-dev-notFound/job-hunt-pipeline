@@ -40,6 +40,8 @@ First version meant for people other than the author. Draft: the date is set whe
 - **CVs from a PDF or Word upload** now hold every confirmed fact, are tailored, and always come out as a PDF named after
   you and the job. Before, most fields were blank and no PDF was made. To repair jobs that are already prepared, run
   `docker compose exec worker python -m jhp.cv.regenerate` (add `--tailor` to use the AI again).
+- **One page for short careers.** A CV made from your facts now fits its page target: the layout gets tighter first, then the
+  least important facts are left out, and the CV page names them. No wording is changed.
 
 ### Known limits
 

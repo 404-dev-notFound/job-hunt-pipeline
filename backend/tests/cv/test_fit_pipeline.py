@@ -1,5 +1,4 @@
 """Whole builds of a CV that is too long: the page target, the opt-out, the report, the diff, and one slow run with real TeX."""
-import asyncio
 import importlib.util
 import re
 import shutil
