@@ -251,7 +251,9 @@ class Server:
 
 
 @pytest.fixture
-def servers():
+def servers(monkeypatch):
+    # Real sockets: the production 3 s connect limit can pass on a loaded machine before the test gets its turn.
+    monkeypatch.setattr("jhp.llm.providers.claude_cli.CONNECT_TIMEOUT_S", 30.0)
     made = []
 
     def make_server(**kw):

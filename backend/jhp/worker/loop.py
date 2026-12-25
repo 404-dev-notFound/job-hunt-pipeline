@@ -26,10 +26,12 @@ MAX_RESULT_BYTES = 64 * 1024
 
 class TaskQueue:
     def __init__(self, engine: Engine, now: Callable[[], datetime], registry: HandlerRegistry, services: Any = None,
-                 events: EventSink | None = None, timeout_s: float = TASK_TIMEOUT_S) -> None:
+                 events: EventSink | None = None, timeout_s: float = TASK_TIMEOUT_S,
+                 progress: Callable[[], None] | None = None) -> None:
         self.engine, self._now, self.registry, self.services = engine, now, registry, services
         self.events = events or NullEventSink()
         self.timeout_s = timeout_s
+        self._progress = progress or (lambda: None)
 
     def recover(self) -> int:
         """At startup: a task left 'running' by a killed worker is failed, never silently re-run (may have side effects)."""
@@ -57,6 +59,7 @@ class TaskQueue:
         row = self._claim()
         if row is None:
             return None
+        self._progress()
         status, result, code = await self._execute(row)
         self._finish(row.id, status, result, code)
         try:

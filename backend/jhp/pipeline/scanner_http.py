@@ -110,7 +110,7 @@ class HttpScannerClient:
     def _parse(raw: bytes) -> ScannerLine | None:
         try:
             return parse_scanner_line(raw)
-        except (ValueError, ValidationError):
+        except (ValueError, ValidationError, RecursionError):
             return None
 
     def _post_json(self, path: str, body: dict) -> bytes:

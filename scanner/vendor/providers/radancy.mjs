@@ -242,14 +242,20 @@ export function parseLegacyResults(html, origin) {
   const lowerHtml = asciiLower(html);
   const anchors = [];
   let walked = 0;
+  // Only job anchors use up the budget of 400 rows and 600 KiB: a page may carry thousands of menu and filter links.
+  let rows = 0;
   let total = 0;
-  for (const t of openingTags(html, { limit: 2000 })) {
-    if (t.name !== 'a' || t.start < walked || anchors.length >= 400 || total > 600 * 1024) continue;
+  for (const t of openingTags(html, { limit: 20_000, names: ['a'] })) {
+    if (t.start < walked) continue;
+    if (rows >= 400 || total > 600 * 1024) break;
     const close = lowerHtml.indexOf('</a>', t.end + 1);
     if (close === -1) break;
     anchors.push({ attrs: t.attrs, inner: html.slice(t.end + 1, close), index: t.start, end: close + 4 });
     walked = close + 4;
-    total += close - t.start;
+    if (attrValue(t.attrs, 'data-job-id')) {
+      rows++;
+      total += close - t.start;
+    }
   }
   for (const [n, a] of anchors.entries()) {
     const attrs = a.attrs;

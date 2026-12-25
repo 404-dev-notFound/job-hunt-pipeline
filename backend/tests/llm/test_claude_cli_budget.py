@@ -104,6 +104,9 @@ def test_an_app_side_timeout_counts_once_starts_one_process_and_is_not_retried(e
     with pytest.raises(LLMError) as err:
         h.call(timeout_s=1)
     assert err.value.code == "timeout" and Slow.calls == 1 and len(attempts(engine)) == 1
+    # The attempt row is the only booking: the cost estimate other providers get for a timeout would count it twice.
+    (row,) = usage_rows(engine)
+    assert (row["tokens_in"] or 0, row["tokens_out"] or 0, row["est_cost_usd"] or 0) == (0, 0, 0)
 
 
 def test_the_repair_call_is_an_attempt_too_and_the_cap_is_checked_before_each_attempt(engine, monkeypatch):

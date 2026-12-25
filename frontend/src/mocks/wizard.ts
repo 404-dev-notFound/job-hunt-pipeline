@@ -83,7 +83,9 @@ export function putWizard(incoming: T.WizardState, addTask: AddTask) {
   const kept = Object.fromEntries(Object.entries(state.wizard.data ?? {}).filter(([key]) => SERVER_KEYS.includes(key)));
   const saved: Record<string, unknown> = { ...data, ...kept };
   const description = data.hunt?.template_id === "other" ? data.hunt.other_description : null;
-  if (description && saved.proposal_for !== description) {
+  const asked = (saved.tasks as Block | undefined)?.propose_template;
+  const retry = step === 4 && !data.hunt?.proposal_confirmed && state.tasks.find((t) => t.id === asked)?.status === "failed";
+  if (description && (saved.proposal_for !== description || retry)) {
     saved.proposal_for = description;
     saved.tasks = { ...(saved.tasks as Block | undefined), propose_template: addTask("propose_template", { stored: true }).id };
     saved.proposal = { name: "Proposed", role_families: ["Teaching"], target_titles: ["Physics Teacher"], include_keywords: ["physics"], exclude_keywords: ["intern"], rubric_weights: [{ key: "skills_match", value: 1 }], rationale: "Synthetic." };

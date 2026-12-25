@@ -190,6 +190,14 @@ def test_long_running_services_have_healthchecks(services):
         assert services[name].get("healthcheck", {}).get("test"), name
 
 
+def test_worker_healthcheck_is_the_light_probe(services):
+    """`jhp.worker.main` imports the whole app: 2 to 3 s idle, over the timeout on a busy machine. `-S`: no site hooks
+    (the e2e stack has a sitecustomize that imports the app in every python process)."""
+    healthcheck = services["worker"]["healthcheck"]
+    assert healthcheck["test"] == ["CMD", "python", "-S", "-m", "jhp.worker.heartbeat"]
+    assert healthcheck["timeout"] == "5s"
+
+
 def test_no_override_files_in_the_repository():
     assert check_compose.override_files(ROOT) == []
     tracked = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=False).stdout

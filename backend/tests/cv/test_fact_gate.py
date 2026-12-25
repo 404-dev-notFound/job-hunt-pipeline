@@ -212,3 +212,50 @@ def test_a_bullet_fact_cannot_be_cited_under_another_employers_entry():
         SlotText(slot_id="exp-0-b1", text="Built a Kafka ingestion service for shipment tracking at 2,000 events per second.", fact_ids=[8])])]}),
         smap, [*FACTS, contoso, own])
     assert good.fallbacks == 0
+
+
+# A tailored CV may change only the order: every bullet keeps the user's own words, so there is nothing to ground.
+def unchanged(smap, *indexes):
+    return [SlotText(slot_id=b.id, text=b.text, fact_ids=[1]) for b in (smap.entries[0].bullets[i] for i in indexes)]
+
+
+def test_a_pure_reorder_or_drop_is_a_tailored_cv():
+    smap = parse_slots(sample_cv())
+    for entry in (EntryEdit(entry_id="exp-0", bullets=unchanged(smap, 3, 2, 1, 0)),
+                  EntryEdit(entry_id="exp-0", bullets=unchanged(smap, 0, 1, 2), dropped_slot_ids=["exp-0-b3"])):
+        out = gate_payload(payload(entries=[entry]), smap, FACTS)
+        assert out.edits == 0 and out.fallbacks == 0 and not out.use_base, out
+
+
+def test_a_payload_that_changes_nothing_still_uses_the_base():
+    smap = parse_slots(sample_cv())
+    assert gate_payload(payload(), smap, FACTS).use_base
+    assert gate_payload(payload(entries=[EntryEdit(entry_id="exp-0", bullets=unchanged(smap, 0, 1, 2, 3))]), smap, FACTS).use_base
+
+
+def test_a_reorder_never_buys_tolerance_for_invented_wording():
+    """The order change is not counted as an edit, so it cannot dilute the 20% fallback limit."""
+    smap = parse_slots(sample_cv())
+    invented = SlotText(slot_id="exp-0-b0", text="Cut failed runs by 90% using Kubernetes.", fact_ids=[1])
+    grounded = SlotText(slot_id=None, text="Ran Kafka ingestion for shipment tracking.", fact_ids=[2])
+    out = gate_payload(payload(entries=[EntryEdit(entry_id="exp-0", bullets=[*unchanged(smap, 3, 2, 1), invented])]), smap, FACTS)
+    assert out.edits == out.fallbacks == 1 and out.use_base
+    out = gate_payload(payload(entries=[EntryEdit(entry_id="exp-0", bullets=[*unchanged(smap, 3, 2, 1), invented, grounded, grounded, grounded])]), smap, FACTS)
+    assert out.edits == 4 and out.fallback_ratio == 0.25 and out.use_base
+
+
+def test_a_reorder_with_grounded_rewording_passes_and_invented_wording_beside_it_does_not():
+    smap = parse_slots(sample_cv())
+    reworded = SlotText(slot_id="exp-0-b0", text="Migrated 40 nightly jobs to Airflow, reducing failed runs by 35%.", fact_ids=[1])
+    out = gate_payload(payload(entries=[EntryEdit(entry_id="exp-0", bullets=[*unchanged(smap, 3, 2, 1), reworded])]), smap, FACTS)
+    assert out.edits == 1 and out.fallbacks == 0 and not out.use_base
+    for text in ("Cut failed runs by 90% using Kubernetes.", "Led a team of 12 engineers at Contoso.", "Reduced cloud costs by $2 million."):
+        invented = SlotText(slot_id="exp-0-b0", text=text, fact_ids=[1])
+        out = gate_payload(payload(entries=[EntryEdit(entry_id="exp-0", bullets=[*unchanged(smap, 3, 2, 1), invented])]), smap, FACTS)
+        assert out.use_base and text not in out.payload.model_dump_json(), text
+
+
+def test_listing_one_bullet_first_is_a_reorder_because_the_rest_follow_it():
+    smap = parse_slots(sample_cv())
+    assert not gate_payload(payload(entries=[EntryEdit(entry_id="exp-0", bullets=unchanged(smap, 2))]), smap, FACTS).use_base
+    assert gate_payload(payload(entries=[EntryEdit(entry_id="exp-0", bullets=unchanged(smap, 0))]), smap, FACTS).use_base
