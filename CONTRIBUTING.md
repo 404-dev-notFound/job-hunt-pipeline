@@ -85,7 +85,7 @@ compile LaTeX. Those are marked `slow` and need `pdflatex`; run `python -m pytes
 ## Code from other projects
 
 Copy only code whose licence allows it (MIT, BSD, Apache-2.0 or similar). Start the file with a comment that says
-`Portions derived from ...`, list the file in [NOTICE](NOTICE), and put the licence text in
+`Derived from <project> (c) <author>, <licence>`, list the file in [NOTICE](NOTICE), and put the licence text in
 `third_party/<name>/LICENSE`. The `notices` check fails when one of these is missing.
 
 ## Reporting problems
