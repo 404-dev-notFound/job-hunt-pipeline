@@ -20,7 +20,7 @@ from jhp.sources.scanner_client import ScannerError
 from jhp.wiring import LibraryPrompts
 from tests.description_texts import ML_TEXT
 from tests.pipeline.harness import make_harness
-from tests.scoring.conftest import FakeRouter
+from tests.scoring.conftest import FakeRouter, seed_facts
 from tests.sources.test_describe import BLANK, FakeScanner
 
 TRIAGE, EVALUATION = "contracts.models.TriageOutput", "contracts.models.Evaluation"
@@ -29,6 +29,7 @@ ROLE = "Machine Learning Engineer"
 
 @pytest.fixture
 def world(engine, clock, tmp_path):
+    seed_facts(engine)
     profile = Profile(target_titles=[ROLE], target_locations=["Dubai"], languages=["English (C1)"])
     router, repo, scanner = FakeRouter(), SqlJobsRepo(engine, clock.now), FakeScanner()
     h = make_harness(engine, clock, tmp_path, max_prepare_per_run=0)

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "rubric_version": "rubric_v1",
+  "rubric_version": "rubric_v2",
   "prompt_version": "evaluate@1",
   "posting": {
     "company": "Acme Example Ltd",
@@ -115,7 +115,10 @@
     {
       "text": "Production PyTorch experience",
       "kind": "existing",
-      "skill_tag": "pytorch"
+      "skill_tag": "pytorch",
+      "fact_ids": [
+        3
+      ]
     }
   ],
   "gaps": [

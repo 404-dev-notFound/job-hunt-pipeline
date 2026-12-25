@@ -68,7 +68,7 @@ log = logging.getLogger("jhp.wiring")
 
 
 class LibraryPrompts:
-    """WP3's `PromptSource` over WP4's prompt library: versioned templates (evaluate-v4: five dimensions, at least one
+    """WP3's `PromptSource` over WP4's prompt library: versioned templates (evaluate-v5: five dimensions, at least one
     verbatim quote each) instead of the scorer's static stand-in. The profile brief stays the scorer's own prefix block,
     so the library renders no profile context here; the posting travels only in `untrusted_text` (the provider wraps it)."""
 

@@ -3,12 +3,12 @@ from fractions import Fraction
 import pytest
 from contracts.models import Evaluation, TriageOutput
 from jhp.scoring.bands import (
-    APPLY_FIT_MIN,
     VERDICT_REVIEW,
     VERDICT_RESEARCH,
     VERDICT_SKIP_FLAG,
     VERDICT_SKIP_GATE,
     band_for_fit,
+    min_fit_for,
     score_5,
     triage_verdict,
     verdict_for,
@@ -26,16 +26,23 @@ from jhp.scoring.weights import (
 FULL = {d: (80, "supported") for d in DEFAULT_WEIGHTS}
 
 
-def test_apply_threshold_equals_the_old_4_0():
-    assert APPLY_FIT_MIN == 80 and score_5(80) == 4.0
+def test_the_lowest_fit_shown_as_4_0_is_79():
+    assert min_fit_for(4.0) == 79 and score_5(79) == score_5(80) == 4.0 and score_5(78) == 3.9
 
 
 @pytest.mark.parametrize(
     ("fit", "band"),
-    [(0, "skip"), (59, "skip"), (60, "consider"), (79, "consider"), (80, "apply"), (89, "apply"), (90, "strong_apply"), (100, "strong_apply")],
+    [(0, "skip"), (58, "skip"), (59, "consider"), (60, "consider"), (78, "consider"), (79, "apply"), (80, "apply"), (88, "apply"),
+     (89, "strong_apply"), (90, "strong_apply"), (100, "strong_apply")],
 )
 def test_band_edges(fit, band):
     assert band_for_fit(fit) == band
+
+
+def test_the_band_always_agrees_with_the_displayed_score():
+    floors = {"strong_apply": 4.5, "apply": 4.0, "consider": 3.0, "skip": 0.0}
+    for fit in range(101):
+        assert band_for_fit(fit) == next(b for b, floor in floors.items() if score_5(fit) >= floor)
 
 
 def test_band_rejects_out_of_range():

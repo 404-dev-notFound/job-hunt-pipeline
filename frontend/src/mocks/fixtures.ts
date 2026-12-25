@@ -6,7 +6,7 @@ import baseCv from "../../../backend/contracts/fixtures/base_cv_info.json";
 import contact from "../../../backend/contracts/fixtures/contact.json";
 import cvDiff from "../../../backend/contracts/fixtures/cv_diff.json";
 import documentInfo from "../../../backend/contracts/fixtures/document_info.json";
-import evaluation from "../../../backend/contracts/fixtures/evaluation.json";
+import evaluation from "../../../backend/contracts/fixtures/verified_evaluation.json";
 import factCard from "../../../backend/contracts/fixtures/fact_card.json";
 import guardReport from "../../../backend/contracts/fixtures/guard_report.json";
 import health from "../../../backend/contracts/fixtures/health.json";

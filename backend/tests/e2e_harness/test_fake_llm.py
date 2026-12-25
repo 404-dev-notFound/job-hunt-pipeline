@@ -60,6 +60,17 @@ def test_evaluate_quotes_are_verbatim_lines_of_the_posting(fake_llm):
     assert all(r.jd_quote in POSTING for r in result.parsed.requirements)
 
 
+def test_evaluate_cites_a_line_of_the_candidate_fact_sheet(fake_llm):
+    from datetime import date
+
+    from jhp.scoring.factsheet import build_fact_sheet
+    sheet = build_fact_sheet([{"id": 7, "kind": "bullet", "status": "confirmed", "data": {"text": "Built ranking models in Python."}}], date(2026, 12, 1))
+    req = request("evaluate", POSTING, {"profile_summary": "x"}).model_copy(update={"prefix_blocks": ["x", sheet.text]})
+    parsed = complete(fake_llm, req).parsed
+    assert parsed.requirements[0].fact_ids == parsed.strengths[0].fact_ids == [7]
+    assert {e.quote for d in parsed.dimensions for e in d.evidence if e.source == "profile"} == {"Built ranking models in Python."}
+
+
 def test_evaluate_skips_the_scorers_company_role_header(fake_llm):
     framed = "Company: Acme Example Ltd\nRole: Machine Learning Engineer\nLocation: Dubai\n\n" + POSTING
     quotes = [e.quote for d in complete(fake_llm, request("evaluate", framed, {"profile_summary": "x"})).parsed.dimensions for e in d.evidence]

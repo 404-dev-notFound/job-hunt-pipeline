@@ -22,7 +22,7 @@ from jhp.llm.recorded import RECORDED_TOKENS_IN, RECORDED_TOKENS_OUT, RecordedPr
 FIXTURES = Path(contracts.__file__).resolve().parent / "fixtures"
 MIN_LINE = 12
 MAX_CV_FACTS = 12
-SHEET_LINE = re.compile(r"^\[F(\d+)\]\s+\w+:\s*(.+)$", re.MULTILINE)  # jhp.drafts.sheet.fact_sheet: `[F7] kind: text`
+SHEET_LINE = re.compile(r"^\[F(\d+)\]\s+\w+:\s*(.+)$", re.MULTILINE)  # `[F7] kind: text`: the fact sheets of jhp.drafts.sheet and jhp.scoring.factsheet
 FACT_LINE = re.compile(r"^\[(\d+)\]\s+\w+:\s*(\{.*\})\s*$", re.MULTILINE)  # jhp.cv.facts.prompt_block: `[id] kind: {json}`
 
 
@@ -62,12 +62,17 @@ def evaluation_for(req: LLMRequest) -> dict[str, Any]:
     """The contract's evaluation fixture with every quote replaced by a verbatim line of the posting."""
     out = fixture("evaluation")
     quote = (lines_of(posting_body(req.untrusted_text), 1) or ["(empty posting)"])[0][:200]
+    shown = next((m for m in SHEET_LINE.finditer("\n".join(req.prefix_blocks)) if len(m.group(2)) >= MIN_LINE), None)  # a confirmed fact, cited like an honest model does
+    known = [{"quote": shown.group(2)[:200], "source": "profile"}] if shown else []
+    ids = [int(shown.group(1))] if shown else []
     for dimension in out["dimensions"]:  # a strong match with verified evidence, so the job clears the user's threshold
-        dimension["evidence"], dimension["evidence_level"], dimension["score_0_100"] = [{"quote": quote, "source": "jd"}], "supported", 92
+        dimension["evidence"], dimension["evidence_level"], dimension["score_0_100"] = [{"quote": quote, "source": "jd"}, *known], "supported", 92
     out["gates"]["work_auth"] = {"verdict": "PASS", "note": "Right to work stated.", "quote": None}
     out["risk_flags"] = []
     for requirement in out["requirements"]:
-        requirement["jd_quote"], requirement["fact_ids"] = quote, []
+        requirement["jd_quote"], requirement["fact_ids"] = quote, ids
+    for strength in out["strengths"]:
+        strength["fact_ids"] = ids
     for gate in out["gates"].values():
         gate["quote"] = None
     for flag in out["risk_flags"]:

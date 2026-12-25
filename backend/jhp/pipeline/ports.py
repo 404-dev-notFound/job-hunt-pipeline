@@ -95,6 +95,10 @@ class PipelineReads(Protocol):
         """Queued jobs that never had a successful evaluate step, minus ones in backoff or past the failure bound."""
         ...
 
+    def jobs_scored_by_older_rules(self, limit: int, now: datetime) -> list[str]:
+        """Jobs whose latest evaluation was made under an earlier rubric and is due once more under the current one."""
+        ...
+
     def jobs_needing_description(self, now: datetime) -> list[DescribeTarget]:
         """`Needs scoring` jobs without a usable description whose page is due for a (first or repeated) look, oldest first."""
         ...

@@ -15,6 +15,8 @@ Gate, Location pass/fail) and the verdict-veto rules of rank_state.py:
 * A language the posting requires that the profile does not declare is a FAIL when the posting really names it.
 * The location gate is the deterministic location filter's decision when the filter rejects the posting.
 * The sponsorship keywords decide work_auth deterministically for a candidate who needs sponsorship.
+* `experience` (years, leadership) and `education` (degree) are decided by code alone (requirements.py): a FAIL is a
+  requirement the posting states and the confirmed facts miss by a wide margin. Their FLAG is information, not a hold.
 """
 from __future__ import annotations
 
@@ -26,6 +28,7 @@ from contracts.models import Evaluation, Profile
 
 from jhp.domain.filters import DEFAULT_VISA_NEGATIVE
 from jhp.scoring.permits import find_permit_refusal
+from jhp.scoring.requirements import Check, HardChecks
 from jhp.scoring.schema import quote_in
 
 GateName = Literal["eligibility", "language", "location", "work_auth"]
@@ -150,8 +153,14 @@ def _model_gate(name: str, evaluation: Evaluation, posting_text: str, needs_perm
     return ResolvedGate(verdict, note, gate.quote if verified else None, verified, "model")
 
 
+def _hard_gate(check: Check | None) -> ResolvedGate:
+    if check is None:
+        return ResolvedGate("PASS", "not stated", None, False, "code")
+    return ResolvedGate(check.verdict, check.note[:200], check.quote, True, "code")
+
+
 def resolve_gates(evaluation: Evaluation, *, posting_text: str, profile: Profile, location_reason: str | None,
-                  visa_signal: Literal["positive", "negative", "none"]) -> ResolvedGates:
+                  visa_signal: Literal["positive", "negative", "none"], hard: HardChecks | None = None) -> ResolvedGates:
     needs_permit = _needs_permit(profile)
     refusal = find_permit_refusal(posting_text)
     gates = {name: _model_gate(name, evaluation, posting_text, needs_permit, refusal) for name in GATE_NAMES}
@@ -177,4 +186,5 @@ def resolve_gates(evaluation: Evaluation, *, posting_text: str, profile: Profile
     # work authorisation: sponsorship keywords for a candidate who needs it
     if needs_permit and visa_signal == "negative":
         gates["work_auth"] = ResolvedGate("FAIL", "posting says it does not sponsor", gates["work_auth"].quote, True, "code")
+    gates["experience"], gates["education"] = (_hard_gate(c) for c in ((hard.experience, hard.education) if hard else (None, None)))
     return ResolvedGates(gates, missing)

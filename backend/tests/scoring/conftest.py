@@ -3,11 +3,12 @@ import json
 from pathlib import Path
 
 import pytest
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from contracts.ports import LLMRequest, LLMResult
 from contracts.tables import create_test_engine
 from jhp.domain.ingest import SqlIngestService
+from jhp.scoring.factsheet import build_fact_sheet
 from jhp.scoring.service import SqlScorer
 
 from tests.description_texts import long_enough
@@ -30,11 +31,31 @@ def _fixture(name):
 QUOTE = "Python, PyTorch, SQL"  # occurs in POSTING_TEXT and in the default ingested posting
 
 
+FACTS = [
+    {"id": 2, "kind": "experience", "status": "confirmed", "data": {"title": "ML Engineer", "employer": "Example Analytics", "start": "2022-12", "end": "2026-11"}},
+    {"id": 3, "kind": "skill", "status": "confirmed", "data": {"name": "Python, PyTorch and SQL in production"}},
+    {"id": 9, "kind": "education", "status": "confirmed", "data": {"degree": "BSc Computer Science", "institution": "Example University", "end": "2022"}},
+]
+SHEET = build_fact_sheet(FACTS, date(2026, 12, 10))
+FACT_QUOTES = {"skills_match": "Python, PyTorch and SQL in production", "experience_level": "ML Engineer @ Example Analytics"}
+
+
+def seed_facts(engine):
+    """The user has confirmed FACTS."""
+    with engine.begin() as conn:
+        for f in FACTS:
+            conn.execute(tables.fact_base.insert().values(id=f["id"], kind=f["kind"], status=f["status"], data=json.dumps(f["data"]),
+                                                          provenance="user_typed"))
+
+
 def evidenced(data, quote=QUOTE):
-    """Give every dimension a quote that occurs in the posting, as an honest model would."""
+    """Give every dimension a quote that occurs in the posting, and the two about the candidate a quote of the fact
+    sheet, as an honest model would."""
     for dim in data["dimensions"]:
         dim["evidence_level"] = "supported" if dim["evidence_level"] == "unknown" else dim["evidence_level"]
         dim["evidence"] = [{"quote": quote, "source": "jd"}]
+        if dim["id"] in FACT_QUOTES:
+            dim["evidence"].append({"quote": FACT_QUOTES[dim["id"]], "source": "profile"})
     return data
 
 
@@ -116,6 +137,7 @@ class FakeRouter:
 @pytest.fixture
 def engine(tmp_path):
     eng = create_test_engine(tmp_path / "app.sqlite")
+    seed_facts(eng)
     yield eng
     eng.dispose()
 

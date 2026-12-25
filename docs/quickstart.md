@@ -60,6 +60,14 @@ Good to know:
 - Your key is write-only: after you save it, the page shows only its last four characters.
 - Gemini: which models the app uses, and what a free key allows, is in [gemini.md](gemini.md).
 - Ollama only does the first quick screening. Reading your CV and writing documents need Anthropic or Gemini.
+- A job qualifies when the score you see is at least your minimum score (4.0 unless you change it). A job shown as 4.0
+  qualifies; one shown as 3.9 does not.
+- The score is checked against the facts you confirmed. A requirement counts as matched only when a confirmed fact
+  supports it. The app compares required years, degree and leadership itself: a job that asks for far more than your facts
+  show is skipped, and the job page quotes the sentence. Internships count towards required years. So keep the dates of your
+  jobs and your degree correct on the facts page.
+- When the scoring rules change, jobs are scored once more. A prepared job that is now a Skip goes back to "Below threshold"
+  with the reason in its history, and keeps its documents. A job you have already worked on stays where it is.
 - Jobs that need your decision are not prepared by themselves, for example when you wrote a work permit note and the
   posting says it does not sponsor visas or is for citizens only. You find them on the Jobs page.
 - A posting that says nothing about visas or pay loses no points for it and can be prepared. The job page shows
