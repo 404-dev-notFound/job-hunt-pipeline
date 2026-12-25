@@ -28,6 +28,13 @@ def test_the_prompt_states_the_limits_of_its_output_model(name):
     assert [limit for limit in LIMITS[name] if limit not in SENT[name]] == []
 
 
+def test_the_cv_prompt_asks_for_everything_in_the_cv():
+    """Seen with the real API: a CV with a skills section and 26 bullet points gave 12 facts and no skill."""
+    for wanted in ("Cover the whole CV", "for every bullet point", "for every line of a skills section",
+                   "must be written inside the source_quote of the same fact"):
+        assert wanted in cv.PARSE_SYSTEM
+
+
 @pytest.mark.parametrize("name", ["answers", "outreach", "cover"])
 def test_drafts_run_on_the_tier_their_spec_names(name):
     import asyncio
