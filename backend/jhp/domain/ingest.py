@@ -14,7 +14,6 @@ import logging
 from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Literal
-from urllib.parse import urlsplit
 
 from contracts.models import IngestResult, NormalizedPosting, Profile, parse_inbox_payload
 from contracts.ports import Clock, JobsRepo, JobSourceRef, JobUpsert
@@ -48,13 +47,6 @@ class SystemClock:
         return datetime.now(timezone.utc)
 
 
-def _host(url: str | None) -> str:
-    try:
-        return (urlsplit(url).hostname or "").lower() if url else ""
-    except ValueError:  # a malformed stored URL (`https://[bad`) never matches anything
-        return ""
-
-
 def _identity(url: str | None) -> str:
     """The page's canonical identity (same posting however it is linked); '' when there is none or the URL is bad.
     Hosts are not enough: every employer on LinkedIn, Indeed, Greenhouse or Lever shares one host."""
@@ -68,18 +60,26 @@ def _page_keys(url: str) -> list[str]:
     return [canonical_job_key(url), normalize_url(url)]
 
 
+def _is_own_apply_page(page_url: str, apply_url: str) -> bool:
+    """The apply link is this posting's own page: the same canonical posting, or a page below it (`/jobs/9/apply`).
+    Compared by canonical key, never by host: every employer on Lever, Greenhouse, LinkedIn or Indeed shares one host,
+    and a key made of a job site's own posting id has no pages below it."""
+    page, apply = _identity(page_url), _identity(apply_url)
+    return bool(page) and (apply == page or apply.startswith(page + "/"))
+
+
 def posting_url_keys(p: NormalizedPosting) -> tuple[list[str], list[str]]:
     """(own keys, claim keys).
 
     Own keys are the ones this posting's page and listing identity vouch for: they are matched against known jobs and
-    recorded for the job. The keys of an apply link that points to ANOTHER host are only a claim made by this page
+    recorded for the job. The keys of an apply link to any page but the posting's own are only a claim made by this page
     (a hostile page can link to any real posting): they are returned separately, may match an existing job only when
     the company agrees (see dedup.find_match), and are never recorded as the job's own key. The apply link itself stays
     in JobUpsert.apply_url as a plain field."""
     own: list[str] = _page_keys(p.url)
     claims: list[str] = []
     if p.apply_url:
-        (own if _host(p.apply_url) == _host(p.url) else claims).extend(_page_keys(p.apply_url))
+        (own if _is_own_apply_page(p.url, p.apply_url) else claims).extend(_page_keys(p.apply_url))
     if p.listing_identity:
         li = p.listing_identity
         own.append(f"{li.ats_provider}:{li.board_slug}:{li.posting_id}".lower())

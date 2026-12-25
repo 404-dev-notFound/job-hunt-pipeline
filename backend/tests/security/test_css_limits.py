@@ -45,7 +45,7 @@ def test_a_value_over_the_limit_hides_when_the_property_can_hide(prop):
 
 
 @pytest.mark.parametrize("style", [
-    "background:#fff url(data:image/png;base64," + "A" * 900 + ")", "font-family:" + "Arial," * 100,
+    "background:#fff url(https://cdn.example.com/" + "a" * 900 + ")", "background:linear-gradient(" + "#111 1%," * 60 + "#222)", "font-family:" + "Arial," * 100,
     "background-image:url(data:image/png;base64," + "A" * 900 + ")",
 ])
 def test_long_values_that_cannot_hide_text_are_left_alone(style):
