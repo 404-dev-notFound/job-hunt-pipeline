@@ -138,6 +138,12 @@ class SqlPipelineReads:
     def __init__(self, engine: Engine) -> None:
         self.engine = engine
 
+    def inbox_left(self, untried_only: bool = False) -> int:
+        t = tables.inbox
+        with self.engine.connect() as conn:
+            return conn.execute(select(func.count()).select_from(t).where(
+                t.c.processed_at.is_(None), t.c.result.is_(None) if untried_only else True)).scalar_one()
+
     def jobs_needing_scoring(self, limit: int, now: datetime | None = None) -> list[str]:
         """Oldest first. A job whose triage failed waits (see `_due`) and is skipped for good once its attempts are used up
         (see `jobs_triage_exhausted`): poison postings never fill the window. `now=None`

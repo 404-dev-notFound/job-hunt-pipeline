@@ -230,16 +230,11 @@ class SqlIngestService:
         and lose nothing. Ingest is idempotent, so a retry after a half-done attempt finishes the job.
         """
         results: list[IngestResult] = []
-        seen: set[int] = set()
-        while len(seen) < limit:
-            claimed = self.inbox.claim(1, self.clock.now(), exclude=seen)
-            if not claimed:
-                break
-            row = claimed[0]
-            seen.add(row.id)
-            outcome = self._process_row(row)
-            if outcome is not None:
-                results.append(outcome)
+        for row_id in self.inbox.pending_ids(limit, self.clock.now()):
+            for row in self.inbox.claim(1, self.clock.now(), only=(row_id,)):  # none when another consumer was faster
+                outcome = self._process_row(row)
+                if outcome is not None:
+                    results.append(outcome)
         return results
 
     # ------------------------------------------------------------------ internals

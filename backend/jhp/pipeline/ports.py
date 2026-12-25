@@ -77,6 +77,10 @@ class Describer(Protocol):
 class PipelineReads(Protocol):
     """Read-only queries over tables other packages own (jobs, contacts, documents, sources)."""
 
+    def inbox_left(self, untried_only: bool = False) -> int:
+        """Inbox rows nobody has finished or holds; with `untried_only` without the ones that failed before."""
+        ...
+
     def jobs_needing_scoring(self, limit: int, now: datetime | None = None) -> list[str]: ...
 
     def jobs_triage_exhausted(self, limit: int) -> list[str]:

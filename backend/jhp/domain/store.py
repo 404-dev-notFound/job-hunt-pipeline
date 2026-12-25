@@ -54,15 +54,27 @@ class InboxStore:
     def __init__(self, engine: Engine) -> None:
         self.engine = engine
 
-    def claim(self, limit: int, now: datetime, exclude: Collection[int] = ()) -> list[InboxRow]:
-        """Take up to `limit` pending rows (not in `exclude`). Claiming costs a row nothing: attempts are counted by
+    @staticmethod
+    def _pending(now: datetime):
+        t = tables.inbox
+        stale = f"{CLAIM_PREFIX}{(now - CLAIM_TTL).isoformat()}"
+        return or_(t.c.processed_at.is_(None), and_(t.c.processed_at.like(f"{CLAIM_PREFIX}%"), t.c.processed_at < stale))
+
+    def pending_ids(self, limit: int, now: datetime) -> list[int]:
+        """The next rows to work on: never tried ones first (oldest first), then the ones that failed before, so rows that
+        keep failing cannot hold up the rest."""
+        t = tables.inbox
+        with self.engine.connect() as conn:
+            return list(conn.execute(select(t.c.id).where(self._pending(now)).order_by(t.c.result.is_not(None), t.c.id)
+                                     .limit(max(0, limit))).scalars())
+
+    def claim(self, limit: int, now: datetime, only: Collection[int] | None = None) -> list[InboxRow]:
+        """Take up to `limit` pending rows (of `only`, when given). Claiming costs a row nothing: attempts are counted by
         start_attempt, just before THAT row is worked on, so rows waiting in a batch are never penalised."""
         t = tables.inbox
         marker = f"{CLAIM_PREFIX}{now.isoformat()}"
-        stale = f"{CLAIM_PREFIX}{(now - CLAIM_TTL).isoformat()}"
-        pending = or_(t.c.processed_at.is_(None), and_(t.c.processed_at.like(f"{CLAIM_PREFIX}%"), t.c.processed_at < stale))
         candidates = (select(t.c.id, t.c.processed_at, t.c.origin, t.c.source_id, t.c.payload, t.c.result)
-                      .where(pending, t.c.id.notin_(list(exclude)) if exclude else True).order_by(t.c.id).limit(max(0, limit)))
+                      .where(self._pending(now), True if only is None else t.c.id.in_(list(only))).order_by(t.c.id).limit(max(0, limit)))
         claimed: list[InboxRow] = []
         with self.engine.begin() as conn:
             for row_id, current, origin, source_id, payload, result in conn.execute(candidates).all():

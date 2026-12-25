@@ -160,3 +160,23 @@ def test_one_scan_lands_at_most_five_thousand_postings(engine):
     lines = (job_line(a, f"https://jobs.example.com/acme/openings/{n}") for n in range(5003))
     summary = SourceScanStage(Scripted(lines), SourcesStore(engine), Memory()).run(1)
     assert len(landed) == summary.postings == 5000 and summary.skipped_lines == 3
+
+
+def test_known_postings_do_not_use_up_the_cap_and_reaching_it_is_reported(engine, monkeypatch):
+    monkeypatch.setattr("jhp.sources.scan_step.MAX_POSTINGS_PER_SCAN", 2)
+    a = add_source(engine, "alpha")
+
+    def lines(*numbers):
+        return [job_line(a, f"https://jobs.example.com/acme/openings/{n}") for n in numbers] + [result(a, "reachable")]
+
+    first = stage(engine, Scripted(lines(1, 2, 3, 4))).run(1)
+    assert (first.postings, first.skipped_lines) == (2, 2) and any("stopped at 2 new postings" in n for n in first.notes)
+    second = stage(engine, Scripted(lines(1, 2, 3, 4))).run(2)  # 1 and 2 are known: 3 and 4 get their turn
+    assert (second.postings, second.skipped_lines) == (4, 0) and count(engine, tables.inbox) == 4
+
+
+def test_sources_that_were_not_read_to_the_end_are_named(engine):
+    ids = [add_source(engine, f"s{n}", config=json.dumps({"entry": {"name": f"Employer {n}"}, "location_policy": "standard"})) for n in range(6)]
+    summary = stage(engine, Scripted([result(i, "partial") for i in ids])).run(1)
+    assert summary.notes == ("scan: 6 source(s) list more postings than were read (Employer 0, Employer 1, Employer 2, Employer 3 and 2 more)",)
+    assert (summary.sources_ok, summary.sources_failed) == (6, 0)

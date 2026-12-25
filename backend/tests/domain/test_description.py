@@ -4,7 +4,7 @@ import json
 import pytest
 
 from jhp.domain import description as d
-from tests.description_texts import ML_TEXT, WHOLE_PAGE
+from tests.description_texts import WHOLE_PAGE
 
 
 def test_the_limit_is_300_characters():
