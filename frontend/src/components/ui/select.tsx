@@ -32,7 +32,7 @@ export function SelectContent({ className, children, ...props }: ComponentProps<
         className={cn("z-50 min-w-[var(--radix-select-trigger-width)] rounded-card border border-border bg-surface p-1 shadow-pop", className)}
         {...props}
       >
-        {/* Not SelectPrimitive.Viewport: it adds a <style> element from script, which the page's CSP blocks. This does the same job. */}
+        {/* Radix's own viewport part is not used: it adds a <style> element from script, which the page's CSP blocks. This does the same job. */}
         <div role="presentation" className="max-h-[var(--radix-select-content-available-height)] overflow-y-auto [scrollbar-width:thin]">{children}</div>
       </SelectPrimitive.Content>
     </SelectPrimitive.Portal>
