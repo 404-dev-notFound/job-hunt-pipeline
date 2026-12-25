@@ -7,14 +7,12 @@
   "default_effort": {"triage": "low", "score": "medium", "tailor": "medium"},
   "provider_defaults": {
     "anthropic": {"triage": "claude-haiku-5-5", "score": "claude-sonnet-5-5", "tailor": "claude-sonnet-5-5"},
-    "gemini": {"triage": "gemini-3.1-flash-lite", "score": "gemini-3.8-flash", "tailor": "gemini-3.8-flash"},
+    "gemini": {"triage": "gemini-3.1-flash-lite", "score": "gemini-3.1-flash-lite", "tailor": "gemini-3.1-flash-lite"},
     "ollama": {"triage": "llama3.1:8b", "score": "llama3.1:8b", "tailor": "llama3.1:8b"},
     "claude_cli": {"triage": "haiku", "score": "sonnet", "tailor": "sonnet"}
   },
-  "overload_fallback_note": "Prompt -> model of the SAME provider that answers while the tier's model is overloaded (HTTP 5xx). Logged as 'llm fallback'; the usage ledger names the model that answered. Never another provider.",
-  "overload_fallback": {
-    "gemini": {"parse_cv": "gemini-3.1-flash-lite"}
-  },
+  "overload_fallback_note": "Provider -> its model that answers any prompt while the tier's model is overloaded (HTTP 5xx). Logged as 'llm fallback'; the usage ledger names the model that answered. Never another provider.",
+  "overload_fallback": {"gemini": "gemini-3.1-flash-lite"},
   "models": {
     "claude-haiku-5-5": {"provider": "anthropic", "in": 0.10, "out": 0.50, "cache_read": 0.01,
       "long_threshold": 100000, "in_long": 0.50, "out_long": 2.50, "effort": true},

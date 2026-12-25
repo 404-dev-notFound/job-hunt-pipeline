@@ -9,11 +9,13 @@ import logging
 
 import httpx
 import pytest
-from contracts.models import Tier
+from contracts.models import DEFAULT_MODELS, Tier
 from contracts.ports import LLM_OUTPUT_MODELS, LLMError, resolve_output_model
 
 from jhp.cv.prompts import parse_request
-from jhp.llm.catalog import load_catalog
+from jhp.llm.budget import estimate_call
+from jhp.llm.catalog import load_catalog, model_for_tier
+from jhp.llm.prompts import SPECS
 from jhp.llm.providers.base import COMPLETE_BUDGET_S
 from jhp.llm.providers.gemini import GeminiProvider, response_schema
 from jhp.llm.schema import json_schema_for
@@ -160,17 +162,38 @@ def test_the_call_and_its_repair_end_before_the_worker_cancels_the_task():
     assert api.now <= COMPLETE_BUDGET_S
 
 
-def test_other_prompts_have_no_fallback_and_one_shared_time_limit():
-    api = FakeGemini(flash=["deadline"], lite=[(1, answer(GOOD_TRIAGE))])
-    with pytest.raises(LLMError) as err:
-        api.complete(make_request(tier=Tier.SCORE, timeout_s=120))
-    assert err.value.code == "overloaded" and [m for m, _ in api.calls] == [FLASH] and api.now <= 120
+@pytest.mark.parametrize("timeout_s", sorted({spec.timeout_s for spec in SPECS.values()}))
+def test_every_prompt_leaves_time_for_the_fallback_whatever_its_limit(timeout_s):
+    api = FakeGemini(flash=["deadline"], lite=[(11, answer(GOOD_TRIAGE))])
+    result = api.complete(make_request(tier=Tier.SCORE, timeout_s=timeout_s))
+    assert result.model == LITE and api.now <= timeout_s
+
+
+@pytest.mark.parametrize("timeout_s", sorted({spec.timeout_s for spec in SPECS.values()}))
+def test_the_default_model_is_tried_again_after_it_hung(timeout_s):
+    """With the default models the fallback is the model itself: a hang must still not use up the whole limit."""
+    api = FakeGemini(lite=["deadline", (11, answer(GOOD_TRIAGE))])
+    assert api.complete(make_request(tier=Tier.TRIAGE, timeout_s=timeout_s)).model == LITE
+    assert len(api.calls) == 2 and api.now <= timeout_s
+
+
+def test_a_call_that_only_hangs_ends_within_its_limit():
+    api = FakeGemini(lite=["deadline"])
+    with pytest.raises(LLMError):
+        api.complete(make_request(tier=Tier.TRIAGE, timeout_s=120))
+    assert api.now <= 120
+
+
+def test_a_fallback_and_repair_chain_costs_no_more_than_was_reserved():
+    api = FakeGemini(flash=[(1, answer({"facts": []})), "deadline"], lite=[(1, answer(FACTS))])
+    req = parse_request("Python")
+    assert api.complete(req).est_cost_usd <= estimate_call(req, FLASH, "gemini").usd
 
 
 def test_overloaded_waits_longer_between_attempts_than_other_errors():
-    api = FakeGemini(flash=[BUSY], lite=[BUSY])
+    api = FakeGemini(lite=[BUSY])
     with pytest.raises(LLMError):
-        api.complete(make_request(tier=Tier.SCORE))
+        api.complete(make_request(tier=Tier.TRIAGE))
     assert api.sleeps == [2.0, 4.0]
 
 
@@ -184,5 +207,11 @@ def test_a_rejected_request_is_named_in_the_log_without_provider_text(caplog):
 
 def test_the_fallback_is_catalog_data_of_the_same_provider():
     catalog = load_catalog()
-    assert catalog.overload_fallback("gemini", "parse_cv") == LITE and catalog.provider_of(LITE) == "gemini"
-    assert catalog.overload_fallback("gemini", "evaluate") is None and catalog.overload_fallback("anthropic", "parse_cv") is None
+    assert catalog.overload_fallback("gemini") == LITE and catalog.provider_of(LITE) == "gemini"
+    assert catalog.overload_fallback("anthropic") is None
+
+
+def test_gemini_uses_the_small_model_for_every_tier_and_the_larger_one_only_when_chosen():
+    chosen = {Tier.SCORE: FLASH, Tier.TAILOR: FLASH}
+    assert {model_for_tier(t, dict(DEFAULT_MODELS), False, "gemini") for t in Tier} == {LITE}
+    assert [model_for_tier(t, chosen, False, "gemini") for t in (Tier.TRIAGE, Tier.SCORE, Tier.TAILOR)] == [LITE, FLASH, FLASH]

@@ -6,8 +6,10 @@ Router, budget guard, adapters (Anthropic, Gemini, Ollama), prompt library, key 
 - `providers/{anthropic,gemini,ollama}.py` implement `LLMProvider`: tool-less, schema-constrained, retries with backoff,
   repair once, fail closed with `LLMError(bad_output)`. Keys are read through the `SecretStore` for the duration of one call.
 - Time: all attempts of one call share the request's `timeout_s`; the call and its repair together stay under 280 s.
-- `catalog.json` `overload_fallback` names, per prompt, a model of the SAME provider that takes over while the tier's model is
-  overloaded (Gemini `parse_cv` only). Each attempt is then limited to 60 s. The log says `llm fallback`, the ledger names the model.
+- `catalog.json` `overload_fallback` names a model of the SAME provider that takes over while the tier's model is overloaded
+  (Gemini only). Each attempt then gets half of the time limit, 60 s at most. The log says `llm fallback`, the ledger names the model.
+- Gemini uses `gemini-3.1-flash-lite` for every tier. `gemini-3.8-flash` is opt-in: set `ai.models.score` and `ai.models.tailor` with
+  `PUT /api/settings` (there is no switch in the web app). It was overloaded in most of our calls in December 2026.
 - Gemini gets schemas without array, length and pattern limits (it answers 400 "too many states" otherwise); `parse_output` enforces them.
 - `prompts/*.j2` are versioned (`{# prompt_version: name-vN #}`); every prompt includes `_untrusted.j2`. Posting text always
   travels in `LLMRequest.untrusted_text` and is wrapped in `<untrusted_posting>` in the user turn only.

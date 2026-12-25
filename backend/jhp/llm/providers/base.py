@@ -27,7 +27,7 @@ BACKOFF_BASE_S = 0.5
 OVERLOAD_BACKOFF_BASE_S = 2.0  # demand spikes outlast the short waits that suit other errors
 BACKOFF_CAP_S = 8.0
 MIN_RETRY_S = 10.0  # with less time than this left, another attempt could not finish
-FALLBACK_ATTEMPT_S = 60.0  # a hung model hangs for as long as it may: with a fallback, try again sooner instead
+HUNG_ATTEMPT_S = 60.0  # a hung model hangs for as long as it may: where the catalog names a fallback, give up sooner
 COMPLETE_BUDGET_S = 280.0  # the call and its repair together: below the worker's task limit, which would hide the real error
 RETRY_AFTER_CAP_S = 30.0
 OUTPUT_INSTRUCTION = (
@@ -212,9 +212,9 @@ class BaseProvider(ABC):
                          tokens_cached=usage.cache_read_tokens, est_cost_usd=cost)
 
     def _candidates(self, req: LLMRequest) -> tuple[str, ...]:
-        """The tier's model, then the catalog's fallback for this prompt (same provider), if it names one."""
+        """The tier's model, then the catalog's fallback (same provider), if it names one."""
         model = self.model_for(req.tier)
-        fallback = load_catalog().overload_fallback(self.id, req.prompt_name)
+        fallback = load_catalog().overload_fallback(self.id)
         return (model,) if fallback in (None, model) else (model, fallback)
 
     async def _send_available(self, secret: KeyHolder | None, models: tuple[str, ...], req: LLMRequest, prepared: Prepared,
@@ -222,12 +222,13 @@ class BaseProvider(ABC):
         """The reply, and the models still in play (the one that answered first). Only `overloaded` moves on to the
         fallback: the provider said it did not answer, so nothing is paid twice."""
         ends = self._clock() + budget_s
-        limit = FALLBACK_ATTEMPT_S if len(self._candidates(req)) > 1 else math.inf
+        hangs = load_catalog().overload_fallback(self.id) is not None
+        limit = min(HUNG_ATTEMPT_S, budget_s / 2) if hangs else math.inf
         while True:
             left = ends - self._clock()
             try:
                 return models, await self._send_with_retries(secret, models[0], req, prepared, schema, repair,
-                                                             min(left / 2, limit) if len(models) > 1 else left, limit)
+                                                             limit if len(models) > 1 else left, limit)
             except ProviderError as exc:
                 if exc.code != "overloaded" or len(models) == 1:
                     raise
