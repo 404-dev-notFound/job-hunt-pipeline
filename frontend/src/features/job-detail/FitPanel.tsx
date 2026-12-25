@@ -13,9 +13,16 @@ const DIMENSION_LABEL: Record<string, string> = {
   career_direction: "Career direction",
   compensation: "Compensation",
 };
-const GATE_LABEL: Record<string, string> = { eligibility: "Eligibility", language: "Language", location: "Location", work_auth: "Work authorisation" };
+const GATE_LABEL: Record<string, string> = { eligibility: "Eligibility", language: "Language", location: "Location", work_auth: "Work authorisation", experience: "Experience", education: "Education" };
 const GATE_ICON = { PASS: CircleCheck, FLAG: CircleAlert, FAIL: CircleX } as const;
 const GATE_TONE = { PASS: "success", FLAG: "warning", FAIL: "danger" } as const;
+
+const MATCH = {
+  yes: ["success", "Matched"],
+  partial: ["warning", "Partly matched"],
+  no: ["danger", "Gap"],
+  unknown: ["neutral", "Not in your confirmed facts"],
+} as const;
 
 function GateRow({ name, gate }: { name: string; gate: Gate }) {
   const Icon = GATE_ICON[gate.verdict];
@@ -49,7 +56,7 @@ export function FitPanel({ job, score, evaluation, evaluationMissing }: { job: J
           <section aria-labelledby="gates-heading">
             <h3 id="gates-heading" className="mb-2 font-medium">Gates</h3>
             <ul className="flex flex-col gap-3">
-              {Object.entries(evaluation.gates).map(([name, gate]) => <GateRow key={name} name={name} gate={gate} />)}
+              {Object.entries(evaluation.gates).map(([name, gate]) => (gate ? <GateRow key={name} name={name} gate={gate} /> : null))}
             </ul>
           </section>
           <section aria-labelledby="dimensions-heading">
@@ -76,7 +83,7 @@ export function FitPanel({ job, score, evaluation, evaluationMissing }: { job: J
               {evaluation.requirements.map((r, i) => (
                 <li key={i}>
                   <span className="font-medium">{r.requirement}</span>{" "}
-                  <Badge tone={r.match === "yes" ? "success" : r.match === "partial" ? "warning" : "danger"}>{r.match === "yes" ? "Matched" : r.match === "partial" ? "Partly matched" : "Gap"}</Badge>
+                  <Badge tone={MATCH[r.match][0]}>{MATCH[r.match][1]}</Badge>
                   <EvidenceLine>Posting says: &ldquo;{r.jd_quote}&rdquo;</EvidenceLine>
                 </li>
               ))}
@@ -85,7 +92,9 @@ export function FitPanel({ job, score, evaluation, evaluationMissing }: { job: J
           <section className="grid gap-4 sm:grid-cols-2" aria-label="Strengths and gaps">
             <div>
               <h3 className="mb-1 font-medium">Strengths</h3>
-              <ul className="list-disc pl-5">{evaluation.strengths.map((s, i) => <li key={i}>{s.text}</li>)}</ul>
+              {evaluation.strengths.length > 0
+                ? <ul className="list-disc pl-5">{evaluation.strengths.map((s, i) => <li key={i}>{s.text}</li>)}</ul>
+                : <p className="text-text-secondary">None that your confirmed facts support.</p>}
             </div>
             <div>
               <h3 className="mb-1 font-medium">Gaps</h3>
