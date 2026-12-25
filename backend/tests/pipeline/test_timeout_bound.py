@@ -58,6 +58,7 @@ def test_three_timeouts_do_not_park_a_job_but_three_unusable_answers_do(engine, 
     ([], MAX_FAILED_ATTEMPTS - 1, False),  # a run killed mid-call is as uninformative as a timeout
     ([], MAX_FAILED_ATTEMPTS, True),
     (["rate_limited"] * 20, 0, False),
+    (["quota_exhausted"] * 20, 0, False),
     (["provider_rejected"] * 20, 0, False),  # a request the provider refuses is a bug of this app, not of the job
 ])
 def test_the_two_bounds(engine, clock, step, codes, crashed, parked):

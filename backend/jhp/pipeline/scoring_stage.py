@@ -1,11 +1,26 @@
 """Runbook step 6 (score) and select_top: triage, then evaluate, then pick the jobs to prepare."""
 from __future__ import annotations
 
+import logging
+
 from contracts.models import Profile
 from jhp.pipeline.steps import Skip, StepRunner
 
+log = logging.getLogger("jhp.pipeline")
+TRIAGE_CALLS = 2  # a screened job is usually evaluated too
+PREPARE_CALLS = 3  # the CV, the answers, one message
 PENDING_OPEN = ("pending", "running", "failed")
 EXHAUSTED_BATCH = 200
+
+
+def _affordable(ctx: StepRunner, name: str, cap: int, calls_per_job: int) -> int:
+    """`cap`, or fewer when the provider's daily requests would not be enough for it."""
+    left = ctx.svc.daily_calls.remaining() if ctx.svc.daily_calls is not None else None
+    if left is None or left // calls_per_job >= cap:
+        return cap
+    log.info("fewer jobs planned: the daily AI requests run out", extra={"step": name, "cap": cap, "requests_left": left})
+    ctx.notes.append(f"{name}: at most {left // calls_per_job} jobs, because {left} AI requests are left today")
+    return left // calls_per_job
 
 
 def _plan(ctx: StepRunner, name: str, cap: int, candidates: list[str]) -> list[str]:
@@ -40,7 +55,8 @@ async def triage(ctx: StepRunner, profile: Profile) -> None:
     def plan():
         for job_id in ctx.svc.reads.jobs_triage_exhausted(EXHAUSTED_BATCH):
             _park(ctx, job_id, "triage")
-        _plan(ctx, "triage", cap, ctx.svc.reads.jobs_needing_scoring(cap, ctx.svc.clock.now()))
+        room = _affordable(ctx, "triage", cap, TRIAGE_CALLS)
+        _plan(ctx, "triage", room, ctx.svc.reads.jobs_needing_scoring(room, ctx.svc.clock.now()))
 
     await ctx.step("triage_plan", plan)
     await _work_jobs(ctx, "triage", ctx.svc.scorer.triage, "triaged")
@@ -56,7 +72,12 @@ async def evaluate(ctx: StepRunner, profile: Profile) -> None:
         queued = [j for j in triaged if ctx.svc.reads.job_status(j) == "Queued"]
         # Also Queued jobs from earlier runs that never got an evaluation (it failed, or the run stopped first).
         leftovers = ctx.svc.reads.jobs_needing_evaluation(cap, ctx.svc.clock.now())
-        _plan(ctx, "evaluate", cap, [*queued, *(j for j in leftovers if j not in queued)])
+        waiting = [*queued, *(j for j in leftovers if j not in queued)]
+        room = _affordable(ctx, "evaluate", cap, 1)
+        if room < min(cap, len(waiting)):  # not all of them today: the most promising first
+            scores = ctx.svc.reads.triage_scores(waiting)
+            waiting = sorted(waiting, key=lambda job_id: -scores.get(job_id, 0.0))
+        _plan(ctx, "evaluate", room, waiting)
 
     await ctx.step("evaluate_plan", plan)
     await _work_jobs(ctx, "evaluate", ctx.svc.scorer.evaluate, "evaluated")
@@ -68,8 +89,9 @@ async def select_top(ctx: StepRunner, profile: Profile) -> None:
     def body():
         if cap <= 0:
             return Skip("prepare_cap_zero")
-        picked = [j for j in ctx.svc.scorer.select_top(cap) if ctx.svc.reads.job_status(j) == "Queued"]
-        chosen = _plan(ctx, "prepare", cap, picked)
+        room = _affordable(ctx, "prepare", cap, PREPARE_CALLS)
+        picked = [j for j in ctx.svc.scorer.select_top(room) if ctx.svc.reads.job_status(j) == "Queued"]
+        chosen = _plan(ctx, "prepare", room, picked)
         ctx.store.add_counts(ctx.run.id, {"qualified": len(chosen)})
         return None
 

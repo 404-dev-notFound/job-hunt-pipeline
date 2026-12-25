@@ -68,6 +68,10 @@ class PipelineReads(Protocol):
         """Queued jobs that never had a successful evaluate step, minus ones in backoff or past the failure bound."""
         ...
 
+    def triage_scores(self, job_ids: list[str]) -> dict[str, float]:
+        """The latest triage score of each job that has one."""
+        ...
+
     def job_status(self, job_id: str) -> str | None: ...
 
     def job_view(self, job_id: str) -> JobView | None: ...
@@ -77,6 +81,12 @@ class PipelineReads(Protocol):
     def documents(self, job_id: str) -> list[DocView]: ...
 
     def scan_sources(self) -> list[ScanSource]: ...
+
+
+class DailyCallsPort(Protocol):
+    def remaining(self) -> int | None:
+        """AI requests the provider still accepts today; None when it has no daily count."""
+        ...
 
 
 @dataclass(frozen=True)

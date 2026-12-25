@@ -8,11 +8,11 @@ from contracts.models import Tier
 from contracts.ports import LLMError
 
 from jhp.llm.errors import stored_code
-from jhp.llm.governor import Governor, ModelLimits, limits_from, pacific_midnights
+from jhp.llm.governor import DailyCalls, DailyPlan, Governor, ModelLimits, limits_from, limits_from_env, pacific_midnights
 from jhp.llm.ledger import UsageLedger
 from jhp.llm.providers.gemini import GeminiProvider
 from tests.llm.fake_gemini import BUSY, FLASH, LITE, SPARE, FakeGemini, answer
-from tests.llm.helpers import CANARY_GEMINI, GOOD_TRIAGE, FakeSecrets, json_response, make_request, usage_rows
+from tests.llm.helpers import CANARY_GEMINI, GOOD_TRIAGE, FakeSecrets, FakeSettings, json_response, make_request, usage_rows
 
 GOOD = (2, answer(GOOD_TRIAGE))
 NOON = datetime(2026, 12, 25, 20, 0, tzinfo=timezone.utc)  # 12:00 in Los Angeles
@@ -282,3 +282,20 @@ def test_a_cancelled_request_is_counted_and_frees_its_place(engine):
 
     asyncio.run(go())
     assert used(engine, LITE) == 1 and gov.remaining_today(LITE) == 449
+
+
+# --------------------------------------------------------------------------- what the day is enough for
+
+
+def test_the_day_of_a_free_key_is_enough_for_about_64_jobs_and_14_better_cvs(engine):
+    gov = governor(engine, Time())
+    daily = DailyCalls(gov, FakeSettings({"provider": "gemini"}))
+    assert daily.plan() == DailyPlan(jobs=64, better_cvs=14) and daily.remaining() == 900  # both small models
+    pass_one(gov, LITE)
+    assert daily.remaining() == 899
+    assert DailyCalls(gov, FakeSettings({"provider": "anthropic"})).remaining() is None
+
+
+def test_a_typing_mistake_in_the_limits_is_loud_and_does_not_stop_the_worker(caplog):
+    assert limits_from_env({"JHP_GEMINI_LIMITS": "gemini-3.8-flash=10"}) == limits_from(None)
+    assert "JHP_GEMINI_LIMITS" in caplog.text and limits_from_env({}) == limits_from(None)

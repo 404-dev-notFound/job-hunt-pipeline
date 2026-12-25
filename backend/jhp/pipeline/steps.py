@@ -10,7 +10,7 @@ from typing import Any
 from contracts.api_models import SseRunStep
 from contracts.models import Run
 from contracts.ports import LLMError
-from jhp.llm.errors import PROVIDER_REJECTED, stored_code
+from jhp.llm.errors import PROVIDER_REJECTED, QUOTA_EXHAUSTED, stored_code
 from jhp.pipeline.context import current_run_id, current_run_step_id
 from jhp.pipeline.redact import error_detail
 from jhp.pipeline.services import Services, acall
@@ -86,7 +86,7 @@ class StepRunner:
         try:
             value = await acall(body)
         except LLMError as exc:
-            return self._failed(state.id, name, job_id, stored_code(exc), exc, stop=exc.code in AI_STOP_CODES or self._rejected_too_often(exc))
+            return self._failed(state.id, name, job_id, stored_code(exc), exc, stop=self._stops_ai(exc))
         except Exception as exc:  # a failing step never aborts the run: it is recorded and the run goes on
             return self._failed(state.id, name, job_id, type(exc).__name__, exc)
         finally:
@@ -100,9 +100,13 @@ class StepRunner:
         self._emit(name, "succeeded", job_id)
         return StepResult("succeeded", value)
 
-    def _rejected_too_often(self, exc: LLMError) -> bool:
-        if stored_code(exc) != PROVIDER_REJECTED:
-            return False
+    def _stops_ai(self, exc: LLMError) -> bool:
+        """Whether this error ends the AI work of the whole run."""
+        code = stored_code(exc)
+        if code == QUOTA_EXHAUSTED:
+            self.notes.append(str(exc))  # one of our own texts: it says when the day starts again
+        if code != PROVIDER_REJECTED:
+            return code == QUOTA_EXHAUSTED or code in AI_STOP_CODES
         self._rejected += 1
         if self._rejected == MAX_REJECTED_PER_RUN:
             self.notes.append(REJECTED_NOTE)

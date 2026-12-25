@@ -287,6 +287,7 @@ describe("CV facts", () => {
     ["overloaded", "gemini", /overloaded or has an outage/],
     ["bad_output", "gemini", /could not use the answer/],
     ["provider_rejected", "gemini", /bug in the app/],
+    ["quota_exhausted", "gemini", /daily limit for this key is used up.*midnight Pacific time \(about \d\d:\d\d your time\)/],
     ["bad_output", "ollama", /Ollama option cannot read CVs/],
     ["invalid_key", "gemini", /rejected your key/],
     ["network", "gemini", /could not reach the AI provider/],
@@ -311,11 +312,12 @@ describe("AI key test", () => {
     ["skipped", /spend limit/],
   ])("says how the sample evaluation went: %s", async (evaluate, message) => {
     almostDone();
-    server.use(http.get("/api/tasks/:id", () => HttpResponse.json({ id: 1, kind: "test_ai_key", status: "succeeded", created_at: "2026-12-09T09:00:00Z", result: { ok: true, status: "ok", models: [], detail: null, gate: { passed: 3, total: 3, triage_model: "m", evaluate } } })));
+    server.use(http.get("/api/tasks/:id", () => HttpResponse.json({ id: 1, kind: "test_ai_key", status: "succeeded", created_at: "2026-12-09T09:00:00Z", result: { ok: true, status: "ok", models: [], detail: null, gate: { passed: 3, total: 3, triage_model: "m", evaluate }, daily: { jobs: 64, better_cvs: 14 } } })));
     renderApp("/setup/1");
     await screen.findByText("Which AI should the app use?");
     await click("Test key");
     expect(await screen.findByTestId("test-result")).toHaveTextContent(message);
+    expect(screen.getByTestId("test-result")).toHaveTextContent("about 64 prepared jobs a day; the larger model can write about 14 of the CVs");
   });
 
   it("tells Gemini users what Google may do with a free key, and nobody else", async () => {

@@ -18,6 +18,7 @@ from pydantic import Field
 from jhp.llm.breaker import SECRET_FOR_PROVIDER
 from jhp.llm.catalog import model_for_tier
 from jhp.llm.errors import stored_code
+from jhp.llm.governor import DailyCalls
 from jhp.llm.pacing import limit_call_time
 from jhp.llm.prompts import PromptLibrary
 from jhp.llm.spend import Spender
@@ -56,12 +57,18 @@ class GateResult(Contract):
     evaluate: EvaluateCheck | None = None  # None: the provider does not do evaluations
 
 
+class DailyResult(Contract):
+    jobs: int = Field(ge=0)
+    better_cvs: int = Field(ge=0)
+
+
 class KeyTestOutcome(Contract):
     ok: bool
     status: SecretStatus
     models: list[str]
     detail: str | None
     gate: GateResult | None = None
+    daily: DailyResult | None = None  # Gemini only: what the daily request limits are enough for
 
 
 ProviderFactory = Callable[[str, Mapping[Tier, str]], LLMProvider]
@@ -69,7 +76,7 @@ ProviderFactory = Callable[[str, Mapping[Tier, str]], LLMProvider]
 
 async def run_key_test(payload: TestAiKeyPayload, *, factory: ProviderFactory, secrets: SecretStore,
                        settings: SettingsRepo, clock: Clock, spender: Spender,
-                       library: PromptLibrary | None = None) -> KeyTestOutcome:
+                       library: PromptLibrary | None = None, daily: DailyCalls | None = None) -> KeyTestOutcome:
     current = settings.get().ai
     provider_id = payload.provider or current.provider
     models = {tier: model_for_tier(tier, current.models, current.quality_opus, provider_id) for tier in Tier}
@@ -89,7 +96,9 @@ async def run_key_test(payload: TestAiKeyPayload, *, factory: ProviderFactory, s
             patch["models"] = {t.value: (gate.triage_model if t is Tier.TRIAGE else m) for t, m in models.items()}
         settings.update_section("ai", patch)
     log.info("ai key test provider=%s status=%s", provider_id, result.status)
-    return KeyTestOutcome(ok=result.ok, status=result.status, models=result.models, detail=result.detail, gate=gate)
+    plan = daily.plan() if daily is not None and result.ok and provider_id == "gemini" else None
+    return KeyTestOutcome(ok=result.ok, status=result.status, models=result.models, detail=result.detail, gate=gate,
+                          daily=DailyResult(jobs=plan.jobs, better_cvs=plan.better_cvs) if plan else None)
 
 
 async def _model_gate(provider: LLMProvider, provider_id: str, models: Mapping[Tier, str], caps: Caps,

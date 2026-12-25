@@ -8,6 +8,7 @@ import { Field, Textarea } from "@/components/ui/input";
 import { Card } from "@/components/ui/misc";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { friendlyError } from "@/lib/friendly-error";
+import { pacificMidnight } from "@/lib/pacific-midnight";
 import { useWizard } from "../controller";
 import { FactReview } from "../FactReview";
 import { NoTemplateNotice, needsTemplateName } from "../NoTemplateNotice";
@@ -41,6 +42,7 @@ const PARSE_FAILED = "Your CV was saved, but it could not be read. Try again, or
 
 /** Ollama reports a prompt it does not support as bad_output, so only the provider tells the two cases apart. */
 function parseError(code: string | null | undefined, provider: string | undefined): string {
+  if (code === "quota_exhausted") return `Gemini's daily limit for this key is used up. It starts again at midnight Pacific time (about ${pacificMidnight()} your time). Your CV is saved.`;
   if (code === "bad_output" && provider === "ollama") return OLLAMA_CANNOT_PARSE;
   return PARSE_ERRORS[code ?? ""] ?? PARSE_FAILED;
 }
@@ -65,7 +67,7 @@ export function CvStep() {
     const name = file.name.toLowerCase();
     if (!EXTENSIONS.some((ext) => name.endsWith(ext))) return setReading({ kind: "failed", note: "Use a PDF, Word (.docx) or LaTeX (.tex) file." });
     if (file.size > MAX_UPLOAD_BYTES) return setReading({ kind: "failed", note: "The file is larger than 5 MB." });
-    setReading({ kind: "busy", note: "Reading your CV. This can take a few minutes." });
+    setReading({ kind: "busy", note: "Reading your CV. This can take a few minutes: if the AI is busy, the app waits and tries again by itself." });
     try {
       const body = new FormData();
       body.append("file", file);

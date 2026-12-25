@@ -87,7 +87,7 @@ class DraftService:
 
     async def answers(self, job_id: str) -> Path:
         ctx, grounding, block, ids = self._prepare(job_id)
-        draft = await self._ask("answers", prompts.ANSWERS_SYSTEM, AnswersDraft, block, ctx)
+        draft, written_by = await self._ask("answers", prompts.ANSWERS_SYSTEM, AnswersDraft, block, ctx)
         accepted, checks = [], []
         for item in draft.answers:
             found = unsafe_text_checks(item.question, grounding.allowed_text, f"question-{len(accepted)}") + self._check(item.answer, item.fact_ids, grounding, ids, f"answer-{len(accepted)}")
@@ -98,30 +98,30 @@ class DraftService:
             raise DraftError("all_rejected", "no answer passed the fact check")
         body = f"# Answers for {plain(ctx.role)} at {plain(ctx.company)}\n\n" + "\n\n".join(
             f"## {plain(a.question)}\n\n{plain(a.answer)}" for a in accepted) + "\n"
-        return self._write(ctx, "answers.md", "answers_md", body, checks)
+        return self._write(ctx, "answers.md", "answers_md", body, [written_by, *checks])
 
     async def outreach(self, job_id: str, contact_id: int) -> Path:
         contact = self.contact_lookup.get(contact_id)
         if contact is None or contact.job_id != job_id:
             raise DraftError("unknown_contact", "the contact does not belong to this job")
         ctx, grounding, block, ids = self._prepare(job_id, extra_entities=f"{contact.name or ''} {contact.title or ''}")
-        draft = await self._ask("outreach", prompts.OUTREACH_SYSTEM, OutreachDraft, block, ctx, contact)
+        draft, written_by = await self._ask("outreach", prompts.OUTREACH_SYSTEM, OutreachDraft, block, ctx, contact)
         found = self._check(draft.subject, draft.fact_ids, grounding, ids, "subject") + self._check(draft.body, draft.fact_ids, grounding, ids, "body")
         if blocked(found):
             raise DraftError("all_rejected", "the outreach draft failed the fact check")
         subject, body = plain(draft.subject), "\n".join(plain(line) for line in draft.body.splitlines() if line.strip())
         self.contacts.set_draft(contact_id, subject, body)
-        return self._write(ctx, f"outreach-{contact_id}.md", "outreach_md", f"Subject: {subject}\n\n{body}\n", found)
+        return self._write(ctx, f"outreach-{contact_id}.md", "outreach_md", f"Subject: {subject}\n\n{body}\n", [written_by, *found])
 
     async def cover(self, job_id: str) -> Path:
         if not self.profile.get().cover_letters_enabled:
             raise DraftError("disabled", "cover letters are switched off in the profile")
         ctx, grounding, block, ids = self._prepare(job_id)
-        draft = await self._ask("cover", prompts.COVER_SYSTEM, CoverDraft, block, ctx)
+        draft, written_by = await self._ask("cover", prompts.COVER_SYSTEM, CoverDraft, block, ctx)
         found = [c for p in draft.paragraphs for c in self._check(p, draft.fact_ids, grounding, ids, "cover")]
         if blocked(found):
             raise DraftError("all_rejected", "the cover letter failed the fact check")
-        return self._write(ctx, "cover.md", "cover_md", "\n\n".join(plain(p) for p in draft.paragraphs) + "\n", found)
+        return self._write(ctx, "cover.md", "cover_md", "\n\n".join(plain(p) for p in draft.paragraphs) + "\n", [written_by, *found])
 
     # -- internals -------------------------------------------------------------------------------
 
@@ -153,7 +153,8 @@ class DraftService:
                 raise
             raise DraftError("llm_failed", stored_code(err)) from err
         try:
-            return model.model_validate(result.parsed)
+            used = GuardCheck(code="model_used", severity="info", message=f"written by {result.model}")
+            return model.model_validate(result.parsed), used
         except ValidationError as exc:
             raise DraftError("bad_output", "the model returned an invalid draft") from exc
 

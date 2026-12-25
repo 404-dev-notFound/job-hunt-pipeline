@@ -38,7 +38,7 @@ def test_drafts_run_on_the_tier_their_spec_names(name):
     class Llm:
         async def complete(self, req):
             seen.append(req)
-            return SimpleNamespace(parsed={})
+            return SimpleNamespace(parsed={}, model="m")
 
     ctx = SimpleNamespace(posting_text="text", company="Example", role="Engineer")
     service = SimpleNamespace(llm=Llm())

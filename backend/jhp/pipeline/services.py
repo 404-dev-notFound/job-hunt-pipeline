@@ -23,7 +23,7 @@ from contracts.ports import (
     SettingsRepo,
 )
 from jhp.pipeline.events import EventSink, NullEventSink
-from jhp.pipeline.ports import BudgetPort, Exporter, LivenessStage, PipelineReads, ScanStage
+from jhp.pipeline.ports import BudgetPort, DailyCallsPort, Exporter, LivenessStage, PipelineReads, ScanStage
 
 
 @dataclass
@@ -45,6 +45,7 @@ class Services:
     alerts: AlertsSource | None = None
     apollo: ApolloClient | None = None
     budget: BudgetPort | None = None
+    daily_calls: DailyCallsPort | None = None
     liveness: LivenessStage | None = None
     exporter: Exporter | None = None
     # Read by task handlers (ctx.services): WP9's HandlerContext and WP5's CvParser, bound by jhp/wiring.py.

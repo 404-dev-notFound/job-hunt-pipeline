@@ -65,7 +65,11 @@ function readTest(result: Record<string, unknown>, succeeded: boolean): TestStat
   }
   const gate = asBlock(result.gate);
   const sample = typeof gate.passed === "number" && typeof gate.total === "number" ? ` ${gate.passed} of ${gate.total} sample postings were read correctly.` : "";
-  return { kind: "passed", note: `Test passed.${sample}${typeof gate.evaluate === "string" ? (EVALUATE_NOTE[gate.evaluate] ?? "") : ""}` };
+  const daily = asBlock(result.daily);
+  const day = typeof daily.jobs === "number" && typeof daily.better_cvs === "number"
+    ? ` Google's daily limits are enough for about ${daily.jobs} prepared jobs a day; the larger model can write about ${daily.better_cvs} of the CVs. To raise the limits, see docs/gemini.md.`
+    : "";
+  return { kind: "passed", note: `Test passed.${sample}${typeof gate.evaluate === "string" ? (EVALUATE_NOTE[gate.evaluate] ?? "") : ""}${day}` };
 }
 
 export function AiStep() {

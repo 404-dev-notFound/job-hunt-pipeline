@@ -7,6 +7,7 @@ stored `unverified`. A .tex upload also yields deterministic `bullet` cards from
 from __future__ import annotations
 
 import re
+import time
 from dataclasses import dataclass
 
 from contracts.llm_outputs import ParsedCv, ParsedFact
@@ -20,10 +21,13 @@ from jhp.cv.facts import FactStore, build_cards, bullet_cards
 from jhp.cv.latex_policy import scan_tex
 from jhp.cv.latex_text import latex_to_text
 from jhp.cv.slots import parse_slots
-from jhp.llm.errors import PROVIDER_REJECTED, stored_code
+from jhp.llm.errors import PROVIDER_REJECTED, QUOTA_EXHAUSTED, stored_code
+from jhp.llm.pacing import limit_call_time
 
 CHUNK_CHARS = 11000
 MAX_CHUNKS = 8
+PARSE_TOTAL_S = 270.0  # below the worker's 300 s task limit, which would hide the real error
+MIN_CALL_S = 20.0
 MAX_TEXT_CHARS = CHUNK_CHARS * MAX_CHUNKS
 
 
@@ -80,6 +84,7 @@ class CvParser:
 
     async def parse_document(self, document_id: int) -> int:
         """Store unverified cards for the uploaded document; returns how many were added."""
+        ends = time.monotonic() + PARSE_TOTAL_S
         row = self.docs.get(document_id)
         if row is None:
             raise ParseFailed("not_found", "document not found")
@@ -93,13 +98,17 @@ class CvParser:
         failures = 0
         for chunk in chunk_text(text):
             try:
-                result = await self.llm.complete(prompts.parse_request(chunk))
+                left = ends - time.monotonic()
+                if left < MIN_CALL_S:
+                    raise ParseFailed("timeout", "the CV took too long to read")
+                with limit_call_time(left):
+                    result = await self.llm.complete(prompts.parse_request(chunk))
                 parsed_facts.extend(ParsedCv.model_validate(result.parsed).facts)
             except ValidationError:
                 failures += 1
             except LLMError as err:
-                if stored_code(err) == PROVIDER_REJECTED:
-                    raise ParseFailed(PROVIDER_REJECTED, "the AI provider rejected the request") from err
+                if stored_code(err) in (PROVIDER_REJECTED, QUOTA_EXHAUSTED):
+                    raise ParseFailed(stored_code(err), str(err)) from err
                 if err.code in {"invalid_key", "no_credit", "budget_stopped", "rate_limited", "network", "timeout", "overloaded"}:
                     raise ParseFailed(err.code, "the AI provider refused or failed") from err
                 failures += 1

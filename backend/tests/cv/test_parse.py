@@ -99,3 +99,23 @@ def test_long_cv_is_chunked_and_capped(env):
     with pytest.raises(ParseFailed) as err:
         run(parser(env, FakeLLM({"parse_cv": GOOD}), FakeRender("w " * 60000)).parse_document(doc))
     assert err.value.code == "too_long"
+
+
+def test_a_long_cv_stops_before_the_worker_would_cancel_the_task(env, monkeypatch):
+    from jhp.cv import parse
+    from jhp.llm.pacing import call_time_limit
+    from jhp.worker.loop import TASK_TIMEOUT_S
+
+    now, limits = [0.0], []
+    monkeypatch.setattr(parse.time, "monotonic", lambda: now[0])
+
+    class Slow(FakeLLM):
+        async def complete(self, req):
+            limits.append(call_time_limit.get())
+            now[0] += 130
+            return await super().complete(req)
+
+    doc = upload(env, "cv.pdf", b"%PDF-1.5", "cv_upload")
+    with pytest.raises(ParseFailed) as err:
+        run(parser(env, Slow({"parse_cv": GOOD}), FakeRender("Kafka line of a long CV\n" * 2000)).parse_document(doc))
+    assert err.value.code == "timeout" and limits == [270, 140] and parse.PARSE_TOTAL_S < TASK_TIMEOUT_S

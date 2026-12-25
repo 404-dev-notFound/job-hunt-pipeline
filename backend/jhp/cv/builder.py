@@ -167,6 +167,7 @@ class CvPipeline:
                 raise
             out.checks.append(_check("llm_failed", "block", f"the AI call failed ({stored_code(err)}); the base CV is used"))
             return None
+        out.checks.append(_check("model_used", "info", f"tailored by {result.model}"))
         try:
             return TailoredCV.model_validate(result.parsed)
         except ValidationError:

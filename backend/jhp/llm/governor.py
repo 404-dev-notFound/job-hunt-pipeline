@@ -26,8 +26,11 @@ from time import monotonic
 from typing import Protocol
 from zoneinfo import ZoneInfo
 
+from contracts.models import Tier
+from contracts.ports import SettingsRepo
+
 from jhp.llm.attempts import ATTEMPT_MARK
-from jhp.llm.catalog import load_catalog
+from jhp.llm.catalog import load_catalog, model_for_tier
 from jhp.llm.errors import ProviderError
 from jhp.llm.pacing import GEMINI_MAX_CONCURRENT, Pacer
 
@@ -36,6 +39,7 @@ LIMITS_ENV = "JHP_GEMINI_LIMITS"
 PACIFIC = ZoneInfo("America/Los_Angeles")
 MINUTE_S = 60.0
 MINUTE_MARGIN, DAY_MARGIN = 0.8, 0.9  # the project may be shared with other tools, and Google promises no exact limit
+CALLS_PER_PREPARED_JOB = 7  # two postings screened and scored for each one prepared, its CV and two drafts
 SINGLE_FILE_BELOW_RPM = 10  # scarce models: one request at a time
 _ENTRY = re.compile(r"([a-z0-9][a-z0-9.-]{0,79})\s*=\s*(\d{1,9})\s*/\s*(\d{1,12})\s*/\s*(\d{1,9})")
 
@@ -63,6 +67,15 @@ def limits_from(raw: str | None) -> dict[str, ModelLimits]:
             raise ValueError(f"{LIMITS_ENV}: write model=requests per minute/input tokens per minute/requests per day")
         limits[match.group(1)] = ModelLimits(*numbers)
     return limits
+
+
+def limits_from_env(env: Mapping[str, str]) -> dict[str, ModelLimits]:
+    """The worker must start whatever is in the variable: a mistake is loud in the log, and the free-key limits apply."""
+    try:
+        return limits_from(env.get(LIMITS_ENV))
+    except ValueError as exc:
+        log.error("%s; the limits of a free key are used", exc)
+        return limits_from(None)
 
 
 def pacific_midnights(now: datetime) -> tuple[datetime, datetime]:
@@ -163,6 +176,39 @@ class Governor:
                 break
             delay, used = start + MINUTE_S - now, used - n
         return delay
+
+
+@dataclass(frozen=True)
+class DailyPlan:
+    jobs: int  # prepared jobs a day the requests are enough for
+    better_cvs: int  # how many of their CVs the better model can write
+
+
+class DailyCalls:
+    """What is left of the provider's day, for the run planner and the key test. None = this provider has no daily count."""
+
+    def __init__(self, governor: Governor, settings: SettingsRepo) -> None:
+        self._governor, self._settings = governor, settings
+
+    def _is_gemini(self) -> bool:
+        return self._settings.get().ai.provider == "gemini"
+
+    def _volume_models(self, tier: Tier) -> set[str]:
+        ai = self._settings.get().ai
+        return {model_for_tier(tier, ai.models, ai.quality_opus, "gemini"), *load_catalog().fallback_models("gemini")}
+
+    def remaining(self, tier: Tier = Tier.SCORE) -> int | None:
+        if not self._is_gemini():
+            return None
+        return sum(self._governor.remaining_today(model) for model in self._volume_models(tier))
+
+    def plan(self) -> DailyPlan:
+        """For a full day of a Gemini key. The second small model is a spare and is not promised."""
+        volume = self._governor.limits_of(load_catalog().default_models("gemini")[Tier.SCORE]).rpd
+        better, keep_free = load_catalog().better_model("gemini", "tailor", Tier.TAILOR, load_catalog().default_models("gemini")[Tier.TAILOR]) or ("", 0)
+        cvs = max(0, self._governor.limits_of(better).rpd - keep_free) if better else 0
+        jobs = volume // CALLS_PER_PREPARED_JOB
+        return DailyPlan(jobs=jobs, better_cvs=min(jobs, cvs))
 
 
 def _counted(model: str) -> str:
