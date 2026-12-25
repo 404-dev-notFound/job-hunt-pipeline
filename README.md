@@ -19,7 +19,8 @@ used it. Expect rough edges.
 
 Your data stays on your computer, except for what the app must send to do its work. That is: parts of your CV and the
 job postings go to the AI provider **you** choose, and page requests go to job sites. If you switch on Apollo or Gmail,
-it talks to those too. The Privacy page in the app lists every host it contacted.
+it talks to those too. The Privacy page in the app lists the hosts it contacted. Two cases are
+not in that list yet: the first check of a careers page you add, and a pasted link that could not be loaded.
 
 ## Quickstart (about 5 minutes, plus the first download)
 
