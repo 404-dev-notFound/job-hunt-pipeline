@@ -1,6 +1,6 @@
 """Runbook step 7: prepare the top jobs. PREPARE ONLY: nothing is applied, sent, connected or submitted.
 
-Per job, in order: prepare_folder, tailor_cv, answers, apollo_contacts, outreach, finalize_job. Each is its own
+Per job, in order: prepare_folder, tailor_cv, answers, cover, apollo_contacts, outreach, finalize_job. Each is its own
 idempotent run_steps row, so a crashed run resumes after the last finished step and never redoes paid work.
 """
 from __future__ import annotations
@@ -15,7 +15,7 @@ from contracts.ports import ApolloCaps
 from jhp.pipeline import folders
 from jhp.pipeline.launch_pack import build_launch_html
 from jhp.pipeline.ports import JobView
-from jhp.pipeline.services import acall
+from jhp.pipeline.services import Services, acall
 from jhp.pipeline.steps import Skip, StepRunner
 
 MAX_ANSWERS_BYTES = 200_000
@@ -49,6 +49,19 @@ def _atomic_write(path: Path, text: str) -> bytes:
     return data
 
 
+def write_launch_page(svc: Services, view: JobView, folder_name: str) -> None:
+    """launch.html from the job's current drafts, contacts and CV; a new document row only when the page changed."""
+    folder = folders.ensure_folder(svc.workspace, folder_name)
+    docs = svc.reads.documents(view.job_id)
+    cv_href = next((Path(d.path).name for d in reversed(docs) if d.kind == "tailored_pdf" and d.path.startswith(folder_name + "/")), None)
+    html = build_launch_html(view, svc.reads.contacts(view.job_id), _read_text(folder / "answers.md"), cv_href)
+    data = _atomic_write(folder / LAUNCH_FILE, html)
+    digest = hashlib.sha256(data).hexdigest()
+    if not any(d.kind == "launch_html" and d.sha256 == digest for d in docs):
+        svc.documents.add(DocumentCreate(job_id=view.job_id, kind="launch_html", path=f"{folder_name}/{LAUNCH_FILE}", sha256=digest,
+                                         size=len(data), mime="text/html"))
+
+
 class JobPreparer:
     """Prepares one job; the instance holds only values derivable from the database and the folder."""
 
@@ -71,7 +84,7 @@ class JobPreparer:
             result = await self._step(name, body, ai)
             if result.status in ("failed", "budget_stopped"):
                 return result.status, result.error_code
-        for name, body, ai in (("apollo_contacts", self._apollo, False), ("outreach", self._outreach, True)):
+        for name, body, ai in (("cover", self._cover, True), ("apollo_contacts", self._apollo, False), ("outreach", self._outreach, True)):
             await self._step(name, body, ai)  # optional: a failure here never blocks the pack
         final = await self._step("finalize_job", self._finalize)
         if final.status in ("failed", "budget_stopped"):
@@ -87,6 +100,12 @@ class JobPreparer:
 
     async def _answers(self) -> None:
         await acall(self.ctx.svc.drafts.answers, self.job_id)
+
+    async def _cover(self):
+        if not self.ctx.svc.profile.get().cover_letters_enabled:
+            return Skip("cover_off")
+        await acall(self.ctx.svc.drafts.cover, self.job_id)
+        return None
 
     def _apollo(self):
         svc, ctx = self.ctx.svc, self.ctx
@@ -118,17 +137,7 @@ class JobPreparer:
             return Skip("job_missing")
         if view.status in USER_OWNED:
             return Skip("user_owned")
-        folder = folders.ensure_folder(svc.workspace, self.folder)
-        answers = _read_text(folder / "answers.md")
-        docs = svc.reads.documents(self.job_id)
-        cv_href = next((Path(d.path).name for d in reversed(docs) if d.kind == "tailored_pdf" and d.path.startswith(self.folder + "/")), None)
-        html = build_launch_html(view, svc.reads.contacts(self.job_id), answers, cv_href)
-        data = _atomic_write(folder / LAUNCH_FILE, html)
-        digest = hashlib.sha256(data).hexdigest()
-        rel = f"{self.folder}/{LAUNCH_FILE}"
-        if not any(d.kind == "launch_html" and d.sha256 == digest for d in docs):
-            svc.documents.add(DocumentCreate(job_id=self.job_id, kind="launch_html", path=rel, sha256=digest,
-                                             size=len(data), mime="text/html"))
+        write_launch_page(svc, view, self.folder)
         now = svc.clock.now()
         if view.prepared_at is None:
             flag = view.cv_flag or ("base_used" if self.base_used else "tailored")

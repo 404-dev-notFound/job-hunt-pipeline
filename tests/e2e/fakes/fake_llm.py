@@ -22,6 +22,7 @@ from jhp.llm.recorded import RECORDED_TOKENS_IN, RECORDED_TOKENS_OUT, RecordedPr
 FIXTURES = Path(contracts.__file__).resolve().parent / "fixtures"
 MIN_LINE = 12
 MAX_CV_FACTS = 12
+SHEET_LINE = re.compile(r"^\[F(\d+)\]\s+\w+:\s*(.+)$", re.MULTILINE)  # jhp.drafts.sheet.fact_sheet: `[F7] kind: text`
 FACT_LINE = re.compile(r"^\[(\d+)\]\s+\w+:\s*(\{.*\})\s*$", re.MULTILINE)  # jhp.cv.facts.prompt_block: `[id] kind: {json}`
 
 
@@ -43,7 +44,7 @@ def lines_of(text: str, limit: int, only_prose: bool = False) -> list[str]:
 
 def confirmed_facts(req: LLMRequest) -> list[tuple[int, str]]:
     blocks = "\n".join(req.prefix_blocks)
-    found = []
+    found = [(int(m.group(1)), m.group(2).strip()) for m in SHEET_LINE.finditer(blocks)]
     for match in FACT_LINE.finditer(blocks):
         data = json.loads(match.group(2))
         text = data.get("text") if isinstance(data.get("text"), str) else " ".join(str(v) for v in data.values())

@@ -44,12 +44,13 @@ def test_a_failing_job_does_not_stop_the_rest_but_a_stopped_budget_does(world):
 def test_command_line(world, capsys):
     engine = world["facts"]._engine
     add_jobs(engine)
-    pipe = pipeline(world, good_reply)
+    pipe, refreshed = pipeline(world, good_reply), []
 
     def wired():
-        return engine, pipe
+        return engine, pipe, refreshed.append
 
     assert main([], wire=wired) == 0
+    assert refreshed == ["J-0042"]
     out = capsys.readouterr().out
     assert "J-0042" in out and "PDF" in out and "Alex" not in out
     assert main(["--job", "J-0043"], wire=wired) == 1  # Applied: refused
