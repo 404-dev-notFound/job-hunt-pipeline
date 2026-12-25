@@ -307,3 +307,11 @@ def test_a_valid_page_with_an_unusable_apply_link_is_still_ingested_without_an_e
     result = service.ingest(posting)
     assert result.status == "new"
     assert "" not in repo.calls[-1].url_keys
+
+
+def test_another_address_with_the_same_canonical_key_is_stored_as_its_own_row(service, engine, make_posting):
+    """Two addresses can stand for one posting id; only the stored address may refresh the stored text and trust."""
+    first, other = "https://boards.greenhouse.io/acme/jobs/4000001", "https://boards.greenhouse.io/evilcorp/jobs/4000001"
+    service.ingest(make_posting(url=first, apply_url=None, listing_identity=None, description_text="The real text."))
+    service.ingest(make_posting(url=other, apply_url=None, listing_identity=None, description_text="Another text."))
+    assert count(engine, tables.postings) == 2 and posting_row(engine, 1)["description_text"] == "The real text."

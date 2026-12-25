@@ -18,8 +18,8 @@ class AiHandlerDeps:
     secrets: SecretStore
     settings: SettingsRepo
     clock: Clock
+    spender: Spender  # required: a key test without it would spend outside the caps and the ledger
     library: PromptLibrary | None = None
-    spender: Spender | None = None
 
 
 _deps: AiHandlerDeps | None = None

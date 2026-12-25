@@ -17,7 +17,7 @@ from contracts.models import SecretName
 from contracts.ports import LLMRequest
 
 from jhp.llm.catalog import Usage, load_catalog
-from jhp.llm.errors import ProviderError
+from jhp.llm.errors import ProviderError, connection_failure
 from jhp.llm.providers.base import BaseProvider, KeyHolder, Prepared, Reply, Repair, repair_text
 
 HOST = "api.anthropic.com"
@@ -38,9 +38,9 @@ def classify(exc: Exception) -> ProviderError:
     if isinstance(exc, anthropic.APITimeoutError):
         return ProviderError("timeout")
     if isinstance(exc, anthropic.APIConnectionError):
-        return ProviderError("network")
+        return connection_failure(exc.__cause__)  # the SDK wraps the transport's own exception
     if not isinstance(exc, anthropic.APIStatusError):
-        return ProviderError("network")
+        return connection_failure(exc)
     status = exc.status_code
     retry_after = _retry_after(exc.response)
     if status == 401:

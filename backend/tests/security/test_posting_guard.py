@@ -476,7 +476,7 @@ class InputHandling(GuardFixture):
         self.assertEqual(
             set(f),
             {"hidden_blocks", "invisible_chars", "invisible_flagged", "invisible_text", "instruction_like",
-             "hidden_urls", "visible_url_count", "homoglyph_runs", "verdict"},
+             "hidden_urls", "visible_url_count", "homoglyph_runs", "verdict", "css_over_limit"},
         )
         self.assertEqual(f["verdict"], "posting_guard: clean")
 

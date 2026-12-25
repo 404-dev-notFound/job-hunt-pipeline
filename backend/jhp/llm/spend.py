@@ -4,6 +4,7 @@ Router and the key test both go through it, so every billable call is capped and
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 
@@ -55,7 +56,7 @@ class Spender:
             if spent is not None and (spent.total_in or spent.output_tokens):  # a failed repair still cost money
                 usd = load_catalog().estimate_cost(model, provider_id, spent)
                 tokens_in, tokens_out, cached = spent.total_in, spent.output_tokens, spent.cache_read_tokens
-            if exc.code == "timeout" and limit is None:
+            if limit is None and (exc.code == "timeout" or (isinstance(exc, ProviderError) and exc.maybe_billed)):
                 # The provider answered nothing, but the request may have been generated and billed. Book one send's
                 # worst case so the run, day and month caps see it (a job that always times out cannot run free).
                 # (A call-capped provider books every attempt, timeouts included, through its attempt gate.)
@@ -65,6 +66,13 @@ class Spender:
             tokens = tokens_in + tokens_out
             if tokens:
                 self._ledger_row(req, provider_id, model, tokens_in, tokens_out, cached, usd)
+            raise
+        except asyncio.CancelledError:
+            # The task time limit or a shutdown cut the call off, and it is not known which request was in flight (the
+            # first or the repair): book the whole reservation.
+            if limit is None:
+                usd, tokens = estimate.usd, estimate.tokens
+                self._ledger_row(req, provider_id, model, estimate.tokens_in, estimate.tokens_out, 0, usd)
             raise
         else:
             usd, tokens = result.est_cost_usd, result.tokens_in + result.tokens_out

@@ -14,7 +14,6 @@ import logging
 from collections.abc import Callable
 from datetime import datetime, timezone
 from typing import Literal
-from urllib.parse import urlsplit
 
 from contracts.models import IngestResult, NormalizedPosting, Profile, parse_inbox_payload
 from contracts.ports import Clock, JobsRepo, JobSourceRef, JobUpsert
@@ -36,6 +35,7 @@ REASON_USER_OWNED = "user_owned"
 REASON_SAME_URL = "same_url"
 REASON_POSSIBLE_DUPLICATE = "possible_duplicate"
 REASON_REPOST = "repost"
+REASON_CSS_OVER_LIMIT = "css_over_limit"
 ORIGIN_TO_JOB_ORIGIN: dict[str, Literal["match", "url", "alert", "board", "import", "paste", "extension"]] = {
     "scanner": "match", "alerts_rss": "alert", "gmail": "alert", "extension": "extension", "guest_cli": "board",
     "helper": "board", "paste": "paste", "url": "url", "import": "import",
@@ -45,13 +45,6 @@ ORIGIN_TO_JOB_ORIGIN: dict[str, Literal["match", "url", "alert", "board", "impor
 class SystemClock:
     def now(self) -> datetime:
         return datetime.now(timezone.utc)
-
-
-def _host(url: str | None) -> str:
-    try:
-        return (urlsplit(url).hostname or "").lower() if url else ""
-    except ValueError:  # a malformed stored URL (`https://[bad`) never matches anything
-        return ""
 
 
 def _identity(url: str | None) -> str:
@@ -67,18 +60,26 @@ def _page_keys(url: str) -> list[str]:
     return [canonical_job_key(url), normalize_url(url)]
 
 
+def _is_own_apply_page(page_url: str, apply_url: str) -> bool:
+    """The apply link is this posting's own page: the same canonical posting, or a page below it (`/jobs/9/apply`).
+    Compared by canonical key, never by host: every employer on Lever, Greenhouse, LinkedIn or Indeed shares one host,
+    and a key made of a job site's own posting id has no pages below it."""
+    page, apply = _identity(page_url), _identity(apply_url)
+    return bool(page) and (apply == page or apply.startswith(page + "/"))
+
+
 def posting_url_keys(p: NormalizedPosting) -> tuple[list[str], list[str]]:
     """(own keys, claim keys).
 
     Own keys are the ones this posting's page and listing identity vouch for: they are matched against known jobs and
-    recorded for the job. The keys of an apply link that points to ANOTHER host are only a claim made by this page
+    recorded for the job. The keys of an apply link to any page but the posting's own are only a claim made by this page
     (a hostile page can link to any real posting): they are returned separately, may match an existing job only when
     the company agrees (see dedup.find_match), and are never recorded as the job's own key. The apply link itself stays
     in JobUpsert.apply_url as a plain field."""
     own: list[str] = _page_keys(p.url)
     claims: list[str] = []
     if p.apply_url:
-        (own if _host(p.apply_url) == _host(p.url) else claims).extend(_page_keys(p.apply_url))
+        (own if _is_own_apply_page(p.url, p.apply_url) else claims).extend(_page_keys(p.apply_url))
     if p.listing_identity:
         li = p.listing_identity
         own.append(f"{li.ats_provider}:{li.board_slug}:{li.posting_id}".lower())
@@ -104,6 +105,10 @@ class SqlIngestService:
     def ingest(self, p: NormalizedPosting) -> IngestResult:
         now = self.clock.now()
         outcome = inspect_posting(p)  # 1. guard first: nothing below sees raw HTML or uncleaned text
+        if outcome.css_over_limit:  # hidden and visible text cannot be told apart: skipped, nothing is stored
+            log.warning("posting skipped (%s): its style sheets are too large to check (origin %s, source %s)",
+                        REASON_CSS_OVER_LIMIT, p.origin, p.source_id)
+            return IngestResult(status="rejected", job_id=None, reasons=[REASON_CSS_OVER_LIMIT])
         ckey, rkey, city = company_key(p.company), role_key(p.title), city_key(p.location or "")
         keys, claim_keys = posting_url_keys(p)
         primary_key = canonical_job_key(p.url) or normalize_url(p.url)
@@ -142,13 +147,14 @@ class SqlIngestService:
             description_hash=outcome.description_hash, trust_score=outcome.trust_score,
             trust_flags=list(dict.fromkeys(flags)), guard_report=report, is_agency=p.is_agency, seen_at=now))
 
-        match = find_match(Candidate(ckey, rkey, p.title, city, keys, reqs, claim_keys), self.index)
+        match = find_match(Candidate(ckey, rkey, p.title, city, keys, reqs, p.url, claim_keys), self.index)
         known = match.job
         # A job that already exists is updated with this sighting whatever the filters say today.
-        if verdict.passed is False and known is None:
+        if verdict.passed is False and (known is None or match.outranked):
             return IngestResult(status="rejected", job_id=None, reasons=list(verdict.reasons))
 
-        if known is not None and known.user_owned:
+        blocked = known is not None and known.user_owned and not match.outranked
+        if known is not None and blocked:
             # The user already acted on this job: it is never touched again, not even to record another sighting
             # (a merge would hand company/role/posting of a user-owned job to whatever page matched it).
             return IngestResult(status="duplicate", job_id=known.job_id, reasons=[REASON_USER_OWNED])
@@ -174,7 +180,7 @@ class SqlIngestService:
             is_agency=p.is_agency,
             source=JobSourceRef(source_id=p.source_id, label=p.source_label[:80], url=p.url))
         result = self.jobs.create_or_merge(upsert)
-        return self._decorate(result, match.mode, known.user_owned if known else False, by_url=match.by_url)
+        return self._decorate(result, match.mode, blocked, by_url=match.by_url)
 
     def process_inbox(self, limit: int) -> list[IngestResult]:
         """Work through up to `limit` pending rows, ONE at a time: claim a row, count its attempt, ingest it. Returns the

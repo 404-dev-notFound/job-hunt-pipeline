@@ -60,8 +60,8 @@ ProviderFactory = Callable[[str, Mapping[Tier, str]], LLMProvider]
 
 
 async def run_key_test(payload: TestAiKeyPayload, *, factory: ProviderFactory, secrets: SecretStore,
-                       settings: SettingsRepo, clock: Clock, library: PromptLibrary | None = None,
-                       spender: Spender | None = None) -> KeyTestOutcome:
+                       settings: SettingsRepo, clock: Clock, spender: Spender,
+                       library: PromptLibrary | None = None) -> KeyTestOutcome:
     current = settings.get().ai
     provider_id = payload.provider or current.provider
     models = {tier: model_for_tier(tier, current.models, current.quality_opus, provider_id) for tier in Tier}
@@ -70,7 +70,7 @@ async def run_key_test(payload: TestAiKeyPayload, *, factory: ProviderFactory, s
     secret_name = SECRET_FOR_PROVIDER.get(provider_id)
     if secret_name is not None:
         secrets.set_status(secret_name, result.status, clock.now(), None if result.ok else result.status)
-    if result.ok and spender is not None and provider_id != "claude_cli":  # its probe is a status check, not a call
+    if result.ok and provider_id != "claude_cli":  # its probe is a status check, not a call
         spender.record_probe(provider_id, models[Tier.TRIAGE])
     gate = None
     if result.ok and payload.run_gate and provider_id != "claude_cli":  # the gate would spend subscription quota
@@ -85,16 +85,13 @@ async def run_key_test(payload: TestAiKeyPayload, *, factory: ProviderFactory, s
 
 
 async def _model_gate(provider: LLMProvider, provider_id: str, models: Mapping[Tier, str], caps: Caps,
-                      library: PromptLibrary, spender: Spender | None) -> GateResult:
+                      library: PromptLibrary, spender: Spender) -> GateResult:
     passed = invalid = 0
     for posting in GATE_POSTINGS[:GATE_SIZE]:
         request = library.build_request("triage", untrusted_text=posting, context={"profile_summary": GATE_PROFILE})
         try:
-            if spender is None:
-                await provider.complete(request)
-            else:  # capped and ledgered like any other call
-                await spender.run(request, provider_id=provider_id, model=models[Tier.TRIAGE], caps=caps,
-                                  call=lambda r=request: provider.complete(r))
+            await spender.run(request, provider_id=provider_id, model=models[Tier.TRIAGE], caps=caps,
+                              call=lambda r=request: provider.complete(r))  # capped and ledgered like any other call
             passed += 1
         except LLMError as exc:
             invalid += exc.code == "bad_output"  # transient errors (rate limit, network) say nothing about the model

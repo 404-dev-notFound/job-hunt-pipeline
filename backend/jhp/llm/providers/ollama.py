@@ -14,7 +14,7 @@ from contracts.models import Tier
 from contracts.ports import LLMRequest
 
 from jhp.llm.catalog import Usage
-from jhp.llm.errors import ProviderError
+from jhp.llm.errors import ProviderError, connection_failure
 from jhp.llm.providers.base import BaseProvider, KeyHolder, Prepared, Reply, Repair, repair_text
 
 URL_ENV = "JHP_OLLAMA_URL"
@@ -44,7 +44,7 @@ def classify(exc: Exception) -> ProviderError:
         if status >= 500 or status == 429:
             return ProviderError("overloaded")
         return ProviderError("bad_output", "the local Ollama server rejected the request")
-    return ProviderError("network")
+    return connection_failure(exc)
 
 
 class OllamaProvider(BaseProvider):

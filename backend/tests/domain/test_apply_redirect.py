@@ -186,6 +186,6 @@ def test_a_malformed_stored_job_url_never_crashes_the_comparison(svc, engine, ma
 
 
 def test_host_and_identity_helpers_treat_bad_urls_as_non_matching():
-    from jhp.domain.ingest import _host, _identity
-    assert _host("https://[bad") == "" and _host(None) == "" and _identity("https://[bad") == "" and _identity(None) == ""
+    from jhp.domain.ingest import _identity
+    assert _identity("https://[bad") == "" and _identity(None) == ""
     assert _identity("https://boards.greenhouse.io/acme/jobs/4000001?gh_src=x") == "greenhouse:4000001"
