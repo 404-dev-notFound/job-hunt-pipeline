@@ -80,9 +80,11 @@ async def evaluate(ctx: StepRunner, profile: Profile) -> None:
         if room < min(cap, len(waiting)):  # not all of them today: the most promising first
             scores = ctx.svc.reads.triage_scores(waiting)
             waiting = sorted(waiting, key=lambda job_id: -scores.get(job_id, 0.0))
-        # Last, with the room that is left: scores made under earlier rules, each once. Their status changes only if it may.
+        # Scores made under earlier rules, each once. They get half of the run (rounded up) and whatever new jobs leave free:
+        # behind a long backlog of new jobs they would otherwise never have their turn.
         old = [j for j in ctx.svc.reads.jobs_scored_by_older_rules(cap, ctx.svc.clock.now()) if j not in waiting]
-        planned = _plan(ctx, "evaluate", room, [*waiting, *old])
+        share = (room + 1) // 2
+        planned = _plan(ctx, "evaluate", room, [*old[:share], *waiting, *old[share:]])
         if again := sum(j in old for j in planned):
             ctx.notes.append(f"{again} job(s) scored under earlier rules are scored again")
 

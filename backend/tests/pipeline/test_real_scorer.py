@@ -172,17 +172,23 @@ def test_an_old_score_is_never_prepared_while_it_waits(real, clock):
     assert evaluate_rows(engine) == 2 and h.svc.scorer.select_top(5) == ["J-0001"]
 
 
-def test_the_per_run_limit_holds_and_new_jobs_go_first(real, clock):
+def test_old_scores_get_half_of_a_run_even_behind_a_backlog_of_new_jobs(real, clock):
     h, _router, engine = real
     scored_once(real, clock, n=3)
     h.profile.profile = Profile(max_score_per_run=2, max_prepare_per_run=0)
-    h.inbox.add(NormalizedPosting.model_validate({**BASE, "url": "https://jobs.example.com/p/9", "company": "Acme 9", "apply_url": None,
-                                                  "listing_identity": None}))
+    for i in range(10, 20):
+        h.inbox.add(NormalizedPosting.model_validate({**BASE, "url": f"https://jobs.example.com/p/{i}", "company": f"Acme {i}",
+                                                      "apply_url": None, "listing_identity": None}))
+    old = {"J-0001", "J-0002", "J-0003"}
+
+    def evaluated():
+        with engine.connect() as conn:
+            return conn.execute(select(tables.job_scores.c.job_id).where(tables.job_scores.c.scorer == "evaluate")
+                                .order_by(tables.job_scores.c.id)).scalars().all()
+
+    for n in (1, 2, 3):
+        run(h, clock, 1)
+        assert len(evaluated()) == 3 + 2 * n  # the per-run limit holds
+        assert sum(j in old for j in evaluated()) == 3 + n  # one old and one new job in each run
     run(h, clock, 1)
-    with engine.connect() as conn:
-        latest = conn.execute(select(tables.job_scores.c.job_id).where(tables.job_scores.c.scorer == "evaluate")
-                              .order_by(tables.job_scores.c.id)).scalars().all()
-    assert len(latest) == 5 and latest[3] == "J-0004"  # two in this run, the new job before the old ones
-    run(h, clock, 1)
-    run(h, clock, 1)
-    assert evaluate_rows(engine) == 7  # 4 jobs, 3 of them twice, and it stops there
+    assert sum(j in old for j in evaluated()) == 6  # each once: the whole run belongs to new jobs again
