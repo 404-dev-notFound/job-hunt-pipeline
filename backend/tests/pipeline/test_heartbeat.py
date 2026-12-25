@@ -18,9 +18,9 @@ BACKEND = Path(__file__).resolve().parents[2]
 HEAVY = ("sqlalchemy", "pydantic", "contracts", "asyncio", "jhp.db", "jhp.pipeline", "jhp.worker.main")
 
 
-def probe(heartbeat: Path, *code: str) -> subprocess.CompletedProcess:
-    env = {**os.environ, "JHP_HEARTBEAT_FILE": str(heartbeat), "PYTHONPATH": str(BACKEND), "PYTHONDONTWRITEBYTECODE": "1"}
-    return subprocess.run([sys.executable, *(code or ("-m", "jhp.worker.heartbeat"))], env=env, capture_output=True, text=True,
+def probe(heartbeat: Path, *code: str, extra_path: tuple[str, ...] = ()) -> subprocess.CompletedProcess:
+    env = {**os.environ, "JHP_HEARTBEAT_FILE": str(heartbeat), "PYTHONPATH": os.pathsep.join([str(BACKEND), *extra_path]), "PYTHONDONTWRITEBYTECODE": "1"}
+    return subprocess.run([sys.executable, "-S", *(code or ("-m", "jhp.worker.heartbeat"))], env=env, capture_output=True, text=True,
                           timeout=60, check=False)
 
 
@@ -32,6 +32,14 @@ def test_probe_exit_code_follows_the_heartbeat(tmp_path, content, exit_code):
         heartbeat.write_text({"fresh": str(now), "stale": str(now - 91)}.get(content, content), encoding="ascii")
     result = probe(heartbeat)
     assert result.returncode == exit_code, result.stderr
+
+
+def test_probe_skips_a_sitecustomize_on_the_path(tmp_path):
+    """The e2e stack has one that imports the whole app: it made every probe take 4 to 6 s."""
+    (tmp_path / "sitecustomize.py").write_text("raise SystemExit(7)", encoding="utf-8")
+    heartbeat = tmp_path / "hb"
+    heartbeat.write_text(str(int(time.time())), encoding="ascii")
+    assert probe(heartbeat, extra_path=(str(tmp_path),)).returncode == 0
 
 
 def test_probe_does_not_import_the_app(tmp_path):
