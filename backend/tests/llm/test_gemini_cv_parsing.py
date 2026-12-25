@@ -41,12 +41,12 @@ def test_the_dropped_limits_are_still_enforced_on_the_answer():
     assert err.value.code == "bad_output" and len(api.calls) == 2  # the call and one repair
 
 
-def test_a_cv_is_parsed_with_low_thinking_and_room_for_thoughts():
+def test_a_cv_is_parsed_with_the_least_thinking_and_room_for_thoughts():
     api = FakeGemini(lite=[(5, answer(FACTS))])
     result = api.complete(parse_request("Python"))
     config = api.bodies[0]["generationConfig"]
     assert result.parsed["facts"][0]["source_quote"] == "Python" and result.model == LITE
-    assert config["thinkingConfig"] == {"thinking_level": "LOW"} and config["maxOutputTokens"] == 8000 + 4096
+    assert config["thinkingConfig"] == {"thinking_level": "MINIMAL"} and config["maxOutputTokens"] == 8000 + 4096
 
 
 def test_a_rejected_request_is_named_in_the_log_without_provider_text(caplog):
@@ -73,7 +73,7 @@ def test_a_request_the_provider_rejects_has_its_own_stored_code_and_is_loud(stat
 
 
 @pytest.mark.parametrize(("name", "level"), [("answers", "LOW"), ("outreach", "LOW"), ("cover", "LOW"), ("tailor", "LOW"),
-                                           ("parse_cv", "LOW"), ("propose_template", "LOW"), ("evaluate", "MEDIUM")])
+                                           ("propose_template", "LOW"), ("evaluate", "MEDIUM")])
 def test_only_the_evaluation_thinks_harder(name, level):
     req = parse_request("x").model_copy(update={"prompt_name": name, "tier": Tier.TAILOR})
     assert thinking_level(req, "gemini-3.8-flash") == thinking_level(req, "gemini-3.1-flash-lite") == level
@@ -82,9 +82,24 @@ def test_only_the_evaluation_thinks_harder(name, level):
 @pytest.mark.parametrize("model", ["gemini-3.8-flash", "gemini-3.1-flash-lite"])
 def test_no_prompt_asks_a_model_for_a_thinking_level_it_does_not_have(model):
     levels = load_catalog().thinking_levels(model)
-    assert "MINIMAL" not in levels
+    assert ("MINIMAL" in levels) is (model != "gemini-3.8-flash")
     for name in SPECS:
         assert thinking_level(parse_request("x").model_copy(update={"prompt_name": name}), model) in levels
+
+
+def test_an_answer_cut_off_by_thinking_is_asked_for_once_more_with_the_least_of_it():
+    """Seen with the real API: 11,612 tokens of thoughts, 469 of answer, finishReason MAX_TOKENS."""
+    cut = json_response({"candidates": [{"content": {"role": "model", "parts": [{"text": '{"facts": ['}]}, "finishReason": "MAX_TOKENS",
+                                         "index": 0}], "usageMetadata": {"promptTokenCount": 2042, "candidatesTokenCount": 469,
+                                                                         "thoughtsTokenCount": 11612}}, lib=httpx)
+    api = FakeGemini(lite=[(20, cut), (5, answer(FACTS))])
+    req = parse_request("Python").model_copy(update={"prompt_name": "propose_template_x"})
+    result = api.complete(req)
+    assert [b["generationConfig"]["thinkingConfig"]["thinking_level"] for b in api.bodies] == ["LOW", "MINIMAL"]
+    assert result.model == LITE and result.tokens_out == 469 + 11612 + 2000
+    with pytest.raises(LLMError) as err:
+        FakeGemini(lite=[(20, cut)]).complete(req)
+    assert err.value.code == "bad_output"
 
 
 def test_an_unusable_answer_keeps_its_code():

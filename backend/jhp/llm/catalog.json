@@ -36,9 +36,9 @@
     "claude-sonnet-5-5": {"provider": "anthropic", "in": 2.00, "out": 10.00, "cache_read": 0.10, "effort": true},
     "claude-opus-5-5": {"provider": "anthropic", "in": 4.00, "out": 20.00, "cache_read": 0.20, "effort": true},
     "gemini-3.1-flash-lite": {"provider": "gemini", "in": 0.25, "out": 1.50, "cache_read": 0.025, "thinks": true,
-      "thinking_levels": ["LOW", "MEDIUM", "HIGH"]},
+      "thinking_levels": ["MINIMAL", "LOW", "MEDIUM", "HIGH"]},
     "gemini-3.5-flash-lite": {"provider": "gemini", "in": 0.30, "out": 2.50, "cache_read": 0.03, "thinks": true,
-      "thinking_levels": ["LOW", "MEDIUM", "HIGH"]},
+      "thinking_levels": ["MINIMAL", "LOW", "MEDIUM", "HIGH"]},
     "gemini-3.8-flash": {"provider": "gemini", "in": 1.50, "out": 7.50, "cache_read": 0.15, "thinks": true,
       "thinking_levels": ["LOW", "MEDIUM", "HIGH"]}
   },

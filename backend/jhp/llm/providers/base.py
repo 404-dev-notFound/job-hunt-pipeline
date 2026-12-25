@@ -90,6 +90,7 @@ class Repair:
     """The sanitised issue list only: the bad output itself is never sent back to the model."""
 
     issues: str
+    cut_off: bool = False
 
 
 @dataclass
@@ -133,6 +134,7 @@ class BaseProvider(ABC):
     secret_name: SecretName | None = None
     host: str = ""
     allowed_tiers: frozenset[Tier] = frozenset(Tier)
+    repeats_cut_off_answers = False  # True: thinking may have used up the output tokens, and less of it helps
 
     def __init__(
         self,
@@ -191,6 +193,12 @@ class BaseProvider(ABC):
             for _ in range(2):  # the original call and at most one repair
                 reply = await self._send_available(call)
                 call.book(self.id, call.models[0], reply.usage)
+                if reply.truncated and not reply.refused and self.repeats_cut_off_answers and call.repair is None:
+                    log.warning("llm answer cut off provider=%s prompt=%s model=%s tokens_out=%d", self.id, req.prompt_name,
+                                call.models[0], reply.usage.output_tokens)
+                    call.repair = Repair("the reply was cut off: answer at once and keep it short", cut_off=True)
+                    self._choose_repair_model(call)
+                    continue
                 self._reject_unusable(reply, call.secret)
                 parsed = parse_output(reply.text, out_cls)
                 if parsed is not None:

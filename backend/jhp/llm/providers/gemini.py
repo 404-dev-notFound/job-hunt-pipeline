@@ -31,9 +31,9 @@ BASE_URL = f"https://{HOST}/"  # fixed: GOOGLE_GEMINI_BASE_URL in the environmen
 PROBE_TOKENS = 16
 PROBE_PROMPT = "Reply with the single word OK."
 MAX_LOGGED_MESSAGE = 160
-# Only the evaluation weighs evidence. Extraction and short drafts need little reasoning (one outreach call spent 1,218
-# thinking tokens on a 152-token answer).
-MEDIUM_THINKING_PROMPTS = frozenset({"evaluate"})
+# Only the evaluation weighs evidence. Copying facts out of a CV needs no reasoning: at LOW one CV used 11,612 tokens for
+# thoughts and its answer was cut off. Everything else: LOW.
+THINKING = {"evaluate": "MEDIUM", "parse_cv": "MINIMAL"}
 BLOCKED_FINISH = {"SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION", "IMAGE_SAFETY"}
 
 
@@ -75,11 +75,12 @@ def response_schema(schema: dict[str, Any]) -> dict[str, Any]:
     return walk(inline_refs(schema))
 
 
-def thinking_level(req: LLMRequest, model: str) -> str:
-    """Only levels the model accepts: gemini-3.8-flash answers `minimal` with an error."""
-    wanted = "MEDIUM" if req.prompt_name in MEDIUM_THINKING_PROMPTS else "LOW"
+def thinking_level(req: LLMRequest, model: str, repair: Repair | None = None) -> str:
+    """Only levels the model accepts (gemini-3.8-flash answers `minimal` with an error). After an answer that was cut off:
+    the lowest one, because thinking counts as output."""
     levels = load_catalog().thinking_levels(model)
-    return wanted if wanted in levels else levels[0]
+    wanted = THINKING.get(req.prompt_name, "LOW")
+    return levels[0] if wanted not in levels or (repair is not None and repair.cut_off) else wanted
 
 
 def _log_rejection(status: int, message: str) -> None:
@@ -136,6 +137,7 @@ class GeminiProvider(BaseProvider):
     id = "gemini"
     secret_name: SecretName = "ai:gemini"
     host = HOST
+    repeats_cut_off_answers = True
 
     def __init__(self, *, transport: httpx.AsyncBaseTransport | None = None, **kwargs: Any) -> None:
         super().__init__(**kwargs)
@@ -166,14 +168,14 @@ class GeminiProvider(BaseProvider):
             return classify(exc)
 
     def build_config(self, model: str, req: LLMRequest, prepared: Prepared,
-                     schema: dict[str, Any]) -> types.GenerateContentConfig:
+                     schema: dict[str, Any], repair: Repair | None = None) -> types.GenerateContentConfig:
         """max_output_tokens includes thinking tokens on Gemini 3, so thinking headroom is added to the request cap."""
         system = "\n\n".join([prepared.system, *prepared.prefix_blocks])
         return types.GenerateContentConfig(
             system_instruction=system, max_output_tokens=req.max_output_tokens + load_catalog().thinking_headroom(model, req.tier),
             temperature=0,
             response_mime_type="application/json", response_json_schema=response_schema(schema),
-            thinking_config=types.ThinkingConfig(thinking_level=thinking_level(req, model)),
+            thinking_config=types.ThinkingConfig(thinking_level=thinking_level(req, model, repair)),
         )
 
     def build_contents(self, prepared: Prepared, repair: Repair | None) -> list[types.Content]:
@@ -184,7 +186,7 @@ class GeminiProvider(BaseProvider):
 
     async def _send(self, secret: KeyHolder | None, model: str, req: LLMRequest, prepared: Prepared,
                     schema: dict[str, Any], repair: Repair | None) -> Reply:
-        contents, config = self.build_contents(prepared, repair), self.build_config(model, req, prepared, schema)
+        contents, config = self.build_contents(prepared, repair), self.build_config(model, req, prepared, schema, repair)
 
         async def work(client: genai.Client) -> types.GenerateContentResponse:
             return await client.aio.models.generate_content(model=model, contents=contents, config=config)
