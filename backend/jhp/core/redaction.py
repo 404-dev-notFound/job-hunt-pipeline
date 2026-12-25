@@ -5,8 +5,10 @@
 """
 from __future__ import annotations
 
+import json
 import logging
 import re
+import threading
 
 MASK = "[REDACTED]"
 
@@ -26,6 +28,10 @@ _KEY_VALUE = re.compile(
     r"([\"']?\s*[:=]\s*)(\[REDACTED\]|\"[^\"]*\"|'[^']*'|[^\s,;&}\]]+)"
 )
 
+# Token COUNTS look like `token` keys. Exact names with a plain number only: any other value under such a key is masked.
+_COUNTER_KEYS = frozenset({"tokens_in", "tokens_out", "tokens_cached", "input_tokens", "output_tokens", "max_output_tokens",
+                           "tokens_per_run", "tokens_per_day"})
+_COUNT = re.compile(r"\d{1,12}")
 
 # Plaintext values the process has handled (API keys without a recognisable prefix, OAuth secrets, the access
 # token). Memory only, cleared by a wipe. Values shorter than MIN_SECRET_LENGTH are not tracked: masking every
@@ -35,44 +41,59 @@ MIN_SECRET_LENGTH = 8
 MAX_KNOWN_SECRETS = 256
 MAX_PINNED_SECRETS = 1024
 _known_secrets: dict[str, bool] = {}  # value -> pinned
-_known_pattern: re.Pattern[str] | None = None
+_known_pattern: re.Pattern[str] | None = None  # replaced whole, never changed in place: `redact` reads it without the lock
+_registry_lock = threading.Lock()
+
+
+def _spellings(value: str) -> set[str]:
+    """The value as typed and as it appears inside a JSON string (`"`, `\\`, control and non-ASCII characters escaped)."""
+    return {value, json.dumps(value)[1:-1], json.dumps(value, ensure_ascii=False)[1:-1]}
 
 
 def _rebuild() -> None:
+    """Call with the lock held."""
     global _known_pattern
-    _known_pattern = (re.compile("|".join(re.escape(v) for v in sorted(_known_secrets, key=len, reverse=True)))
-                      if _known_secrets else None)
+    spellings = {s for value in _known_secrets for s in _spellings(value)}
+    _known_pattern = re.compile("|".join(re.escape(s) for s in sorted(spellings, key=len, reverse=True))) if spellings else None
 
 
 def register_secret(value: str, pinned: bool = False) -> None:
     if len(value) < MIN_SECRET_LENGTH:
         return
-    if value in _known_secrets:
-        if pinned and not _known_secrets[value]:
-            _known_secrets[value] = True
-        return
-    unpinned = [v for v, is_pinned in _known_secrets.items() if not is_pinned]
-    if not pinned and len(unpinned) >= MAX_KNOWN_SECRETS:
-        del _known_secrets[unpinned[0]]
-    elif pinned and len(_known_secrets) - len(unpinned) >= MAX_PINNED_SECRETS:
-        return
-    _known_secrets[value] = pinned
-    _rebuild()
+    with _registry_lock:
+        if value in _known_secrets:
+            _known_secrets[value] = pinned or _known_secrets[value]
+            return
+        unpinned = [v for v, is_pinned in _known_secrets.items() if not is_pinned]
+        if not pinned and len(unpinned) >= MAX_KNOWN_SECRETS:
+            del _known_secrets[unpinned[0]]
+        elif pinned and len(_known_secrets) - len(unpinned) >= MAX_PINNED_SECRETS:
+            return
+        _known_secrets[value] = pinned
+        _rebuild()
 
 
 def forget_all_secrets() -> None:
-    _known_secrets.clear()
-    _rebuild()
+    with _registry_lock:
+        _known_secrets.clear()
+        _rebuild()
+
+
+def _mask_pair(match: re.Match[str]) -> str:
+    if match.group(1).lower() in _COUNTER_KEYS and _COUNT.fullmatch(match.group(3)):
+        return match.group(0)
+    return f"{match.group(1)}{match.group(2)}{MASK}"
 
 
 def redact(text: str) -> str:
     """Return `text` with credential shapes, registered plaintext secrets and secret-looking key=value pairs masked."""
-    if _known_pattern is not None:
-        text = _known_pattern.sub(MASK, text)
+    known = _known_pattern  # one read: another thread may replace or clear it between two
+    if known is not None:
+        text = known.sub(MASK, text)
     result = _HEADER_LINE.sub(lambda m: f"{m.group(1)}: {MASK}", text)
     for pattern in _PATTERNS:
         result = pattern.sub(lambda m: f"{m.group(1)} {MASK}" if m.lastindex else MASK, result)
-    return _KEY_VALUE.sub(lambda m: f"{m.group(1)}{m.group(2)}{MASK}", result)
+    return _KEY_VALUE.sub(_mask_pair, result)
 
 
 class RedactingFilter(logging.Filter):

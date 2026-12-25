@@ -29,19 +29,19 @@ def main(argv: list[str] | None = None) -> int:
     except crypto.MasterKeyError as exc:
         sys.stderr.write(f"access: {exc}\n")
         return 1
-    generation = 1
+    token = crypto.access_token(master_key)
     if config.db_path.exists():
         services = open_services(config)
         try:
             if args.rotate:
                 services.secrets.rotate_access_token()
-            generation = services.secrets.access_generation()
+            token = services.secrets.access_token()
         finally:
             services.close()
     elif args.rotate:
         sys.stderr.write("access: no database yet; start the api once first\n")
         return 1
-    sys.stdout.write(f"{config.public_origin}/#access={crypto.access_token(master_key, generation)}\n")
+    sys.stdout.write(f"{config.public_origin}/#access={token}\n")
     if args.rotate:
         sys.stderr.write("access: old tokens are revoked; run `docker compose restart api` to apply\n")
     return 0

@@ -30,6 +30,7 @@ from jhp.cv.parse import CvParser
 from jhp.cv.render_client import SpoolRenderClient
 from jhp.db.contacts_repo import SqlContactsRepo
 from jhp.db.jobs_repo import SqlJobsRepo
+from jhp.db.key_rotation import resolve_master_key
 from jhp.db.secret_store import DbSecretStore
 from jhp.db.settings_repo import SqlSettingsRepo
 from jhp.db.integration_secrets import register_integration_secrets
@@ -199,7 +200,7 @@ def _integrations(engine: Engine, config: AppConfig, secrets: DbSecretStore, set
 def wire_worker(engine: Engine, config: AppConfig | None = None, master_key: bytes | None = None) -> WorkerWiring:
     """Open the stores, build the LLM router and bind the module-level handler dependencies."""
     config = config or load_config()
-    key = master_key or crypto.load_master_key(config.master_key_file)
+    key = master_key or resolve_master_key(engine, config.master_key_file, crypto.load_master_key(config.master_key_file))
     clock = SystemClock()
     secrets, settings = DbSecretStore(engine, key), SqlSettingsRepo(engine)
     ledger = UsageLedger(engine, clock)

@@ -189,3 +189,37 @@ def test_absurd_file_names_are_a_404_never_a_500(spa, path):
     client, _, _ = spa
     response = client.get(path)
     assert response.status_code == 404
+
+
+def test_a_link_inside_the_static_root_never_serves_a_file_outside_it(tmp_path, dist):
+    """The containment check on the resolved path: the name is clean, only the target is outside."""
+    import os
+
+    from jhp.api.spa import _safe_file
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "keys.txt").write_text("outside the static root", encoding="utf-8")
+    if os.name == "nt":  # a junction needs no privilege, a symlink does
+        import _winapi
+        _winapi.CreateJunction(str(outside), str(dist / "linked"))
+    else:
+        (dist / "linked").symlink_to(outside, target_is_directory=True)
+        (dist / "keys.txt").symlink_to(outside / "keys.txt")
+        assert _safe_file(dist.resolve(), "keys.txt") is None
+    assert (dist / "linked" / "keys.txt").is_file()
+    assert _safe_file(dist.resolve(), "linked/keys.txt") is None
+    assert _safe_file(dist.resolve(), "favicon.svg") is not None
+
+
+@pytest.mark.parametrize("error", [OSError(36, "File name too long"), ValueError("embedded null byte")])
+def test_a_file_system_error_is_a_404(spa, monkeypatch, error):
+    from pathlib import Path
+    client, _, _ = spa
+
+    def broken(self, *args, **kwargs):
+        raise error
+
+    with monkeypatch.context() as patched:
+        patched.setattr(Path, "is_file", broken)
+        response = client.get("/favicon.svg")
+    assert response.status_code == 404 and response.json() == {"detail": "not found"}

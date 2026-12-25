@@ -22,6 +22,7 @@ from jhp.core.sandbox import SandboxError, clean_relative
 from jhp.db._time import parse_ts, to_text, utc_now
 from jhp.db.engine import read_connection, write_transaction
 from jhp.db.errors import NotFoundError
+from jhp.domain.url_key import canonical_job_key
 
 J = tables.jobs
 _URL = TypeAdapter(HttpsUrl)
@@ -40,6 +41,26 @@ def _url_or_none(value: str | None) -> str | None:
         return _URL.validate_python(value)
     except ValidationError:
         return None
+
+
+def _identity(url: str | None) -> str:
+    """The posting's canonical identity; '' (never equal to anything) when there is none or the URL is malformed."""
+    try:
+        return canonical_job_key(url) if url else ""
+    except ValueError:
+        return ""
+
+
+def _mergeable_fields(job: JobUpsert, known_url: str | None) -> frozenset[str]:
+    """Defence in depth behind WP3's ingest: a page that is not the job's own posting may add a sighting, but cannot
+    redirect the apply link or write the location. Hosts are not enough (every employer on a board shares one). The one
+    exception is an apply link that points at the job's own posting (an aggregator listing linking the real page)."""
+    own = _identity(known_url)
+    if own and _identity(job.url) == own:
+        return frozenset(_FILLABLE)
+    if own and _identity(job.apply_url) == own:
+        return frozenset({"listing_key", "apply_url"})
+    return frozenset({"listing_key"})
 
 
 def _date_or_none(value: str | None) -> date | None:
@@ -232,7 +253,8 @@ class SqlJobsRepo:
         changed = self._record_sighting(conn, row.job_id, job, now)
         if row.status in USER_OWNED:  # contract: url keys and a source row only, nothing the user can see changes
             return IngestResult(status="merged" if changed else "duplicate", job_id=row.job_id, reasons=[])
-        fills = {f: getattr(job, f) for f in _FILLABLE if getattr(job, f) and not getattr(row, f)}
+        allowed = _mergeable_fields(job, row.url)
+        fills = {f: getattr(job, f) for f in _FILLABLE if f in allowed and getattr(job, f) and not getattr(row, f)}
         if job.possible_duplicate_of and not row.possible_duplicate_of:
             fills["possible_duplicate_of"] = job.possible_duplicate_of
         if fills:

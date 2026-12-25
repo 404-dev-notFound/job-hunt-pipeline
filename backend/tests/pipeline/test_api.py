@@ -170,3 +170,22 @@ def test_unsafe_last_event_id_is_ignored(engine):
 
     request = Request({"type": "http", "headers": [(b"last-event-id", b"1; DROP TABLE x")]})
     assert _last_event_id(request, EventReader(engine)) == 0
+
+
+@pytest.mark.parametrize("damage", [
+    {"payload": "{not json"}, {"payload": "[1]"}, {"result": "{not json"}, {"result": '"text"'}, {"kind": "no_such_kind"},
+    {"status": "exploded"}, {"created_at": "yesterday"}, {"payload": "[" * 100_000}])
+def test_a_damaged_task_row_is_a_clean_422_that_echoes_nothing(client, engine, damage):
+    row = {"kind": "test_ai_key", "payload": "{}", "status": "succeeded", "created_at": "2026-12-09T06:00:00Z", **damage}
+    with engine.begin() as conn:  # the CHECKs stop normal writes; a damaged file or an older version is not bound by them
+        conn.exec_driver_sql("PRAGMA ignore_check_constraints=ON")
+        conn.execute(insert(tables.tasks).values(**row))
+        conn.exec_driver_sql("PRAGMA ignore_check_constraints=OFF")
+    response = client.get("/api/tasks/1")
+    assert response.status_code == 422 and "damaged" in response.json()["detail"]
+    assert next(iter(damage.values()))[:12] not in response.text
+
+
+@pytest.mark.parametrize("task_id", [2**63, 2**70, -(2**70), 0, -1])
+def test_a_task_id_no_row_can_have_is_a_404(client, task_id):
+    assert client.get(f"/api/tasks/{task_id}").status_code == 404

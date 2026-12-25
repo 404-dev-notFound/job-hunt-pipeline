@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import re
 
+from jhp.core.redaction import redact as mask_known
+
 _PATTERNS = (
     re.compile(r"sk-ant-[A-Za-z0-9_-]{6,}"),
     re.compile(r"AIza[0-9A-Za-z_-]{20,}"),
@@ -16,7 +18,8 @@ MAX_DETAIL = 300
 
 
 def redact(text: str, limit: int = MAX_DETAIL) -> str:
-    out = text
+    """Mask first (registered secret values and known shapes), cut last: a cut secret would no longer be recognised."""
+    out = mask_known(text)
     for pattern in _PATTERNS:
         out = pattern.sub("[redacted]", out)
     return out[:limit]

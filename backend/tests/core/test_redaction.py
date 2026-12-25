@@ -156,6 +156,78 @@ def test_redacting_formatter_wraps_the_worker_json_formatter():
         logger.info("provider echoed worker-plain-secret-4321", extra={"detail": "again worker-plain-secret-4321"})
     finally:
         logger.removeHandler(handler)
-    assert "worker-plain-secret-4321" in unwrapped  # the worker formatter alone does not know the registry
+    assert "worker-plain-secret-4321" not in unwrapped  # each field is masked before it is cut, the line once more after
     wrapped = stream.getvalue()
     assert "worker-plain-secret-4321" not in wrapped and json.loads(wrapped)["msg"] == "provider echoed [REDACTED]"
+
+
+def test_the_registry_survives_concurrent_registration_logging_and_wipes():
+    """Registering while another thread logs or wipes used to raise 'dictionary changed size during iteration'."""
+    import sys
+    import threading
+
+    from jhp.core import redaction
+    errors, stop = [], threading.Event()
+
+    def guarded(work):
+        def loop():
+            index = 0
+            while not stop.is_set() and not errors:
+                try:
+                    work(index)
+                except Exception as exc:
+                    errors.append(exc)
+                index += 1
+        return loop
+
+    jobs = [lambda i: redaction.register_secret(f"thread-a-{i:08d}"), lambda i: redaction.register_secret(f"thread-b-{i:08d}"),
+            lambda i: redaction.redact("nothing secret here"), lambda i: redaction.forget_all_secrets() if i % 50 == 0 else None]
+    interval = sys.getswitchinterval()
+    sys.setswitchinterval(1e-6)
+    threads = [threading.Thread(target=guarded(job)) for job in jobs * 2]
+    try:
+        for thread in threads:
+            thread.start()
+        stop.wait(1.5)
+    finally:
+        stop.set()
+        for thread in threads:
+            thread.join()
+        sys.setswitchinterval(interval)
+    assert errors == []
+    assert len(redaction._known_secrets) <= redaction.MAX_KNOWN_SECRETS
+
+
+def test_registry_changes_wait_for_the_lock():
+    import threading
+
+    from jhp.core import redaction
+    for change in (lambda: redaction.register_secret("waits-for-the-lock"), redaction.forget_all_secrets):
+        thread = threading.Thread(target=change)
+        with redaction._registry_lock:
+            thread.start()
+            thread.join(0.2)
+            assert thread.is_alive()
+        thread.join(5)
+        assert not thread.is_alive()
+
+
+@pytest.mark.parametrize("secret", ['pa"ss"word-with-quotes', "back\\slash\\secret", "tab\tand\nnewline-secret", "geheim-schlüssel-ñ"])
+def test_a_registered_secret_is_masked_in_its_json_escaped_form_too(secret):
+    import json
+
+    from jhp.core.redaction import register_secret
+    register_secret(secret)
+    for ascii_only in (True, False):
+        line = json.dumps({"note": f"provider echoed {secret} back"}, ensure_ascii=ascii_only)
+        assert json.loads(redact(line)) == {"note": f"provider echoed {MASK} back"}
+    assert redact(f"plain {secret} text") == f"plain {MASK} text"
+
+
+def test_token_counts_stay_readable_but_only_plain_numbers_under_the_exact_names():
+    line = "llm spend provider=gemini tokens_in=1200 tokens_out=88 usd=0.000100"
+    assert redact(line) == line
+    assert redact('{"input_tokens": 12, "output_tokens": 7}') == '{"input_tokens": 12, "output_tokens": 7}'
+    for leaked in ("tokens_in=abc123secret", "tokens_out=12ab34", "token=123456789", "access_token=123456789", "my_tokens_in=5551234",
+                   "tokens_in=1234567890123456"):
+        assert leaked.split("=")[1] not in redact(leaked), leaked
