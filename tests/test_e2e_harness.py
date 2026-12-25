@@ -1,6 +1,7 @@
 """The end-to-end harness stays a harness: it never leaks into what ships, and it cannot weaken the stack it checks."""
 import importlib.util
 import re
+import sys
 from pathlib import Path
 
 import pytest
@@ -31,10 +32,30 @@ def test_the_overlay_only_adds_fakes_and_a_port_and_touches_no_hardening():
     assert all(re.fullmatch(r"127\.0\.0\.1:.*:8765", p) for p in services["edge"]["ports"])  # still loopback only
 
 
-def test_the_runner_is_importable_and_parses_its_arguments(capsys):
+def load_runner():
     spec = importlib.util.spec_from_file_location("run_e2e", ROOT / "tests" / "e2e" / "run_e2e.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    return module
+
+
+def test_docker_output_is_read_as_utf8_on_every_system(monkeypatch):
+    """Windows' default code page cannot decode it: the output was lost, and the checks on the logs passed on nothing."""
+    module = load_runner()
+    code = "import sys; sys.stdout.buffer.write(b'secret \\xe2\\x9c\\x93 \\x81 end')"
+    monkeypatch.setattr(module, "COMPOSE", [sys.executable, "-c", code])
+    assert module.compose().startswith("secret \u2713") and module.compose().endswith("end")
+
+
+def test_the_leak_check_fails_when_the_logs_could_not_be_read(monkeypatch):
+    module = load_runner()
+    monkeypatch.setattr(module, "compose", lambda *args, **kw: "")
+    with pytest.raises(module.Failure):
+        module.assert_no_leaks("token-that-is-not-there")
+
+
+def test_the_runner_is_importable_and_parses_its_arguments(capsys):
+    module = load_runner()
     with pytest.raises(SystemExit) as stop:
         module.main(["--help"])
     assert stop.value.code == 0

@@ -89,7 +89,7 @@ def test_a_job_that_always_times_out_costs_a_fixed_number_of_sends_in_total_not_
     rows, booked = evaluate_ledger(engine)
     assert rows == 6 and booked < 1.2  # counted by the ledger, a few cents each, bounded
     with engine.connect() as conn:
-        assert conn.execute(select(tables.jobs.c.status)).scalar() == "Queued"  # left alone, not deleted
+        assert conn.execute(select(tables.jobs.c.status)).scalar() == "Below threshold"  # parked with the reason, not deleted
 
 
 def test_ten_jobs_that_time_out_are_bounded_too(engine, clock, tmp_path):

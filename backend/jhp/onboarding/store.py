@@ -95,3 +95,7 @@ class SqlTaskQueue:
                 insert(tables.tasks).values(kind=kind.value, payload=json.dumps(payload, sort_keys=False), created_at=created)
             )
             return int(result.inserted_primary_key[0])
+
+    def status(self, task_id: int) -> str | None:
+        with self._engine.connect() as conn:
+            return conn.execute(select(tables.tasks.c.status).where(tables.tasks.c.id == task_id)).scalar()

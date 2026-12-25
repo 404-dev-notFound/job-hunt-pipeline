@@ -185,3 +185,71 @@ def test_upload_scans_tex_for_dangerous_macros_even_when_it_has_bullets(world):
     res = upload(client, "cv.tex", evil.encode())
     assert res.status_code == 422 and "not allowed" in res.json()["detail"]
     assert svc.profile.get().base_cv_document_id is None and svc.docs.latest("base_cv_tex") is None
+
+
+# PDF/DOCX users who check their facts one by one get the same base .tex as `confirm-all` builds.
+def pdf_user_with_facts(world, extra=()):
+    client, svc, _ = world
+    upload(client, "cv.pdf", b"%PDF-1.4 x")
+    ids = svc.facts.add_many([
+        FactCard(kind="contact", data={"name": "Alex Rivera", "email": "alex.rivera@example.com"}, status="unverified", provenance="cv_quote", ord=0),
+        FactCard(kind="experience", data={"employer": "Northwind", "title": "Data Engineer"}, status="unverified", provenance="cv_quote", ord=1),
+        FactCard(kind="bullet", data={"text": "Cut failed runs by 35%.", "employer": "Northwind"}, status="unverified", provenance="cv_quote", ord=2),
+        *extra,
+    ])
+    return client, svc, ids
+
+
+def set_status(client, fact_id, status):
+    res = client.patch(f"/api/facts/{fact_id}", json={"status": status})
+    assert res.status_code == 200, res.text
+
+
+def base_info(client):
+    return api.BaseCvInfo.model_validate(client.get("/api/cv/base").json())
+
+
+def base_tex(world):
+    _, svc, _ = world
+    return svc.blobs.read(svc.docs.get(svc.profile.get().base_cv_document_id).path).decode()
+
+
+@pytest.mark.parametrize("last", ["confirmed", "rejected"])
+def test_checking_the_last_fact_one_by_one_builds_the_base_tex(world, last):
+    client, _, ids = pdf_user_with_facts(world)
+    for fact_id in ids[:2]:
+        set_status(client, fact_id, "confirmed")
+        assert base_info(client).kind == "cv_upload"  # facts are left to check
+    set_status(client, ids[2], last)
+    assert base_info(client).kind == "base_cv_tex" and base_info(client).bootstrap
+    assert ("Cut failed runs" in base_tex(world)) == (last == "confirmed")
+
+
+def test_a_fact_that_cannot_be_confirmed_does_not_hold_the_base_tex_back(world):
+    client, _, ids = pdf_user_with_facts(world, [
+        FactCard(kind="skill", data={"name": "x"}, status="unverified", provenance="user_cannot_confirm", ord=3)])
+    for fact_id in ids[:3]:
+        set_status(client, fact_id, "confirmed")
+    assert base_info(client).bootstrap
+
+
+def test_a_later_change_to_a_confirmed_fact_updates_the_generated_base_only(world):
+    client, svc, ids = pdf_user_with_facts(world, [
+        FactCard(kind="skill", data={"name": "Rust"}, status="unverified", provenance="derived_unverified", ord=3)])
+    client.post("/api/facts/confirm-all")
+    built = base_info(client).document_id
+    set_status(client, ids[2], "rejected")  # one fact is still unchecked, but a rejected claim must leave the CV
+    assert base_info(client).document_id != built and "Cut failed runs" not in base_tex(world)
+    built = base_info(client).document_id
+    set_status(client, ids[3], "rejected")  # was never in the CV: nothing to rebuild
+    set_status(client, ids[0], "confirmed")  # already confirmed
+    assert base_info(client).document_id == built
+
+
+def test_an_uploaded_tex_named_bootstrap_is_never_replaced(world):
+    client, svc, ids = pdf_user_with_facts(world)
+    own = upload(client, "my-bootstrap.tex", sample_cv().encode()).json()["document_id"]
+    for fact_id in ids:
+        set_status(client, fact_id, "confirmed")
+    client.post("/api/facts/confirm-all")
+    assert base_info(client).document_id == own and not base_info(client).bootstrap

@@ -110,7 +110,7 @@ class WizardService:
         self._check_claims(completed, incoming.step, blocks, effective, profile, settings.wizard.data)
         self._apply(blocks, settings, effective)
         data = self._merged_data(blocks, settings.wizard.data)
-        self._queue_proposal_if_needed(blocks, effective, data)
+        self._queue_proposal_if_needed(blocks, effective, data, incoming.step)
         self.settings.update_section("wizard", {"step": incoming.step, "completed_steps": completed, "data": data})
         return self.get_state()
 
@@ -252,12 +252,12 @@ class WizardService:
         data.update({key: stored[key] for key in SERVER_KEYS if key in stored})
         return data
 
-    def _queue_proposal_if_needed(self, blocks: dict[str, BaseModel], effective: Settings, data: dict[str, Any]) -> None:
+    def _queue_proposal_if_needed(self, blocks: dict[str, BaseModel], effective: Settings, data: dict[str, Any], step: int) -> None:
         hunt = blocks.get("hunt")
         if not isinstance(hunt, HuntStep) or hunt.template_id != OTHER_ID or not hunt.other_description:
             return
         fingerprint = _digest(hunt.other_description)
-        if data.get("proposal_for") == fingerprint:
+        if data.get("proposal_for") == fingerprint and not self._may_ask_again(hunt, data, step):
             return
         self._require_outbound_allowed(effective)
         if effective.ai.status != "ok":
@@ -265,6 +265,13 @@ class WizardService:
         task_id = self.tasks.enqueue(TaskKind.PROPOSE_TEMPLATE, {"description": hunt.other_description})
         data["tasks"] = {**data.get("tasks", {}), "propose_template": task_id}
         data["proposal_for"] = fingerprint
+
+    def _may_ask_again(self, hunt: HuntStep, data: dict[str, Any], step: int) -> bool:
+        """Same text again: only after a failed call, and only from the hunt step (every PUT re-sends all answers, so
+        saving another step must not spend on the AI)."""
+        if hunt.proposal_confirmed or step != STEP_BY_KEY["hunt"]:
+            return False
+        return self.tasks.status(data.get("tasks", {}).get("propose_template", 0)) == "failed"
 
     # ------------------------------------------------------------------ tasks
 

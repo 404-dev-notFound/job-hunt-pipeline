@@ -70,6 +70,11 @@ def _failures(conn, step_name: str, job_ids: list[str]) -> dict[str, Failures]:
     return {r.job_id: Failures(r.unusable, r.total - r.unusable, from_iso(r.last)) for r in rows}
 
 
+def _evaluated(job_id_column):
+    s = tables.run_steps
+    return exists().where(and_(s.c.job_id == job_id_column, s.c.name == "evaluate", s.c.status == "succeeded"))
+
+
 def _fresh_first(candidates: list[str], failed: dict[str, Failures], now: datetime) -> list[str]:
     """Jobs that are due, those with fewer failed attempts first (oldest first among equals): a poison posting cannot keep
     a good newer one out of the window."""
@@ -117,15 +122,22 @@ class SqlPipelineReads:
                                 .order_by(j.c.created_at, j.c.job_id).limit(max(0, limit))).all()
         return [r.job_id for r in rows]
 
+    def jobs_evaluation_exhausted(self, limit: int) -> list[str]:
+        """`Queued` jobs that will never be evaluated again (attempts used up, never succeeded)."""
+        j = tables.jobs
+        with self.engine.connect() as conn:
+            rows = conn.execute(select(j.c.job_id).where(j.c.status == "Queued", ~_evaluated(j.c.job_id), _exhausted("evaluate", j.c.job_id))
+                                .order_by(j.c.created_at, j.c.job_id).limit(max(0, limit))).all()
+        return [r.job_id for r in rows]
+
     def jobs_needing_evaluation(self, limit: int, now: datetime) -> list[str]:
         """Oldest first; a job whose evaluate failed k times waits (see `_due`) and is dropped when out of attempts."""
         if limit <= 0:
             return []
-        j, s = tables.jobs, tables.run_steps
-        evaluated = exists().where(and_(s.c.job_id == j.c.job_id, s.c.name == "evaluate", s.c.status == "succeeded"))
+        j = tables.jobs
         with self.engine.connect() as conn:
             candidates = [r.job_id for r in conn.execute(
-                select(j.c.job_id).where(j.c.status == "Queued", ~evaluated, ~_exhausted("evaluate", j.c.job_id))
+                select(j.c.job_id).where(j.c.status == "Queued", ~_evaluated(j.c.job_id), ~_exhausted("evaluate", j.c.job_id))
                 .order_by(j.c.created_at, j.c.job_id).limit(limit * CANDIDATE_FACTOR)).all()]
             if not candidates:
                 return []

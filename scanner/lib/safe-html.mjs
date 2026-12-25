@@ -310,10 +310,12 @@ export function unwrapCdata(inner) {
  * Opening tags of `text` in one forward pass: `{ name, start, end, attrs }` where `start` is the index of `<`, `end`
  * the index of the closing `>` and `attrs` the text between the name and `>`. A `<` that sits inside another tag
  * (`<a <b>`) starts a new one; a tag longer than `maxTag` or with no `>` is plain text. At most `limit` tags are
- * returned, so the work (and every regex a caller runs on one tag's attributes) is bounded.
+ * returned, so the work (and every regex a caller runs on one tag's attributes) is bounded. With `names` (lowercase)
+ * only those tags are returned AND counted: over a whole page always pass it, or the menu uses up the limit and real
+ * jobs are lost. The default limit is more than an 8 KiB card can hold (8192 / 3 characters).
  * @returns {{name: string, start: number, end: number, attrs: string}[]}
  */
-export function openingTags(text, { limit = 600, maxTag = 2048 } = {}) {
+export function openingTags(text, { limit = 3000, maxTag = 2048, names } = {}) {
   const s = String(text);
   const out = [];
   const nameStart = /<([A-Za-z][A-Za-z0-9:_-]*)/y;
@@ -330,8 +332,10 @@ export function openingTags(text, { limit = 600, maxTag = 2048 } = {}) {
     const nextLt = s.indexOf("<", lt + 1);
     if (nextLt !== -1 && nextLt < gt) { i = lt + 1; continue; }
     if (gt - lt > maxTag) { i = lt + 1; continue; }
-    out.push({ name: asciiLower(m[1]), start: lt, end: gt, attrs: s.slice(lt + m[0].length, gt) });
     i = gt + 1;
+    const name = asciiLower(m[1]);
+    if (names && !names.includes(name)) continue;
+    out.push({ name, start: lt, end: gt, attrs: s.slice(lt + m[0].length, gt) });
   }
   return out;
 }

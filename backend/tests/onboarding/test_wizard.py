@@ -234,6 +234,45 @@ def test_proposal_is_reasked_only_when_the_description_changes(h):
     assert len(h.tasks.tasks) == 2
 
 
+OTHER = {"template_id": "other", "other_description": "A role"}
+
+
+def _asked_once(h, status):
+    base = _upto_hunt(h)
+    h.service.put_state(state(4, [0, 1, 2, 3], **base, hunt=OTHER))
+    h.tasks.statuses[1] = status
+    return base
+
+
+def test_a_failed_proposal_can_be_asked_again_with_the_same_text(h):
+    base = _asked_once(h, "failed")
+    saved = h.service.put_state(state(4, [0, 1, 2, 3], **base, hunt=OTHER))
+    assert h.tasks.kinds() == [TaskKind.PROPOSE_TEMPLATE] * 2 and saved.data["tasks"]["propose_template"] == 2
+    h.service.put_state(state(4, [0, 1, 2, 3], **base, hunt=OTHER))  # the retry is queued: no third call
+    assert len(h.tasks.tasks) == 2
+
+
+@pytest.mark.parametrize("status", ["queued", "running", "succeeded"])
+def test_only_a_failed_proposal_is_asked_again(h, status):
+    base = _asked_once(h, status)
+    h.service.put_state(state(4, [0, 1, 2, 3], **base, hunt=OTHER))
+    assert len(h.tasks.tasks) == 1
+
+
+def test_saving_another_step_or_a_confirmed_proposal_never_repeats_a_failed_ai_call(h):
+    base = _asked_once(h, "failed")
+    h.service.put_state(state(3, [0, 1, 2, 3], **base, hunt=OTHER))
+    h.service.put_state(state(4, [0, 1, 2, 3], **base, hunt={**OTHER, "proposal_confirmed": True}))
+    assert len(h.tasks.tasks) == 1
+
+
+def test_a_failed_proposal_does_not_block_saving_a_new_ai_provider(h):
+    base = _asked_once(h, "failed")
+    h.settings.update_section("ai", {"status": "untested"})
+    saved = h.service.put_state(state(1, [0], **base, hunt=OTHER))
+    assert saved.step == 1 and len(h.tasks.tasks) == 1
+
+
 def test_store_proposal_validates_and_resets_confirmation(h):
     base = _upto_hunt(h)
     hunt = {"template_id": "other", "other_description": "d", "proposal_confirmed": True}

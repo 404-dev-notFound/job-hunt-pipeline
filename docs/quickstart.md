@@ -29,7 +29,8 @@ docker compose exec api python -m jhp.access_main
 The link signs this browser in. The app removes the token from the address bar at once and never stores it in the page.
 
 On Linux the containers run as uid 10001, so give them the workspace folder once:
-`sudo chown -R 10001:10001 workspace`.
+`sudo chown -R 10001:10001 workspace`. Docker Desktop on Windows and macOS needs nothing here: it shows the folder
+as owned by root inside the containers and lets them write to it.
 
 The `Makefile` has the same commands (`make up`, `make down`, `make logs`).
 

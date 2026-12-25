@@ -12,10 +12,12 @@ from fastapi import APIRouter, HTTPException
 from contracts.api_models import AddSourceUrl, Source, SourceCustom, SourceHealth, SourcePatch, SourcePatchResult
 from contracts.models import TaskKind, TaskRef
 from jhp.api.deps import ServicesDep
+from jhp.sources.entry_check import entry_problem
 from jhp.sources.store import SourcesStore, TooManySources
 
 router = APIRouter(tags=["sources"])
 MAX_ENTRY_CHARS = 2000
+MAX_SOURCE_ID = 2**63 - 1  # SQLite INTEGER
 
 
 @router.get("/api/sources", response_model=list[Source])
@@ -25,6 +27,8 @@ def list_sources(services: ServicesDep) -> list[Source]:
 
 @router.patch("/api/sources", response_model=SourcePatchResult)
 def patch_sources(body: SourcePatch, services: ServicesDep) -> SourcePatchResult:
+    if any(not 1 <= source_id <= MAX_SOURCE_ID for source_id in body.source_ids):
+        raise HTTPException(status_code=422, detail="source_ids must be ids of existing sources")
     updated = SourcesStore(services.engine).set_enabled(body.source_ids, body.enabled)
     services.events.append("sources.patch", "source", None, {"count": updated, "enabled": body.enabled})
     return SourcePatchResult(updated=updated)
@@ -32,6 +36,9 @@ def patch_sources(body: SourcePatch, services: ServicesDep) -> SourcePatchResult
 
 @router.post("/api/sources/custom", response_model=Source, status_code=201)
 def add_custom_source(body: SourceCustom, services: ServicesDep) -> Source:
+    problem = entry_problem(body.entry)  # first: it also refuses nesting that json.dumps cannot handle
+    if problem:
+        raise HTTPException(status_code=422, detail=problem)
     if len(json.dumps(body.entry)) > MAX_ENTRY_CHARS:
         raise HTTPException(status_code=422, detail="entry is too large")
     try:
