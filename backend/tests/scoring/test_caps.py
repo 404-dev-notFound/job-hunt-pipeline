@@ -34,15 +34,23 @@ def test_a_failed_hard_check_caps_like_an_unmet_critical_requirement():
 
 
 def test_the_values_are_pinned():
-    assert (CRITICAL_UNMET_CAP, IMPORTANT_UNMET_CAP, CRITICAL_UNKNOWN_CAP) == (49, 64, 79)
+    assert (CRITICAL_UNMET_CAP, IMPORTANT_UNMET_CAP, CRITICAL_UNKNOWN_CAP) == (49, 64, 78)
 
 
-@pytest.mark.parametrize(("match", "fit", "band"), [("no", 49, "skip"), ("unknown", 79, "apply"), ("yes", 95, "strong_apply")])
+@pytest.mark.parametrize(("match", "fit", "band"), [("no", 49, "skip"), ("unknown", 78, "consider"), ("yes", 95, "strong_apply")])
 def test_the_number_the_band_and_the_confidence(make_eval, make_profile, match, fit, band):
     result, shown = run(make_eval, make_profile, text=TEXT, sheet=SHEET, requirements=[requirement(match, [3] if match == "yes" else [], quote=K8S)])
     assert (result.record.fit_100, result.record.band) == (fit, band)
     assert result.record.confidence == ("medium" if match == "unknown" else "high")
     assert shown.verification.score_cap == (None if match == "yes" else fit)
+
+
+@pytest.mark.parametrize("score", [79, 80, 90, 100])
+def test_an_unproven_critical_requirement_never_qualifies_at_4_0(make_eval, make_profile, score):
+    from jhp.scoring.service import clears_threshold
+    result, _ = run(make_eval, make_profile, text=TEXT, sheet=SHEET, score=score, requirements=[requirement("unknown", [], quote=K8S)])
+    assert result.record.score_5 == 3.9
+    assert not clears_threshold(result.record.fit_100, result.record.band, make_profile(min_score=4.0))
 
 
 def test_a_cap_never_raises_a_score(make_eval, make_profile):

@@ -64,7 +64,7 @@ Good to know:
   qualifies; one shown as 3.9 does not.
 - The score is checked against the facts you confirmed. A requirement counts as matched only when a confirmed fact
   supports it. The app compares required years, degree and leadership itself: a job that asks for far more than your facts
-  show is skipped, and the job page quotes the sentence. Internships count as experience here. So keep the dates of your
+  show is skipped, and the job page quotes the sentence. Internships count towards required years. So keep the dates of your
   jobs and your degree correct on the facts page.
 - Jobs that need your decision are not prepared by themselves, for example when you wrote a work permit note and the
   posting says it does not sponsor visas or is for citizens only. You find them on the Jobs page.

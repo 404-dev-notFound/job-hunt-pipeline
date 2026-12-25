@@ -2,8 +2,8 @@
 
 * a critical requirement that is not met (or a failed hard check): at most 49, inside the skip band;
 * two or more unmet important (`high`) requirements: at most 64;
-* a critical requirement nobody could confirm (`unknown`): at most 79, and never high confidence. 79 is shown as 4.0, so
-  such a job can still reach a 4.0 threshold, but it can never look better than that.
+* a critical requirement nobody could confirm (`unknown`): at most 78, and never high confidence. 78 is shown as 3.9, so
+  such a job never qualifies at the default threshold of 4.0 (79 would be shown as 4.0).
 
 Only requirements whose quote occurs in the posting count: an invented requirement costs nothing.
 """
@@ -17,7 +17,7 @@ from jhp.scoring.schema import quote_in
 
 CRITICAL_UNMET_CAP = 49
 IMPORTANT_UNMET_CAP = 64
-CRITICAL_UNKNOWN_CAP = 79
+CRITICAL_UNKNOWN_CAP = 78
 IMPORTANT_UNMET_MIN = 2
 
 
