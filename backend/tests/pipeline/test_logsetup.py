@@ -1,6 +1,8 @@
 import json
 import logging
 
+import pytest
+
 from jhp.worker.logsetup import JsonFormatter
 
 
@@ -55,4 +57,35 @@ def test_a_registered_secret_is_masked_in_the_worker_log_line_even_without_a_kno
         assert line.strip() and canary not in line
     finally:
         forget_all_secrets()
+        logging.getLogger().handlers = []
+
+
+@pytest.mark.parametrize("secret", ["plain-value-without-a-prefix-9f3a", 'quoted"value\\with-escapes-77'])
+def test_a_secret_across_the_cut_never_leaves_its_first_half_in_the_line(secret, capsys):
+    """Masking after the cut cannot recognise half a secret, so every field is masked first and cut last."""
+    from jhp.core.redaction import forget_all_secrets, register_secret
+    from jhp.worker.logsetup import MAX_FIELD, configure_logging
+
+    forget_all_secrets()
+    register_secret(secret)
+    try:
+        configure_logging("info")
+        padding = "x" * (MAX_FIELD - 16) + " "
+        logging.getLogger("jhp.worker").error("%s%s", padding, secret, extra={"detail": padding + secret})
+        out = json.loads(capsys.readouterr().err)
+        assert out["msg"].startswith("xxx") and secret[:8] not in out["msg"] and secret[:8] not in out["detail"]
+        assert max(len(out["msg"]), len(out["detail"])) <= MAX_FIELD
+    finally:
+        forget_all_secrets()
+        logging.getLogger().handlers = []
+
+
+def test_token_counts_are_readable_in_the_worker_log(capsys):
+    from jhp.worker.logsetup import configure_logging
+
+    try:
+        configure_logging("info")
+        logging.getLogger("jhp.llm").info("llm spend tokens_in=%d tokens_out=%d usd=%.6f", 1200, 88, 0.0001)
+        assert json.loads(capsys.readouterr().err)["msg"] == "llm spend tokens_in=1200 tokens_out=88 usd=0.000100"
+    finally:
         logging.getLogger().handlers = []
