@@ -6,8 +6,9 @@ Context values land in the system/prefix blocks, which the model treats as opera
 therefore accepts only the keys in CONTEXT_PROVENANCE, and every one is data the user confirmed or owns:
 
 - profile_summary: the user's own profile fields (targets, keywords, locations, visa) as saved by the wizard.
-- facts_block: confirmed fact cards only (status "confirmed"), each line `[id] text`; never raw CV text.
+- facts_block: confirmed fact cards only (status "confirmed"), each line `[id] text` (drafts: `[F7] kind: text`); never raw CV text.
 - slots_block: slot ids and current text of the user's own base CV (.tex).
+- repair_rules: fixed sentences of this app (jhp/drafts/findings.py), chosen by check code; never model or posting text.
 - rubric_version: a constant label.
 
 Anything derived from a posting, a scraped page, an email, Apollo or any other third party (a recruiter's name or
@@ -40,9 +41,9 @@ CONTEXT_PROVENANCE: dict[str, frozenset[str]] = {
     "tailor": frozenset({"facts_block", "slots_block"}),
     "parse_cv": frozenset(),
     "propose_template": frozenset(),
-    "answers": frozenset({"facts_block"}),
-    "outreach": frozenset({"facts_block"}),
-    "cover": frozenset({"facts_block"}),
+    "answers": frozenset({"facts_block", "repair_rules"}),
+    "outreach": frozenset({"facts_block", "repair_rules"}),
+    "cover": frozenset({"facts_block", "repair_rules"}),
 }
 MAX_CONTEXT_CHARS = 20_000
 RESERVED = frozenset({"flag_codes", "dimension_ids", "fact_kinds", "outreach_max_words", "cover_max_words",
@@ -56,15 +57,17 @@ class PromptSpec:
     timeout_s: int = 60
 
 
+# max_output_tokens is also what a request that got no answer is booked at (plus thinking), so it follows the real need: four
+# answers of 100 words are about 800 tokens, a letter of 250 words about 400.
 SPECS: dict[str, PromptSpec] = {
     "triage": PromptSpec(Tier.TRIAGE, 600),
     "evaluate": PromptSpec(Tier.SCORE, 3500, 120),
     "tailor": PromptSpec(Tier.TAILOR, 4000, 180),
     "parse_cv": PromptSpec(Tier.SCORE, 12000, 180),
     "propose_template": PromptSpec(Tier.SCORE, 1500, 90),
-    "answers": PromptSpec(Tier.TAILOR, 3000, 120),
-    "outreach": PromptSpec(Tier.TAILOR, 700, 90),
-    "cover": PromptSpec(Tier.TAILOR, 1200, 90),
+    "answers": PromptSpec(Tier.TAILOR, 1500, 120),
+    "outreach": PromptSpec(Tier.TAILOR, 500, 90),
+    "cover": PromptSpec(Tier.TAILOR, 900, 90),
 }
 
 

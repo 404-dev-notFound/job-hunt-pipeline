@@ -60,7 +60,7 @@ class Grounding:
     allowed_text: the only source of claims about the candidate (cited facts, base CV, profile).
     entity_phrases: verbatim names that may be MENTIONED (the target company, role, contact): they are masked out
         before tool/entity checks, never added to the vocabulary, and never when written as a past title ("as ...").
-    posting_text: its numbers count only inside a requirement citation, and only where the caller sets
+    posting_text: its numbers, names and tools count only inside a requirement citation, and only where the caller sets
         `allow_posting_numbers` (drafts). CV slots pass neither entity phrases nor posting text.
     """
 
@@ -77,6 +77,20 @@ class Grounding:
 def _mask_entities(text: str, phrases: Sequence[str]) -> str:
     for phrase in sorted({p.strip() for p in phrases if p and len(p.strip()) > 1}, key=len, reverse=True):
         text = re.sub(rf"(?<!\bas )(?<!\bas a )(?<!\bas an )(?<!\bas the ){re.escape(phrase)}", " ", text, flags=re.IGNORECASE)
+    return text
+
+
+def _mask_requirement_terms(text: str, posting_text: str) -> str:
+    """Drops names and tools of the posting where the text only repeats the posting's requirement ("the role asks for Rust").
+    The same word anywhere else ("I know Rust") is still a claim about the candidate."""
+    known, folded = cl.vocabulary(posting_text), cl.fold(posting_text)
+    for start, end in reversed(cl.requirement_mentions(text)):  # from the end: earlier spans stay valid
+        part = text[start:end]
+        terms = {t for t in cl.tool_claims(part) if t in known}
+        terms |= {e for e in cl.entity_claims(f"x {part}") if re.search(rf"(?<!\w){re.escape(e)}(?!\w)", folded)}
+        for term in sorted(terms, key=len, reverse=True):
+            part = re.sub(rf"(?<!\w){re.escape(term)}(?!\w)", " ", part, flags=re.IGNORECASE)
+        text = text[:start] + part + text[end:]
     return text
 
 
@@ -115,12 +129,14 @@ def check_text(text: str, grounding: Grounding, cfg: GateConfig = GateConfig(), 
     vocab = grounding.vocab
     waived = {w.casefold() for w in cfg.allow_facts}
     scan = _mask_entities(text, grounding.entity_phrases)
+    if grounding.allow_posting_numbers:
+        scan = _mask_requirement_terms(scan, grounding.posting_text)
     for tool in sorted(cl.tool_claims(scan)):
         if tool not in vocab and tool not in waived:
             out.append(hit("invented_skill", "block", f"'{tool}' is not in the cited facts"))
     for entity in sorted(cl.entity_claims(scan)):
         words = [w.rstrip(".") for w in entity.split()]
-        if entity not in waived and not all(w in vocab for w in words):
+        if entity not in waived and not all(cl.known_word(w, vocab) for w in words):
             code = "invented_title" if _after_as(text, entity) else "invented_employer"
             out.append(hit(code, "block", f"'{entity}' is not in the cited facts"))
     sources = [t for t in (grounding.allowed_text, base_text) if t]

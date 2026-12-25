@@ -3,7 +3,7 @@ import pytest
 from contracts.models import Tier
 
 from jhp.cv import prompts as cv
-from jhp.drafts.service import DraftService
+from jhp.drafts.service import DraftService, _Job
 from jhp.llm.prompts import SPECS, PromptLibrary
 from jhp.onboarding.proposals import SYSTEM_PROMPT as PROPOSE
 
@@ -14,13 +14,13 @@ LIMITS = {
                  "at most 3 each", "at most 60 characters", "at most 80 characters", "exactly 5 entries"],
     "tailor": ["at most 400 characters", "1 to 12 fact_ids", "at most 12 bullets", "at most 24", "at most 40 items"],
     "parse_cv": ["snake_case", "at most 40 characters", "at most 20", "at most 300 facts", "at most 2000 characters", "at most 60 characters"],
-    "answers": ["at most 20 answers", "at most 2000 characters", "at most 500 characters", "at most 12 fact_ids"],
+    "answers": ["at most 4 answers", "at most 2000 characters", "at most 500 characters", "at most 12 fact_ids"],
     "outreach": ["at most 120 words", "at most 120 characters", "at most 12 fact_ids"],
     "cover": ["at most 350 words", "1 to 5 paragraphs", "at most 24 fact_ids"],
     "propose_template": ["at most 80 characters", "at most 60 characters", "at most 600 characters", "at most 20 role families"],
 }
 SENT = {"evaluate": LIBRARY.render("evaluate").system, "tailor": cv.TAILOR_SYSTEM, "parse_cv": cv.PARSE_SYSTEM,
-        "answers": cv.ANSWERS_SYSTEM, "outreach": cv.OUTREACH_SYSTEM, "cover": cv.COVER_SYSTEM, "propose_template": PROPOSE}
+        **{name: LIBRARY.render(name).system for name in ("answers", "outreach", "cover")}, "propose_template": PROPOSE}
 
 
 @pytest.mark.parametrize("name", sorted(LIMITS))
@@ -47,8 +47,9 @@ def test_drafts_run_on_the_tier_their_spec_names(name):
             seen.append(req)
             return SimpleNamespace(parsed={}, model="m")
 
-    ctx = SimpleNamespace(posting_text="text", company="Example", role="Engineer")
-    service = SimpleNamespace(llm=Llm())
+    job = _Job(SimpleNamespace(posting_text="text", company="Example", role="Engineer"), None, {}, "[F1] bullet: Example")
+    service = SimpleNamespace(llm=Llm(), library=LIBRARY)
     model = SimpleNamespace(model_validate=lambda parsed: parsed)
-    asyncio.run(DraftService._ask(service, name, "system", model, "facts", ctx))
+    asyncio.run(DraftService._ask(service, name, model, job))
     assert seen[0].tier is SPECS[name].tier is Tier.TAILOR and seen[0].timeout_s == SPECS[name].timeout_s >= 90
+    assert seen[0].max_output_tokens == SPECS[name].max_output_tokens <= 1500 and seen[0].prompt_version == LIBRARY.version(name)

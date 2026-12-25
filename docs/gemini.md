@@ -10,9 +10,8 @@ Source: [Google's price page](https://aistudio.google.com/docs/pricing), row "Us
 
 | Work | Model |
 |---|---|
-| Screening, scoring, reading your CV, suggesting keywords | `gemini-3.1-flash-lite` |
+| Screening, scoring, reading your CV, suggesting keywords, answers, cover letters, messages | `gemini-3.1-flash-lite` |
 | Tailoring a CV, while more than 4 requests of its day are left | `gemini-3.8-flash` |
-| Answers, cover letter, messages, while more than 12 are left | `gemini-3.8-flash` |
 | Anything above when that model is used up or stays overloaded | `gemini-3.1-flash-lite`, then `gemini-3.5-flash-lite` |
 
 We have not compared the writing of these models yet. Each CV, draft and score records the model that made it (`model_used` in the

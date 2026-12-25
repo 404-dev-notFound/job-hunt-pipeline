@@ -20,13 +20,10 @@
     "gemini-3.8-flash": {"rpm": 5, "tpm": 250000, "rpd": 20},
     "gemini-3.6-flash": {"rpm": 5, "tpm": 250000, "rpd": 20}
   },
-  "better_models_note": "Provider -> prompt -> a scarce, better model, used while MORE than keep_free of its requests are left today; else the tier's model. Not used when the user chose a model for the tier. Drafts keep more free, so that CVs come first.",
+  "better_models_note": "Provider -> prompt -> a scarce, better model, used while MORE than keep_free of its requests are left today; else the tier's model. Not used when the user chose a model for the tier. Drafts (answers, cover, outreach) are left out on purpose: a free key has 20 of these requests a day, and they go to the CVs.",
   "better_models": {
     "gemini": {
-      "tailor": {"model": "gemini-3.8-flash", "keep_free": 4},
-      "answers": {"model": "gemini-3.8-flash", "keep_free": 12},
-      "cover": {"model": "gemini-3.8-flash", "keep_free": 12},
-      "outreach": {"model": "gemini-3.8-flash", "keep_free": 12}
+      "tailor": {"model": "gemini-3.8-flash", "keep_free": 4}
     }
   },
   "fallback_models": {"gemini": ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"]},

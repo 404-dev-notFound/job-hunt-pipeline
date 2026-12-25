@@ -14,6 +14,7 @@ from pathlib import Path
 from string import Template
 from urllib.parse import quote, urlencode, urlparse
 
+from jhp.drafts.document import without_checks
 from jhp.pipeline.ports import ContactView, JobView
 
 MAX_COMPOSE_URL = 1800
@@ -101,7 +102,7 @@ def _contacts_block(contacts: list[ContactView]) -> str:
 def _answers_block(answers_md: str | None) -> str:
     if not answers_md or not answers_md.strip():
         return '<p class="muted">No form answers drafted.</p>'
-    sections = re.split(r"^#{2,3}\s+", answers_md, flags=re.M)
+    sections = re.split(r"^#{2,3}\s+", without_checks(answers_md), flags=re.M)
     out = []
     for i, section in enumerate((s for s in sections if s.strip()), start=0):
         if i >= MAX_ANSWER_SECTIONS:

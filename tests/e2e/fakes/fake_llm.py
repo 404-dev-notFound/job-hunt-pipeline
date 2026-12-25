@@ -20,9 +20,9 @@ from jhp.llm.providers.base import KeyHolder, Prepared, Reply, Repair
 from jhp.llm.recorded import RECORDED_TOKENS_IN, RECORDED_TOKENS_OUT, RecordedProvider
 
 FIXTURES = Path(contracts.__file__).resolve().parent / "fixtures"
-SHEET_LINE = re.compile(r"^\[F(\d+)\] \w+: (.{12,})$", re.MULTILINE)  # jhp.scoring.factsheet: `[F6] kind: text`
 MIN_LINE = 12
 MAX_CV_FACTS = 12
+SHEET_LINE = re.compile(r"^\[F(\d+)\]\s+\w+:\s*(.+)$", re.MULTILINE)  # `[F7] kind: text`: the fact sheets of jhp.drafts.sheet and jhp.scoring.factsheet
 FACT_LINE = re.compile(r"^\[(\d+)\]\s+\w+:\s*(\{.*\})\s*$", re.MULTILINE)  # jhp.cv.facts.prompt_block: `[id] kind: {json}`
 
 
@@ -44,7 +44,7 @@ def lines_of(text: str, limit: int, only_prose: bool = False) -> list[str]:
 
 def confirmed_facts(req: LLMRequest) -> list[tuple[int, str]]:
     blocks = "\n".join(req.prefix_blocks)
-    found = []
+    found = [(int(m.group(1)), m.group(2).strip()) for m in SHEET_LINE.finditer(blocks)]
     for match in FACT_LINE.finditer(blocks):
         data = json.loads(match.group(2))
         text = data.get("text") if isinstance(data.get("text"), str) else " ".join(str(v) for v in data.values())
@@ -62,7 +62,7 @@ def evaluation_for(req: LLMRequest) -> dict[str, Any]:
     """The contract's evaluation fixture with every quote replaced by a verbatim line of the posting."""
     out = fixture("evaluation")
     quote = (lines_of(posting_body(req.untrusted_text), 1) or ["(empty posting)"])[0][:200]
-    shown = SHEET_LINE.search("\n".join(req.prefix_blocks))  # a confirmed fact, cited like an honest model does
+    shown = next((m for m in SHEET_LINE.finditer("\n".join(req.prefix_blocks)) if len(m.group(2)) >= MIN_LINE), None)  # a confirmed fact, cited like an honest model does
     known = [{"quote": shown.group(2)[:200], "source": "profile"}] if shown else []
     ids = [int(shown.group(1))] if shown else []
     for dimension in out["dimensions"]:  # a strong match with verified evidence, so the job clears the user's threshold
