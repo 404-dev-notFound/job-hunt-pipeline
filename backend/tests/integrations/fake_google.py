@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+from collections.abc import Callable
 from email.message import EmailMessage
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -39,6 +40,7 @@ class FakeGoogle:
         self.raw_fetches: list[str] = []
         self.meta: dict[str, dict] = {}  # message id -> {labels, auth, from}: overrides for the metadata answer
         self.failing: dict[str, int] = {}  # message id -> HTTP status to answer instead of the message
+        self.fail_with: Callable[[httpx.Request], httpx.Response | None] = lambda request: None  # answer or raise instead
         self.requests: list[tuple[str, str]] = []
         self.revoked: list[str] = []
         self.revoke_status = 200
@@ -60,6 +62,9 @@ class FakeGoogle:
         host = request.headers["host"]
         self.requests.append((host, url.path))
         query = {k: v[0] for k, v in parse_qs(url.query).items()}
+        failure = self.fail_with(request)
+        if failure is not None:
+            return failure
         if host == "oauth2.googleapis.com" and url.path == "/token":
             return self._token(parse_qs(request.content.decode()))
         if host == "oauth2.googleapis.com" and url.path == "/revoke":

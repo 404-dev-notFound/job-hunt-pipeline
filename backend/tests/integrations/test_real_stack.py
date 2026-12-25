@@ -114,7 +114,7 @@ def test_a_failing_gmail_source_does_not_take_the_rss_source_down(real, monkeypa
         services=real, scanner=None,
         fetcher_for=lambda purpose: SafeFetcher(resolver=lambda host: ["93.184.216.34"], transport=httpx.MockTransport(feed)))
 
-    def boom(self):
+    def boom(self, *_args):
         raise ValueError("unknown secret name")
 
     monkeypatch.setattr("jhp.integrations.gmail.GmailIntegration.read_new_postings", boom)
