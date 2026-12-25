@@ -458,3 +458,13 @@ def test_revoke_twice_and_without_a_connection_is_harmless(gmail, google, secret
     gmail.revoke()
     assert google.revoked == [google.refresh_token]
     _assert_nothing_left(engine, secrets_store)
+
+
+def test_the_verifier_and_the_code_are_masked_in_logs_on_their_own_not_only_as_part_of_the_stored_json(gmail, google):
+    from jhp.core.redaction import redact
+
+    fields = google.begin_auth(gmail.start_authorization())
+    outcome = gmail.receive_callback(state=fields["state"], code=fields["code"], error=None)
+    entry = gmail._secret_entries()[outcome.state_id]
+    assert entry["code"] == fields["code"] and entry["verifier"] not in redact(f"trace {entry['verifier']} end")
+    assert fields["code"] not in redact(f"trace {fields['code']} end")
