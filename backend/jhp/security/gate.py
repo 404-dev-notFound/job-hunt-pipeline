@@ -55,6 +55,7 @@ class GuardOutcome:
     trust_flags: tuple[str, ...]
     guard_report: dict[str, Any]
     truncated: bool
+    css_over_limit: bool  # what the page hides cannot be established: the posting must be skipped
 
 
 @dataclass(frozen=True)
@@ -96,6 +97,7 @@ def _merge(parts: list[dict[str, Any]]) -> dict[str, Any]:
         "invisible_text": _dedupe([t for p in parts for t in p["invisible_text"]]),
         "instruction_like": _dedupe([t for p in parts for t in p["instruction_like"]]),
         "hidden_urls": _dedupe([u for p in parts for u in p["hidden_urls"]]),
+        "css_over_limit": any(p["css_over_limit"] for p in parts),
         "homoglyph_runs": _dedupe([w for p in parts for w in p["homoglyph_runs"]]),
     }
 
@@ -209,18 +211,36 @@ def inspect_posting(p: NormalizedPosting) -> GuardOutcome:
         trust_flags=tuple(flags[:MAX_FLAGS]),
         guard_report=_report(findings, severity, truncated),
         truncated=truncated,
+        css_over_limit=findings["css_over_limit"],
     )
 
 
 WRAPPER_TAG_WORD = "untrusted"  # WP4's wrapper tag (including any per-request nonce variant) MUST contain this word
-_DELIMITER = re.compile("[<\uFF1C\u2039\u27E8\u3008\uFE64][\\s\\\\/]{0,16}" + WRAPPER_TAG_WORD, re.I)  # one bounded class: no nested \s*
+_BRACKETS = frozenset("<\uFF1C\u2039\u27E8\u3008\uFE64\u2329\u276C\u276E\u2A7B")
+_SLASHES = frozenset("\\/\u2044\u2215\u29F8\uFF0F")
+# Letters of the tag word that render the same (Cyrillic, Greek, Armenian); the full-width forms are added below.
+_LOOK_ALIKES = {"u": "\u03C5\u057D", "n": "\u0578", "t": "\u0442\u03C4", "r": "\u0433", "s": "\u0455", "e": "\u0435", "d": "\u0501"}
+_TAG_WORD = re.compile("".join(f"[{c}{chr(ord(c) + 0xFEE0)}{_LOOK_ALIKES.get(c, '')}]" for c in WRAPPER_TAG_WORD), re.I)
 
 
 def escape_delimiters(text: str) -> str:
     """Neutralise anything shaped like the wrapper tag the providers put around posting text (`<untrusted_posting>`,
-    `</untrusted_posting>`, per-request nonce variants, look-alike brackets): the leading bracket becomes `&lt;`, so
-    posting text cannot close the data block and speak as the prompt. Agnostic to the exact tag name."""
-    return _DELIMITER.sub(lambda m: "&lt;" + m.group(0)[1:], text)
+    `</untrusted_posting>`, per-request nonce variants, look-alike brackets and letters): the leading bracket becomes
+    `&lt;`, so posting text cannot close the data block and speak as the prompt. Agnostic to the exact tag name.
+
+    Linear, with no limit on the distance: from each occurrence of the word it walks back over whitespace and slashes
+    to the bracket, and that walk cannot pass an earlier occurrence."""
+    out: list[str] = []
+    pos = 0
+    for word in _TAG_WORD.finditer(text):
+        at = word.start() - 1
+        while at >= pos and (text[at].isspace() or text[at] in _SLASHES):
+            at -= 1
+        if at >= pos and text[at] in _BRACKETS:
+            out += (text[pos:at], "&lt;")
+            pos = at + 1
+    out.append(text[pos:])
+    return "".join(out)
 
 
 def guard_text_for_llm(stored_text: str) -> GuardedText:

@@ -23,6 +23,8 @@ class TotalsPort(Protocol):
 
     def month(self) -> tuple[float, int]: ...
 
+    def run(self, run_id: int) -> tuple[float, int]: ...
+
 
 @dataclass(frozen=True)
 class Estimate:
@@ -56,7 +58,8 @@ def estimate_call(req: LLMRequest, model: str, provider: str) -> Estimate:
 
 class BudgetGuard:
     """Day and month totals come from the persisted ledger; per-run totals live in memory, keyed by the ambient
-    run id (jhp.pipeline.context), so concurrent runs and later runs do not share a tally. reserve() checks and
+    run id (jhp.pipeline.context), so concurrent runs and later runs do not share a tally. The first reservation of a run in
+    this process starts from the ledger, so a run resumed after a restart does not get a fresh cap. reserve() checks and
     reserves in one synchronous step, so concurrent callers cannot all pass the same remaining budget."""
 
     def __init__(self, totals: TotalsPort) -> None:
@@ -82,6 +85,8 @@ class BudgetGuard:
             self._start_task(key)
             day_usd, day_tokens = self._totals.today()
             month_usd, _ = self._totals.month()
+            if key is not None and key not in self._run:
+                self._run[key] = self._totals.run(key)
             run_usd, run_tokens = self._run.get(key, (0.0, 0))
             run_pending_usd, run_pending_tokens = self._pending_run.get(key, (0.0, 0))
             all_usd, all_tokens = self._pending_usd + est.usd, self._pending_tokens + est.tokens

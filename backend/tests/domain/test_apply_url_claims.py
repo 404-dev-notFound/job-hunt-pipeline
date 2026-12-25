@@ -96,3 +96,50 @@ def test_a_foreign_apply_link_is_a_claim_only(make_posting):
     p = make_posting(url="https://evil.example/j", apply_url=REAL_SHAPES["lever"], listing_identity=None)
     own, claims = posting_url_keys(p)
     assert claims and all("lever" not in k for k in own) and all("evil.example" in k for k in own)
+
+
+# ---- a shared job site: every employer has the same host, so the host proves nothing about an apply link --------------------
+
+SHARED = {
+    "lever": ("https://jobs.lever.co/evil/9f8e7d6c-aaaa-bbbb-cccc-ddddeeeeffff", REAL_SHAPES["lever_apply"]),
+    "ashby": ("https://jobs.ashbyhq.com/evil/9f8e7d6c-aaaa-bbbb-cccc-ddddeeeeffff", REAL_SHAPES["ashby"]),
+    "greenhouse": ("https://boards.greenhouse.io/evilcorp/jobs/9", REAL_SHAPES["greenhouse"]),
+    "greenhouse_nested": ("https://boards.greenhouse.io/evilcorp/jobs/9", "https://boards.greenhouse.io/evilcorp/jobs/9/jobs/4000001"),
+    "greenhouse_board_page": ("https://boards.greenhouse.io/evilcorp", "https://boards.greenhouse.io/evilcorp/jobs/4000001"),
+    "smartrecruiters": ("https://jobs.smartrecruiters.com/EvilCorp/743999900000-x", REAL_SHAPES["smartrecruiters"]),
+    "linkedin": ("https://www.linkedin.com/jobs/view/222", REAL_SHAPES["linkedin"]),
+    "indeed": ("https://www.indeed.com/viewjob?jk=bbb222", REAL_SHAPES["indeed"]),
+}
+
+
+@pytest.mark.parametrize("site", sorted(SHARED))
+def test_a_listing_on_a_shared_site_cannot_claim_another_listing_there(svc, engine, make_posting, site):
+    service, repo = svc
+    evil_page, real_apply = SHARED[site]
+    real_page = REAL_SHAPES[site.split("_")[0]]
+    hostile = service.ingest(posting(make_posting, evil_page, "Evil Corp", apply_url=real_apply))
+    repo.set_status(hostile.job_id, "Skipped", "user")
+    genuine = service.ingest(posting(make_posting, real_page, "Acme Example Ltd"))
+    assert genuine.status == "new" and genuine.job_id != hostile.job_id  # the skipped listing does not hide the real one
+    assert [c for c, *_ in jobs(engine)] == ["Evil Corp", "Acme Example Ltd"]
+
+
+@pytest.mark.parametrize(("page", "apply_url"), [
+    (REAL_SHAPES["lever"], REAL_SHAPES["lever_apply"]),
+    (REAL_SHAPES["ashby"], REAL_SHAPES["ashby"] + "/application"),
+    (REAL_SHAPES["greenhouse"], "https://boards.greenhouse.io/embed/job_app?token=4000001"),
+    ("https://careers.acme.example/jobs/9", "https://careers.acme.example/jobs/9/apply?utm_source=x"),
+])
+def test_the_postings_own_apply_page_is_still_an_own_key(make_posting, page, apply_url):
+    own, claims = posting_url_keys(posting(make_posting, page, "Acme", apply_url=apply_url))
+    assert claims == [] and len(own) >= 2
+
+
+@pytest.mark.parametrize(("page", "apply_url"), [
+    ("https://jobs.example.com/", "https://jobs.example.com/acme/9"),  # a home page vouches for nothing below it
+    ("https://jobs.example.com/view?id=1", "https://jobs.example.com/view?id=2"),
+    ("https://jobs.example.com/evil/9", "https://jobs.example.com/evil/99"),  # a longer id, not a page below this one
+])
+def test_other_pages_of_the_same_host_are_claims(make_posting, page, apply_url):
+    own, claims = posting_url_keys(posting(make_posting, page, "Evil Corp", apply_url=apply_url))
+    assert claims and not set(claims) & set(own)

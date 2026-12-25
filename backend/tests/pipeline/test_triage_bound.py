@@ -78,7 +78,7 @@ def test_ten_poison_postings_do_not_starve_a_good_newer_one(board, engine, clock
     assert any("triage failed repeatedly" in (n or "") for n in notes)
 
 
-def test_a_timeout_in_triage_counts_like_any_other_failure(board, engine, clock):
+def test_a_timeout_in_triage_is_bounded_too(board, engine, clock):
     h, router, post = board
 
     def slow(_req):
@@ -86,9 +86,10 @@ def test_a_timeout_in_triage_counts_like_any_other_failure(board, engine, clock)
 
     router.answers[TRIAGE] = slow
     post(1, "Build and ship ranking models. Python, PyTorch, SQL. Hybrid in Dubai.")
-    for _ in range(10):
-        run(h, clock, 30)
-    assert len([r for r in router.requests if r.output_model == TRIAGE]) == 3
+    for _ in range(12):
+        run(h, clock, 50)
+    assert len([r for r in router.requests if r.output_model == TRIAGE]) == 6
+    assert statuses(engine)["Example1 Corp"] == "Below threshold"
 
 
 def test_rate_limits_never_exhaust_a_triage(board, engine, clock):

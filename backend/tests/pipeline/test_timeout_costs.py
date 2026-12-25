@@ -1,6 +1,6 @@
 """A request that always times out is bounded in sends and in money, with the REAL router, spender, ledger, budget guard and
 Anthropic adapter (only the HTTP transport is a fake): one send per call (a timed-out request is never repeated), a booked
-worst-case estimate per timed-out send, three counted attempts per job, then it is left alone."""
+worst-case estimate per timed-out send, MAX_FAILED_ATTEMPTS counted attempts per job, then it is left alone."""
 import json
 from pathlib import Path
 
@@ -16,7 +16,7 @@ from jhp.llm.ledger import CacheStore, UsageLedger
 from jhp.llm.prompts import PromptLibrary
 from jhp.llm.providers.anthropic import AnthropicProvider
 from jhp.llm.router import Router
-from jhp.pipeline.reads import MAX_EVALUATE_FAILURES, SqlPipelineReads
+from jhp.pipeline.reads import MAX_FAILED_ATTEMPTS, SqlPipelineReads
 from jhp.scoring.service import SqlScorer
 from jhp.wiring import LibraryPrompts, LlmBudget
 from tests.domain.fakes import FakeJobsRepo
@@ -81,13 +81,13 @@ def test_a_timed_out_call_is_sent_once_and_booked_at_a_worst_case_estimate(engin
     assert ledger.month()[0] >= booked
 
 
-def test_a_job_that_always_times_out_costs_three_sends_in_total_not_per_day_forever(engine, clock, tmp_path):
+def test_a_job_that_always_times_out_costs_a_fixed_number_of_sends_in_total_not_per_day_forever(engine, clock, tmp_path):
     h, sent, ledger, seen = build(engine, clock, tmp_path, 1)
     for _ in range(40):  # ten days of four slots
         run(h, clock, 6)
-    assert sent["evaluate"] == MAX_EVALUATE_FAILURES == 3
+    assert sent["evaluate"] == MAX_FAILED_ATTEMPTS == 6
     rows, booked = evaluate_ledger(engine)
-    assert rows == 3 and booked < 0.6  # counted by the ledger, a few cents each, bounded
+    assert rows == 6 and booked < 1.2  # counted by the ledger, a few cents each, bounded
     with engine.connect() as conn:
         assert conn.execute(select(tables.jobs.c.status)).scalar() == "Below threshold"  # parked with the reason, not deleted
 
@@ -96,7 +96,7 @@ def test_ten_jobs_that_time_out_are_bounded_too(engine, clock, tmp_path):
     h, sent, ledger, seen = build(engine, clock, tmp_path, 10)
     for _ in range(40):
         run(h, clock, 6)
-    assert sent["evaluate"] <= 10 * MAX_EVALUATE_FAILURES
+    assert sent["evaluate"] <= 10 * MAX_FAILED_ATTEMPTS
 
 
 def test_the_daily_cap_sees_the_timeouts_and_stops_the_spending(engine, clock, tmp_path):
@@ -112,18 +112,18 @@ def test_a_timeout_is_a_counted_failure_but_a_429_is_not(engine, clock):
     reads = SqlPipelineReads(engine)
     with engine.begin() as conn:
         conn.execute(insert(tables.jobs).values(job_id="J-0001", status="Queued", created_at="2026-12-24T06:00:00Z"))
-        for n, code in enumerate(["timeout", "rate_limited", "timeout", "timeout"], start=1):
+        for n, code in enumerate(["timeout", "rate_limited", *["timeout"] * 5], start=1):
             conn.execute(insert(tables.runs).values(id=n, trigger="manual", status="succeeded", started_at="2026-12-24T06:00:00Z"))
             conn.execute(insert(tables.run_steps).values(run_id=n, name="evaluate", job_id="J-0001", status="failed", error_code=code,
                                                         finished_at="2026-12-20T06:00:0%dZ" % n, kind="job"))
-    assert reads.jobs_needing_evaluation(5, clock.now()) == []  # three counted timeouts (the 429 ignored)
+    assert reads.jobs_needing_evaluation(5, clock.now()) == []  # six counted timeouts (the 429 ignored)
 
 
 def test_a_step_left_running_by_a_crashed_run_counts_once_the_run_is_over(engine, clock):
     reads = SqlPipelineReads(engine)
     with engine.begin() as conn:
         conn.execute(insert(tables.jobs).values(job_id="J-0001", status="Queued", created_at="2026-12-24T06:00:00Z"))
-        for run_id in (1, 2, 3):
+        for run_id in range(1, MAX_FAILED_ATTEMPTS + 1):
             conn.execute(insert(tables.runs).values(id=run_id, trigger="manual", status="partial", started_at="2026-12-01T06:00:00Z"))
             conn.execute(insert(tables.run_steps).values(run_id=run_id, name="evaluate", job_id="J-0001", status="running",
                                                         started_at="2026-12-01T06:00:00Z", kind="job"))

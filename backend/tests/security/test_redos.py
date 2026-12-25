@@ -160,10 +160,12 @@ def test_triage_preparation_is_not_stalled_by_a_whitespace_posting(scorer_inputs
     assert timed(lambda: scorer_inputs(text)) < limit(1.0)
 
 
-def test_the_delimiter_escape_still_works_on_bounded_whitespace():
+def test_the_delimiter_escape_works_at_any_distance_in_linear_time():
     from jhp.security.gate import escape_delimiters
     assert escape_delimiters("<" + " " * 10 + "/" + " " * 3 + "untrusted_posting>").startswith("&lt;")
-    assert escape_delimiters("<" + "\u2003" * 5000 + "untrusted") .startswith("<")  # too far apart to be a wrapper tag
+    assert escape_delimiters("<" + "\u2003" * 5000 + "untrusted").startswith("&lt;")
+    for text in ("<" + "/ " * 200_000, ("/ " * 50 + "untrusted") * 4_000, "<untrusted" * 40_000):
+        assert timed(lambda t=text: escape_delimiters(t)) < limit(1.0)
 
 
 def test_important_stripping_and_filter_values_are_linear():

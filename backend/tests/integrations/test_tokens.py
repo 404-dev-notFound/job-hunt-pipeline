@@ -6,6 +6,7 @@ import re
 from datetime import timedelta
 
 import pytest
+from sqlalchemy import update
 
 from contracts import tables
 from contracts.env import INGEST_TOKEN_PATTERN
@@ -68,12 +69,31 @@ def test_expiry_in_the_past_is_refused(store, clock):
         store.issue("e", "extension", clock.now() - timedelta(seconds=1))
 
 
-def test_token_without_client_metadata_fails_closed(store, engine):
+def test_client_and_expiry_are_columns_of_the_token_row(store, engine, clock):
+    store.issue("browser", "extension", None)
+    store.issue("cli", "contrib", clock.now() + timedelta(days=2))
+    assert [(r["client"], r["expires_at"]) for r in table_rows(engine, tables.ingest_tokens)] == [
+        ("extension", None), ("contrib", "2026-12-11T10:00:00Z")]
+    assert table_rows(engine, tables.integrations) == [], "the stopgap ingest_token_meta row is gone"
+    assert [(i.client, i.expires_at) for i in store.list()] == [("extension", None), ("contrib", clock.now() + timedelta(days=2))]
+
+
+def test_a_token_without_a_client_fails_closed_and_takes_no_place(store, engine):
     created = store.issue("c", "extension", None)
+    with engine.begin() as conn:
+        conn.execute(update(tables.ingest_tokens).values(client=None))
+    assert store.authenticate(created.token) is None and store.list() == []
+    for i in range(MAX_ACTIVE_TOKENS):  # it cannot be listed or revoked, so it must not use up the cap either
+        store.issue(f"t{i}", "contrib", None)
+
+
+def test_a_stopgap_metadata_row_is_no_longer_believed(store, engine):
+    """Whoever can write `integrations` must not be able to give a token another client or a longer life."""
     from jhp.integrations.store import IntegrationsStore
 
-    IntegrationsStore(engine).put("ingest_token_meta", {})
-    assert store.authenticate(created.token) is None
+    created = store.issue("c", "contrib", None)
+    IntegrationsStore(engine).put("ingest_token_meta", {str(created.id): {"client": "extension", "expires_at": None}})
+    assert store.authenticate(created.token).client == "contrib"
 
 
 def test_rotation_is_revoke_then_issue(store):

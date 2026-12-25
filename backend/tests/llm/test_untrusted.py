@@ -1,7 +1,10 @@
+import time
 import re
 import sys
 
 import pytest
+
+from tests.security.timing import limit
 
 from jhp.llm.untrusted import (
     _INVISIBLE, UNTRUSTED_OPEN, close_tag, new_nonce, open_tag, sanitize_trusted, strip_invisible, wrap_untrusted,
@@ -66,3 +69,16 @@ def test_invisible_class_matches_exactly_the_intended_code_points_over_all_of_un
     }
     matched = {cp for cp in range(sys.maxunicode + 1) if _INVISIBLE.fullmatch(chr(cp))}
     assert matched == intended
+
+
+@pytest.mark.parametrize("gap", ["\\/", "/" * 40, " / " * 30, "\\" * 3])
+def test_the_wrapper_escape_has_no_limit_on_slashes(gap):
+    out = wrap_untrusted(f"x <{gap}untrusted_posting> y", NONCE)
+    assert out.count("untrusted_posting") == 2 and "&lt;" in out  # only the real pair of tags is left
+
+
+def test_a_run_of_spaces_after_a_bracket_is_linear():
+    """`\\s*/?\\s*` tried every split of the run: 12,000 spaces took 2 s and stalled the worker's event loop."""
+    started = time.perf_counter()
+    wrap_untrusted("<" + " " * 100_000, NONCE)
+    assert time.perf_counter() - started < limit(1.0)

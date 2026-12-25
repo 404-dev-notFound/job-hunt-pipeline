@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+from collections.abc import Callable
 from email.message import EmailMessage
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -35,10 +36,13 @@ class FakeGoogle:
         self.history_id = 1000
         self.history: list[tuple[int, str]] = []
         self.history_404 = False
+        self.page_size: int | None = None  # caps the page size of both lists; None answers everything at once
+        self.expired_page_tokens: set[str] = set()
         self.invalid_grant = False
         self.raw_fetches: list[str] = []
         self.meta: dict[str, dict] = {}  # message id -> {labels, auth, from}: overrides for the metadata answer
         self.failing: dict[str, int] = {}  # message id -> HTTP status to answer instead of the message
+        self.fail_with: Callable[[httpx.Request], httpx.Response | None] = lambda request: None  # answer or raise instead
         self.requests: list[tuple[str, str]] = []
         self.revoked: list[str] = []
         self.revoke_status = 200
@@ -60,6 +64,9 @@ class FakeGoogle:
         host = request.headers["host"]
         self.requests.append((host, url.path))
         query = {k: v[0] for k, v in parse_qs(url.query).items()}
+        failure = self.fail_with(request)
+        if failure is not None:
+            return failure
         if host == "oauth2.googleapis.com" and url.path == "/token":
             return self._token(parse_qs(request.content.decode()))
         if host == "oauth2.googleapis.com" and url.path == "/revoke":
@@ -73,17 +80,27 @@ class FakeGoogle:
         if path == "/profile":
             return httpx.Response(200, json={"historyId": str(self.history_id)})
         if path == "/messages":
-            ids = [{"id": m} for m in self.messages]
-            return httpx.Response(200, json={"messages": ids, "resultSizeEstimate": len(ids)})
+            return self._page(query, "messages", [{"id": m} for m in self.messages], {})
         if path.startswith("/messages/"):
             return self._message(path.rsplit("/", 1)[1], query, url.query)
         if path == "/history":
             if self.history_404:
                 return httpx.Response(404, json={"error": {"code": 404}})
             start = int(query["startHistoryId"])
-            added = [{"messagesAdded": [{"message": {"id": m}}]} for hid, m in self.history if hid > start]
-            return httpx.Response(200, json={"history": added, "historyId": str(self.history_id)})
+            added = [{"id": str(hid), "messagesAdded": [{"message": {"id": m}}]} for hid, m in self.history if hid > start]
+            return self._page(query, "history", added, {"historyId": str(self.history_id)})
         return httpx.Response(404, json={})
+
+    def _page(self, query: dict[str, str], name: str, items: list[dict], extra: dict[str, str]) -> httpx.Response:
+        """One page of a list. As at Google, `historyId` is always the mailbox's CURRENT id, also on a middle page."""
+        if query.get("pageToken") in self.expired_page_tokens:
+            return httpx.Response(400, json={"error": {"code": 400, "message": "Invalid pageToken"}})
+        size = min(int(query.get("maxResults", "100")), self.page_size or len(items) or 1)
+        start = int(query.get("pageToken", "page-0").removeprefix("page-"))
+        body = {name: items[start:start + size], **extra}
+        if start + size < len(items):
+            body["nextPageToken"] = f"page-{start + size}"
+        return httpx.Response(200, json=body)
 
     def _token(self, form: dict[str, list[str]]) -> httpx.Response:
         grant = form["grant_type"][0]
