@@ -75,7 +75,7 @@ def test_no_call_outlives_its_time_whatever_the_api_does(flash):
     with pytest.raises(LLMError) as err:
         api.complete(heavy())
     assert err.value.code == "overloaded" and api.now <= 260 < 270 < TASK_TIMEOUT_S
-    assert max(limit for _, limit in api.calls) <= 90 and models(api)[-1] == SPARE
+    assert max(limit for _, limit in api.calls) <= 60 and models(api)[-1] == SPARE
 
 
 def test_a_call_a_user_waits_for_is_shorter():
@@ -83,6 +83,12 @@ def test_a_call_a_user_waits_for_is_shorter():
     with pytest.raises(LLMError):
         api.complete(parse_request("Python"))
     assert api.now <= 150 and len(api.calls) >= 2
+
+
+def test_a_cv_request_that_hangs_is_sent_again_to_the_same_model_within_a_minute():
+    api = FakeGemini(lite=["deadline", (7, answer(FACTS))])
+    assert api.complete(parse_request("Python")).model == LITE and models(api) == [LITE, LITE]
+    assert api.calls[0][1] == 50 and api.now < 60
 
 
 def test_the_cv_is_read_by_the_second_small_model_when_the_first_one_hangs():

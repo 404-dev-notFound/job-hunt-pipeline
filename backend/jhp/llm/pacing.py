@@ -34,9 +34,11 @@ def default_policy(timeout_s: float) -> CallPolicy:
 
 # Gemini answers 503 "high demand" while Google has no capacity for a model. That is not our rate limit (429), and it often
 # passes within a minute or two, so the waits are long. The fallback model is used only when this time is over.
+# A good answer took 2 to 32 s. A request that takes longer than attempt_s hangs (it would do so for as long as we let it):
+# it is given up and sent again to the same model.
 GEMINI_BACKGROUND = CallPolicy(waits_s=(5.0, 15.0, 45.0, 90.0), jitter=0.25, retry_after_cap_s=120.0, send_s=260.0, total_s=260.0,
-                               attempt_s=90.0, reserve_s=60.0, last_try_s=20.0, rate_limited_wait_s=60.0, resend_timeouts=True)
-GEMINI_USER_WAITS = replace(GEMINI_BACKGROUND, send_s=150.0, total_s=150.0)
+                               attempt_s=60.0, reserve_s=60.0, last_try_s=20.0, rate_limited_wait_s=60.0, resend_timeouts=True)
+GEMINI_USER_WAITS = replace(GEMINI_BACKGROUND, send_s=150.0, total_s=150.0, attempt_s=50.0)
 USER_WAITS_PROMPTS = frozenset({"parse_cv", "propose_template"})
 GEMINI_MAX_CONCURRENT = 2
 GEMINI_MIN_SPACING_S = 1.0
