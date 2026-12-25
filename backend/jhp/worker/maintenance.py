@@ -15,6 +15,7 @@ from pathlib import Path
 from sqlalchemy import Engine, delete, select
 
 from contracts import tables
+from jhp.db.engine import write_transaction
 from jhp.pipeline.clock import to_iso
 from jhp.pipeline.events import DbEventSink
 
@@ -33,7 +34,7 @@ class Maintenance:
         now = self._now()
         cutoff = to_iso(now - timedelta(days=POSTING_RETENTION_DAYS))
         p, j = tables.postings, tables.jobs
-        with self.engine.begin() as conn:
+        with write_transaction(self.engine) as conn:
             stale = [r.id for r in conn.execute(select(p.c.id).where(
                 p.c.last_seen_at < cutoff, p.c.id.notin_(select(j.c.posting_id).where(j.c.posting_id.is_not(None)))))]
             for start in range(0, len(stale), 500):

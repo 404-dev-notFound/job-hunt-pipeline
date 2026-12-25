@@ -2,6 +2,8 @@
 
 Idempotency lives here: run_steps is UNIQUE(run_id, name, job_id), `begin_step` upserts and counts
 attempts, and a step that already succeeded is reported as `done` so callers never repeat its work.
+Every write uses `write_transaction` (BEGIN IMMEDIATE): the api and the worker both write here, and a deferred transaction
+that reads first fails at once with 'database is locked' instead of waiting for the other writer.
 """
 from __future__ import annotations
 
@@ -15,6 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from contracts import tables
 from contracts.api_models import Schedule, ScheduleUpdate
 from contracts.models import Run, RunStatus
+from jhp.db.engine import write_transaction
 from jhp.pipeline.clock import from_iso, to_iso
 from jhp.pipeline.redact import redact
 from jhp.pipeline.slots import next_slot_after, parse_slot_times, zone_for
@@ -61,7 +64,7 @@ class RunStore:
     # ------------------------------------------------------------------ schedule
 
     def get_schedule(self) -> Schedule:
-        with self.engine.begin() as conn:
+        with write_transaction(self.engine) as conn:
             conn.execute(insert(tables.schedule).prefix_with("OR IGNORE").values(id=1))
             row = conn.execute(select(tables.schedule).where(tables.schedule.c.id == 1)).one()
         return Schedule(
@@ -76,7 +79,7 @@ class RunStore:
         slots = ",".join(sorted(set(body.slot_times)))
         next_run = next_slot_after(body.slot_times, body.tz, now) if body.enabled else None
         self.get_schedule()
-        with self.engine.begin() as conn:
+        with write_transaction(self.engine) as conn:
             conn.execute(update(tables.schedule).where(tables.schedule.c.id == 1).values(
                 slot_times=slots, tz=body.tz, enabled=int(body.enabled),
                 paused_until=to_iso(body.paused_until) if body.paused_until else None,
@@ -84,12 +87,12 @@ class RunStore:
         return self.get_schedule()
 
     def set_next_run(self, next_run_at: datetime | None) -> None:
-        with self.engine.begin() as conn:
+        with write_transaction(self.engine) as conn:
             conn.execute(update(tables.schedule).where(tables.schedule.c.id == 1).values(
                 next_run_at=to_iso(next_run_at) if next_run_at else None))
 
     def set_last_run(self, when: datetime) -> None:
-        with self.engine.begin() as conn:
+        with write_transaction(self.engine) as conn:
             conn.execute(update(tables.schedule).where(tables.schedule.c.id == 1).values(last_run_at=to_iso(when)))
 
     # ------------------------------------------------------------------ runs
@@ -97,7 +100,7 @@ class RunStore:
     def create_run(self, trigger: str, dry_run: bool, now: datetime, slot_utc: datetime | None = None) -> int | None:
         """Queue a run. Raises RunActive when one is queued or running; returns None when `slot_utc` is taken."""
         try:
-            with self.engine.begin() as conn:
+            with write_transaction(self.engine) as conn:
                 if conn.execute(select(tables.runs.c.id).where(tables.runs.c.status.in_(ACTIVE_STATUSES))).first():
                     raise RunActive()
                 result = conn.execute(insert(tables.runs).values(
@@ -110,7 +113,7 @@ class RunStore:
     def record_slot(self, trigger: str, slot_utc: datetime, status: RunStatus, now: datetime, note: str) -> int | None:
         """Ledger row for a slot that did not run (skipped_missed). None when the slot already has a row."""
         try:
-            with self.engine.begin() as conn:
+            with write_transaction(self.engine) as conn:
                 result = conn.execute(insert(tables.runs).values(
                     trigger=trigger, slot_utc=to_iso(slot_utc), dry_run=0, status=status, started_at=to_iso(now),
                     finished_at=to_iso(now), counts="{}", skipped="[]", notes=note[:500]))
@@ -131,7 +134,7 @@ class RunStore:
         return [_run_from_row(r) for r in rows]
 
     def claim_queued_run(self, now: datetime) -> Run | None:
-        with self.engine.begin() as conn:
+        with write_transaction(self.engine) as conn:
             row = conn.execute(select(tables.runs).where(tables.runs.c.status == "queued")
                                .order_by(tables.runs.c.id).limit(1)).first()
             if row is None:
@@ -155,7 +158,7 @@ class RunStore:
         return [_run_from_row(r) for r in rows]
 
     def add_counts(self, run_id: int, delta: dict[str, int]) -> None:
-        with self.engine.begin() as conn:
+        with write_transaction(self.engine) as conn:
             current = conn.execute(select(tables.runs.c.counts).where(tables.runs.c.id == run_id)).scalar() or "{}"
             merged = json.loads(current)
             for key, value in delta.items():
@@ -163,7 +166,7 @@ class RunStore:
             conn.execute(update(tables.runs).where(tables.runs.c.id == run_id).values(counts=json.dumps(merged)))
 
     def add_apollo_credits(self, run_id: int, credits: int) -> None:
-        with self.engine.begin() as conn:
+        with write_transaction(self.engine) as conn:
             conn.execute(update(tables.runs).where(tables.runs.c.id == run_id).values(
                 apollo_credits=(tables.runs.c.apollo_credits + max(0, credits))))
 
@@ -176,19 +179,19 @@ class RunStore:
             values["skipped"] = json.dumps(skipped[:50])
         if notes is not None:
             values["notes"] = redact(notes, 500)
-        with self.engine.begin() as conn:
+        with write_transaction(self.engine) as conn:
             conn.execute(update(tables.runs).where(tables.runs.c.id == run_id).values(**values))
 
     # ------------------------------------------------------------------ steps
 
     def add_pending_steps(self, run_id: int, name: str, job_ids: list[str], kind: str) -> None:
-        with self.engine.begin() as conn:
+        with write_transaction(self.engine) as conn:
             for job_id in job_ids:
                 conn.execute(insert(tables.run_steps).prefix_with("OR IGNORE").values(
                     run_id=run_id, name=name, kind=kind, job_id=job_id, status="pending", attempts=0))
 
     def begin_step(self, run_id: int, name: str, job_id: str, kind: str, now: datetime) -> StepState:
-        with self.engine.begin() as conn:
+        with write_transaction(self.engine) as conn:
             conn.execute(insert(tables.run_steps).prefix_with("OR IGNORE").values(
                 run_id=run_id, name=name, kind=kind, job_id=job_id, status="pending", attempts=0))
             row = conn.execute(select(tables.run_steps).where(
@@ -209,7 +212,7 @@ class RunStore:
     def finish_step(self, step_id: int, status: str, now: datetime, error_code: str | None = None,
                     error_detail: str | None = None, model: str | None = None, tokens_in: int | None = None,
                     tokens_out: int | None = None) -> None:
-        with self.engine.begin() as conn:
+        with write_transaction(self.engine) as conn:
             conn.execute(update(tables.run_steps).where(tables.run_steps.c.id == step_id).values(
                 status=status, finished_at=to_iso(now), error_code=error_code,
                 error_detail=redact(error_detail, 500) if error_detail else None, model=model,
