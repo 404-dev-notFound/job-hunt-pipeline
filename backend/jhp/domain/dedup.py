@@ -104,7 +104,8 @@ def requisition_ids(requisition_id: str | None, text: str = "") -> frozenset[str
     supplied = (requisition_id or "").strip()
     if supplied:
         return frozenset({supplied.upper()})
-    match = _REQ_LABELLED.search(text or "") or _REQ_PREFIXED.search(text or "")
+    folded = " ".join((text or "").split())  # the pattern is cubic on a run of spaces: 800 of them took 4 s
+    match = _REQ_LABELLED.search(folded) or _REQ_PREFIXED.search(folded)
     if not match:
         return frozenset()
     raw = match.group(1).upper()

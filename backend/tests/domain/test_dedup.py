@@ -1,6 +1,9 @@
+import time
 from datetime import date
 
 import pytest
+
+from tests.security.timing import limit
 from jhp.domain.dedup import (
     Candidate,
     KnownJob,
@@ -92,6 +95,13 @@ def test_near_match_needs_same_level_and_high_similarity():
 )
 def test_requisition_ids(text, supplied, expected):
     assert requisition_ids(supplied, text) == frozenset(expected)
+
+
+def test_requisition_ids_reads_past_any_run_of_spaces_in_linear_time():
+    started = time.perf_counter()
+    assert requisition_ids(None, "req" + " " * 50_000 + "no digits here") == frozenset()
+    assert requisition_ids(None, "Requisition" + " \n\u2003" * 5_000 + "ID: R-20451") == {"R-20451"}
+    assert time.perf_counter() - started < limit(1.0)
 
 
 def test_is_distinct_requisition():
