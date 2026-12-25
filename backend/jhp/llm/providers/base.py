@@ -197,8 +197,10 @@ class BaseProvider(ABC):
                     return LLMResult(parsed=parsed, model=call.models[0], tokens_in=call.spent.total_in, tokens_out=call.spent.output_tokens,
                                      tokens_cached=call.spent.cache_read_tokens, est_cost_usd=call.cost)
                 call.repair = Repair(violation_summary(reply.text, out_cls))
-                if not self._can_afford_repair(call):
-                    break
+                # field names and error kinds only, never a value
+                log.warning("llm answer invalid provider=%s prompt=%s model=%s issues=%s", self.id, req.prompt_name, call.models[0],
+                            call.repair.issues)
+                self._choose_repair_model(call)
             failure = ProviderError("bad_output")
         except ProviderError as exc:
             failure = exc
@@ -243,15 +245,14 @@ class BaseProvider(ABC):
             first = [better[0]]
         return tuple(dict.fromkeys([*first, tier_model, *load_catalog().fallback_models(self.id)]))
 
-    def _can_afford_repair(self, call: Call) -> bool:
-        """The budget guard reserved two sends. When a lost request is already booked, a repair must still fit in, if need
-        be on the cheaper fallback model."""
-        reserved = 2 * _one_send(self.id, call.primary, call.req)[1]
-        while call.lost and call.cost + _one_send(self.id, call.models[0], call.req)[1] > reserved:
-            if len(call.models) == 1:
-                return False
-            call.models = call.models[1:]
-        return True
+    def _choose_repair_model(self, call: Call) -> None:
+        """The budget guard reserved two sends. When a lost request is already booked, the repair goes to a cheaper model if
+        there is one. It is never left out: an answer that only needed a repair would count against the job. So a call
+        without a cheaper model can end one small-model request above its reservation."""
+        price = {model: _one_send(self.id, model, call.req)[1] for model in call.models}
+        if call.lost and call.cost + price[call.models[0]] > 2 * _one_send(self.id, call.primary, call.req)[1]:
+            cheaper = [i for i, model in enumerate(call.models) if price[model] < price[call.models[0]]]
+            call.models = call.models[cheaper[0]:] if cheaper else call.models
 
     async def _send_available(self, call: Call) -> Reply:
         """The answer of the first model in play that gives one. A model is left behind when it is still overloaded or

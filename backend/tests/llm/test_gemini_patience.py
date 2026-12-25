@@ -152,6 +152,15 @@ def test_a_repair_after_a_lost_request_stays_within_the_reservation():
     assert models(api) == [FLASH, FLASH, LITE] and result.est_cost_usd <= 2 * one_send(req)
 
 
+def test_a_repair_is_never_left_out_because_a_request_was_lost(caplog):
+    """Seen with the real API: a 504, then an answer that broke a limit. Without a repair the job would have been blamed."""
+    api = FakeGemini(lite=["deadline", (1, answer({"facts": []})), GOOD])
+    result = api.complete(make_request(tier=Tier.SCORE))
+    assert result.model == LITE and models(api) == [LITE] * 3
+    assert result.est_cost_usd < 3 * one_send(make_request(tier=Tier.SCORE), LITE)
+    assert "llm answer invalid provider=gemini prompt=triage" in caplog.text and "missing" in caplog.text
+
+
 # --------------------------------------------------------------------------- pacing
 
 
