@@ -147,13 +147,14 @@ class SqlIngestService:
             description_hash=outcome.description_hash, trust_score=outcome.trust_score,
             trust_flags=list(dict.fromkeys(flags)), guard_report=report, is_agency=p.is_agency, seen_at=now))
 
-        match = find_match(Candidate(ckey, rkey, p.title, city, keys, reqs, claim_keys), self.index)
+        match = find_match(Candidate(ckey, rkey, p.title, city, keys, reqs, p.url, claim_keys), self.index)
         known = match.job
         # A job that already exists is updated with this sighting whatever the filters say today.
-        if verdict.passed is False and known is None:
+        if verdict.passed is False and (known is None or match.outranked):
             return IngestResult(status="rejected", job_id=None, reasons=list(verdict.reasons))
 
-        if known is not None and known.user_owned:
+        blocked = known is not None and known.user_owned and not match.outranked
+        if known is not None and blocked:
             # The user already acted on this job: it is never touched again, not even to record another sighting
             # (a merge would hand company/role/posting of a user-owned job to whatever page matched it).
             return IngestResult(status="duplicate", job_id=known.job_id, reasons=[REASON_USER_OWNED])
@@ -179,7 +180,7 @@ class SqlIngestService:
             is_agency=p.is_agency,
             source=JobSourceRef(source_id=p.source_id, label=p.source_label[:80], url=p.url))
         result = self.jobs.create_or_merge(upsert)
-        return self._decorate(result, match.mode, known.user_owned if known else False, by_url=match.by_url)
+        return self._decorate(result, match.mode, blocked, by_url=match.by_url)
 
     def process_inbox(self, limit: int) -> list[IngestResult]:
         """Work through up to `limit` pending rows, ONE at a time: claim a row, count its attempt, ingest it. Returns the
