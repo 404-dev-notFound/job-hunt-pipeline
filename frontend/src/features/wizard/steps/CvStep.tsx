@@ -133,6 +133,7 @@ export function CvStep() {
             />
             <Button variant="secondary" disabled={busy || saving} onClick={() => input.current?.click()}><Upload aria-hidden />Choose a PDF, Word or LaTeX file</Button>
             <p className="mt-2 text-meta text-text-muted">Up to 5 MB. The file stays on this computer; its text goes to the AI provider you chose.</p>
+            <p className="mt-2 text-text-secondary">From a PDF or Word file, the app builds a clean one-column CV out of the facts you confirm; it does not copy your design. For the best-looking tailored CVs, upload your own LaTeX (.tex) CV: the app keeps its layout and edits only the wording. You get a PDF either way.</p>
           </TabsContent>
           <TabsContent value="latex" className="flex flex-col gap-3">
             <Field id="cv-latex" label="LaTeX source of your CV" hint="Only LaTeX can be pasted. For plain text, save it as a Word file and upload that.">

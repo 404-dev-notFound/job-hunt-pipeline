@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/misc";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAnnouncer } from "@/lib/announcer";
 import { formatDateTime, jobTitle } from "@/lib/jobs";
+import { CvFiles } from "./CvFiles";
 import { FactCards } from "./FactCards";
 import { Suggestions } from "./Suggestions";
 
@@ -52,6 +53,7 @@ export default function CvPage() {
             {base.data ? (
               <p className="mt-2">{base.data.file_name}, {base.data.slots} editable slots. <span className="text-text-secondary">Uploaded {formatDateTime(base.data.uploaded_at)}</span></p>
             ) : <p className="mt-2 text-text-secondary">No CV uploaded yet.</p>}
+            {base.data?.bootstrap ? <p className="mt-1 text-text-secondary">The app built this CV from your confirmed facts. For your own design, upload your CV as LaTeX.</p> : null}
             <EvidenceLine>Your CV file stays on this computer. Parsing runs through your own AI key.</EvidenceLine>
             <input ref={input} type="file" accept={ACCEPTED} className="sr-only" aria-label="Upload a CV file" onChange={(e) => void upload(e.target.files?.[0])} />
             <Button variant="secondary" className="mt-3" onClick={() => input.current?.click()}><Upload aria-hidden />Upload a CV (PDF, DOCX or TeX, up to 5 MB)</Button>
@@ -66,6 +68,7 @@ export default function CvPage() {
               <SelectContent>{candidates.map((j) => <SelectItem key={j.job_id} value={j.job_id}>{jobTitle(j)}</SelectItem>)}</SelectContent>
             </Select>
           </div>
+          {jobId ? <CvFiles jobId={jobId} /> : null}
           <Suggestions jobId={jobId} />
         </div>
       </div>

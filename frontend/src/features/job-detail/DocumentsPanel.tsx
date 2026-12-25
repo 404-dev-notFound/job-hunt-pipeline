@@ -7,11 +7,11 @@ import { useJobDocuments } from "@/api/hooks";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/misc";
 
-const KIND_LABEL: Record<DocumentInfo["kind"], string> = {
+export const KIND_LABEL: Record<DocumentInfo["kind"], string> = {
   cv_upload: "CV upload",
   base_cv_tex: "Base CV source",
-  tailored_tex: "Tailored CV source",
-  tailored_pdf: "Tailored CV (PDF)",
+  tailored_tex: "LaTeX source",
+  tailored_pdf: "CV (PDF)",
   answers_md: "Application answers (draft)",
   outreach_md: "Outreach draft",
   cover_md: "Cover letter (draft)",

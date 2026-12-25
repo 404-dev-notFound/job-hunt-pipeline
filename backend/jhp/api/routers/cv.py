@@ -18,7 +18,7 @@ from fastapi import Path as PathParam
 from jhp.cv.base_cv import GENERATED_BASE, store_generated
 from jhp.cv.bootstrap import bootstrap_base_tex
 from jhp.cv.deps import CvApiServices, get_services
-from jhp.cv.diff import compute_diff
+from jhp.cv.diff import compute_diff, facts_behind
 from jhp.cv.documents import DocumentRow, StorageError
 from jhp.cv.facts import FactError, apply_patch
 from jhp.cv.latex_policy import scan_tex
@@ -168,7 +168,8 @@ def cv_diff(id: JobIdParam, svc: Services) -> api.CvDiff:
     changes = []
     if not base_used:
         try:
-            changes = compute_diff(svc.blobs.read(base.path).decode("utf-8"), svc.blobs.read(tailored.path).decode("utf-8"))
+            changes = compute_diff(svc.blobs.read(base.path).decode("utf-8"), svc.blobs.read(tailored.path).decode("utf-8"),
+                                   facts_behind(tailored.guard_report))
         except (StorageError, UnicodeDecodeError) as exc:
             raise HTTPException(404, "the CV files are missing") from exc
     return api.CvDiff(job_id=id, base_document_id=base.id, tailored_document_id=None if base_used else tailored.id,

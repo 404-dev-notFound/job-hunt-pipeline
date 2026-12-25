@@ -47,14 +47,14 @@ describe("Job detail", () => {
     renderApp("/jobs/J-0042");
     const docs = await screen.findByRole("heading", { name: /Documents/ });
     const card = docs.closest("section")!;
-    await within(card).findAllByText("Tailored CV (PDF)");
+    await within(card).findAllByText("CV (PDF)");
     expect(within(card).getAllByRole("link", { name: /Download/ })[0]).toHaveAttribute("href", expect.stringMatching(/^\/api\/documents\/\d+\/download$/));
   });
 
   it("has no accessibility violations", async () => {
     const { container } = renderApp("/jobs/J-0042");
     await screen.findByRole("heading", { name: "Gates" });
-    await screen.findAllByText("Tailored CV (PDF)");
+    await screen.findAllByText("CV (PDF)");
     await expectNoA11yViolations(container);
   });
 });

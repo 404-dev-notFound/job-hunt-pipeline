@@ -21,6 +21,7 @@ from jhp.cv import prompts
 from jhp.cv.ats_check import ats_check
 from jhp.cv.base_cv import BaseCvSource, Compiled, check, compile_tex, page_target
 from jhp.cv.cv_guard import check_tex
+from jhp.cv.diff import GROUNDED
 from jhp.cv.documents import BlobStore, DocumentStore
 from jhp.cv.fact_groups import with_entries
 from jhp.cv.fact_gate import GateConfig, blocked, gate_payload
@@ -115,15 +116,17 @@ class CvPipeline:
             out.checks.append(check("too_many_fallbacks" if not outcome.structural_failure else "structural", "block",
                                     "the tailored CV was rejected; the base CV is used"))
             return out
-        tex = self._apply(smap, outcome.payload, out)
+        final = outcome.payload
+        tex = self._apply(smap, final, out)
         if tex is None:
             return out
         compiled = await self._compile_tailored(tex, out)
         if compiled and compiled.pages > pages.allowed(base):
-            short = self._apply(smap, without_longer_text(smap, outcome.payload), out)
+            shorter = without_longer_text(smap, final)
+            short = self._apply(smap, shorter, out)
             if short is not None and short not in (tex, base_tex):
                 out.checks.append(check("shortened_to_fit", "info", "longer wording was left out to keep the page count"))
-                tex, compiled = short, await self._compile_tailored(short, out)
+                final, tex, compiled = shorter, short, await self._compile_tailored(short, out)
         if compiled is None:
             return out
         email = EMAIL.search(smap.tex)
@@ -131,6 +134,7 @@ class CvPipeline:
         out.checks.extend(found)
         if not blocked(found):
             out.tex, out.compiled = tex, compiled
+            out.checks.extend(_grounded(smap, final))
         return out
 
     @staticmethod
@@ -194,6 +198,13 @@ class _Out:
     folder: str
     stem: str
     pages: _Pages
+
+
+def _grounded(smap: SlotMap, payload: TailoredCV) -> list[GuardCheck]:
+    """Which confirmed facts stand behind each accepted rewording (the CV page shows them next to the change)."""
+    texts = [*([payload.summary] if payload.summary else []), *(b for e in payload.entries for b in e.bullets)]
+    changed = [t for t in texts if (base := smap.slot(t.slot_id or "")) and base.text != t.text]
+    return [check(GROUNDED, "info", "facts " + ", ".join(map(str, t.fact_ids)), t.slot_id) for t in changed]
 
 
 def _name(cards: list[FactCard]) -> str:
