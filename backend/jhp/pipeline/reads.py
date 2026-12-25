@@ -70,6 +70,14 @@ def _failures(conn, step_name: str, job_ids: list[str]) -> dict[str, Failures]:
     return {r.job_id: Failures(r.unusable, r.total - r.unusable, from_iso(r.last)) for r in rows}
 
 
+def _has_failed(step_name: str, job_id_column):
+    """SQL sort key: jobs without a failed attempt come first, so however many jobs wait in backoff, they cannot fill the
+    candidate window and keep a fresh job from ever being planned."""
+    s = tables.run_steps
+    return exists().where(and_(s.c.job_id == job_id_column, s.c.name == step_name, s.c.status == "failed",
+                               s.c.error_code.not_in(TRANSIENT_CODES)))
+
+
 def _evaluated(job_id_column):
     s = tables.run_steps
     return exists().where(and_(s.c.job_id == job_id_column, s.c.name == "evaluate", s.c.status == "succeeded"))
@@ -108,7 +116,7 @@ class SqlPipelineReads:
         with self.engine.connect() as conn:
             candidates = [r.job_id for r in conn.execute(
                 select(j.c.job_id).where(j.c.status == "Needs scoring", ~_exhausted("triage", j.c.job_id))
-                .order_by(j.c.created_at, j.c.job_id).limit(limit * CANDIDATE_FACTOR if now else limit)).all()]
+                .order_by(_has_failed("triage", j.c.job_id), j.c.created_at, j.c.job_id).limit(limit * CANDIDATE_FACTOR if now else limit)).all()]
             if not candidates or now is None:
                 return candidates[:limit]
             failed = _failures(conn, "triage", candidates)
@@ -138,7 +146,7 @@ class SqlPipelineReads:
         with self.engine.connect() as conn:
             candidates = [r.job_id for r in conn.execute(
                 select(j.c.job_id).where(j.c.status == "Queued", ~_evaluated(j.c.job_id), ~_exhausted("evaluate", j.c.job_id))
-                .order_by(j.c.created_at, j.c.job_id).limit(limit * CANDIDATE_FACTOR)).all()]
+                .order_by(_has_failed("evaluate", j.c.job_id), j.c.created_at, j.c.job_id).limit(limit * CANDIDATE_FACTOR)).all()]
             if not candidates:
                 return []
             failed = _failures(conn, "evaluate", candidates)

@@ -227,3 +227,58 @@ def test_jobs_for_company_lists_every_status_newest_first_and_only_that_company(
         timed.jobs_for_company("examplecorp", limit=0)
     with pytest.raises(ValueError):
         timed.jobs_for_company("examplecorp", limit=201)
+
+
+# ---- a merge from a page that is not the job's own posting (defence in depth behind ingest's own rule) --------------------
+
+REAL = "https://boards.greenhouse.io/acme/jobs/4000001"
+FOREIGN = {
+    "another host": "https://evil.example/j",
+    "same shared board, another employer": "https://boards.greenhouse.io/evilcorp/jobs/9",
+    "lookalike host": "https://boards.greenhouse.io.evil.example/acme/jobs/4000001",
+}
+
+
+def link_fields(engine):
+    with engine.connect() as conn:
+        return tuple(conn.exec_driver_sql("SELECT apply_url, location, city_key, work_mode FROM jobs WHERE job_id='J-0001'").one())
+
+
+def merge_from(repo, url, **over):
+    fields = dict(merge_into="J-0001", url=url, apply_url="https://evil.example/apply", location="Mars", city_key="mars", work_mode="remote",
+                  url_keys=["foreign-key"], source=JobSourceRef(source_id=None, label="Other", url=url))
+    return repo.create_or_merge(upsert(**{**fields, **over}))
+
+
+def empty_job(repo, url=REAL):
+    repo.create_or_merge(upsert(url=url, location=None, city_key=None, work_mode=None, apply_url=None, url_keys=["own-key"]))
+
+
+@pytest.mark.parametrize("url", FOREIGN.values(), ids=FOREIGN)
+def test_a_foreign_page_adds_a_sighting_but_no_link_and_no_location(repo, engine, url):
+    empty_job(repo)
+    assert merge_from(repo, url).status == "merged"
+    assert link_fields(engine) == (None, None, None, None)
+    assert set(repo.find_by_url_keys(["foreign-key"])) == {"foreign-key"}
+
+
+def test_a_foreign_page_may_link_the_jobs_own_posting_but_still_not_write_the_location(repo, engine):
+    empty_job(repo)
+    merge_from(repo, "https://www.linkedin.com/jobs/view/111", apply_url=REAL + "?gh_src=linkedin")
+    assert link_fields(engine) == (REAL + "?gh_src=linkedin", None, None, None)
+
+
+def test_the_jobs_own_page_fills_every_gap_however_it_is_linked(repo, engine):
+    empty_job(repo)
+    merge_from(repo, REAL + "?utm_source=mail", apply_url="https://apply.example.com/1", location="Dubai", city_key="dubai")
+    assert link_fields(engine) == ("https://apply.example.com/1", "Dubai", "dubai", "remote")
+
+
+@pytest.mark.parametrize("stored", [None, "", "https://[bad", "not a url"])
+def test_a_job_without_a_usable_url_owns_no_page(repo, engine, stored):
+    """Two missing identities are not the same identity."""
+    empty_job(repo)
+    with engine.begin() as conn:
+        conn.exec_driver_sql("UPDATE jobs SET url=? WHERE job_id='J-0001'", (stored,))
+    merge_from(repo, "https://evil.example/j")
+    assert link_fields(engine) == (None, None, None, None)

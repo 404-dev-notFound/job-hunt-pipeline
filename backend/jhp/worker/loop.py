@@ -14,7 +14,9 @@ from contracts import tables
 from contracts.api_models import SseTaskFinished
 from contracts.models import TaskKind
 from contracts.ports import LLMError
+from jhp.db.engine import write_transaction
 from jhp.pipeline.clock import to_iso
+from jhp.pipeline.context import current_task_id
 from jhp.pipeline.events import EventSink, NullEventSink
 from jhp.pipeline.redact import error_detail
 from jhp.worker.registry import HandlerRegistry, TaskContext, TaskFailed, invoke
@@ -35,14 +37,14 @@ class TaskQueue:
 
     def recover(self) -> int:
         """At startup: a task left 'running' by a killed worker is failed, never silently re-run (may have side effects)."""
-        with self.engine.begin() as conn:
+        with write_transaction(self.engine) as conn:
             result = conn.execute(update(tables.tasks).where(tables.tasks.c.status == "running").values(
                 status="failed", error_code="interrupted", finished_at=to_iso(self._now())))
         return result.rowcount
 
     def _claim(self):
         t = tables.tasks
-        with self.engine.begin() as conn:
+        with write_transaction(self.engine) as conn:
             row = conn.execute(select(t).where(t.c.status == "queued").order_by(t.c.id).limit(1)).first()
             if row is None:
                 return None
@@ -50,7 +52,7 @@ class TaskQueue:
             return row if claimed.rowcount == 1 else None
 
     def _finish(self, task_id: int, status: str, result: dict | None, code: str | None) -> None:
-        with self.engine.begin() as conn:
+        with write_transaction(self.engine) as conn:
             conn.execute(update(tables.tasks).where(tables.tasks.c.id == task_id).values(
                 status=status, result=json.dumps(result) if result is not None else None,
                 error_code=code[:60] if code else None, finished_at=to_iso(self._now())))
@@ -80,6 +82,7 @@ class TaskQueue:
         if not isinstance(payload, dict):
             return "failed", None, "bad_payload"
         ctx = TaskContext(row.id, row.kind, self.engine, self._now, self.services)
+        token = current_task_id.set(row.id)
         try:
             result = await asyncio.wait_for(invoke(handler, ctx, payload), self.timeout_s)
         except asyncio.TimeoutError:
@@ -89,6 +92,8 @@ class TaskQueue:
         except Exception as exc:
             log.error("task handler failed", extra={"task_id": row.id, "kind": row.kind, "detail": error_detail(exc)})
             return "failed", None, type(exc).__name__
+        finally:
+            current_task_id.reset(token)
         return self._encode(result)
 
     @staticmethod
