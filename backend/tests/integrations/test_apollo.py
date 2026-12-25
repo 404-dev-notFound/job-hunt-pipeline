@@ -326,3 +326,157 @@ def test_a_failed_or_empty_reveal_gives_the_reserved_credit_back(make_service, a
     apollo.email = "sam@example.com"
     service.reveal("J-0001", "p3", True, budget)  # the single credit is still available
     assert IntegrationsStore(engine).get("apollo_state").config["credits_today"] == 1
+
+
+# ------------------------------------------------------------------------------------------------ every reservation is settled
+
+CAPS = ApolloCaps(credits_per_run=2, credits_per_day=2)
+
+
+def stored(engine) -> dict:
+    return IntegrationsStore(engine).get("apollo_state").config
+
+
+def slots(engine, job="J-0001") -> int:
+    return stored(engine)["companies"].get(f"job:{job}", 0)
+
+
+def answer_with(monkeypatch, apollo, outcome) -> None:
+    """Make the enrichment call fail with an exception or answer with a given response."""
+    def handler(request):
+        apollo.calls.append((request.url.path, {}, {}))
+        if isinstance(outcome, Exception):
+            raise outcome
+        return httpx.Response(outcome.status_code, content=outcome.content)
+
+    monkeypatch.setattr(apollo, "handler", handler)
+
+
+def assert_settled(engine, budget, credits: int, job="J-0001") -> None:
+    assert (budget.reserved, budget.spent) == (0, credits)
+    assert stored(engine)["credits_today"] == credits and stored(engine)["credits_total"] == credits
+    assert slots(engine, job) == 0 and stored(engine)["open"] == {}
+
+
+@pytest.mark.parametrize("status", [400, 401, 402, 403, 404, 422, 429, 500, 503])
+def test_an_answered_error_gives_credit_and_slot_back(make_service, apollo, engine, status):
+    service = make_service()
+    budget = service.new_run(CAPS)
+    apollo.enrich_status = status
+    with pytest.raises(ApolloError):
+        service.reveal("J-0001", "p1", True, budget)
+    assert_settled(engine, budget, credits=0)
+
+
+@pytest.mark.parametrize("resolver", [lambda host: [], lambda host: ["10.0.0.1"]], ids=["dns", "blocked"])
+def test_a_request_that_was_never_sent_gives_credit_and_slot_back(make_service, apollo, engine, resolver):
+    service = make_service()
+    service._fetcher._resolve = resolver
+    budget = service.new_run(CAPS)
+    with pytest.raises(ApolloError):
+        service.reveal("J-0001", "p1", True, budget)
+    assert apollo.calls == []
+    assert_settled(engine, budget, credits=0)
+
+
+@pytest.mark.parametrize("outcome", [httpx.ConnectError("refused"), httpx.ConnectTimeout("no route")], ids=["refused", "no-route"])
+def test_being_offline_costs_nothing(monkeypatch, make_service, apollo, engine, outcome):
+    answer_with(monkeypatch, apollo, outcome)
+    service = make_service()
+    budget = service.new_run(CAPS)
+    with pytest.raises(ApolloError, match="could not reach Apollo"):
+        service.reveal("J-0001", "p1", True, budget)
+    assert_settled(engine, budget, credits=0)
+
+
+@pytest.mark.parametrize("outcome", [
+    httpx.ReadTimeout("slow"), httpx.ReadError("reset"), httpx.Response(200, content=b"<html>"), httpx.Response(200, json=[1]),
+    httpx.Response(200, json={"person": ["x"]}), httpx.Response(200, content=b"x" * 9_000_000)],
+    ids=["timeout", "reset", "html", "list", "person-list", "too-large"])
+def test_when_apollo_may_have_charged_the_credit_stays_counted_and_only_the_slot_is_freed(monkeypatch, make_service, apollo, engine, outcome):
+    """The request went out and no usable answer came back. Refunding would let retries spend more than the user's cap."""
+    answer_with(monkeypatch, apollo, outcome)
+    service = make_service()
+    budget = service.new_run(CAPS)
+    for spent in (1, 2):
+        with pytest.raises(ApolloError, match="may have been charged"):
+            service.reveal("J-0001", "p1", True, budget)
+        assert_settled(engine, budget, credits=spent)
+    calls = len(apollo.calls)
+    with pytest.raises(ApolloStopped, match="run"):
+        service.reveal("J-0001", "p1", True, budget)
+    with pytest.raises(ApolloStopped, match="day"):
+        service.reveal("J-0001", "p1", True, service.new_run(CAPS))
+    assert len(apollo.calls) == calls == 2
+
+
+def test_a_contact_that_cannot_be_stored_frees_the_slot_but_keeps_the_spent_credit(make_service, apollo, contacts, engine):
+    service = make_service()
+    budget = service.new_run(CAPS)
+
+    def full(*_args, **_kwargs):
+        raise ValueError("MAX_CONTACTS")
+
+    contacts.add = full
+    with pytest.raises(ValueError, match="MAX_CONTACTS"):
+        service.reveal("J-0001", "p1", True, budget)
+    assert_settled(engine, budget, credits=1)
+
+
+def test_a_job_that_is_full_is_refused_before_any_credit_is_spent(make_service, apollo, engine):
+    from sqlalchemy import insert
+
+    with engine.begin() as conn:
+        conn.execute(insert(tables.jobs).values(job_id="J-0001", status="Queued", created_at="2026-12-09T00:00:00Z"))
+        for name in ("A Example", "B Example"):
+            conn.execute(insert(tables.contacts).values(job_id="J-0001", name=name, source="manual", created_at="2026-12-09T00:00:00Z"))
+    service = make_service()
+    with pytest.raises(ApolloError, match="already has 2 contacts"):
+        service.reveal("J-0001", "p1", True, service.new_run(CAPS))
+    assert apollo.calls == []
+
+
+def test_a_crash_between_reserve_and_settle_frees_the_slot_later_and_never_the_credit(make_service, engine, clock, apollo):
+    service = make_service()
+    for _ in range(2):  # the process died twice while a reveal was under way
+        service._reserve("job:J-0001", service.new_run(CAPS), 2)
+    with pytest.raises(ApolloError, match="per company"):
+        service.reveal("J-0001", "p1", True, service.new_run(ApolloCaps()))
+    clock.advance(minutes=11)
+    service = make_service()
+    assert service.reveal("J-0001", "p1", True, service.new_run(ApolloCaps())) == 1
+    assert slots(engine) == 1 and stored(engine)["open"] == {} and stored(engine)["credits_today"] == 3
+
+
+def test_a_settle_that_fails_hides_neither_the_error_nor_the_contact(make_service, apollo, engine, monkeypatch, clock):
+    service = make_service()
+    budget = service.new_run(CAPS)
+    original = service._store.update_atomic
+    monkeypatch.setattr(service, "_store", type("Busy", (), {
+        "calls": 0,
+        "update_atomic": lambda self, *a, **k: (setattr(self, "calls", self.calls + 1), original(*a, **k) if self.calls % 2 else self.busy())[1],
+        "busy": lambda self: (_ for _ in ()).throw(RuntimeError("too much contention"))})())
+    assert service.reveal("J-0001", "p1", True, budget) == 1
+    apollo.enrich_status = 500
+    with pytest.raises(ApolloError, match="500"):
+        service.reveal("J-0001", "p3", True, budget)
+    assert (budget.reserved, budget.spent) == (0, 1)
+
+
+def test_a_refund_after_midnight_does_not_touch_the_new_days_counter(make_service, engine, clock):
+    clock.advance(hours=13, minutes=55)  # 23:55
+    service = make_service()
+    old = service._reserve("job:J-0001", service.new_run(CAPS), 2)
+    clock.advance(minutes=8)  # 00:03: the reservation is still open, the day counter started over
+    fresh = service.new_run(CAPS)
+    service._reserve("job:J-0002", fresh, 2)
+    service._settle(old, service.new_run(CAPS), charged=False, stored=False)
+    assert stored(engine)["credits_today"] == 1
+
+
+def test_state_written_before_reservations_were_recorded_still_works(make_service, engine):
+    IntegrationsStore(engine).put("apollo_state", {"day": "2026-12-09", "credits_today": 1, "credits_total": 4, "companies": {"job:J-0001": 1}},
+                                  status="internal")
+    service = make_service()
+    service.reveal("J-0001", "p1", True, service.new_run(CAPS))
+    assert stored(engine)["credits_today"] == 2 and stored(engine)["credits_total"] == 5 and slots(engine) == 2

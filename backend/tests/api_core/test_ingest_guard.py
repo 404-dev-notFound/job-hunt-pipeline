@@ -196,3 +196,68 @@ def test_extension_origin_unlocks_no_other_path(tmp_path):
         status, headers, _ = call(app, method, path, [JSON, ("origin", EXT), ("x-app", "1"), ("x-access-token", TOKEN)], b"{}")
         assert status in (403,) or (method == "GET" and status in (200, 401)) or status == 503, (method, path, status)
     assert call(app, "GET", "/api/jobs", [("origin", EXT)])[0] == 401
+
+
+# ------------------------------------------------------------------ siblings, normalisation and the future status route
+
+SIBLINGS = (
+    "/api/ingest/v1/status", "/api/ingest/v1/status/", "/api/ingest/v1/posting", "/api/ingest/v1/postings2", "/api/ingest/v1/postings-x",
+    "/api/ingest/v1/event", "/api/ingest/v1/events/wall", "/api/ingest/v1/tokens", "/api/ingest", "/api/ingest-tokens", "/api/ingest-tokens/1",
+)
+RESPELLINGS = (
+    "/api/ingest/v1/postings//", "/api/ingest/v1/events//", "/api/ingest/v1/Postings", "/api/ingest/v1/POSTINGS", "/api/ingest/v1/EVENTS",
+    "/api/ingest/V1/events", "/api//ingest/v1/postings", "/api/ingest//v1/events", "/api/ingest/v1//events", "//api/ingest/v1/events",
+    "/api/ingest/v1/postings/..", "/api/ingest/v1/postings/../", "/api/ingest/v1/postings/../postings", "/api/ingest/v1/events/../postings",
+    "/api/ingest/v1/postings/.", "/api/ingest/v1/postings/../../../settings", "/api/settings/../ingest/v1/postings", "/x/../api/ingest/v1/events",
+    "/api/ingest/v1/postings/%2e%2e", "/api/ingest/v1/%70ostings", "/api/ingest/v1/postings%00", "/api/ingest/v1/postings\x00", "/api/ingest/v1/postings ",
+    " /api/ingest/v1/postings", "/api/ingest/v1/postings\n", "/api/ingest/v1/postings\t", "\\api\\ingest\\v1\\postings", "/api/ingest/v1\\postings",
+    "/api/ingest/v1/postings?", "/api/ingest/v1/postings?x=1", "/api/ingest/v1/postings#x", "/api/ingest/v1/posting\u017f", "/api/ingest/v1/event\uff53",
+)
+
+
+def test_the_exemption_is_exactly_two_paths():
+    from jhp.api import guards
+
+    assert guards.INGEST_ROUTES == set(EXACT)
+
+
+@pytest.mark.parametrize("path", [*SIBLINGS, *RESPELLINGS])
+def test_siblings_and_respellings_get_no_ingest_exemption(ingest, path):
+    """A valid-looking bearer plus the extension origin opens the two exact POSTs and nothing that resembles them."""
+    app, reached = ingest
+    for method in METHODS:
+        for origin in ([], [("origin", EXT)]):
+            body = b"{}" if method in ("POST", "PUT", "PATCH", "DELETE") else b""
+            status, headers, _ = call(app, method, path, INGEST_OK + origin, body)
+            assert status in (401, 403, 404), (method, path, status)
+            assert method in ("GET", "HEAD", "OPTIONS") or status == 403, "an unsafe method stops at the X-App check"
+            assert not any(k.startswith("access-control-") for k in headers)
+    assert not reached
+
+
+@pytest.mark.parametrize("path", EXACT)
+def test_the_query_string_cannot_widen_or_break_the_exemption(ingest, path):
+    """ASGI splits the query from the path, so `?` never changes which rule applies."""
+    app, reached = ingest
+    assert call(app, "POST", path, INGEST_OK, b"{}")[0] == 200
+    assert call(app, "GET", path, INGEST_OK)[0] == 401
+    assert reached == [("POST", path)]
+
+
+def test_the_planned_status_route_needs_the_access_token_until_it_gets_its_own_exact_rule(ingest):
+    """GET /api/ingest/v1/status is contract-only so far. Whoever implements it adds one exact (method, path) rule."""
+    app, reached = ingest
+    path = "/api/ingest/v1/status"
+    assert call(app, "GET", path, [("authorization", BEARER)])[0] == 401 and not reached
+    assert call(app, "GET", path, [("x-access-token", TOKEN)])[0] == 200
+
+
+def test_the_real_ingest_router_answers_only_the_two_posts_with_a_bearer(tmp_path):
+    """The shipped app with its real routes: no redirect_slashes or path normalisation leads back to an ingest handler."""
+    _config, app = make_env(tmp_path, EXTENSION_ID)
+    app.state.access_token = TOKEN
+    for path in EXACT:
+        assert call(app, "POST", path, INGEST_OK, b"{}")[0] not in (403, 404, 405, 307), "reaches the route (503 or 401 there)"
+    for path in (*SIBLINGS, *RESPELLINGS, *VARIANTS):
+        status, headers, _ = call(app, "POST", path, INGEST_OK, b"{}")
+        assert status == 403 and "location" not in headers, (path, status)

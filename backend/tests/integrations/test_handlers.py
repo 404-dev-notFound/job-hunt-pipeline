@@ -146,3 +146,22 @@ def test_poll_alerts_reads_rss_feeds_and_skips_gmail_when_disconnected(ctx, engi
     IntegrationsStore(engine).put("alerts", {"name": "alerts", "enabled": False, "feeds": ["https://www.google.com/alerts/feeds/1/2"]},
                                   status="off")
     assert handlers.poll_alerts(ctx).rss_errors == []
+
+
+def test_gmail_postings_beyond_the_alerts_step_limit_are_queued_not_dropped(ctx, google, secrets_store, engine, monkeypatch):
+    from jhp.integrations.gmail import GmailIntegration
+    from jhp.pipeline.discover import MAX_ALERT_POSTINGS
+
+    assert handlers.ALERTS_STEP_LIMIT == MAX_ALERT_POSTINGS
+    posting = load_fixture("normalized_posting.json")
+    found = [posting.model_copy(update={"url": f"https://jobs.example.com/{n}"}) for n in range(MAX_ALERT_POSTINGS + 30)]
+
+    def read(self, deliver=None):
+        deliver(found)
+        return found, None
+
+    monkeypatch.setattr(GmailIntegration, "read_new_postings", read)
+    returned = handlers.AlertsSourceImpl(ctx).poll()
+    assert returned == found[:MAX_ALERT_POSTINGS]
+    queued = [parse_inbox_payload(r["payload"]).url for r in table_rows(engine, tables.inbox)]
+    assert queued == [p.url for p in found[MAX_ALERT_POSTINGS:]]
