@@ -83,4 +83,5 @@ def test_task_queue_inserts_only_kind_payload_created_at(engine):
         row = conn.execute(select(tables.tasks).where(tables.tasks.c.id == task_id)).mappings().one()
     assert row["kind"] == "test_ai_key" and row["status"] == "queued" and row["result"] is None
     assert row["payload"] == '{"provider": "anthropic"}'
+    assert queue.status(task_id) == "queued" and queue.status(task_id + 1) is None
     assert row["created_at"].endswith("+00:00") or row["created_at"].endswith("Z")

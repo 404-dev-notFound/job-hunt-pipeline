@@ -129,3 +129,33 @@ def test_from_env_reads_the_token_file_and_rejects_a_malformed_one(tmp_path: Pat
     token_file.write_text("short", encoding="ascii")
     with pytest.raises(ScannerError):
         HttpScannerClient.from_env({"JHP_SCANNER_TOKEN_FILE": str(token_file)})
+
+
+def test_a_deeply_nested_line_is_skipped_not_fatal() -> None:
+    ok = json.dumps({"type": "summary", "sources_ok": 0, "sources_failed": [], "elapsed_s": 0.1})
+    client = _client(lambda _r: _ndjson(["[" * 50_000, '{"type":' * 50_000, ok]))
+    assert [type(line) for line in client.scan(_request())] == [SummaryLine]
+    assert client.skipped_lines == 2
+
+
+def test_a_deeply_nested_answer_is_a_scanner_error() -> None:
+    client = _client(lambda _r: httpx.Response(200, content=b"[" * 50_000))
+    with pytest.raises(ScannerError):
+        client.fetch_posting("https://jobs.example.com/acme/openings/1042")
+
+
+def test_no_error_message_ever_contains_the_token(tmp_path) -> None:
+    def leaky(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError(f"cannot send {dict(request.headers)}")
+
+    errors = []
+    for call in (lambda c: list(c.scan(_request())), lambda c: c.fetch_posting("https://jobs.example.com/1")):
+        with pytest.raises(ScannerError) as err:
+            call(_client(leaky))
+        errors.append(str(err.value))
+    malformed = "Z" * 63
+    token_file = tmp_path / "scanner.token"
+    token_file.write_text(malformed, encoding="ascii")
+    with pytest.raises(ScannerError) as err:
+        HttpScannerClient.from_env({"JHP_SCANNER_TOKEN_FILE": str(token_file)})
+    assert malformed not in str(err.value) and all(TOKEN not in message for message in errors)

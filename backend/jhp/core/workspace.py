@@ -28,17 +28,33 @@ class WorkspaceStatus:
     hint: str | None
 
 
+def _is_read_only_mount(path: Path) -> bool:
+    return os.name == "posix" and bool(os.statvfs(path).f_flag & os.ST_RDONLY)
+
+
+def write_hint(owner: int | None, mode: int, *, uid: int | None, writable: bool, read_only_mount: bool) -> str | None:
+    """How to fix a workspace the worker cannot write, or None. For logs only: `writable` stays what the kernel says.
+
+    The api mounts the folder read-only on purpose, so there the owner and mode are judged instead (api and worker run
+    as the same uid). Docker Desktop shows bind mounts as owned by root with mode 777, which works.
+    """
+    allowed = 0o300 if owner == uid else 0o003
+    if writable or (read_only_mount and mode & allowed == allowed):
+        return None
+    if owner is not None and owner != uid:
+        return (f"workspace is owned by uid {owner} but the service runs as uid {uid}; "
+                f"run `sudo chown -R {SERVICE_UID}:{SERVICE_UID} workspace` (or `chmod -R a+rwX workspace`)")
+    return "workspace is not writable by this service"
+
+
 def inspect_workspace(path: Path) -> WorkspaceStatus:
     if not path.is_dir():
         return WorkspaceStatus(False, False, False, None, f"workspace {path} does not exist: run `make workspace`")
-    owner = path.stat().st_uid if os.name == "posix" else None
+    info = path.stat()
+    owner = info.st_uid if os.name == "posix" else None
     readable, writable = os.access(path, os.R_OK | os.X_OK), os.access(path, os.W_OK | os.X_OK)
-    hint = None
-    if not writable and owner is not None and owner != os.getuid():
-        hint = (f"workspace is owned by uid {owner} but the service runs as uid {os.getuid()}; "
-                f"run `sudo chown -R {SERVICE_UID}:{SERVICE_UID} workspace` (or `chmod -R a+rwX workspace`)")
-    elif not writable:
-        hint = "workspace is not writable by this service"
+    uid = os.getuid() if os.name == "posix" else None
+    hint = write_hint(owner, info.st_mode, uid=uid, writable=writable, read_only_mount=_is_read_only_mount(path))
     return WorkspaceStatus(True, readable, writable, owner, hint)
 
 

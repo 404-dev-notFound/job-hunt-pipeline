@@ -12,6 +12,7 @@ from jhp.cv.diff import compute_diff
 from jhp.cv.documents import BlobStore, DocumentStore
 from jhp.cv.facts import FactStore
 from jhp.cv.ports import JobContext
+from jhp.cv.slots import parse_slots
 from tests.cv.fakes import FakeJobs, FakeLLM, FakeProfile, FakeRender
 from tests.cv.pdfs import pdf_files
 from tests.cv.sample_tex import EMAIL, sample_cv
@@ -84,6 +85,22 @@ def test_tailored_build_end_to_end(world):
     assert render.compiled[-1]["main.tex"].decode() == tex
     changes = compute_diff(sample_cv(), tex)
     assert {c.kind for c in changes} == {"bullet", "skills"}
+
+
+def test_a_reorder_only_reply_gives_a_tailored_cv(world):
+    bullets = parse_slots(sample_cv()).entries[0].bullets
+    reply = {"summary": None, "skills": [], "entries": [{"entry_id": "exp-0", "dropped_slot_ids": [], "bullets": [
+        {"slot_id": b.id, "text": b.text, "fact_ids": [1]} for b in reversed(bullets)]}]}
+    result = build(pipeline(world, reply)[0])
+    assert not result.base_used and result.fallbacks == 0
+    tex = stored_tex(world, result)
+    assert sorted(tex.splitlines()) == sorted(sample_cv().splitlines()) and tex != sample_cv()  # same words, new order
+
+
+def test_a_reply_without_changes_says_so(world):
+    result = build(pipeline(world, {"summary": None, "entries": [], "skills": []})[0])
+    codes = {c.code for c in result.guard_report.checks}
+    assert result.base_used and "no_changes" in codes and "too_many_fallbacks" not in codes
 
 
 def test_prompt_hygiene_unconfirmed_facts_and_untrusted_posting(world):

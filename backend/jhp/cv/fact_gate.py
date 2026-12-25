@@ -167,6 +167,7 @@ class GateOutcome:
     fallbacks: int
     edits: int
     structural_failure: bool
+    rearranged: bool = False  # bullets moved or dropped: a real change, but no wording to ground
 
     @property
     def fallback_ratio(self) -> float:
@@ -174,7 +175,11 @@ class GateOutcome:
 
     @property
     def use_base(self) -> bool:
-        return self.structural_failure or self.edits == 0 or self.fallback_ratio > FALLBACK_LIMIT
+        return self.structural_failure or self.unchanged or self.fallback_ratio > FALLBACK_LIMIT
+
+    @property
+    def unchanged(self) -> bool:
+        return self.edits == 0 and not self.rearranged
 
 
 @dataclass
@@ -189,6 +194,7 @@ class _Run:
     fallbacks: int = 0
     edits: int = 0
     structural: bool = False
+    rearranged: bool = False
 
     def structure(self, code: str, message: str, slot_id: str | None = None) -> None:
         self.structural = True
@@ -239,7 +245,8 @@ def gate_payload(payload: TailoredCV, smap: SlotMap, facts: Sequence[FactCard], 
     summary = _gate_summary(run, payload)
     entries = [e for e in (_gate_entry(run, entry) for entry in payload.entries) if e is not None]
     skills = [s for s in (_gate_skills(run, skill) for skill in payload.skills) if s is not None]
-    return GateOutcome(TailoredCV(summary=summary, entries=entries, skills=skills), run.checks, run.fallbacks, run.edits, run.structural)
+    return GateOutcome(TailoredCV(summary=summary, entries=entries, skills=skills), run.checks, run.fallbacks, run.edits, run.structural,
+                       run.rearranged)
 
 
 def _gate_summary(run: _Run, payload: TailoredCV) -> SlotText | None:
@@ -281,13 +288,16 @@ def _gate_entry(run: _Run, edit: EntryEdit) -> EntryEdit | None:
         elif base is not None and len(base.text) <= MAX_SLOT_TEXT:
             kept.append(SlotText(slot_id=base.id, text=base.text, fact_ids=b.fact_ids))  # base text stays in place
     listed = [b.slot_id for b in kept if b.slot_id]
-    reordered = listed != [b.id for b in entry.bullets if b.id in listed]
+    dropped = set(edit.dropped_slot_ids)
+    order = listed + [b.id for b in entry.bullets if b.id not in listed and b.id not in dropped]  # as apply_edits renders it
+    reordered = order != [b.id for b in entry.bullets if b.id not in dropped]
     needs_structure = bool(edit.dropped_slot_ids) or any(b.slot_id is None for b in kept) or reordered
     if needs_structure and not entry.contiguous:
         run.checks.append(GuardCheck(code="bullet_fallback", severity="warn", message="entry layout allows in-place edits only", slot_id=entry.id))
         run.fallbacks += 1
         run.edits += 1
         return None
+    run.rearranged = run.rearranged or bool(dropped) or reordered
     return EntryEdit(entry_id=entry.id, bullets=kept, dropped_slot_ids=list(edit.dropped_slot_ids))
 
 

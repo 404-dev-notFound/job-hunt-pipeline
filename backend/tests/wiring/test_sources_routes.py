@@ -53,3 +53,22 @@ def test_add_url_queues_a_detect_task_and_fetches_nothing(real_app):
     assert task.kind == "detect_source" and json.loads(task.payload) == {"url": "https://boards.greenhouse.io/acme", "name": "Acme"}
     for bad in ("http://boards.greenhouse.io/acme", "javascript:alert(1)", "not a url"):
         assert client.post("/api/sources/add-url", headers=creds(app), json={"url": bad}).status_code == 422, bad
+
+
+def test_custom_sources_with_a_private_address_or_absurd_nesting_are_refused_and_not_stored(real_app):
+    app, client, _ = real_app
+    for entry in ({"careers_url": "https://169.254.169.254/latest/meta-data/"}, {"rss": {"url": "http://feeds.example.com/x"}}):
+        response = client.post("/api/sources/custom", headers=creds(app), json={
+            "name": "bad", "kind": "careers_page", "provider": "html-list", "entry": entry})
+        assert response.status_code == 422 and "169.254" not in response.text
+    nested = '{"name": "deep", "kind": "rss", "provider": "rss", "entry": {"x": %s}}' % ("[" * 990 + "]" * 990)
+    assert client.post("/api/sources/custom", headers=creds(app), content=nested).status_code == 422
+    assert all(s["name"] not in ("bad", "deep") for s in client.get("/api/sources", headers=creds(app)).json())
+
+
+def test_source_ids_outside_the_database_range_are_refused(real_app):
+    app, client, _ = real_app
+    for bad in (2**70, 2**63, 0, -1):
+        response = client.patch("/api/sources", json={"source_ids": [1, bad], "enabled": False}, headers=creds(app))
+        assert response.status_code == 422, bad
+    assert client.patch("/api/sources", json={"source_ids": [2**63 - 1], "enabled": False}, headers=creds(app)).json() == {"updated": 0}

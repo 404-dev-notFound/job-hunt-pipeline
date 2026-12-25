@@ -18,8 +18,8 @@ class InboxSink:
     def __init__(self, engine: Engine, clock: Clock | None = None) -> None:
         self._writer = InboxWriter(engine, clock)
 
-    def add(self, posting: NormalizedPosting) -> None:
-        self._writer.add(posting, client_id_for(posting.origin, posting.url))
+    def add(self, posting: NormalizedPosting) -> bool:
+        return self._writer.add(posting, client_id_for(posting.origin, posting.url))
 
 
 class NetworkLogSink:

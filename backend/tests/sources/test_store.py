@@ -117,3 +117,8 @@ def test_scan_cycles_record_the_outcome(engine, store):
     with engine.connect() as conn:
         got = conn.execute(select(tables.scan_cycles)).one()
     assert (got.run_id, got.sources_total, got.sources_ok, got.postings_new) == (4, 3, 2, 5) and got.finished_at
+
+
+def test_the_failure_limit_is_five():
+    """Pinned as a number: users are told "5 failures in a row", and every other test uses the constant."""
+    assert AUTO_DISABLE_AFTER == 5
