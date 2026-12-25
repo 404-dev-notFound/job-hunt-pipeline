@@ -46,6 +46,8 @@ createServer(async (req, res) => {
   }
   if (path === "/v1/fetch-posting") {
     const response = JSON.parse(fixture("fetch_posting_response.json"));
+    // The contract fixture's text is one line; the app does not judge a job on a text that short.
+    response.job.descriptionText += " You will own data pipelines, model evaluation and monitoring with a small product team.".repeat(6);
     try {
       const url = JSON.parse(body).url;
       if (typeof url === "string") response.job.url = url;
