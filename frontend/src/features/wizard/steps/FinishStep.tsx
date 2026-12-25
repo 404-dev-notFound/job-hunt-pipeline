@@ -11,7 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { PROVIDER_NAME } from "@/lib/ai-providers";
 import { friendlyError, reasonText } from "@/lib/friendly-error";
 import { useProfile } from "../api";
-import { capDraft, CapsFields, editedCaps, parseCaps } from "../CapsFields";
+import { CapsFields, parseCaps, useCapsDraft } from "../CapsFields";
 import { useWizard } from "../controller";
 import { useScheduleAnswers } from "../schedule-answers";
 import { StepFrame } from "../StepFrame";
@@ -55,8 +55,7 @@ export function FinishStep() {
   const profile = useProfile();
   const sources = useSources();
   const runNow = useRunNow();
-  const [initialCaps] = useState(() => capDraft(ai.caps ?? {}));
-  const [caps, setCaps] = useState(initialCaps);
+  const { draft: caps, setDraft: setCaps, edited: editedCaps, markSaved } = useCapsDraft(ai.caps ?? {});
   const schedule = useScheduleAnswers();
   // null until the user touches the switch: then it follows the live schedule, which Settings may have changed.
   const [choice, setChoice] = useState<boolean | null>(null);
@@ -84,7 +83,8 @@ export function FinishStep() {
   const complete = async (): Promise<boolean> => {
     // Everything is read again at the moment of saving, so a limit or the schedule changed in Settings or in another tab is kept.
     // "enable" is applied together with the saved schedule times, which the save takes from the live schedule once it was applied.
-    const edited = editedCaps(caps, initialCaps);
+    const sent = caps;
+    const edited = editedCaps();
     const state = await save({
       blocks: {
         ai: ({ settings: live }) => ({ provider: live.ai?.provider, models: live.ai?.models, quality_opus: live.ai?.quality_opus, caps: { ...live.ai?.caps, ...edited } }),
@@ -93,6 +93,7 @@ export function FinishStep() {
       complete: [STEP],
       step: STEP,
     });
+    if (state !== null) markSaved(sent);
     return state !== null;
   };
   const finishOnly = async () => {

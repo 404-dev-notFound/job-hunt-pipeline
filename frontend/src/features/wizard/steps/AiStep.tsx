@@ -12,7 +12,7 @@ import { useAnnouncer } from "@/lib/announcer";
 import { BRIDGE_WARNING, KEY_LABEL, SECRET_FOR, STATUS_TEXT, type Provider } from "@/lib/ai-providers";
 import { friendlyError } from "@/lib/friendly-error";
 import { taskResult, type BlockInput } from "../api";
-import { capDraft, CapsFields, capsText, editedCaps, parseCaps } from "../CapsFields";
+import { CapsFields, capsText, parseCaps, useCapsDraft } from "../CapsFields";
 import { useWizard } from "../controller";
 import { asBlock } from "../steps";
 import { StepFrame } from "../StepFrame";
@@ -59,8 +59,7 @@ export function AiStep() {
   const { toast, announce } = useAnnouncer();
   const [provider, setProvider] = useState<Provider>(ai.provider ?? "anthropic");
   const [opus, setOpus] = useState(ai.quality_opus ?? false);
-  const [initialCaps] = useState(() => capDraft(ai.caps ?? {}));
-  const [caps, setCaps] = useState(initialCaps);
+  const { draft: caps, setDraft: setCaps, edited: editedCaps, markSaved } = useCapsDraft(ai.caps ?? {});
   const [test, setTest] = useState<TestState>({ kind: "idle" });
 
   const secretName = SECRET_FOR[provider];
@@ -68,7 +67,7 @@ export function AiStep() {
   const hasKey = secretName === null || Boolean(info?.last4);
   const parsedCaps = parseCaps(caps, ai.caps ?? {});
   // Built from the live settings at the moment of saving: a limit changed in Settings or another tab is kept unless it was edited here.
-  const edited = editedCaps(caps, initialCaps);
+  const edited = editedCaps();
   const block: Record<string, BlockInput> = { ai: ({ settings: live }) => ({ provider, models: live.ai?.models ?? {}, quality_opus: opus, caps: { ...live.ai?.caps, ...edited } }) };
   // A replaced key goes back to "untested" on its own record, so both must be fine.
   const working = ai.provider === provider && ai.status === "ok" && (secretName === null || info?.status === "ok");
@@ -81,6 +80,7 @@ export function AiStep() {
       setTest({ kind: "idle" });
       return;
     }
+    markSaved(caps);
     let outcome: TestState;
     try {
       const { task_id } = await call("post_api_wizard_test_ai");

@@ -124,3 +124,40 @@ describe("limits and source choices changed elsewhere are not undone", () => {
     expect(state.settings.sources_tiers).toMatchObject({ t2: true, t4: true });
   });
 });
+
+describe("a limit set back to its first value is saved again", () => {
+  const original = (state: ReturnType<typeof finishedOnce>) => state.settings.ai!.caps!.usd_per_day!;
+
+  it("last step: 3 -> 10 saved, then back to 3 and saved", async () => {
+    const state = finishedOnce(false);
+    const first = original(state);
+    renderApp("/setup/9");
+    const perDay = await screen.findByLabelText("Per day (USD)");
+    await userEvent.clear(perDay);
+    await userEvent.type(perDay, "10");
+    await click("Finish without a run");
+    await screen.findByText(/Setup is saved/);
+    expect(state.settings.ai?.caps?.usd_per_day).toBe(10);
+    await userEvent.clear(perDay);
+    await userEvent.type(perDay, String(first));
+    await click("Finish without a run");
+    await waitFor(() => expect(state.settings.ai?.caps?.usd_per_day).toBe(first));
+  });
+
+  it("AI step: 10 saved by the test, back to the first value, Continue", async () => {
+    const state = finishedOnce(false);
+    const first = original(state);
+    renderApp("/setup/1");
+    const perDay = await screen.findByLabelText("Per day (USD)");
+    await userEvent.clear(perDay);
+    await userEvent.type(perDay, "10");
+    await click("Test key");
+    await screen.findByTestId("test-result");
+    expect(state.settings.ai?.caps?.usd_per_day).toBe(10);
+    await userEvent.clear(perDay);
+    await userEvent.type(perDay, String(first));
+    await click("Continue");
+    await screen.findByRole("heading", { level: 2, name: "Apollo contacts" });
+    expect(state.settings.ai?.caps?.usd_per_day).toBe(first);
+  });
+});
