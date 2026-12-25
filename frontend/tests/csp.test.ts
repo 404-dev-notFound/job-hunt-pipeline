@@ -39,9 +39,10 @@ describe("CSP and privacy guards (source level)", () => {
     }
   });
 
-  it("locks page scrolling from the stylesheet and does not use Radix parts that inject a <style> element", () => {
-    expect(readFileSync(join(SRC, "styles", "index.css"), "utf8")).toMatch(/body\[data-scroll-locked\]\s*\{[^}]*overflow:\s*hidden/);
-    for (const file of files) expect(readFileSync(file, "utf8"), file).not.toMatch(/\.Viewport\b/);
+  it("locks page scrolling and hides the select list's scrollbar from the stylesheet (inline <style> is blocked)", () => {
+    const css = readFileSync(join(SRC, "styles", "index.css"), "utf8");
+    expect(css).toMatch(/body\[data-scroll-locked\]\s*\{[^}]*overflow:\s*hidden/);
+    expect(css).toMatch(/\[data-radix-select-viewport\]\s*\{[^}]*scrollbar-width:\s*none/);
   });
 
   it("fetches only relative API paths", () => {

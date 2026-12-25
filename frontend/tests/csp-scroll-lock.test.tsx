@@ -30,13 +30,15 @@ describe("overlays lock page scrolling without injecting a style element", () =>
     expect(injectedStyles()).toBe(before);
   });
 
-  it("Select list", async () => {
+  it("Select list: the only style element is Radix's scrollbar rule for its viewport (kept for keyboard use, mirrored in index.css)", async () => {
     renderApp("/settings");
     await userEvent.click(await screen.findByRole("tab", { name: "Appearance" }));
     const before = injectedStyles();
     await userEvent.click(screen.getByRole("combobox", { name: "Animation" }));
     await screen.findByRole("option", { name: "Reduce motion" });
     expect(document.body).toHaveAttribute(LOCK);
-    expect(injectedStyles()).toBe(before);
+    const added = [...document.querySelectorAll("style")].map((s) => s.textContent ?? "");
+    expect(added.length - before).toBeLessThanOrEqual(1);
+    for (const css of added) expect(css).toMatch(/^\[data-radix-select-viewport\]\{scrollbar-width:none/);
   });
 });
