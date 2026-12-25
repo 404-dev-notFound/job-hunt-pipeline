@@ -71,8 +71,8 @@ async def test_evaluate_computes_the_number_in_code_and_queues(scorer, engine, i
 
 async def test_below_threshold_evaluation_is_parked(scorer, engine, ingest_job):
     job = ingest_job()
-    record = await scorer.evaluate(job)  # fixture evaluation lands at 68
-    assert record.fit_100 == 69 and job_status(engine, job) == "Below threshold"
+    record = await scorer.evaluate(job)  # fixture evaluation lands at 79, one point under the cutoff
+    assert record.fit_100 == 79 and job_status(engine, job) == "Below threshold"
 
 
 @pytest.mark.parametrize("method", ["triage", "evaluate"])
@@ -91,7 +91,7 @@ async def test_gate_fail_skip_number_unchanged_end_to_end(scorer, engine, ingest
     router.answers["contracts.models.Evaluation"] = answers
     job = ingest_job(description_text="Python, PyTorch, SQL. Dubai office. Fluent Polish is required for the Warsaw team.")
     record = await scorer.evaluate(job)
-    assert record.verdict == "Skip (gate)" and record.fit_100 == 69
+    assert record.verdict == "Skip (gate)" and record.fit_100 == 79
     assert job_status(engine, job) == "Below threshold"
 
 

@@ -29,7 +29,7 @@ from sqlalchemy import Engine, func, insert, select
 
 from jhp.scoring.bands import NOT_AUTO_PREPARED, band_for_fit, triage_verdict
 from jhp.scoring.evaluate import EvalContext, EvaluationResult, sanitize_model_text, score_evaluation, verified_evaluation
-from jhp.scoring.triage import TRIAGE_WEIGHTS, compute_triage_5
+from jhp.scoring.triage import TRIAGE_WEIGHTS, compute_triage_5, drop_silence
 from jhp.scoring.weights import RUBRIC_VERSION, ScoreInputError
 from jhp.security.gate import UNTRUSTED_TEXT_MAX_CHARS, GuardedText, escape_delimiters, guard_text_for_llm, max_severity
 
@@ -173,11 +173,12 @@ class SqlScorer:
         spec = self.prompts.triage()
         result = await self._call(spec, Tier.TRIAGE, _TRIAGE_MODEL, profile, untrusted)
         out: TriageOutput = self._parse(TriageOutput, result.parsed)
-        triage_5 = compute_triage_5(out)
+        counted = drop_silence(out, guarded.text)  # flags for what the posting does not say cost nothing
+        triage_5 = compute_triage_5(counted)
         fit = round(triage_5 * 20)
         verdict = triage_verdict(triage_5)
         record = ScoreRecord(fit_100=fit, score_5=triage_5, band=band_for_fit(fit), verdict=f"Triage {verdict}",
-                             confidence="low", penalties=min(30, 10 * len(out.soft_flags)),
+                             confidence="low", penalties=min(30, 10 * len(counted.soft_flags)),
                              weights_used={k: float(v * 100) for k, v in TRIAGE_WEIGHTS.items()})
         self._store(job_id, "triage", record, triage_5=triage_5, result=result, spec=spec, profile=profile,
                     input_hash=self._hash(untrusted, profile), risk=[{"code": c, "severity": "soft"} for c in out.soft_flags])
