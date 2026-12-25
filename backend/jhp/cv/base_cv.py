@@ -1,42 +1,29 @@
 """The CV a job starts from: the user's own .tex, or the one generated from confirmed facts, always with a PDF.
 
-A generated base is rebuilt from the current facts on every build, so an older or outdated one repairs itself. It is
-laid out in the roomiest density that fits the page target. A user's own file is never rewritten: when it does not
+A generated base is rebuilt from the current facts on every build, so an older or outdated one repairs itself. The stored
+file always holds every fact; what a job gets is fitted to the page target (jhp.cv.fit). A user's own file is never rewritten: when it does not
 compile, the job gets the generated CV instead and the report says why.
 """
 from __future__ import annotations
 
-import asyncio
 import uuid
-from collections.abc import Sequence
+from collections.abc import MutableMapping, Sequence
 from dataclasses import dataclass, field
 
 from contracts.api_models import DocumentCreate
-from contracts.models import FactCard, GuardCheck, RenderLimits
+from contracts.models import FactCard, GuardCheck, Profile
 from contracts.ports import ProfileRepo, RenderClient
 
-from jhp.cv.bootstrap import DENSITIES, bootstrap_base_tex
+from jhp.cv.bootstrap import GeneratedCv
 from jhp.cv.documents import BlobStore, DocumentRow, DocumentStore, StorageError
 from jhp.cv.fact_groups import experience_months
+from jhp.cv.fit import Compiled, check, compile_tex, fit, generate_all
 from jhp.cv.latex_policy import scan_tex
 
 GENERATED_BASE = "blobs/cv/bootstrap/"  # uploads never land here, whatever the user's file is called
 ONE_PAGE_MONTHS = 36
 MAX_TARGET_PAGES = 2
-RENDER_PAGES = 10  # the sidecar's own ceiling: a CV over the user's cap is still delivered, with a warning
-
-
-def check(code: str, severity: str, message: str, slot_id: str | None = None) -> GuardCheck:
-    return GuardCheck(code=code, severity=severity, message=message[:300], slot_id=slot_id)
-
-
-@dataclass(frozen=True)
-class Compiled:
-    """A compile result as the render sidecar reports it: the PDF, its text layer (read in the sandbox) and page count."""
-
-    pdf: bytes
-    text: str
-    pages: int
+DEFAULT_MAX_PAGES: int = Profile.model_fields["max_cv_pages"].default
 
 
 @dataclass
@@ -45,22 +32,18 @@ class BaseCv:
     compiled: Compiled | None = None
     substitute: bool = False  # the user's own file did not compile and this is the generated CV
     checks: list[GuardCheck] = field(default_factory=list)
+    versions: tuple[GeneratedCv, ...] = ()  # a generated CV: the complete one in every layout, to tailor from
+    layout: int = 0
 
 
 def page_target(cards: Sequence[FactCard], max_pages: int) -> int:
-    """One page below three years of experience, else two; never more than the profile allows."""
+    """One page below three years of experience, else two; never more than the profile allows. A profile that allows more
+    than the default asks for a longer CV. The default itself says nothing: every profile stores it."""
+    if max_pages > DEFAULT_MAX_PAGES:
+        return MAX_TARGET_PAGES
     months = experience_months(cards)
     target = 1 if months is not None and 0 < months < ONE_PAGE_MONTHS else MAX_TARGET_PAGES
     return min(target, max_pages)
-
-
-async def compile_tex(render: RenderClient, tex: str) -> tuple[Compiled | None, str]:
-    """(result, '') or (None, machine code). The TeX log stays out: it quotes the CV."""
-    outcome = await asyncio.to_thread(render.compile, {"main.tex": tex.encode("utf-8")}, RenderLimits(max_pages=RENDER_PAGES))
-    pdf = outcome.files.get("cv.pdf") if outcome.ok else None
-    if pdf is None:
-        return None, outcome.error_code or "no_output"
-    return Compiled(pdf, outcome.files.get("text.txt", b"").decode("utf-8", "replace"), outcome.pages or 0), ""
 
 
 def read_base(docs: DocumentStore, blobs: BlobStore, document_id: int | None) -> tuple[DocumentRow, str] | str:
@@ -91,6 +74,7 @@ class BaseCvSource:
     docs: DocumentStore
     blobs: BlobStore
     profile: ProfileRepo
+    memo: MutableMapping[tuple[str, int], BaseCv] = field(default_factory=dict)  # the last fitted CV: the same for every job
 
     async def load(self, cards: Sequence[FactCard]) -> BaseCv:
         profile = self.profile.get()
@@ -103,8 +87,8 @@ class BaseCvSource:
             base = await self._generated(cards, target)
             if base.tex is None:  # no confirmed name any more: keep what is stored
                 base = await self._as_is(tex)
-            elif base.tex != tex:
-                store_generated(self.docs, self.blobs, self.profile, base.tex)
+            elif base.versions[0].tex != tex:
+                store_generated(self.docs, self.blobs, self.profile, base.versions[0].tex)
             return base
         base = await self._as_is(tex)
         if base.compiled is not None:
@@ -120,18 +104,20 @@ class BaseCvSource:
         return BaseCv(tex, compiled, checks=[] if compiled else [_failed(code)])
 
     async def _generated(self, cards: Sequence[FactCard], target: int) -> BaseCv:
-        best, code = BaseCv(), ""
-        for density in DENSITIES:
-            try:
-                tex = bootstrap_base_tex(cards, density)
-            except ValueError:
-                return BaseCv()
-            compiled, code = await compile_tex(self.render, tex)
-            if best.tex is None or (compiled and (best.compiled is None or compiled.pages < best.compiled.pages)):
-                best = BaseCv(tex, compiled)
-            if compiled and compiled.pages <= target:
-                break
-        return best if best.compiled else BaseCv(best.tex, None, checks=[_failed(code)])
+        try:
+            versions = generate_all(cards)
+        except ValueError:
+            return BaseCv()
+        key = (versions[0].tex, target)
+        if key in self.memo:
+            return self.memo[key]
+        fitted = await fit(self.render, versions, target)
+        base = BaseCv(fitted.tex, fitted.compiled, checks=fitted.checks if fitted.compiled else [_failed(fitted.code)], versions=versions,
+                      layout=fitted.step.layout)
+        if base.compiled is not None:
+            self.memo.clear()
+            self.memo[key] = base
+        return base
 
 
 def _failed(code: str) -> GuardCheck:

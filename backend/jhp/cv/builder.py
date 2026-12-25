@@ -19,7 +19,7 @@ from pydantic import ValidationError
 
 from jhp.cv import prompts
 from jhp.cv.ats_check import ats_check
-from jhp.cv.base_cv import BaseCvSource, Compiled, check, compile_tex, page_target
+from jhp.cv.base_cv import BaseCv, BaseCvSource, page_target
 from jhp.cv.cv_guard import check_tex
 from jhp.cv.diff import GROUNDED
 from jhp.cv.documents import BlobStore, DocumentStore
@@ -27,6 +27,7 @@ from jhp.cv.fact_groups import with_entries
 from jhp.cv.fact_gate import GateConfig, blocked, gate_payload
 from jhp.cv.facts import FactStore
 from jhp.cv.file_names import cv_file_stem
+from jhp.cv.fit import Compiled, Fitted, check, compile_tex, fit
 from jhp.cv.latex_policy import scan_tex
 from jhp.cv.ports import JobContextProvider
 from jhp.cv.slots import EditError, SlotMap, apply_edits, in_slot_spelling, parse_slots, payload_to_edits, without_longer_text
@@ -68,6 +69,7 @@ class CvPipeline:
     profile: ProfileRepo
     now: Callable[[], datetime]
     gate: GateConfig = field(default_factory=GateConfig)
+    base_memo: dict[tuple[str, int], BaseCv] = field(default_factory=dict)
 
     async def build(self, job_id: str, *, tailor: bool = True) -> BuildResult:
         """Prepare the CV of one job. `tailor=False` rebuilds the files from the base CV without calling the AI."""
@@ -75,7 +77,7 @@ class CvPipeline:
         if ctx is None:
             raise LookupError(f"unknown job {job_id}")
         cards = self.facts.list()
-        base = await BaseCvSource(self.render, self.docs, self.blobs, self.profile).load(cards)
+        base = await BaseCvSource(self.render, self.docs, self.blobs, self.profile, self.base_memo).load(cards)
         cap = self.profile.get().max_cv_pages
         pages = _Pages(page_target(cards, cap), cap)
         out = _Out(job_id, application_folder(job_id, ctx.company, ctx.role), cv_file_stem(_name(cards), ctx.company, ctx.role), pages)
@@ -86,16 +88,17 @@ class CvPipeline:
         elif not tailor:
             attempt = _Attempt(checks=[check("not_tailored", "info", "rebuilt from the base CV without the AI")])
         else:
-            attempt = await self._tailor(ctx, base.tex, with_entries(cards), pages, base.compiled)
+            attempt = await self._tailor(ctx, base, with_entries(cards), pages)
         checks = [*base.checks, *attempt.checks]
         if attempt.tex is None:
             return self._finish(out, base.tex, base.compiled, checks, attempt.fallbacks, "base_used")
-        return self._finish(out, attempt.tex, attempt.compiled, checks, attempt.fallbacks, "tailored")
+        return self._finish(out, attempt.tex, attempt.compiled, attempt.checks if base.versions else checks, attempt.fallbacks, "tailored")
 
     # -- steps -----------------------------------------------------------------------------------
 
-    async def _tailor(self, ctx, base_tex: str, confirmed: list[FactCard], pages: _Pages, base: Compiled) -> _Attempt:
+    async def _tailor(self, ctx, base: BaseCv, confirmed: list[FactCard], pages: _Pages) -> _Attempt:
         out = _Attempt()
+        base_tex = base.versions[0].tex if base.versions else base.tex  # a generated CV is tailored from all facts, then fitted
         smap = parse_slots(base_tex)
         if not smap.bullet_slots:
             out.checks.append(check("slots_unsupported", "info", "this CV layout has no editable slots; the base CV is used"))
@@ -120,22 +123,34 @@ class CvPipeline:
         tex = self._apply(smap, final, out)
         if tex is None:
             return out
-        compiled = await self._compile_tailored(tex, out)
-        if compiled and compiled.pages > pages.allowed(base):
-            shorter = without_longer_text(smap, final)
-            short = self._apply(smap, shorter, out)
-            if short is not None and short not in (tex, base_tex):
-                out.checks.append(check("shortened_to_fit", "info", "longer wording was left out to keep the page count"))
-                final, tex, compiled = shorter, short, await self._compile_tailored(short, out)
+        notes: list[GuardCheck] = []  # how it was fitted: reported only when this CV is the one delivered
+        if base.versions:
+            fitted = await fit(self.render, base.versions, pages.allowed(base.compiled), final, start=base.layout)
+            final, tex, compiled, notes = _without_cut(fitted), fitted.tex, fitted.compiled, fitted.checks
+            if compiled is None:
+                out.checks.append(_not_compiled(fitted.code))
+        else:
+            final, tex, compiled = await self._fit_own(smap, final, tex, pages.allowed(base.compiled), out)
         if compiled is None:
             return out
         email = EMAIL.search(smap.tex)
-        found = ats_check(compiled.text, compiled.pages, max_pages=pages.cap, required=[email.group(0)] if email else [], base_text=base.text)
+        found = ats_check(compiled.text, compiled.pages, max_pages=pages.cap, required=[email.group(0)] if email else [], base_text=base.compiled.text)
         out.checks.extend(found)
         if not blocked(found):
             out.tex, out.compiled = tex, compiled
-            out.checks.extend(_grounded(smap, final))
+            out.checks.extend([*notes, *_grounded(smap, final)])
         return out
+
+    async def _fit_own(self, smap: SlotMap, final: TailoredCV, tex: str, allowed: int, out: _Attempt) -> tuple[TailoredCV, str, Compiled | None]:
+        """The user's own file: its layout and its facts are theirs, so only wording the AI made longer is undone."""
+        compiled = await self._compile_tailored(tex, out)
+        if compiled and compiled.pages > allowed:
+            shorter = without_longer_text(smap, final)
+            short = self._apply(smap, shorter, out)
+            if short is not None and short not in (tex, smap.tex):
+                out.checks.append(check("shortened_to_fit", "info", "longer wording was left out to keep the page count"))
+                return shorter, short, await self._compile_tailored(short, out)
+        return final, tex, compiled
 
     @staticmethod
     def _apply(smap: SlotMap, payload: TailoredCV, out: _Attempt) -> str | None:
@@ -152,7 +167,7 @@ class CvPipeline:
     async def _compile_tailored(self, tex: str, out: _Attempt) -> Compiled | None:
         compiled, code = await compile_tex(self.render, tex)
         if compiled is None:
-            out.checks.append(check("compile_failed", "block", f"the tailored CV did not compile ({code})"))
+            out.checks.append(_not_compiled(code))
         return compiled
 
     async def _ask(self, ctx, smap: SlotMap, confirmed, out: _Attempt) -> TailoredCV | None:
@@ -198,6 +213,17 @@ class _Out:
     folder: str
     stem: str
     pages: _Pages
+
+
+def _not_compiled(code: str) -> GuardCheck:
+    return check("compile_failed", "block", f"the tailored CV did not compile ({code})")
+
+
+def _without_cut(fitted: Fitted) -> TailoredCV:
+    """The payload without the bullets left out to fit: their facts are not on the CV."""
+    payload, gone = fitted.step.payload, {(c.entry_id, c.position) for c in fitted.step.cuts}
+    entries = [e.model_copy(update={"bullets": [b for i, b in enumerate(e.bullets) if (e.entry_id, i) not in gone]}) for e in payload.entries]
+    return payload.model_copy(update={"entries": entries})
 
 
 def _grounded(smap: SlotMap, payload: TailoredCV) -> list[GuardCheck]:
