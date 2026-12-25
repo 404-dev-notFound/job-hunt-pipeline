@@ -16,7 +16,7 @@ from google import genai
 from google.genai import errors, types
 
 from jhp.llm.catalog import Usage, load_catalog
-from jhp.llm.errors import ProviderError
+from jhp.llm.errors import ProviderError, connection_failure
 from jhp.llm.providers.base import BaseProvider, KeyHolder, Prepared, Reply, Repair, repair_text
 
 HOST = "generativelanguage.googleapis.com"
@@ -60,7 +60,7 @@ def classify(exc: Exception) -> ProviderError:
         if code >= 500:
             return ProviderError("overloaded")
         return ProviderError("bad_output", "the provider rejected the request as invalid")
-    return ProviderError("network")
+    return connection_failure(exc)
 
 
 class GeminiProvider(BaseProvider):
