@@ -207,7 +207,8 @@ def entity_claims(text: str) -> set[str]:
     """Capitalised word runs that are not at the start of a sentence and not tool-shaped (employers, products, places)."""
     found: set[str] = set()
     for number, sentence in enumerate(s for s in _SENTENCE.split(unicodedata.normalize("NFC", text)) if s.strip()):
-        words = re.findall(r"[A-Za-z][A-Za-z0-9&'.-]*", sentence)
+        # not from the middle of a token: "379K-parameter" holds no name "K-parameter" (tool_claims and numeric_claims read "379K")
+        words = re.findall(r"(?<![A-Za-z0-9])[A-Za-z][A-Za-z0-9&'.-]*", sentence)
         run: list[str] = []
         for index, word in enumerate(words + [""]):
             clean = _clean_token(word)
@@ -231,12 +232,14 @@ SCOPE_TIERS = {
     **dict.fromkeys(("contribute", "contributed", "contributes", "help", "helped", "helps", "support", "supported",
                      "supports", "assist", "assisted", "participate", "participated"), 1),
     **dict.fromkeys(("build", "built", "builds", "implement", "implemented", "implements", "design", "designed",
-                     "designs", "develop", "developed", "develops", "create", "created", "wrote", "write"), 2),
+                     "designs", "develop", "developed", "develops", "create", "created", "wrote", "write", "engineer", "engineered",
+                     "engineers"), 2),
     **dict.fromkeys(("lead", "led", "leads", "own", "owned", "owns", "architect", "architected", "architects", "drive",
                      "drove", "drives", "manage", "managed", "manages", "spearhead", "spearheaded", "head", "headed"), 3),
 }
 _STOP = frozenset("a an the and or of to in on for with by at from as is was were be been this that these those its it "
                   "their our my your into over under per via using use used".split())
+_DETERMINER = re.compile(r"(?:as|a|an|the|with|for|in|on)\b", re.IGNORECASE)
 _CLAUSE_SPLIT = re.compile(r"\s*[,;:]\s*|\s+(?:and|then|plus|while|before|after)\s+", re.IGNORECASE)
 
 
@@ -259,22 +262,47 @@ def clauses(text: str) -> list[str]:
     return out
 
 
+_LEAD_INS = frozenset({"i", "we", "also", "then", "successfully"})
+_AUXILIARIES = frozenset({"have", "has", "had", "i've", "we've"})
+
+
 def opening_tier(clause: str) -> tuple[str, int] | None:
-    words = re.findall(r"[A-Za-z']+", clause)
-    while words and words[0].casefold() in {"i", "we", "also", "then", "successfully"}:
+    """The verb a clause opens with and its tier; "I have built" counts, "I have design experience" does not."""
+    words = re.findall(r"[A-Za-z']+", clause.translate(_FOLDS))
+    perfect = False
+    while words and words[0].casefold() in _LEAD_INS | _AUXILIARIES:
+        perfect = perfect or words[0].casefold() in _AUXILIARIES
         words = words[1:]
     if not words:
         return None
     verb = words[0].casefold()
+    if perfect and not (verb.endswith("ed") or verb in _IRREGULAR_PAST):
+        return None
     tier = SCOPE_TIERS.get(verb)
     if tier is None or (verb in {"lead", "led", "leads", "leading"} and len(words) > 1 and words[1].casefold() == "to"):
         return None
     return verb, tier
 
 
+def _source_clauses(text: str) -> list[str]:
+    """The clauses of a source, plus the object of a verb that stands alone: "Designed, as sole engineer, a routing engine" also
+    gives "Designed a routing engine". The verb reaches no further than the next verb of its sentence."""
+    out = clauses(text)
+    for sentence in _SENTENCE.split(text):
+        verb = ""
+        for clause in clauses(sentence):
+            if opening_tier(clause) and len(clause.split()) == 1:
+                verb = clause
+            elif verb and _verb_like(re.sub(r"\W.*", "", clause)) and not _DETERMINER.match(clause):
+                verb = ""
+            elif verb:
+                out.append(f"{verb} {clause}")
+    return out
+
+
 def scope_inflations(new_text: str, source_texts: list[str]) -> list[str]:
     """Clauses whose opening verb claims a higher tier than every overlapping source clause."""
-    source_clauses = [c for t in source_texts for c in clauses(t)]
+    source_clauses = [c for t in source_texts for c in _source_clauses(t)]
     flagged = []
     for clause in clauses(new_text):
         opening = opening_tier(clause)
@@ -355,3 +383,30 @@ def requirement_cited_numbers(text: str) -> set[str]:
         if REQUIREMENT_CITATION.search(clause):
             cited |= numeric_claims(clause)
     return cited
+
+
+_FIRST_PERSON = re.compile(r"\b(?:i|me|my|mine|myself|we|us|our|ours)\b", re.I)
+_LIST_SEPARATOR = re.compile(r"\s*,\s*(?:and\s+|or\s+)?|\s+(?:and|or)\s+", re.I)
+MAX_LISTED_WORDS = 4
+
+
+def requirement_mentions(text: str) -> list[tuple[int, int]]:
+    """Spans of a text that only repeat what the posting asks for: "The role asks for Rust" and the plain terms listed after it
+    ("and Kubernetes"). A part with a first-person word or a verb of its own is a statement about the candidate and ends the list."""
+    found: list[tuple[int, int]] = []
+    breaks = [0, *(m.end() for m in _SENTENCE.finditer(text)), len(text)]
+    for start, end in zip(breaks, breaks[1:]):
+        cuts = [(start, start), *(m.span() for m in _LIST_SEPARATOR.finditer(text, start, end)), (end, end)]
+        citing = False
+        for (_, left), (right, _) in zip(cuts, cuts[1:]):
+            part = text[left:right]
+            words = re.findall(r"[A-Za-z][A-Za-z']*", part)
+            if _FIRST_PERSON.search(part):
+                citing = False
+            elif REQUIREMENT_CITATION.search(part):
+                citing = True
+            else:
+                citing = citing and 0 < len(words) <= MAX_LISTED_WORDS and not any(_verb_like(w) for w in words)
+            if citing:
+                found.append((left, right))
+    return found
