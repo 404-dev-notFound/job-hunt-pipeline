@@ -199,10 +199,11 @@ def test_cvs_get_the_better_model_until_only_the_reserve_is_left(engine):
     assert answered == [FLASH] * 14 + [LITE] * 2 and gov.remaining_today(FLASH) == 4
 
 
-def test_drafts_leave_most_of_the_better_model_for_cvs(engine):
-    api = FakeGemini(flash=[GOOD], lite=[GOOD])
+@pytest.mark.parametrize("prompt", ["answers", "cover", "outreach"])
+def test_drafts_leave_the_better_model_to_the_cvs(engine, prompt):
+    api = FakeGemini(lite=[GOOD])
     gov = governor(engine, ApiTime(api))
-    assert [ask(api, gov, "answers", Tier.TAILOR).model for _ in range(8)] == [FLASH] * 6 + [LITE] * 2
+    assert ask(api, gov, prompt, Tier.TAILOR).model == LITE and FLASH not in names(api) and gov.remaining_today(FLASH) == 18
 
 
 @pytest.mark.parametrize("prompt", ["triage", "evaluate", "parse_cv", "propose_template"])

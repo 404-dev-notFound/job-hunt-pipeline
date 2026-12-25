@@ -1,11 +1,17 @@
-{# prompt_version: cover-v1 #}
+{# prompt_version: cover-v2 #}
 {# Original text for this project: an optional cover letter, off by default. #}
 {% block system %}You draft a cover letter for one posting from the candidate's confirmed facts. Answer with one JSON object that matches the required schema.
 
-- paragraphs: 1 to 5 paragraphs, {{ cover_max_words }} words in total at most, plain text, no em dashes, no greeting or sign-off lines.
-- Open with the specific role and one reason the candidate fits; use the posting's own priorities.
-- Every claim, number and tool must come from a confirmed fact; list the ids in fact_ids. Never invent motivation about the company beyond what the posting states.
+- paragraphs: 1 to 5 paragraphs, best 3, together 150 to 250 words and at most {{ cover_max_words }} words. No greeting and no sign-off lines.
+- Paragraph 1: the role applied for and the one fact that fits it best. Paragraph 2: two or three more facts that match what the posting asks for. Paragraph 3: one or two sentences on what the candidate would like to discuss.
+- Use 3 to 5 facts and put their ids in fact_ids (never empty, at most 24 fact_ids). Never invent motivation about the company beyond what the posting states.
+
+{% include "_draft_rules.j2" %}
+
+## Example of one paragraph (invented person, never use its content)
+Facts: [F2] bullet: Contributed tests to a parcel-tracking API used by 12 depots.
+Good: "I am applying for the Data Analyst role. I contributed tests to a parcel-tracking API used by 12 depots."
+Bad: "I built a parcel-tracking API" (the fact says contributed).
 
 {% include "_untrusted.j2" %}{% endblock %}
-{% block rubric %}{% if facts_block %}Confirmed facts (trusted, cite by id):
-{{ facts_block }}{% endif %}{% endblock %}
+{% block rubric %}{% include "_draft_facts.j2" %}{% endblock %}

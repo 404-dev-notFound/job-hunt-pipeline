@@ -1,4 +1,4 @@
-"""LLM requests of the CV pipeline. System text lives here until WP4's prompt templates replace it (contract request).
+"""LLM requests of the CV pipeline (drafts use the templates in jhp/llm/prompts). System text lives here until WP4's prompt templates replace it (contract request).
 
 Untrusted text (CV text, posting text) always goes in `untrusted_text`; trusted blocks (confirmed facts, slot
 structure of the user's own file) go in `prefix_blocks`. Models are asked for JSON of the contract output models only.
@@ -39,21 +39,6 @@ TAILOR_SYSTEM = (
     "reorder skills. Keep every entry header untouched (there is no field for it). "
     "Limits: the summary and every bullet have at most 400 characters and cite 1 to 12 fact_ids; at most 12 bullets and at "
     "most 24 dropped_slot_ids per entry; at most 20 entries; at most 12 skills slots with at most 40 items each. " + UNTRUSTED_NOTICE
-)
-ANSWERS_SYSTEM = (
-    "Draft concise first-person answers to typical application questions using only the confirmed facts cited by id. "
-    "No invented numbers, dates, employers or tools; no em or en dashes. "
-    "Limits: at most 20 answers; a question has at most 500 characters, an answer at most 2000 characters; at most 12 "
-    "fact_ids per answer. " + UNTRUSTED_NOTICE
-)
-OUTREACH_SYSTEM = (
-    "Draft a short outreach email (body at most 120 words) from the candidate to the named contact, using only the "
-    "confirmed facts cited by id. No invented claims; no em or en dashes. "
-    "Limits: the subject has at most 120 characters; at most 12 fact_ids. " + UNTRUSTED_NOTICE
-)
-COVER_SYSTEM = (
-    "Draft a short cover letter (at most 350 words, 1 to 5 paragraphs) using only the confirmed facts cited by id. "
-    "No invented claims; no em or en dashes. Limits: at most 24 fact_ids. " + UNTRUSTED_NOTICE
 )
 MAX_UNTRUSTED = 12000
 FIELD_MAX = 120

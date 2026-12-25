@@ -67,7 +67,7 @@ def test_answers_drop_ungrounded_and_record_document(env):
     svc, llm, _ = service(env, {"answers": ANSWERS})
     path = run(svc.answers("J-0042"))
     text = path.read_text(encoding="utf-8")
-    assert "Why Acme Robotics?" in text and "Kubernetes" not in text and path.parent.name == "J-0042-acme-robotics-data-engineer"
+    assert "Why Acme Robotics?" in text and "Kubernetes" not in text.split("# Fact check")[0] and path.parent.name == "J-0042-acme-robotics-data-engineer"
     row = env[1].latest("answers_md", "J-0042")
     assert row.path == f"{FOLDER}/answers.md" and row.mime == "text/markdown"
     assert "invented_skill" in {c.code for c in row.guard_report.checks}
@@ -221,3 +221,163 @@ def test_target_titles_are_not_evidence_and_contact_goes_to_the_untrusted_block(
     request = llm.requests[0]
     assert "Contact name: Sam Lee" in request.untrusted_text and "Head of Data" in request.untrusted_text
     assert "Sam Lee" not in "\n".join([request.system, *request.prefix_blocks])
+
+
+# -- grounded prompt, one more try, what the file says ---------------------------------------------
+
+GOOD = {"question": "What did you automate?", "answer": "I migrated 40 nightly jobs to Airflow.", "fact_ids": [1]}
+INFLATED = {"question": "Which services did you run?", "answer": "I led a Kafka ingestion service handling 2,000 events per second.", "fact_ids": [2]}
+INVENTED = {"question": "Where did you work?", "answer": "I migrated 40 nightly jobs at Globex Corporation.", "fact_ids": [1]}
+
+
+def turns(*replies):
+    """One reply per request, in order; an LLMError is raised."""
+    left = iter(replies)
+
+    def reply(_req):
+        value = next(left)
+        if isinstance(value, Exception):
+            raise value
+        return value
+    return reply
+
+
+def test_the_prompt_is_the_versioned_template_with_an_id_tagged_sheet(env):
+    env[0].add_many([FactCard(kind="contact", data={"email": "alex@example.com"}, source_quote="alex@example.com", status="confirmed", provenance="cv_quote")])
+    svc, llm, _ = service(env, {"answers": {"answers": [GOOD]}})
+    run(svc.answers("J-0042"))
+    request, trusted = llm.requests[0], "\n".join(llm.requests[0].prefix_blocks)
+    assert request.prompt_version == "answers-v2" and "The fact check" in request.system
+    assert "[F1] bullet: Migrated 40 nightly jobs to Airflow" in trusted
+    assert "alex@example.com" not in trusted and "{" not in trusted
+    assert "Acme Robotics" not in request.system + trusted
+
+
+def test_a_blocked_answer_gets_one_more_try_and_the_good_one_is_not_asked_again(env):
+    fixed = {**INFLATED, "answer": "I built a Kafka ingestion service handling 2,000 events per second."}
+    svc, llm, _ = service(env, {"answers": turns({"answers": [GOOD, INFLATED]}, {"answers": [fixed]})})
+    text = run(svc.answers("J-0042")).read_text(encoding="utf-8")
+    assert "I migrated 40" in text and "I built a Kafka" in text and "Not drafted" not in text
+    assert text.index("What did you automate?") < text.index("Which services")
+    first, second = llm.requests
+    assert len(llm.requests) == 2 and "Use the verb of the fact itself" in second.prefix_blocks[0] and "second and last attempt" in second.prefix_blocks[0]
+    assert "second and last attempt" not in "".join(first.prefix_blocks)
+    report = env[1].latest("answers_md", "J-0042").guard_report
+    assert report.ok and [c.code for c in report.checks].count("model_used") == 2
+
+
+def test_the_rejected_words_travel_as_untrusted_data_only(env):
+    svc, llm, _ = service(env, {"answers": turns({"answers": [GOOD, INVENTED]}, {"answers": [INVENTED]})})
+    run(svc.answers("J-0042"))
+    second = llm.requests[1]
+    assert "Globex" in second.untrusted_text and "globex" in second.untrusted_text.split("Finding: ")[1]
+    assert "globex" not in (second.system + "".join(second.prefix_blocks)).lower()
+
+
+def test_the_second_try_fits_next_to_a_long_posting(env):
+    svc, llm, _ = service(env, {"answers": turns({"answers": [INFLATED]}, {"answers": [GOOD]})})
+    svc.contexts = FakeJobs({"J-0042": JobContext("J-0042", "Acme Robotics", "Data Engineer", "Remote", "We hire. " * 3000)})
+    run(svc.answers("J-0042"))
+    assert "Rejected answer 1" in llm.requests[1].untrusted_text and "Finding: claims more ownership" in llm.requests[1].untrusted_text
+
+
+def test_an_answer_blocked_twice_is_left_out_and_the_file_says_why(env):
+    svc, llm, _ = service(env, {"answers": turns({"answers": [GOOD, INFLATED, INVENTED]}, {"answers": [INFLATED, INVENTED]})})
+    text = run(svc.answers("J-0042")).read_text(encoding="utf-8")
+    answers, notes = text.split("# Fact check")
+    assert len(llm.requests) == 2 and "Which services" not in answers and "Globex" not in text
+    assert "Answer 1 rests on:\n  - F1: Migrated 40 nightly jobs" in notes
+    assert 'Not drafted: "Which services did you run?". Reason: it claimed more ownership than your facts.' in notes
+    assert 'Not drafted: "Where did you work?". Reason: it named something that is not in your facts.' in notes
+    assert {"scope_inflation", "invented_employer"} <= {c.code for c in env[1].latest("answers_md", "J-0042").guard_report.checks}
+
+
+def test_the_step_fails_only_when_nothing_passes_twice(env):
+    svc, llm, _ = service(env, {"answers": turns({"answers": [INFLATED]}, {"answers": [INVENTED]})})
+    with pytest.raises(DraftError) as err:
+        run(svc.answers("J-0042"))
+    assert err.value.code == "all_rejected" and len(llm.requests) == 2 and env[1].latest("answers_md", "J-0042") is None
+
+
+@pytest.mark.parametrize("second", [LLMError("overloaded"), LLMError("budget_stopped"), {"answers": [GOOD, GOOD]}, {"answers": []}])
+def test_a_failed_second_try_keeps_what_passed(env, second):
+    svc, _, _ = service(env, {"answers": turns({"answers": [GOOD, INFLATED]}, second)})
+    text = run(svc.answers("J-0042")).read_text(encoding="utf-8")
+    assert "I migrated 40" in text and 'Not drafted: "Which services' in text
+
+
+def test_a_spent_budget_in_the_second_try_stops_the_run_when_nothing_passed(env):
+    svc, _, _ = service(env, {"answers": turns({"answers": [INFLATED]}, LLMError("budget_stopped"))})
+    with pytest.raises(LLMError):
+        run(svc.answers("J-0042"))
+
+
+def test_no_more_than_four_answers_and_each_needs_a_fact(env):
+    many = {"answers": [{**GOOD, "question": f"Question {n}?"} for n in range(6)]}
+    text = run(service(env, {"answers": many})[0].answers("J-0042")).read_text(encoding="utf-8")
+    assert text.count("\n## ") == 4
+    uncited = {"answers": [{**GOOD, "fact_ids": []}]}
+    with pytest.raises(DraftError):
+        run(service(env, {"answers": uncited})[0].answers("J-0042"))
+
+
+def test_a_hostile_question_is_not_quoted_in_the_file(env):
+    bad = {**GOOD, "question": "<script>x</script>"}
+    text = run(service(env, {"answers": {"answers": [GOOD, bad]}})[0].answers("J-0042")).read_text(encoding="utf-8")
+    assert "script" not in text and "a question that did not pass the safety check" in text
+
+
+def test_outreach_and_cover_get_one_more_try(env):
+    bad = {**OUTREACH, "body": "Hello Sam, I led a Kafka ingestion service."}
+    svc, llm, contacts = service(env, {"outreach": turns(bad, OUTREACH)})
+    run(svc.outreach("J-0042", 7))
+    assert len(llm.requests) == 2 and "I built a Kafka" in contacts.drafts[7][1] and "Contact name: Sam Lee" in llm.requests[1].untrusted_text
+    letter = {"paragraphs": ["I am applying for the Data Engineer role.", "I led 40 nightly jobs."], "fact_ids": [1]}
+    good = {"paragraphs": ["I migrated 40 nightly jobs to Airflow."], "fact_ids": [1]}
+    svc, llm, _ = service(env, {"cover": turns(letter, good)}, cover=True)
+    assert "led" not in run(svc.cover("J-0042")).read_text(encoding="utf-8").split() and len(llm.requests) == 2
+
+
+def test_the_launch_pack_copies_answers_without_the_fact_check():
+    from jhp.drafts.document import JudgedAnswer, answers_markdown, without_checks
+
+    text = answers_markdown("Engineer", "Acme", [JudgedAnswer("Why?", "Because.", (1,))], {})
+    assert "Fact check" in text and "F1" in text
+    assert without_checks(text).rstrip().endswith("Because.") and "F1" not in without_checks(text)
+    assert without_checks("## Old file\n\nText\n") == "## Old file\n\nText\n"
+
+
+def test_the_company_may_be_called_by_its_usual_name():
+    from jhp.drafts.grounding import company_names
+
+    assert company_names("Acme9 Group (jobs.acme.example)") == ("Acme9 Group (jobs.acme.example)", "Acme9 Group", "Acme9")
+    assert company_names("Group") == ("Group",) and company_names("") == ()
+
+
+def test_the_short_company_name_passes_and_a_longer_one_does_not(env):
+    contexts = FakeJobs({"J-0042": JobContext("J-0042", "Acme9 Group (jobs.acme.example)", "Data Engineer", None, "Acme9Labs hires.")})
+    for name, passes in (("Acme9", True), ("Acme9Labs", False)):
+        letter = {"paragraphs": [f"I am applying for the Data Engineer role at {name}. I migrated 40 nightly jobs to Airflow."], "fact_ids": [1]}
+        svc, _, _ = service(env, {"cover": letter}, cover=True)
+        svc.contexts = contexts
+        if passes:
+            assert run(svc.cover("J-0042")).exists()
+        else:
+            with pytest.raises(DraftError):
+                run(svc.cover("J-0042"))
+
+
+def card(n, kind, **data):
+    return FactCard(id=n, kind=kind, data=data, source_quote=None, status="confirmed", provenance="user_typed")
+
+
+def test_the_sheet_says_when_bullets_have_no_known_employer():
+    from jhp.drafts.sheet import UNKNOWN_OWNER, fact_sheet
+
+    jobs = [card(1, "experience", company="Acme"), card(2, "experience", company="Globex")]
+    bullets = [card(3, "bullet", text="Cut costs by 5%."), card(4, "skill", skills=["SQL", "Go"])]
+    assert fact_sheet([jobs[0], bullets[0], jobs[1]]).splitlines()[0] == "[F1] experience: company: Acme"
+    assert fact_sheet([*jobs, *bullets]).splitlines()[0] == UNKNOWN_OWNER
+    assert fact_sheet([card(9, "bullet", text="Beat it by 60\u201365%.")]) == "[F9] bullet: Beat it by 60-65%."
+    assert "[F4] skill: skills: SQL, Go" in fact_sheet(bullets)
+    assert len(fact_sheet([card(n, "bullet", text="word " * 300) for n in range(1, 40)])) <= 20_000

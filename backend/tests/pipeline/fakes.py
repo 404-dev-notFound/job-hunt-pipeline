@@ -203,6 +203,8 @@ class FakeDrafts:
     def __init__(self, workspace: Path, engine):
         self.workspace, self.engine = workspace, engine
         self.answered: list[str] = []
+        self.covers: list[str] = []
+        self.cover_error: Exception | None = None
         self.outreach_calls: list[tuple[str, int]] = []
 
     async def answers(self, job_id):
@@ -215,6 +217,12 @@ class FakeDrafts:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("## Why this company\nBecause it fits.\n", encoding="utf-8")
         return path
+
+    async def cover(self, job_id):
+        self.covers.append(job_id)
+        if self.cover_error is not None:
+            raise self.cover_error
+        return self.workspace / "cover.md"
 
     async def outreach(self, job_id, contact_id):
         self.outreach_calls.append((job_id, contact_id))
