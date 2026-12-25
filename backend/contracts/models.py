@@ -345,7 +345,7 @@ class Requirement(Contract):
     jd_quote: str = Field(max_length=400)
     importance: Literal["critical", "high", "meaningful", "preferred", "low_signal"]
     evidence_tier: Literal["stated", "structural", "inferred"]
-    match: Literal["yes", "partial", "no"]
+    match: Literal["yes", "partial", "no", "unknown"]  # yes and partial count only with fact_ids of confirmed facts
     fact_ids: list[int] = Field(default_factory=list, max_length=12)
 
 
@@ -369,6 +369,7 @@ class StrengthGap(Contract):
     text: str = Field(max_length=240)
     kind: Literal["existing", "supported_by_resume", "gap"]
     skill_tag: str | None = Field(None, max_length=60)
+    fact_ids: list[int] = Field(default_factory=list, max_length=6)  # the confirmed facts behind a strength
 
 
 class Evaluation(Contract):
@@ -395,6 +396,37 @@ class Evaluation(Contract):
         if len(set(ids)) != len(ids):
             raise ValueError("dimensions must have unique ids")
         return self
+
+
+class VerifiedGates(Gates):
+    """The model's four gates as resolved in code, plus the two that only code decides (null in rows stored before them)."""
+
+    experience: Gate | None = None  # years of experience and of leadership
+    education: Gate | None = None  # degree level
+
+
+class VerificationNote(Contract):
+    code: str = Field(pattern=r"^[a-z0-9_]{1,40}$")
+    note: str = Field(max_length=300)
+
+
+class Verification(Contract):
+    """What code found when it compared the model's answer with the posting and the confirmed facts."""
+
+    total_months: int | None = Field(None, ge=0)  # confirmed work, overlaps counted once; null when not known
+    professional_months: int | None = Field(None, ge=0)
+    internship_months: int | None = Field(None, ge=0)
+    highest_degree: Literal["bachelor", "master", "phd"] | None = None
+    score_cap: int | None = Field(None, ge=0, le=100)  # the highest score the unmet or unproven requirements allow
+    notes: list[VerificationNote] = Field(default_factory=list, max_length=24)
+
+
+class VerifiedEvaluation(Evaluation):
+    """The evaluation as stored in job_scores and shown (GET /api/jobs/{id}/evaluation): only what code could verify."""
+
+    gates: VerifiedGates
+    strengths: list[StrengthGap] = Field(max_length=3)  # may be empty: a strength without a confirmed fact is removed
+    verification: Verification | None = None
 
 
 class ScoreRecord(Contract):

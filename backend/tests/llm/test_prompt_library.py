@@ -40,7 +40,7 @@ def test_tiers_follow_the_plan():
 def test_context_is_rendered_into_trusted_blocks_only():
     req = LIB.build_request("evaluate", untrusted_text="jd", context={"profile_summary": "Targets: ML roles in the UAE."})
     assert any("Targets: ML roles" in b for b in req.prefix_blocks) and "Targets: ML roles" not in req.system
-    assert 'prompt_version to "evaluate-v4"' in req.system
+    assert 'prompt_version to "evaluate-v5"' in req.system
 
 
 def test_flag_codes_and_dimension_ids_come_from_the_contract():
@@ -126,7 +126,7 @@ def test_evaluate_prompt_asks_for_all_five_dimensions_with_at_least_one_verbatim
     from typing import get_args
 
     system = LIB.render("evaluate").system
-    assert "evaluate-v4" == LIB.version("evaluate")
+    assert "evaluate-v5" == LIB.version("evaluate")
     assert "exactly 5 entries" in system and "no id twice" in system
     for dimension in get_args(DimensionId):
         assert dimension in system
@@ -154,3 +154,11 @@ def test_silence_about_visas_or_pay_is_not_a_flag(name):
 def test_a_flagged_or_failed_gate_needs_a_quote_and_a_silent_posting_passes():
     text = LIB.render("evaluate").system
     assert "FLAG or FAIL needs a verbatim quote" in text and 'the verdict is PASS, the note is "not stated"' in text
+
+
+def test_evaluate_judges_the_candidate_by_the_fact_sheet_only():
+    system = LIB.render("evaluate").system
+    for wanted in ("candidate fact sheet", "match (yes, partial, no, unknown)", "without fact_ids from the sheet is discarded",
+                   "what it asks for is no evidence that the candidate has it", 'at least one "profile" quote'):
+        assert wanted in system
+    assert "candidate fact sheet" in LIB.render("triage").system

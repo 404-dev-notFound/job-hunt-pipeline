@@ -20,6 +20,7 @@ from jhp.llm.providers.base import KeyHolder, Prepared, Reply, Repair
 from jhp.llm.recorded import RECORDED_TOKENS_IN, RECORDED_TOKENS_OUT, RecordedProvider
 
 FIXTURES = Path(contracts.__file__).resolve().parent / "fixtures"
+SHEET_LINE = re.compile(r"^\[F(\d+)\] \w+: (.{12,})$", re.MULTILINE)  # jhp.scoring.factsheet: `[F6] kind: text`
 MIN_LINE = 12
 MAX_CV_FACTS = 12
 FACT_LINE = re.compile(r"^\[(\d+)\]\s+\w+:\s*(\{.*\})\s*$", re.MULTILINE)  # jhp.cv.facts.prompt_block: `[id] kind: {json}`
@@ -61,12 +62,17 @@ def evaluation_for(req: LLMRequest) -> dict[str, Any]:
     """The contract's evaluation fixture with every quote replaced by a verbatim line of the posting."""
     out = fixture("evaluation")
     quote = (lines_of(posting_body(req.untrusted_text), 1) or ["(empty posting)"])[0][:200]
+    shown = SHEET_LINE.search("\n".join(req.prefix_blocks))  # a confirmed fact, cited like an honest model does
+    known = [{"quote": shown.group(2)[:200], "source": "profile"}] if shown else []
+    ids = [int(shown.group(1))] if shown else []
     for dimension in out["dimensions"]:  # a strong match with verified evidence, so the job clears the user's threshold
-        dimension["evidence"], dimension["evidence_level"], dimension["score_0_100"] = [{"quote": quote, "source": "jd"}], "supported", 92
+        dimension["evidence"], dimension["evidence_level"], dimension["score_0_100"] = [{"quote": quote, "source": "jd"}, *known], "supported", 92
     out["gates"]["work_auth"] = {"verdict": "PASS", "note": "Right to work stated.", "quote": None}
     out["risk_flags"] = []
     for requirement in out["requirements"]:
-        requirement["jd_quote"], requirement["fact_ids"] = quote, []
+        requirement["jd_quote"], requirement["fact_ids"] = quote, ids
+    for strength in out["strengths"]:
+        strength["fact_ids"] = ids
     for gate in out["gates"].values():
         gate["quote"] = None
     for flag in out["risk_flags"]:

@@ -7,7 +7,8 @@ scores, evidence and gate findings and computes fit_100, band, verdict and the v
 Invariants (tested):
 * the only text that reaches a model as `untrusted_text` is a GuardedText from jhp.security.gate, produced from
   the stored description right before the call (so a tampered row is cleaned again);
-* posting text never goes into `system` or `prefix_blocks`; those hold fixed instructions and the user's own profile;
+* posting text never goes into `system` or `prefix_blocks`; those hold fixed instructions, the user's own profile and the
+  fact sheet (confirmed facts only, factsheet.py);
 * the model's output is parsed against a contracts model and never supplies a total, band or verdict;
 * a posting without a usable description is never evaluated and never discarded (it waits as `Needs scoring`);
 * status only moves between the rescorable statuses; user-owned statuses are never touched (JobsRepo refuses too).
@@ -31,6 +32,7 @@ from sqlalchemy import Engine, func, insert, select
 from jhp.domain.description import DescriptionMissing, has_description, needs_description_summary, unavailable_reason
 from jhp.scoring.bands import NOT_AUTO_PREPARED, band_for_fit, triage_verdict
 from jhp.scoring.evaluate import EvalContext, EvaluationResult, sanitize_model_text, score_evaluation, verified_evaluation
+from jhp.scoring.factsheet import FactSheet, load_fact_sheet
 from jhp.scoring.triage import TRIAGE_WEIGHTS, compute_triage_5, drop_silence
 from jhp.scoring.weights import RUBRIC_VERSION, ScoreInputError
 from jhp.security.gate import UNTRUSTED_TEXT_MAX_CHARS, GuardedText, escape_delimiters, guard_text_for_llm, max_severity
@@ -40,6 +42,7 @@ TRIAGE_MAX_OUTPUT_TOKENS = 300
 EVALUATE_MAX_OUTPUT_TOKENS = 1500
 TRIAGE_TIMEOUT_S = 60
 EVALUATE_TIMEOUT_S = 120
+NO_FACTS = "Candidate fact sheet: no confirmed facts. Every requirement is unknown."
 _TRIAGE_MODEL = "contracts.models.TriageOutput"
 _EVALUATE_MODEL = "contracts.models.Evaluation"
 
@@ -96,6 +99,11 @@ def profile_brief(profile: Profile) -> str:
     return "\n".join(lines)[:PROFILE_BRIEF_MAX]
 
 
+def candidate_blocks(profile: Profile, sheet: FactSheet) -> list[str]:
+    """The trusted prompt blocks about the candidate: the profile and the confirmed facts."""
+    return [profile_brief(profile), sheet.text or NO_FACTS]
+
+
 def _untrusted(job: dict[str, Any], guarded: GuardedText) -> str:
     head = f"Company: {job['company']}\nRole: {job['role']}\nLocation: {job.get('location') or 'not stated'}\n\n"
     return (escape_delimiters(head) + guarded.text)[:UNTRUSTED_TEXT_MAX_CHARS]
@@ -121,6 +129,9 @@ class SqlScorer:
     def _now(self) -> datetime:
         return self.clock.now() if self.clock else datetime.now(timezone.utc)
 
+    def _sheet(self) -> FactSheet:
+        return load_fact_sheet(self.engine, self._now().date())
+
     def _load(self, job_id: str) -> tuple[dict[str, Any], dict[str, Any]]:
         j, p = tables.jobs, tables.postings
         with self.engine.connect() as conn:
@@ -143,10 +154,11 @@ class SqlScorer:
             return {}
 
     # ------------------------------------------------------------------ calls
-    async def _call(self, spec: PromptSpec, tier: Tier, output_model: str, profile: Profile, untrusted: str) -> LLMResult:
+    async def _call(self, spec: PromptSpec, tier: Tier, output_model: str, profile: Profile, sheet: FactSheet,
+                    untrusted: str) -> LLMResult:
         request = LLMRequest(
             tier=tier, prompt_name=spec.name, prompt_version=spec.version, system=spec.system,
-            prefix_blocks=[profile_brief(profile)], untrusted_text=untrusted, output_model=output_model,
+            prefix_blocks=candidate_blocks(profile, sheet), untrusted_text=untrusted, output_model=output_model,
             max_output_tokens=spec.max_output_tokens, timeout_s=spec.timeout_s,
         )
         return await self.router.complete(request)
@@ -172,8 +184,8 @@ class SqlScorer:
             return record
         guarded = guard_text_for_llm(posting["description_text"] or "")
         untrusted = _untrusted(job, guarded)
-        spec = self.prompts.triage()
-        result = await self._call(spec, Tier.TRIAGE, _TRIAGE_MODEL, profile, untrusted)
+        spec, sheet = self.prompts.triage(), self._sheet()
+        result = await self._call(spec, Tier.TRIAGE, _TRIAGE_MODEL, profile, sheet, untrusted)
         out: TriageOutput = self._parse(TriageOutput, result.parsed)
         counted = drop_silence(out, guarded.text)  # flags for what the posting does not say cost nothing
         triage_5 = compute_triage_5(counted)
@@ -183,7 +195,7 @@ class SqlScorer:
                              confidence="low", penalties=min(30, 10 * len(counted.soft_flags)),
                              weights_used={k: float(v * 100) for k, v in TRIAGE_WEIGHTS.items()})
         self._store(job_id, "triage", record, triage_5=triage_5, result=result, spec=spec, profile=profile,
-                    input_hash=self._hash(untrusted, profile), risk=[{"code": c, "severity": "soft"} for c in out.soft_flags])
+                    input_hash=self._hash(untrusted, profile, sheet), risk=[{"code": c, "severity": "soft"} for c in out.soft_flags])
         if not has_description(posting["description_text"]):
             self._hold(job, posting, triage_5)
         elif verdict == "FAIL":
@@ -203,13 +215,13 @@ class SqlScorer:
             raise DescriptionMissing(job_id)
         guarded = guard_text_for_llm(posting["description_text"] or "")
         untrusted = _untrusted(job, guarded)
-        spec = self.prompts.evaluate()
-        result = await self._call(spec, Tier.SCORE, _EVALUATE_MODEL, profile, untrusted)
+        spec, sheet = self.prompts.evaluate(), self._sheet()
+        result = await self._call(spec, Tier.SCORE, _EVALUATE_MODEL, profile, sheet, untrusted)
         evaluation: Evaluation = self._parse(Evaluation, result.parsed)
         filters_failed = [f for f in report.get("filters") or [] if f.startswith("skipped_location")]
         severity = max_severity(guarded.severity, str(report.get("severity", "none")))
         context = EvalContext(
-            posting_text=guarded.text, profile=profile, profile_brief=profile_brief(profile),
+            posting_text=guarded.text, profile=profile, profile_brief="\n\n".join(candidate_blocks(profile, sheet)), sheet=sheet,
             location_reason=filters_failed[0] if filters_failed else None,
             visa_signal=report.get("visa_signal", "none"), guard_severity=severity)
         try:
@@ -217,7 +229,7 @@ class SqlScorer:
         except ScoreInputError as exc:
             raise LLMError("bad_output", "evaluation rejected: " + str(exc)[:100]) from exc
         self._store(job_id, "evaluate", outcome.record, result=result, spec=spec, profile=profile, outcome=outcome,
-                    input_hash=self._hash(untrusted, profile),
+                    input_hash=self._hash(untrusted, profile, sheet),
                     evaluation=verified_evaluation(evaluation, outcome))
         self.jobs.set_score(job_id, outcome.record.score_5, outcome.fit_summary or None, outcome.gaps or None)
         promote = (_clears_threshold(outcome.record.fit_100, outcome.record.band, profile) and not outcome.gates.vetoed
@@ -242,8 +254,8 @@ class SqlScorer:
 
     # ------------------------------------------------------------------ writes
     @staticmethod
-    def _hash(untrusted: str, profile: Profile) -> str:
-        return hashlib.sha256((untrusted + "\x00" + profile_brief(profile)).encode("utf-8")).hexdigest()
+    def _hash(untrusted: str, profile: Profile, sheet: FactSheet) -> str:
+        return hashlib.sha256("\x00".join((untrusted, *candidate_blocks(profile, sheet))).encode("utf-8")).hexdigest()
 
     def _hold(self, job: dict[str, Any], posting: dict[str, Any], score_5: float) -> None:
         """A posting without a description is neither queued nor discarded: it stays visible, saying what is missing."""

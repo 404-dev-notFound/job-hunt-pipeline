@@ -23,6 +23,7 @@ from typing import Literal
 from contracts.models import Evaluation, Profile, Requirement, RiskFlag, ScoreRecord, StrengthGap
 
 from jhp.scoring.bands import band_for_fit, score_5, verdict_for
+from jhp.scoring.factsheet import FactSheet
 from jhp.scoring.gates import ResolvedGates, resolve_gates
 from jhp.scoring.permits import find_permit_refusal
 from jhp.scoring.schema import quote_in
@@ -48,6 +49,7 @@ class EvalContext:
     posting_text: str  # the guarded description the model saw
     profile: Profile
     profile_brief: str  # the trusted profile text the model saw (quote source "profile")
+    sheet: FactSheet = FactSheet()  # the confirmed facts the model saw, and the values computed from them
     location_reason: str | None = None
     visa_signal: Literal["positive", "negative", "none"] = "none"
     guard_severity: Literal["none", "low", "medium", "high"] = "none"

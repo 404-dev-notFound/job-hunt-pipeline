@@ -198,23 +198,6 @@ export interface ErrorList {
   errors: string[];
 }
 
-export interface Evaluation {
-  archetype: string;
-  dimensions: Dimension[];
-  gaps: StrengthGap[];
-  gates: Gates;
-  legitimacy: Legitimacy;
-  next_action: "apply" | "tailor_and_apply" | "research_first" | "review" | "skip";
-  positioning_band: "challenge" | "target" | "safety_net" | "out_of_scope";
-  posting: PostingSummary;
-  prompt_version: string;
-  requirements: Requirement[];
-  risk_flags?: RiskFlag[];
-  rubric_version: string;
-  schema_version?: 1;
-  strengths: StrengthGap[];
-}
-
 export interface Evidence {
   quote: string;
   source: "jd" | "profile";
@@ -252,13 +235,6 @@ export interface Gate {
   note: string;
   quote?: string | null;
   verdict: "PASS" | "FAIL" | "FLAG";
-}
-
-export interface Gates {
-  eligibility: Gate;
-  language: LanguageGate;
-  location: Gate;
-  work_auth: Gate;
 }
 
 export interface GmailConfig {
@@ -567,7 +543,7 @@ export interface Requirement {
   fact_ids?: number[];
   importance: "critical" | "high" | "meaningful" | "preferred" | "low_signal";
   jd_quote: string;
-  match: "yes" | "partial" | "no";
+  match: "yes" | "partial" | "no" | "unknown";
   requirement: string;
 }
 
@@ -782,6 +758,7 @@ export interface StatusEvent {
 }
 
 export interface StrengthGap {
+  fact_ids?: number[];
   kind: "existing" | "supported_by_resume" | "gap";
   skill_tag?: string | null;
   text: string;
@@ -836,6 +813,47 @@ export interface ValidationError {
   loc: Array<string | number>;
   msg: string;
   type: string;
+}
+
+export interface Verification {
+  highest_degree?: "bachelor" | "master" | "phd" | null;
+  internship_months?: number | null;
+  notes?: VerificationNote[];
+  professional_months?: number | null;
+  score_cap?: number | null;
+  total_months?: number | null;
+}
+
+export interface VerificationNote {
+  code: string;
+  note: string;
+}
+
+export interface VerifiedEvaluation {
+  archetype: string;
+  dimensions: Dimension[];
+  gaps: StrengthGap[];
+  gates: VerifiedGates;
+  legitimacy: Legitimacy;
+  next_action: "apply" | "tailor_and_apply" | "research_first" | "review" | "skip";
+  positioning_band: "challenge" | "target" | "safety_net" | "out_of_scope";
+  posting: PostingSummary;
+  prompt_version: string;
+  requirements: Requirement[];
+  risk_flags?: RiskFlag[];
+  rubric_version: string;
+  schema_version?: 1;
+  strengths: StrengthGap[];
+  verification?: Verification | null;
+}
+
+export interface VerifiedGates {
+  education?: Gate | null;
+  eligibility: Gate;
+  experience?: Gate | null;
+  language: LanguageGate;
+  location: Gate;
+  work_auth: Gate;
 }
 
 export interface VersionInfo {

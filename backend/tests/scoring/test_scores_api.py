@@ -47,7 +47,7 @@ async def test_rows_are_contract_job_scores_without_the_server_side_columns(clie
 
 
 async def test_evaluation_route_returns_the_stored_verified_evaluation(client, scorer, ingest_job, engine):
-    from contracts.models import Evaluation
+    from contracts.models import VerifiedEvaluation
     from sqlalchemy import text
 
     job = ingest_job()
@@ -55,12 +55,12 @@ async def test_evaluation_route_returns_the_stored_verified_evaluation(client, s
     await scorer.evaluate(job)
     response = client.get(f"/api/jobs/{job}/evaluation")
     assert response.status_code == 200
-    evaluation = Evaluation.model_validate(response.json())
+    evaluation = VerifiedEvaluation.model_validate(response.json())
     assert len(evaluation.dimensions) == 5 and evaluation.rubric_version
     with engine.connect() as conn:
         stored = conn.execute(text("SELECT scorer, evaluation FROM job_scores ORDER BY id")).all()
     assert [row[0] for row in stored] == ["triage", "evaluate"]
-    assert stored[0][1] is None and Evaluation.model_validate_json(stored[1][1]) == evaluation
+    assert stored[0][1] is None and VerifiedEvaluation.model_validate_json(stored[1][1]) == evaluation
 
 
 async def test_evaluation_route_serves_the_latest_evaluation(client, scorer, router, ingest_job):

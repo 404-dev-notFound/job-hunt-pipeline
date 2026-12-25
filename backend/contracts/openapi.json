@@ -1116,122 +1116,6 @@
         "title": "ErrorList",
         "type": "object"
       },
-      "Evaluation": {
-        "additionalProperties": false,
-        "description": "Model output of the evaluate step (port plan 3.3). Quotes are verified server-side; math is done in code.",
-        "properties": {
-          "archetype": {
-            "maxLength": 80,
-            "title": "Archetype",
-            "type": "string"
-          },
-          "dimensions": {
-            "items": {
-              "$ref": "#/components/schemas/Dimension"
-            },
-            "maxItems": 5,
-            "minItems": 5,
-            "title": "Dimensions",
-            "type": "array"
-          },
-          "gaps": {
-            "items": {
-              "$ref": "#/components/schemas/StrengthGap"
-            },
-            "maxItems": 3,
-            "minItems": 1,
-            "title": "Gaps",
-            "type": "array"
-          },
-          "gates": {
-            "$ref": "#/components/schemas/Gates"
-          },
-          "legitimacy": {
-            "$ref": "#/components/schemas/Legitimacy"
-          },
-          "next_action": {
-            "enum": [
-              "apply",
-              "tailor_and_apply",
-              "research_first",
-              "review",
-              "skip"
-            ],
-            "title": "Next Action",
-            "type": "string"
-          },
-          "positioning_band": {
-            "enum": [
-              "challenge",
-              "target",
-              "safety_net",
-              "out_of_scope"
-            ],
-            "title": "Positioning Band",
-            "type": "string"
-          },
-          "posting": {
-            "$ref": "#/components/schemas/PostingSummary"
-          },
-          "prompt_version": {
-            "maxLength": 40,
-            "title": "Prompt Version",
-            "type": "string"
-          },
-          "requirements": {
-            "items": {
-              "$ref": "#/components/schemas/Requirement"
-            },
-            "maxItems": 12,
-            "title": "Requirements",
-            "type": "array"
-          },
-          "risk_flags": {
-            "items": {
-              "$ref": "#/components/schemas/RiskFlag"
-            },
-            "maxItems": 12,
-            "title": "Risk Flags",
-            "type": "array"
-          },
-          "rubric_version": {
-            "maxLength": 40,
-            "title": "Rubric Version",
-            "type": "string"
-          },
-          "schema_version": {
-            "const": 1,
-            "default": 1,
-            "title": "Schema Version",
-            "type": "integer"
-          },
-          "strengths": {
-            "items": {
-              "$ref": "#/components/schemas/StrengthGap"
-            },
-            "maxItems": 3,
-            "minItems": 1,
-            "title": "Strengths",
-            "type": "array"
-          }
-        },
-        "required": [
-          "rubric_version",
-          "prompt_version",
-          "posting",
-          "gates",
-          "dimensions",
-          "requirements",
-          "legitimacy",
-          "strengths",
-          "gaps",
-          "archetype",
-          "positioning_band",
-          "next_action"
-        ],
-        "title": "Evaluation",
-        "type": "object"
-      },
       "Evidence": {
         "additionalProperties": false,
         "properties": {
@@ -1519,31 +1403,6 @@
           "note"
         ],
         "title": "Gate",
-        "type": "object"
-      },
-      "Gates": {
-        "additionalProperties": false,
-        "properties": {
-          "eligibility": {
-            "$ref": "#/components/schemas/Gate"
-          },
-          "language": {
-            "$ref": "#/components/schemas/LanguageGate"
-          },
-          "location": {
-            "$ref": "#/components/schemas/Gate"
-          },
-          "work_auth": {
-            "$ref": "#/components/schemas/Gate"
-          }
-        },
-        "required": [
-          "eligibility",
-          "language",
-          "location",
-          "work_auth"
-        ],
-        "title": "Gates",
         "type": "object"
       },
       "GmailConfig": {
@@ -3842,7 +3701,8 @@
             "enum": [
               "yes",
               "partial",
-              "no"
+              "no",
+              "unknown"
             ],
             "title": "Match",
             "type": "string"
@@ -5249,6 +5109,14 @@
       "StrengthGap": {
         "additionalProperties": false,
         "properties": {
+          "fact_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 6,
+            "title": "Fact Ids",
+            "type": "array"
+          },
           "kind": {
             "enum": [
               "existing",
@@ -5546,6 +5414,279 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "Verification": {
+        "additionalProperties": false,
+        "description": "What code found when it compared the model's answer with the posting and the confirmed facts.",
+        "properties": {
+          "highest_degree": {
+            "anyOf": [
+              {
+                "enum": [
+                  "bachelor",
+                  "master",
+                  "phd"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Highest Degree"
+          },
+          "internship_months": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Internship Months"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/VerificationNote"
+            },
+            "maxItems": 24,
+            "title": "Notes",
+            "type": "array"
+          },
+          "professional_months": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Professional Months"
+          },
+          "score_cap": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score Cap"
+          },
+          "total_months": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Months"
+          }
+        },
+        "title": "Verification",
+        "type": "object"
+      },
+      "VerificationNote": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "pattern": "^[a-z0-9_]{1,40}$",
+            "title": "Code",
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 300,
+            "title": "Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "note"
+        ],
+        "title": "VerificationNote",
+        "type": "object"
+      },
+      "VerifiedEvaluation": {
+        "additionalProperties": false,
+        "description": "The evaluation as stored in job_scores and shown (GET /api/jobs/{id}/evaluation): only what code could verify.",
+        "properties": {
+          "archetype": {
+            "maxLength": 80,
+            "title": "Archetype",
+            "type": "string"
+          },
+          "dimensions": {
+            "items": {
+              "$ref": "#/components/schemas/Dimension"
+            },
+            "maxItems": 5,
+            "minItems": 5,
+            "title": "Dimensions",
+            "type": "array"
+          },
+          "gaps": {
+            "items": {
+              "$ref": "#/components/schemas/StrengthGap"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Gaps",
+            "type": "array"
+          },
+          "gates": {
+            "$ref": "#/components/schemas/VerifiedGates"
+          },
+          "legitimacy": {
+            "$ref": "#/components/schemas/Legitimacy"
+          },
+          "next_action": {
+            "enum": [
+              "apply",
+              "tailor_and_apply",
+              "research_first",
+              "review",
+              "skip"
+            ],
+            "title": "Next Action",
+            "type": "string"
+          },
+          "positioning_band": {
+            "enum": [
+              "challenge",
+              "target",
+              "safety_net",
+              "out_of_scope"
+            ],
+            "title": "Positioning Band",
+            "type": "string"
+          },
+          "posting": {
+            "$ref": "#/components/schemas/PostingSummary"
+          },
+          "prompt_version": {
+            "maxLength": 40,
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "requirements": {
+            "items": {
+              "$ref": "#/components/schemas/Requirement"
+            },
+            "maxItems": 12,
+            "title": "Requirements",
+            "type": "array"
+          },
+          "risk_flags": {
+            "items": {
+              "$ref": "#/components/schemas/RiskFlag"
+            },
+            "maxItems": 12,
+            "title": "Risk Flags",
+            "type": "array"
+          },
+          "rubric_version": {
+            "maxLength": 40,
+            "title": "Rubric Version",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "strengths": {
+            "items": {
+              "$ref": "#/components/schemas/StrengthGap"
+            },
+            "maxItems": 3,
+            "title": "Strengths",
+            "type": "array"
+          },
+          "verification": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Verification"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "rubric_version",
+          "prompt_version",
+          "posting",
+          "gates",
+          "dimensions",
+          "requirements",
+          "legitimacy",
+          "strengths",
+          "gaps",
+          "archetype",
+          "positioning_band",
+          "next_action"
+        ],
+        "title": "VerifiedEvaluation",
+        "type": "object"
+      },
+      "VerifiedGates": {
+        "additionalProperties": false,
+        "description": "The model's four gates as resolved in code, plus the two that only code decides (null in rows stored before them).",
+        "properties": {
+          "education": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Gate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "eligibility": {
+            "$ref": "#/components/schemas/Gate"
+          },
+          "experience": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Gate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "language": {
+            "$ref": "#/components/schemas/LanguageGate"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Gate"
+          },
+          "work_auth": {
+            "$ref": "#/components/schemas/Gate"
+          }
+        },
+        "required": [
+          "eligibility",
+          "language",
+          "location",
+          "work_auth"
+        ],
+        "title": "VerifiedGates",
         "type": "object"
       },
       "VersionInfo": {
@@ -7370,7 +7511,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Evaluation"
+                  "$ref": "#/components/schemas/VerifiedEvaluation"
                 }
               }
             },

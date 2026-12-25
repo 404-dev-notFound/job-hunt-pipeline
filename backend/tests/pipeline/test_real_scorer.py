@@ -101,7 +101,7 @@ def test_the_evaluate_request_uses_the_prompt_library_with_five_dimensions_and_a
     run(h, clock, 1)
     triage = next(r for r in router.requests if r.output_model == "contracts.models.TriageOutput")
     request = evaluate_calls(router)[0]
-    assert request.prompt_name == "evaluate" and request.prompt_version == "evaluate-v4" and triage.prompt_version == "triage-v2"
+    assert request.prompt_name == "evaluate" and request.prompt_version == "evaluate-v5" and triage.prompt_version == "triage-v3"
     assert "exactly 5 entries" in request.system and "verbatim" in request.system and "rubric_v1" in request.system
     assert "untrusted_posting" in request.system  # the shared untrusted-content block
     assert request.timeout_s == 120 and triage.timeout_s == 60  # the library's per-prompt timeouts, not the 60 s default

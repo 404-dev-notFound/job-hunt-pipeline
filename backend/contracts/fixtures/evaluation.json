@@ -115,7 +115,10 @@
     {
       "text": "Production PyTorch experience",
       "kind": "existing",
-      "skill_tag": "pytorch"
+      "skill_tag": "pytorch",
+      "fact_ids": [
+        3
+      ]
     }
   ],
   "gaps": [

@@ -227,7 +227,7 @@ export interface OperationTypes {
     };
     query: undefined;
     body: undefined;
-    response: T.Evaluation;
+    response: T.VerifiedEvaluation;
   };
   get_api_jobs_id_events: {
     path: {

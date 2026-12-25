@@ -64,7 +64,7 @@ MODELS: dict[tuple[str, str], tuple[Any, Any, int]] = {
     ("POST", "/api/jobs/{id}/contacts"): (api.ContactCreate, api.Contact, 201),
     ("DELETE", "/api/contacts/{id}"): (None, None, 204),
     ("GET", "/api/jobs/{id}/scores"): (None, list[models.JobScore], 200),
-    ("GET", "/api/jobs/{id}/evaluation"): (None, models.Evaluation, 200),
+    ("GET", "/api/jobs/{id}/evaluation"): (None, models.VerifiedEvaluation, 200),
     ("GET", "/api/profile"): (None, models.Profile, 200),
     ("PUT", "/api/profile"): (models.ProfileUpdate, models.Profile, 200),
     ("GET", "/api/templates"): (None, list[api.JobTypeTemplate], 200),
