@@ -281,7 +281,11 @@ def test_rulesets_have_distinct_names():
 # ------------------------------------------------------------------- required checks
 
 
-def _required_check_problems(directory: Path, required: list[str]) -> list[str]:
+# Jobs that run on every pull request but are deliberately not required (owner's decision).
+OPTIONAL_CHECKS = {"contrib-linkedin-guest", "contrib-claude-bridge"}
+
+
+def _required_check_problems(directory: Path, required: list[str], optional: frozenset | set = frozenset()) -> list[str]:
     """Everything wrong between `required` and the workflows under `directory`."""
     problems: list[str] = []
     missing = set(required) - _rendered_job_names(directory)
@@ -292,7 +296,7 @@ def _required_check_problems(directory: Path, required: list[str]) -> list[str]:
     if never_on_pr:
         problems.append(f"required checks from non-PR workflows: {sorted(never_on_pr)}")
     # Adding a PR-triggered job without requiring it must fail here.
-    unrequired = _pr_job_names(directory) - set(required)
+    unrequired = _pr_job_names(directory) - set(required) - set(optional)
     if unrequired:
         problems.append(f"CI jobs that are not required checks: {sorted(unrequired)}")
     if len(required) != len(set(required)):
@@ -301,7 +305,11 @@ def _required_check_problems(directory: Path, required: list[str]) -> list[str]:
 
 
 def test_required_checks_match_workflow_job_names():
-    assert _required_check_problems(WORKFLOWS_DIR, ars.REQUIRED_CHECKS) == []
+    assert _required_check_problems(WORKFLOWS_DIR, ars.REQUIRED_CHECKS, OPTIONAL_CHECKS) == []
+
+
+def test_the_contrib_checks_run_on_pull_requests_and_are_not_required():
+    assert _unrequired_jobs() == OPTIONAL_CHECKS
 
 
 def test_real_non_pr_workflows_are_exempt_automatically():

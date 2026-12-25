@@ -79,8 +79,8 @@ export function PrivacySettings() {
     <div className="flex flex-col gap-6">
       <Card aria-labelledby="network-heading">
         <h2 id="network-heading" className="text-base font-medium">Network log</h2>
-        <p className="mt-1 text-text-secondary">Every outside connection this app made, by host only. This screen never calls anything outside this computer.</p>
-        {log.data?.length === 0 ? <p className="mt-3">Nothing has left this computer yet.</p> : (
+        <p className="mt-1 text-text-secondary">Outside connections this app made, by host only. Two cases are not listed: the first check of a careers page you add, and a pasted link that could not be loaded. This screen never calls anything outside this computer.</p>
+        {log.data?.length === 0 ? <p className="mt-3">No connections logged yet.</p> : (
           <Table aria-label="Outbound connections">
             <thead><tr><Th>Time</Th><Th>Component</Th><Th>Host</Th><Th>Purpose</Th><Th>Status</Th><Th>Bytes</Th></tr></thead>
             <tbody>
