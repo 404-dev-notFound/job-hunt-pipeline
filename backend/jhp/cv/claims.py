@@ -216,7 +216,7 @@ def entity_claims(text: str) -> set[str]:
     """Capitalised word runs that are not at the start of a sentence and not tool-shaped (employers, products, places)."""
     found: set[str] = set()
     for number, sentence in enumerate(s for s in _SENTENCE.split(unicodedata.normalize("NFC", text)) if s.strip()):
-        # not from the middle of a token: "379K-parameter" holds no name "K-parameter" (tool_claims and numeric_claims read "379K")
+        # not from the middle of a token: "412K-parameter" holds no name "K-parameter" (tool_claims and numeric_claims read "412K")
         words = re.findall(r"(?<![A-Za-z0-9])[A-Za-z][A-Za-z0-9&'.-]*", sentence)
         run: list[str] = []
         for index, word in enumerate(words + [""]):

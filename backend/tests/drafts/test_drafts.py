@@ -378,6 +378,6 @@ def test_the_sheet_says_when_bullets_have_no_known_employer():
     bullets = [card(3, "bullet", text="Cut costs by 5%."), card(4, "skill", skills=["SQL", "Go"])]
     assert fact_sheet([jobs[0], bullets[0], jobs[1]]).splitlines()[0] == "[F1] experience: company: Acme"
     assert fact_sheet([*jobs, *bullets]).splitlines()[0] == UNKNOWN_OWNER
-    assert fact_sheet([card(9, "bullet", text="Beat it by 75\u201379%.")]) == "[F9] bullet: Beat it by 75-79%."
+    assert fact_sheet([card(9, "bullet", text="Beat it by 60\u201365%.")]) == "[F9] bullet: Beat it by 60-65%."
     assert "[F4] skill: skills: SQL, Go" in fact_sheet(bullets)
     assert len(fact_sheet([card(n, "bullet", text="word " * 300) for n in range(1, 40)])) <= 20_000
