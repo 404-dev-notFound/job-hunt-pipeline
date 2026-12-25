@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import { call } from "@/api/client";
-import { keys, useBaseCv, useFacts, waitForTask } from "@/api/hooks";
+import { keys, useBaseCv, useFacts, useSettings, waitForTask } from "@/api/hooks";
 import { Button } from "@/components/ui/button";
 import { Field, Textarea } from "@/components/ui/input";
 import { Card } from "@/components/ui/misc";
@@ -25,13 +25,24 @@ const PARSE_ERRORS: Record<string, string> = {
   extract_failed: "The text of this file could not be read. Try saving it again, or use another format.",
   bad_input: "This file could not be read. Use a PDF, Word (.docx) or LaTeX (.tex) file.",
   forbidden_content: "This LaTeX file uses commands the app does not allow. Upload a PDF or Word file instead.",
-  bad_output: "The AI could not turn this CV into facts. Try again. The Ollama option cannot read CVs.",
+  bad_output: "The AI provider answered, but the app could not use the answer. Your CV is saved. Try once more; if it fails again, report it as a bug, because your key and your file are probably fine.",
+  timeout: "The AI took too long to read your CV, so the app stopped waiting. Your CV is saved. Try again in a few minutes.",
+  overloaded: "The AI provider is overloaded or has an outage right now. Your key and your CV are fine. Try again in a few minutes.",
+  network: "The app could not reach the AI provider. Check your internet connection and try again.",
+  interrupted: "The app restarted while it was reading your CV. Upload it again.",
   budget_stopped: "Your spend limit was reached. Raise it in the AI provider step, then upload again.",
   invalid_key: "The AI provider rejected your key. Test it again in the AI provider step.",
   no_credit: "Your AI account has no credit left.",
-  rate_limited: "The AI provider is busy. Wait a few minutes and try again.",
+  rate_limited: "You reached the request limit of your AI account. Wait a few minutes and try again.",
 };
+const OLLAMA_CANNOT_PARSE = "The Ollama option cannot read CVs. Choose Anthropic or Gemini in the AI provider step, then upload again.";
 const PARSE_FAILED = "Your CV was saved, but it could not be read. Try again, or use another format.";
+
+/** Ollama reports a prompt it does not support as bad_output, so only the provider tells the two cases apart. */
+function parseError(code: string | null | undefined, provider: string | undefined): string {
+  if (code === "bad_output" && provider === "ollama") return OLLAMA_CANNOT_PARSE;
+  return PARSE_ERRORS[code ?? ""] ?? PARSE_FAILED;
+}
 
 type Reading = { kind: "idle" } | { kind: "busy"; note: string } | { kind: "failed"; note: string } | { kind: "empty" };
 
@@ -40,6 +51,7 @@ export function CvStep() {
   const client = useQueryClient();
   const base = useBaseCv();
   const facts = useFacts();
+  const settings = useSettings();
   const input = useRef<HTMLInputElement>(null);
   const [latex, setLatex] = useState("");
   const [reading, setReading] = useState<Reading>({ kind: "idle" });
@@ -59,7 +71,7 @@ export function CvStep() {
       const { task_id } = await call("post_api_cv_upload", { body });
       const task = await waitForTask(task_id, undefined, PARSE_WAIT_MS);
       await Promise.all([client.refetchQueries({ queryKey: keys.facts }), client.refetchQueries({ queryKey: keys.baseCv })]);
-      if (task.status === "failed") return setReading({ kind: "failed", note: PARSE_ERRORS[task.error_code ?? ""] ?? PARSE_FAILED });
+      if (task.status === "failed") return setReading({ kind: "failed", note: parseError(task.error_code, settings.data?.ai?.provider) });
       setLatex("");
       setReading(client.getQueryData<unknown[]>(keys.facts)?.length ? { kind: "idle" } : { kind: "empty" });
     } catch (e) {

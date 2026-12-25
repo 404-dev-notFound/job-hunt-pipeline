@@ -281,6 +281,25 @@ describe("CV facts", () => {
     await click("Use this LaTeX");
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/No text was found/));
   });
+
+  it.each([
+    ["timeout", "gemini", /took too long/],
+    ["overloaded", "gemini", /overloaded or has an outage/],
+    ["bad_output", "gemini", /could not use the answer/],
+    ["bad_output", "ollama", /Ollama option cannot read CVs/],
+    ["invalid_key", "gemini", /rejected your key/],
+    ["network", "gemini", /could not reach the AI provider/],
+    ["something_new", "gemini", /could not be read/],
+  ] as const)("says what went wrong when reading a CV fails with %s on %s", async (code, provider, message) => {
+    almostDone();
+    getMockState().settings.ai = { ...getMockState().settings.ai!, provider };
+    server.use(http.get("/api/tasks/:id", () => HttpResponse.json({ id: 1, kind: "parse_cv", status: "failed", error_code: code, created_at: "2026-12-09T09:00:00Z" })));
+    renderApp("/setup/3");
+    await userEvent.upload(await screen.findByLabelText("CV file"), new File(["x"], "cv.pdf"));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(message);
+    if (provider !== "ollama") expect(alert).not.toHaveTextContent(/Ollama/);
+  });
 });
 
 describe("jobs, sources and options", () => {
