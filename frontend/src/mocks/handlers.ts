@@ -170,6 +170,9 @@ export const handlers: HttpHandler[] = [
     const state = getMockState();
     const pending = state.facts.filter((f) => f.status === "unverified");
     state.facts = state.facts.map((f) => (f.status === "unverified" ? { ...f, status: "confirmed" } : f));
+    // Like _refresh_bootstrap in backend/jhp/api/routers/cv.py: a PDF or Word upload gets an editable template only when a confirmed contact fact has a name.
+    const named = state.facts.some((f) => f.kind === "contact" && f.status === "confirmed" && typeof f.data.name === "string" && f.data.name.trim() !== "");
+    if (state.baseCv?.kind === "cv_upload" && named) state.baseCv = { ...state.baseCv, kind: "base_cv_tex", file_name: "cv-bootstrap.tex", slots: 6, bootstrap: true };
     return json({ confirmed: pending.length });
   }),
   http.get("/api/cv/base", () => (getMockState().baseCv ? json(getMockState().baseCv) : notFound())),

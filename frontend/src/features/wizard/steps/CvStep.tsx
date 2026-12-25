@@ -10,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { friendlyError } from "@/lib/friendly-error";
 import { useWizard } from "../controller";
 import { FactReview } from "../FactReview";
+import { NoTemplateNotice, needsTemplateName } from "../NoTemplateNotice";
 import { StepFrame } from "../StepFrame";
 
 const STEP = 3;
@@ -139,6 +140,7 @@ export function CvStep() {
       </Card>
       {facts.isError ? <p role="alert" className="text-danger">{friendlyError(facts.error)}</p> : null}
       {cards.length ? <FactReview facts={cards} /> : null}
+      {needsTemplateName(base.data, cards) ? <NoTemplateNotice facts={cards} /> : null}
     </StepFrame>
   );
 }
