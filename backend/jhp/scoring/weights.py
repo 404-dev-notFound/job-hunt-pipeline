@@ -3,7 +3,7 @@ scores, and this module computes fit_100 with exact decimal arithmetic (Fraction
 79.49999999999999.
 
 Derived from ai-job-search (c) Mads Lorentzen, MIT (tools/rank_state.py overall_score at d554e79): weighted sum,
-Fraction arithmetic, round half up. Dimensions, default weights and the renormalisation rule are rubric_v1.
+Fraction arithmetic, round half up. Dimensions, default weights and the renormalisation rule are unchanged since rubric_v1.
 """
 from __future__ import annotations
 
@@ -14,7 +14,10 @@ from fractions import Fraction
 
 from contracts.models import DimensionId, Evaluation
 
-RUBRIC_VERSION = "rubric_v1"
+# Marks the rules a row was scored under. Raise it when an old score must not be trusted any more: jobs whose latest
+# evaluation carries another version are evaluated once more, and none of them is prepared before that.
+# v2: the candidate's confirmed facts decide matches, years, degree and score caps.
+RUBRIC_VERSION = "rubric_v2"
 DIMENSIONS: tuple[str, ...] = ("skills_match", "experience_level", "culture_behavioral", "career_direction", "compensation")
 DEFAULT_WEIGHTS: dict[str, Fraction] = {
     "skills_match": Fraction(26),

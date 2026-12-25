@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "rubric_version": "rubric_v1",
+  "rubric_version": "rubric_v2",
   "prompt_version": "evaluate@1",
   "posting": {
     "company": "Acme Example Ltd",

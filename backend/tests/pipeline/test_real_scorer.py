@@ -3,7 +3,7 @@
 import json
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 from contracts import tables
 from contracts.models import NormalizedPosting, Profile
@@ -15,7 +15,7 @@ from jhp.wiring import LibraryPrompts
 from tests.description_texts import long_enough
 from tests.domain.fakes import FakeJobsRepo
 from tests.pipeline.harness import make_harness
-from tests.scoring.conftest import FakeRouter
+from tests.scoring.conftest import FakeRouter, seed_facts
 
 EVALUATION = "contracts.models.Evaluation"
 BASE = json.loads((__import__("pathlib").Path(__file__).resolve().parents[2] / "contracts" / "fixtures" / "normalized_posting.json").read_text("utf-8"))
@@ -102,9 +102,87 @@ def test_the_evaluate_request_uses_the_prompt_library_with_five_dimensions_and_a
     triage = next(r for r in router.requests if r.output_model == "contracts.models.TriageOutput")
     request = evaluate_calls(router)[0]
     assert request.prompt_name == "evaluate" and request.prompt_version == "evaluate-v5" and triage.prompt_version == "triage-v3"
-    assert "exactly 5 entries" in request.system and "verbatim" in request.system and "rubric_v1" in request.system
+    assert "exactly 5 entries" in request.system and "verbatim" in request.system and "rubric_v2" in request.system
     assert "untrusted_posting" in request.system  # the shared untrusted-content block
     assert request.timeout_s == 120 and triage.timeout_s == 60  # the library's per-prompt timeouts, not the 60 s default
     assert request.max_output_tokens >= 3000 and request.prefix_blocks and "Target titles" in request.prefix_blocks[0]
     assert "Build and ship ranking models" in request.untrusted_text  # the posting only travels as untrusted text
     assert "Build and ship" not in request.system and all("Build and ship" not in b for b in request.prefix_blocks)
+
+
+# ---- jobs scored under earlier rules: once more, never twice ------------------------------------------------------------
+
+def scored_once(real, clock, *, n=1, status=None, rubric="rubric_v1"):
+    """`n` jobs evaluated by the current code, then marked as scored under `rubric`."""
+    h, _router, engine = real
+    seed_facts(engine)
+    for i in range(2, n + 1):
+        h.inbox.add(NormalizedPosting.model_validate({**BASE, "url": f"https://jobs.example.com/p/{i}", "company": f"Acme {i}",
+                                                      "apply_url": None, "listing_identity": None}))
+    run(h, clock, 1)
+    with engine.begin() as conn:
+        conn.execute(update(tables.job_scores).values(rubric_version=rubric))
+        if status:
+            conn.execute(update(tables.jobs).values(status=status))
+    assert evaluate_rows(engine) == n
+
+
+def test_a_queued_job_is_not_evaluated_again_because_another_one_was_triaged(real, clock):
+    h, router, engine = real
+    scored_once(real, clock, rubric="rubric_v2")
+    assert job_status(engine) == "Queued"
+    h.inbox.add(NormalizedPosting.model_validate({**BASE, "url": "https://jobs.example.com/p/2", "company": "Acme 2", "apply_url": None,
+                                                  "listing_identity": None}))
+    run(h, clock, 1)
+    assert len(evaluate_calls(router)) == 2  # one per job
+
+
+@pytest.mark.parametrize("status", ["Ready to review", "Queued", "Below threshold"])
+def test_a_job_scored_under_earlier_rules_is_evaluated_once_more(real, clock, status):
+    h, router, engine = real
+    scored_once(real, clock, status=status)
+    run(h, clock, 1)
+    assert evaluate_rows(engine) == 2 and len([r for r in router.requests if r.prompt_name == "triage"]) == 1  # no second triage
+    assert job_status(engine) == ("Ready to review" if status == "Ready to review" else "Queued")  # prepared work stays where it is
+    run(h, clock, 1)
+    assert evaluate_rows(engine) == 2
+
+
+@pytest.mark.parametrize("status", ["Applied", "Skipped", "Interview", "Rejected", "Offer"])
+def test_what_the_user_decided_is_never_scored_again(real, clock, status):
+    h, _router, engine = real
+    scored_once(real, clock, status=status)
+    run(h, clock, 1)
+    assert evaluate_rows(engine) == 1
+
+
+def test_an_old_score_is_never_prepared_while_it_waits(real, clock):
+    h, router, engine = real
+    scored_once(real, clock)
+    assert job_status(engine) == "Queued" and h.svc.scorer.select_top(5) == []
+
+    def limited(_req):
+        raise LLMError("rate_limited", "429")
+
+    good, router.answers[EVALUATION] = router.answers[EVALUATION], limited
+    run(h, clock, 1)
+    assert h.svc.scorer.select_top(5) == [] and evaluate_rows(engine) == 1
+    router.answers[EVALUATION] = good
+    run(h, clock, 1)
+    assert evaluate_rows(engine) == 2 and h.svc.scorer.select_top(5) == ["J-0001"]
+
+
+def test_the_per_run_limit_holds_and_new_jobs_go_first(real, clock):
+    h, _router, engine = real
+    scored_once(real, clock, n=3)
+    h.profile.profile = Profile(max_score_per_run=2, max_prepare_per_run=0)
+    h.inbox.add(NormalizedPosting.model_validate({**BASE, "url": "https://jobs.example.com/p/9", "company": "Acme 9", "apply_url": None,
+                                                  "listing_identity": None}))
+    run(h, clock, 1)
+    with engine.connect() as conn:
+        latest = conn.execute(select(tables.job_scores.c.job_id).where(tables.job_scores.c.scorer == "evaluate")
+                              .order_by(tables.job_scores.c.id)).scalars().all()
+    assert len(latest) == 5 and latest[3] == "J-0004"  # two in this run, the new job before the old ones
+    run(h, clock, 1)
+    run(h, clock, 1)
+    assert evaluate_rows(engine) == 7  # 4 jobs, 3 of them twice, and it stops there
