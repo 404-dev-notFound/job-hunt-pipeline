@@ -5,7 +5,8 @@ import httpx
 import pytest
 
 from contracts import tables
-from jhp.integrations.gmail import MAX_ATTEMPTS, GmailError, GmailIntegration, ReconnectNeeded
+from jhp.integrations import gmail as gmail_module
+from jhp.integrations.gmail import MAX_ATTEMPTS, MAX_MESSAGES_PER_POLL, GmailError, GmailIntegration, ReconnectNeeded
 from jhp.integrations.gmail_cursor import RetryEntry, SyncCursor
 from jhp.integrations.safe_http import SafeFetcher
 from jhp.integrations.store import IntegrationsStore
@@ -218,3 +219,90 @@ def test_a_malformed_state_row_is_cleaned_not_trusted():
     assert cursor == SyncCursor("7", ("ok1",), (RetryEntry("r1", 2),))
     assert SyncCursor.from_config({"queue": "abc", "retry": [1]}) == SyncCursor()
     assert SyncCursor.from_config(cursor.to_config()) == cursor
+
+
+# ------------------------------------------------------------------------------------------------ long lists
+
+def drain(sync, google, polls: int) -> list[int]:
+    """Read counts of the next polls."""
+    return [sync.poll().messages_read for _ in range(polls)]
+
+
+def assert_each_read_once(google, names):
+    assert sorted(google.raw_fetches) == sorted(names)
+
+
+def test_more_than_100_new_messages_are_all_read_over_the_next_polls(sync, google, engine):
+    names = [f"m{n}" for n in range(250)]
+    for name in names:
+        google.add_message(name, alert_mail(ALLOWED))
+    first = sync.poll()
+    assert first.messages_read == MAX_MESSAGES_PER_POLL == 100 and first.waiting == 150
+    row = IntegrationsStore(engine).get("gmail")
+    assert row.status == "ok" and "150 message(s)" in row.last_error
+    assert drain(sync, google, 3) == [100, 50, 0]
+    assert_each_read_once(google, names)
+    assert state(engine)["queue"] == []
+
+
+def test_history_beyond_the_page_cap_resumes_at_the_last_record_seen(sync, google, engine):
+    google.page_size = 7
+    names = [f"m{n}" for n in range(80)]  # 5 pages of 7 per poll: the third poll reaches the end
+    for name in names:
+        google.add_message(name, alert_mail(ALLOWED))
+    assert sync.poll().messages_read == 35
+    assert state(engine)["history_id"] == "1035" and google.history_id == 1080, "not the mailbox's current id"
+    google.add_message("late", alert_mail(ALLOWED))
+    assert drain(sync, google, 3) == [35, 11, 0]
+    assert_each_read_once(google, [*names, "late"])
+    assert state(engine)["history_id"] == str(google.history_id)
+
+
+def test_a_poll_makes_a_bounded_number_of_requests_and_the_queue_stays_bounded(sync, google, engine):
+    for n in range(1200):
+        google.add_message(f"m{n}", alert_mail("someone@example.net"))
+    for _ in range(4):
+        google.requests.clear()
+        sync.poll()
+        paths = [path for _, path in google.requests]
+        assert sum(p.endswith("/history") for p in paths) <= gmail_module.MAX_LIST_PAGES
+        assert sum(p.startswith(MESSAGE) for p in paths) <= MAX_MESSAGES_PER_POLL
+        assert len(state(engine)["queue"]) <= MAX_MESSAGES_PER_POLL + gmail_module.MAX_LIST_PAGES * gmail_module.LIST_PAGE_SIZE
+
+
+def test_a_full_sync_beyond_the_page_cap_continues_and_new_mail_is_not_missed(sync, google, engine):
+    IntegrationsStore(engine).delete("gmail_state")
+    google.page_size = 7
+    names = [f"m{n}" for n in range(50)]
+    for name in names:
+        google.add_message(name, alert_mail(ALLOWED))
+    assert sync.poll().messages_read == 35 and state(engine)["list_token"] == "page-35"
+    google.add_message("late", alert_mail(ALLOWED))
+    drain(sync, google, 3)
+    assert set(google.raw_fetches) == {*names, "late"} and state(engine)["list_token"] is None
+    assert sync.poll().messages_read == 0
+
+
+def test_an_expired_page_token_starts_the_listing_over_instead_of_failing_forever(sync, google, engine):
+    IntegrationsStore(engine).put("gmail_state", {"history_id": str(google.history_id), "list_token": "page-99"}, status="internal")
+    names = [f"m{n}" for n in range(7)]
+    for name in names:
+        google.add_message(name, alert_mail(ALLOWED))
+    google.expired_page_tokens, google.page_size = {"page-99"}, 1  # the restarted listing is longer than one poll, too
+    assert sync.poll().messages_read == 5 and state(engine)["list_token"] is None
+    assert sync.poll().messages_read == 2
+    assert_each_read_once(google, names)
+
+
+def test_a_history_position_gmail_refuses_falls_back_to_the_full_sync(sync, google, engine):
+    google.add_message("m1", alert_mail(ALLOWED))
+    fail(google, 400, "/gmail/v1/users/me/history")
+    assert sync.poll().messages_read == 1 and state(engine)["history_id"] == str(google.history_id)
+
+
+def test_history_pages_without_any_record_fall_back_to_the_full_sync(sync, google, engine):
+    google.add_message("m1", alert_mail(ALLOWED))
+    google.fail_with = lambda request: (httpx.Response(200, json={"historyId": "9999", "nextPageToken": "again"})
+                                        if request.url.path.endswith("/history") else None)
+    assert sync.poll().messages_read == 1
+    assert state(engine)["history_id"] == str(google.history_id)

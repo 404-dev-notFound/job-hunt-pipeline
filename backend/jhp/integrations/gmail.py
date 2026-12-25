@@ -39,7 +39,8 @@ TOKEN_URL = "https://oauth2.googleapis.com/token"
 REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 API = "https://gmail.googleapis.com/gmail/v1/users/me"
 MAX_MESSAGES_PER_POLL = 100
-MAX_HISTORY_PAGES = 5
+MAX_LIST_PAGES = 5  # listing calls per poll and kind; a longer list is continued by the next poll
+LIST_PAGE_SIZE = 100
 INITIAL_WINDOW = "newer_than:7d"
 _ADDRESS = re.compile(r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,189}$")
 RECONNECT_MESSAGE = "Google rejected the stored authorisation; reconnect Gmail."
@@ -58,6 +59,10 @@ class ReconnectNeeded(GmailError):
 
 class GmailRateLimited(GmailError):
     """Gmail asked us to slow down: stop this poll, keep everything unread for the next one."""
+
+
+class GmailRefused(GmailError):
+    """HTTP 400: Gmail does not accept this request (for example an expired page token)."""
 
 
 class MessageTooLarge(GmailError):
@@ -137,6 +142,11 @@ def _is_rate_limit(data: object) -> bool:
     error = data.get("error") if isinstance(data, dict) else None
     reasons = error.get("errors") if isinstance(error, dict) else None
     return isinstance(reasons, list) and any(isinstance(r, dict) and r.get("reason") in _RATE_REASONS for r in reasons)
+
+
+def _page_token(page: dict) -> str | None:
+    token = page.get("nextPageToken")
+    return token if isinstance(token, str) and token else None
 
 
 @dataclass
@@ -257,6 +267,8 @@ class GmailIntegration(GmailAuthorization):
         data = self._json(response.body)
         if response.status == 429 or (response.status == 403 and _is_rate_limit(data)):
             raise GmailRateLimited("Gmail asked us to slow down")
+        if response.status == 400:
+            raise GmailRefused("Gmail API answered 400")
         if response.status != 200:
             raise GmailError(f"Gmail API answered {response.status}")
         if not isinstance(data, dict):
@@ -266,27 +278,34 @@ class GmailIntegration(GmailAuthorization):
     def _allowlist(self) -> list[str]:
         return [a.lower() for a in self._config().get("sender_allowlist", []) if _ADDRESS.match(a)]
 
-    def _message_ids_initial(self, access: str, allow: list[str]) -> list[str]:
-        query = f"from:({' OR '.join(allow)}) {INITIAL_WINDOW}"
-        listing = self._api(access, "/messages", q=query, maxResults="50")
-        return [m["id"] for m in listing.get("messages", []) if isinstance(m, dict) and "id" in m]
-
-    def _message_ids_since(self, access: str, history_id: str) -> tuple[list[str], str | None]:
-        ids: list[str] = []
-        latest: str | None = None
-        token = ""
-        for _ in range(MAX_HISTORY_PAGES):
-            query = {"startHistoryId": history_id, "historyTypes": "messageAdded", "maxResults": "100"}
-            if token:
-                query["pageToken"] = token
-            page = self._api(access, "/history", **query)
-            for record in page.get("history", []):
-                ids.extend(a["message"]["id"] for a in record.get("messagesAdded", []) if "message" in a)
-            latest = str(page["historyId"]) if page.get("historyId") else latest
-            token = page.get("nextPageToken", "")
-            if not token:
+    def _list_mailbox(self, access: str, allow: list[str], cursor: SyncCursor, token: str | None) -> SyncCursor:
+        """Bounded full sync: recent mail of the allow-listed senders, continued from `token` when a poll hit the page cap."""
+        query = {"q": f"from:({' OR '.join(allow)}) {INITIAL_WINDOW}", "maxResults": str(LIST_PAGE_SIZE)}
+        for _ in range(MAX_LIST_PAGES):
+            page = self._api(access, "/messages", **query, **({"pageToken": token} if token else {}))
+            cursor = cursor.with_new(m.get("id") for m in page.get("messages", []) if isinstance(m, dict))
+            token = _page_token(page)
+            if token is None:
                 break
-        return ids, latest
+        return replace(cursor, list_token=token)
+
+    def _list_history(self, access: str, cursor: SyncCursor) -> SyncCursor:
+        """Mail added since the stored position. At the page cap the position becomes the last record seen, not the
+        mailbox's current history id, so the next poll continues exactly there."""
+        query = {"startHistoryId": str(cursor.history_id), "historyTypes": "messageAdded", "maxResults": str(LIST_PAGE_SIZE)}
+        token: str | None = None
+        last_record: str | None = None
+        for _ in range(MAX_LIST_PAGES):
+            page = self._api(access, "/history", **query, **({"pageToken": token} if token else {}))
+            for record in page.get("history", []):
+                cursor = cursor.with_new(a.get("message", {}).get("id") for a in record.get("messagesAdded", []))
+                last_record = str(record["id"]) if record.get("id") else last_record
+            token = _page_token(page)
+            if token is None:
+                return replace(cursor, history_id=str(page.get("historyId") or cursor.history_id))
+        if last_record is None:
+            raise LookupError("history has no resumable position")  # the caller does a full sync instead
+        return replace(cursor, history_id=last_record)
 
     def poll(self) -> GmailPollResult:
         """Read new alert mails and queue their postings in `inbox` (idempotent)."""
@@ -332,19 +351,30 @@ class GmailIntegration(GmailAuthorization):
         row = self._store.get("gmail_state")
         cursor = SyncCursor.from_config(row.config if row else {})
         try:
+            if len(cursor.queue) >= MAX_MESSAGES_PER_POLL:
+                return cursor  # enough to read already: the queue stays bounded, the position stays where it is
             if cursor.history_id:
                 try:
-                    ids, latest = self._message_ids_since(access, cursor.history_id)
-                    return replace(cursor, history_id=latest or cursor.history_id).with_new(ids)
-                except LookupError:
+                    listed = self._list_history(access, cursor)
+                    return self._continue_full_sync(access, allow, listed) if listed.list_token else listed
+                except (LookupError, GmailRefused):
                     log.info("gmail history expired: falling back to a bounded full sync")
             latest = str(self._api(access, "/profile").get("historyId") or "")
-            return replace(cursor, history_id=latest or None).with_new(self._message_ids_initial(access, allow))
+            return self._list_mailbox(access, allow, replace(cursor, history_id=latest or None), None)
         except ReconnectNeeded:
             raise
         except GmailError as error:
             self._set_status("error", f"{error}; new mail will be read at the next check")
             raise
+
+    def _continue_full_sync(self, access: str, allow: list[str], cursor: SyncCursor) -> SyncCursor:
+        try:
+            return self._list_mailbox(access, allow, cursor, cursor.list_token)
+        except GmailRefused:
+            # Gmail no longer accepts the page token. Start that listing over once (mail already read is recognised by the
+            # inbox) and do not continue it again: a token that never survives until the next poll must not loop forever.
+            log.warning("gmail page token expired: listing the most recent mail again")
+            return replace(self._list_mailbox(access, allow, cursor, None), list_token=None)
 
     def _read_batch(self, access: str, entries: list[RetryEntry], allow: list[str], result: GmailPollResult) -> _Batch:
         batch = _Batch()

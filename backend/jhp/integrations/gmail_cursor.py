@@ -1,7 +1,7 @@
 """Where the Gmail sync stands: the `gmail_state` row (internal, never exported; message ids only, no mail content).
 
 The history id says how far the mailbox was LISTED, not how far it was read: listed messages wait in `queue` until they
-are read, and a message whose download failed for a temporary reason waits in `retry` with its attempt count. So a
+are read (at most MAX_MESSAGES_PER_POLL per poll, the next poll continues), and a message whose download failed for a temporary reason waits in `retry` with its attempt count. So a
 Gmail outage delays mail but never loses it.
 """
 from __future__ import annotations
@@ -25,6 +25,7 @@ class SyncCursor:
     history_id: str | None = None
     queue: tuple[str, ...] = ()
     retry: tuple[RetryEntry, ...] = ()
+    list_token: str | None = None  # an unfinished full sync continues from this page of the message list
 
     @classmethod
     def from_config(cls, config: dict[str, Any]) -> SyncCursor:
@@ -32,12 +33,13 @@ class SyncCursor:
         queue = config.get("queue")
         retry = config.get("retry")
         entries = [RetryEntry(k, v) for k, v in retry.items() if isinstance(v, int) and v >= 0] if isinstance(retry, dict) else []
-        history_id = config.get("history_id")
-        return cls(history_id=str(history_id) if history_id else None,
+        history_id, list_token = config.get("history_id"), config.get("list_token")
+        return cls(history_id=str(history_id) if history_id else None, list_token=list_token if isinstance(list_token, str) else None,
                    retry=tuple(e for e in entries if _MESSAGE_ID.fullmatch(e.message_id))).with_new(queue if isinstance(queue, list) else [])
 
     def to_config(self) -> dict[str, Any]:
-        return {"history_id": self.history_id, "queue": list(self.queue), "retry": {e.message_id: e.attempts for e in self.retry}}
+        return {"history_id": self.history_id, "queue": list(self.queue), "retry": {e.message_id: e.attempts for e in self.retry},
+                "list_token": self.list_token}
 
     def with_new(self, message_ids: Iterable[object]) -> SyncCursor:
         """Append listed messages once each, in order; ids already waiting (or not shaped like an id) are ignored."""
