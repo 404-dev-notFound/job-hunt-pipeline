@@ -12,7 +12,7 @@ from jhp.llm.providers.anthropic import AnthropicProvider
 from jhp.worker.handlers import ai as handler
 from tests.llm.helpers import (
     CANARY_KEY, GOOD_TRIAGE, FakeSecrets, FakeSettings, FixedClock, Recorder, anthropic_message, fixture,
-    json_response, no_sleep, triage_result,
+    json_response, memory_spender, no_sleep, triage_result,
 )
 
 
@@ -39,7 +39,7 @@ def run(payload, provider, secrets=None, settings=None):
     secrets = secrets or FakeSecrets({"ai:anthropic": CANARY_KEY})
     settings = settings or FakeSettings()
     outcome = asyncio.run(run_key_test(TestAiKeyPayload.model_validate(payload), factory=lambda pid, models: provider,
-                                       secrets=secrets, settings=settings, clock=FixedClock()))
+                                       secrets=secrets, settings=settings, clock=FixedClock(), spender=memory_spender()))
     return outcome, secrets, settings
 
 
@@ -103,7 +103,7 @@ def test_handler_end_to_end_over_recorded_http_never_echoes_the_key():
     secrets, settings = FakeSecrets({"ai:anthropic": CANARY_KEY}), FakeSettings()
     handler.configure(handler.AiHandlerDeps(
         factory=lambda pid, models: AnthropicProvider(models=dict(models), secrets=secrets, transport=rec.transport, sleep=no_sleep),
-        secrets=secrets, settings=settings, clock=FixedClock()))
+        secrets=secrets, settings=settings, clock=FixedClock(), spender=memory_spender()))
     try:
         result = asyncio.run(handler.HANDLERS[handler.TaskKind.TEST_AI_KEY]({"provider": "anthropic"}))
     finally:
@@ -119,7 +119,7 @@ def test_handler_refuses_to_run_unwired_and_rejects_bad_payloads():
     with pytest.raises(RuntimeError):
         asyncio.run(handler.handle_test_ai_key({}))
     handler.configure(handler.AiHandlerDeps(factory=lambda p, m: ScriptedProvider(OK), secrets=FakeSecrets(),
-                                            settings=FakeSettings(), clock=FixedClock()))
+                                            settings=FakeSettings(), clock=FixedClock(), spender=memory_spender()))
     try:
         with pytest.raises(ValidationError):
             asyncio.run(handler.handle_test_ai_key({"api_key": CANARY_KEY}))

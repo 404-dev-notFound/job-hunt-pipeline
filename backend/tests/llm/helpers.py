@@ -11,6 +11,9 @@ from contracts import tables
 from contracts.models import AiSettings, SecretInfo, SecretName, SecretStatus, Settings, Tier
 from contracts.ports import LLMError, LLMRequest, LLMResult
 
+from jhp.llm.budget import BudgetGuard
+from jhp.llm.spend import Spender
+
 FIXTURES = Path(__file__).parent / "fixtures"
 CANARY_KEY = "sk-ant-api03-CANARY0123456789ABCDEFGHIJKLMNOPQRSTUV"
 CANARY_GEMINI = "gemini-canary-key-0123456789abcdefghijklmnop"
@@ -153,6 +156,33 @@ class FakeProvider:
 def triage_result(cost: float = 0.001, tokens_in: int = 1000, tokens_out: int = 100, model: str = TRIAGE_MODEL) -> LLMResult:
     return LLMResult(parsed=dict(GOOD_TRIAGE), model=model, tokens_in=tokens_in, tokens_out=tokens_out,
                      tokens_cached=0, est_cost_usd=cost)
+
+
+class MemoryLedger:
+    """What the Spender and the budget guard need of UsageLedger, without a database (nothing spent so far)."""
+
+    def __init__(self) -> None:
+        self.rows: list[dict[str, Any]] = []
+
+    def record(self, **row: Any) -> None:
+        self.rows.append(row)
+
+    def calls_today(self, provider: str) -> int:
+        return 0
+
+    def today(self) -> tuple[float, int]:
+        return 0.0, 0
+
+    def month(self) -> tuple[float, int]:
+        return 0.0, 0
+
+    def run(self, run_id: int) -> tuple[float, int]:
+        return 0.0, 0
+
+
+def memory_spender() -> Spender:
+    ledger = MemoryLedger()
+    return Spender(ledger, BudgetGuard(ledger))
 
 
 def usage_rows(engine) -> list[dict[str, Any]]:

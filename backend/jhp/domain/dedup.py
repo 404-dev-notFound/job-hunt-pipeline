@@ -7,6 +7,10 @@ Matching ladder (from the legacy Store._match, with the upstream's requisition r
                  - same role_key                         -> exact
                  - same role tokens, plural-insensitive  -> fuzzy (merge, flagged possible duplicate)
                  - same level words and title similarity >= FUZZY_TITLE_MIN -> near (new row, flagged)
+   Among several candidates the job whose own page best supports the company name is tried first. A job from a page
+   nobody vouches for never absorbs a posting from the employer's own page (see jhp.domain.employer): the company name
+   on such a page is only a claim, so the employer's posting gets its own row, flagged as a possible duplicate, even
+   when the user skipped the other one. A job the user applied to still matches: a second application is worse.
    Two postings that carry different requisition ids are sibling openings, never one job: the candidate is
    skipped (upstream isDistinctRequisition).
 
@@ -28,7 +32,9 @@ from urllib.parse import urlsplit
 
 from contracts.models import FUZZY_TITLE_MIN, USER_OWNED
 
+from jhp.domain.employer import EMPLOYER, UNKNOWN, page_rank
 from jhp.domain.normalize import title_similarity
+from jhp.domain.url_key import parse_url
 
 LEVEL_TOKENS = frozenset({"i", "ii", "iii", "iv", "v", "1", "2", "3", "4", "senior", "staff", "lead", "principal",
                           "junior", "head", "manager", "director", "intern", "associate"})
@@ -72,7 +78,8 @@ class Candidate:
     city_key: str
     url_keys: Sequence[str]  # keys the posting's OWN page and listing identity vouch for
     requisition_ids: frozenset[str] = frozenset()
-    claim_keys: Sequence[str] = ()  # keys of an apply link on ANOTHER host: a claim, not an identity
+    url: str = ""  # the posting's own page: how far it supports the company name
+    claim_keys: Sequence[str] = ()  # keys of an apply link to another page: a claim, not an identity
 
 
 @dataclass(frozen=True)
@@ -80,6 +87,7 @@ class Match:
     job: KnownJob | None
     mode: MatchMode
     by_url: bool = False  # matched through a recorded URL key (the same link seen again)
+    outranked: bool = False  # the posting is the employer's own, the job comes from a page nobody vouches for
 
 
 class JobIndex(Protocol):
@@ -96,7 +104,8 @@ def requisition_ids(requisition_id: str | None, text: str = "") -> frozenset[str
     supplied = (requisition_id or "").strip()
     if supplied:
         return frozenset({supplied.upper()})
-    match = _REQ_LABELLED.search(text or "") or _REQ_PREFIXED.search(text or "")
+    folded = " ".join((text or "").split())  # the pattern is cubic on a run of spaces: 800 of them took 4 s
+    match = _REQ_LABELLED.search(folded) or _REQ_PREFIXED.search(folded)
     if not match:
         return frozenset()
     raw = match.group(1).upper()
@@ -122,20 +131,35 @@ def _same_city(job: KnownJob, city_key: str) -> bool:
     return job.city_key == city_key or not city_key or not job.city_key
 
 
+def _outranks(posting_rank: int, job: KnownJob) -> bool:
+    if posting_rank != EMPLOYER or parse_url(job.url) is None:  # a job without a page (an imported row) made no false claim
+        return False
+    acted_on = job.user_owned and job.status != "Skipped"
+    return page_rank(job.url, job.company_key) == UNKNOWN and not acted_on
+
+
 def find_match(candidate: Candidate, index: JobIndex) -> Match:
     by_url = index.find_by_url_keys(list(candidate.url_keys))
     if by_url is not None:
         return Match(by_url, "exact", by_url=True)
-    # An apply link pointing at another site is only what this page claims. It counts when the company agrees (an
+    # An apply link pointing at another page is only what this page claims. It counts when the company agrees (an
     # aggregator listing that links to the employer's own posting); a different company's page cannot take the job over.
     if candidate.claim_keys:
         claimed = index.find_by_url_keys(list(candidate.claim_keys))
         if claimed is not None and claimed.company_key == candidate.company_key:
             return Match(claimed, "exact", by_url=True)
+    match = _match_identity(candidate, index)
+    if match.job is not None and _outranks(page_rank(candidate.url, candidate.company_key), match.job):
+        return Match(match.job, "near", outranked=True)
+    return match
+
+
+def _match_identity(candidate: Candidate, index: JobIndex) -> Match:
     jobs = [
         j for j in index.jobs_for_company(candidate.company_key)
         if _same_city(j, candidate.city_key) and not is_distinct_requisition(j.requisition_ids, candidate.requisition_ids)
     ]
+    jobs.sort(key=lambda j: page_rank(j.url, j.company_key), reverse=True)  # stable: the oldest first among equals
     for job in jobs:
         if job.role_key == candidate.role_key:
             return Match(job, "exact")

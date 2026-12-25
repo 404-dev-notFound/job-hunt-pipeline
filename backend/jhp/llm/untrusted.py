@@ -37,8 +37,9 @@ def _name_pattern() -> str:
     return r"[\s_\-\u2010-\u2015]*".join(parts)
 
 
-# Any attempt to open or close the wrapper from inside the text, however it is spaced, cased or spelled.
-_WRAPPER_TAG = re.compile(rf"[{_ANGLES}]\s*([{_SLASHES}]?)\s*{_name_pattern()}", re.IGNORECASE)
+# Any attempt to open or close the wrapper from inside the text, however it is spaced, cased or spelled. One character
+# class between bracket and name (not `\s*/?\s*`), so a run of spaces is read once.
+_WRAPPER_TAG = re.compile(rf"[{_ANGLES}]([\s\\{_SLASHES}]*){_name_pattern()}", re.IGNORECASE)
 
 
 def strip_invisible(text: str) -> str:
@@ -47,7 +48,11 @@ def strip_invisible(text: str) -> str:
 
 
 def _escape_tags(text: str) -> str:
-    return _WRAPPER_TAG.sub(lambda m: f"&lt;{m.group(1)}{TAG_NAME.replace('_', '-')}", text)
+    def escaped(m: re.Match[str]) -> str:
+        slash = next((c for c in m.group(1) if c in _SLASHES), "")
+        return f"&lt;{slash}{TAG_NAME.replace('_', '-')}"
+
+    return _WRAPPER_TAG.sub(escaped, text)
 
 
 def sanitize_trusted(text: str) -> str:

@@ -36,6 +36,8 @@ from jhp.security.gate import UNTRUSTED_TEXT_MAX_CHARS, GuardedText, escape_deli
 PROFILE_BRIEF_MAX = 6000
 TRIAGE_MAX_OUTPUT_TOKENS = 300
 EVALUATE_MAX_OUTPUT_TOKENS = 1500
+TRIAGE_TIMEOUT_S = 60
+EVALUATE_TIMEOUT_S = 120
 _TRIAGE_MODEL = "contracts.models.TriageOutput"
 _EVALUATE_MODEL = "contracts.models.Evaluation"
 
@@ -50,7 +52,7 @@ class PromptSpec:
     version: str
     system: str
     max_output_tokens: int
-    timeout_s: int = 60  # a slow honest answer must not be cut off: the library says 120 s for evaluate
+    timeout_s: int  # required: a source that forgets it would cut off slow honest answers, which are billed anyway
 
 
 class PromptSource(Protocol):
@@ -70,13 +72,13 @@ class StaticPrompts:
     def triage(self) -> PromptSpec:
         return PromptSpec("triage", "triage@1", "Quick go/no-go screen of one job posting against the candidate brief. "
                           "Give 1-5 sub-scores (null when unknown, never guess pay) and soft flags. " + self._RULE,
-                          TRIAGE_MAX_OUTPUT_TOKENS)
+                          TRIAGE_MAX_OUTPUT_TOKENS, TRIAGE_TIMEOUT_S)
 
     def evaluate(self) -> PromptSpec:
         return PromptSpec("evaluate", "evaluate@1", "Evaluate one job posting against the candidate brief with rubric "
                           f"{RUBRIC_VERSION}: dimension scores 0-100 with verbatim evidence quotes, the four gates, "
                           "requirements and risk flags. Quote only text that really occurs. " + self._RULE,
-                          EVALUATE_MAX_OUTPUT_TOKENS)
+                          EVALUATE_MAX_OUTPUT_TOKENS, EVALUATE_TIMEOUT_S)
 
 
 def profile_brief(profile: Profile) -> str:

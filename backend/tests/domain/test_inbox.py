@@ -1,5 +1,6 @@
 """The inbox processor end to end: rows written by sources (scanner, alerts, extension) -> guard -> dedup -> jobs."""
 import json
+from datetime import timedelta
 
 import pytest
 
@@ -94,6 +95,27 @@ def test_two_consumers_never_take_the_same_row(service, engine, repo, clock, mak
     second = InboxStore(engine).claim(3, clock.now())
     assert [r.id for r in first] == [1, 2, 3] and [r.id for r in second] == [4]
     assert service.process_inbox(10) == []  # everything is claimed by someone
+
+
+def test_a_rival_that_claims_between_our_read_and_our_update_keeps_the_row(engine, clock, make_posting, add_inbox):
+    """The real race: both workers read the same pending row, the rival's UPDATE lands first, ours must win nothing."""
+    from jhp.domain.store import InboxStore
+    from sqlalchemy import event
+    add_inbox(make_posting())
+    rival = []
+
+    def interleave(_conn, _cursor, statement, *_):
+        if statement.startswith("SELECT") and not rival:
+            rival.append(None)  # only once, and not for the rival's own read
+            rival[0] = InboxStore(engine).claim(1, clock.now())
+
+    event.listen(engine, "after_cursor_execute", interleave)
+    try:
+        ours = InboxStore(engine).claim(1, clock.now() + timedelta(seconds=1))
+    finally:
+        event.remove(engine, "after_cursor_execute", interleave)
+    assert [r.id for r in rival[0]] == [1] and ours == []
+    assert rows(engine)[0]["processed_at"] == rival[0][0].claim
 
 
 def test_a_finished_row_is_never_overwritten(service, engine, clock, make_posting, add_inbox):
