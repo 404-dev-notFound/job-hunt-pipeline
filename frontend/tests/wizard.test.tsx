@@ -330,7 +330,8 @@ describe("AI key test", () => {
     const notice = screen.getByTestId("gemini-privacy");
     expect(notice).toHaveTextContent("Google may use what the app sends (your CV and job texts) to improve its products");
     expect(notice).toHaveTextContent("prefer a billing-enabled key");
-    expect(within(notice).getByRole("link")).toHaveAttribute("href", "https://aistudio.google.com/docs/pricing");
+    expect(notice).toHaveTextContent("docs/gemini.md");
+    expect(within(notice).queryByRole("link")).not.toBeInTheDocument(); // the app links to no other site (scripts/check_bundle_urls.py)
   });
 });
 

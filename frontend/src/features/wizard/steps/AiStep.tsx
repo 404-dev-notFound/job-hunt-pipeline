@@ -51,8 +51,7 @@ function GeminiPrivacy() {
   return (
     <p data-testid="gemini-privacy" className="rounded-card border border-border p-3">
       Free Google AI Studio keys: Google may use what the app sends (your CV and job texts) to improve its products. A key from a project with
-      billing enabled does not have this. For your CV, prefer a billing-enabled key.{" "}
-      <a className="text-accent-text underline" href="https://aistudio.google.com/docs/pricing" target="_blank" rel="noopener noreferrer">Google&apos;s price page<span className="sr-only"> (opens in a new tab)</span></a>
+      billing enabled does not have this. For your CV, prefer a billing-enabled key. docs/gemini.md has the link to Google&apos;s own page.
     </p>
   );
 }
