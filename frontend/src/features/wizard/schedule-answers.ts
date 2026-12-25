@@ -34,7 +34,8 @@ export function useScheduleAnswers(): ScheduleAnswers {
     slot_times: Array.isArray(saved.slot_times) ? (saved.slot_times as string[]) : undefined,
     tz: typeof saved.tz === "string" ? saved.tz : undefined,
     catch_up_window_h: typeof saved.catch_up_window_h === "number" ? saved.catch_up_window_h : undefined,
-    enabled: block("enable").enable_schedule === true,
+    // Unknown (the live schedule could not be read, or nothing is applied yet) counts as off: the safe side for paid runs.
+    enabled: false,
     applied,
   };
 }

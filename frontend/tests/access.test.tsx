@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "@/App";
 import { clearUnauthorized, exchangeAccessFragment, readAccessFragment } from "@/api/access";
 import { MOCK_ACCESS_TOKEN } from "@/mocks/handlers";
@@ -87,5 +87,17 @@ describe("access token session", () => {
     await exchangeAccessFragment();
     expect(window.location.href).not.toContain(MOCK_ACCESS_TOKEN);
     expect(window.history.length).toBe(entries);
+  });
+
+  it("stops listening for login links once the app is closed", async () => {
+    const added = vi.spyOn(window, "addEventListener");
+    const removed = vi.spyOn(window, "removeEventListener");
+    const { unmount } = render(<App />);
+    expect(await screen.findByRole("heading", { level: 1 })).toBeInTheDocument();
+    const listeners = added.mock.calls.filter(([type]) => type === "hashchange").map(([, fn]) => fn);
+    expect(listeners.length).toBeGreaterThan(0);
+    unmount();
+    for (const fn of listeners) expect(removed.mock.calls.some(([type, gone]) => type === "hashchange" && gone === fn)).toBe(true);
+    vi.restoreAllMocks();
   });
 });

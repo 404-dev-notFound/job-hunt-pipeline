@@ -1,7 +1,7 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { MAX_FACT_CHARS, factTextProblem, stripDirectionControls } from "@/features/cv/fact-values";
+import { MAX_FACT_CHARS, factTextProblem, hasDirectionControls, stripDirectionControls } from "@/features/cv/fact-values";
 import { getMockState } from "@/mocks/state";
 import { renderApp } from "./helpers";
 
@@ -26,6 +26,12 @@ describe("fact text rules", () => {
     const hidden = "\u202A\u202B\u202C\u202D\u202E\u2066\u2067\u2068\u2069";
     expect(stripDirectionControls(`a${hidden}b`)).toBe("ab");
     expect(stripDirectionControls("plain text, with עברית")).toBe("plain text, with עברית");
+  });
+
+  it("keeps the harmless marks that real Hebrew and Arabic text needs (LRM, RLM, ALM) and joiners", () => {
+    const marks = "a\u200Eb\u200Fc\u061Cd\u200Ce\u200Df";
+    expect(stripDirectionControls(marks)).toBe(marks);
+    expect(hasDirectionControls(marks)).toBe(false);
   });
 });
 

@@ -1,6 +1,9 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
+import { clearUnauthorized } from "@/api/access";
+import { server } from "@/mocks/server";
 import { getMockState } from "@/mocks/state";
 import { renderApp } from "./helpers";
 import { almostDone } from "./wizard-helpers";
@@ -187,5 +190,45 @@ describe("the strongest-model switch is sent only when it was changed here", () 
     await click("Test key");
     await waitFor(() => expect(screen.getByTestId("test-result")).toBeInTheDocument());
     expect(opusOf(state)).toBe(false);
+  });
+});
+
+describe("automatic runs fail safe", () => {
+  const sent = (state: ReturnType<typeof finishedOnce>) => state.requests.filter((r) => r.method === "PUT" && r.path === "/api/wizard").length;
+
+  it("a first Finish that was not switched on leaves the schedule off", async () => {
+    almostDone();
+    const state = getMockState();
+    state.facts = state.facts.map((f) => ({ ...f, status: "confirmed" }));
+    renderApp("/setup/9");
+    const auto = await screen.findByRole("switch", { name: "Run by itself at these times" });
+    await waitFor(() => expect(auto).toBeEnabled());
+    expect(auto).not.toBeChecked();
+    await click("Finish without a run");
+    await screen.findByText(/Setup is saved/);
+    expect(state.schedule.enabled).toBe(false);
+  });
+
+  it.each([
+    ["a server error", () => HttpResponse.json({}, { status: 500 })],
+    ["an expired session", () => HttpResponse.json({}, { status: 401 })],
+    ["no network", () => HttpResponse.error()],
+  ] as const)("a schedule that cannot be read (%s) is shown as off and nothing is saved", async (_label, answer) => {
+    const state = finishedOnce(true);
+    state.schedule = { ...state.schedule, enabled: false };
+    server.use(http.get("/api/schedule", answer as never));
+    renderApp("/setup/9");
+    // A server error is retried twice (about 3 s) before the screen gives up on the schedule; an expired session shows the login screen.
+    await new Promise((resolve) => setTimeout(resolve, 3800));
+    const auto = screen.queryByRole("switch", { name: "Run by itself at these times" });
+    if (auto) {
+      expect(auto).not.toBeChecked();
+      const finish = screen.queryByRole("button", { name: "Finish without a run" });
+      if (finish) await userEvent.click(finish);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+    expect(sent(state)).toBe(0);
+    expect(state.schedule.enabled).toBe(false);
+    clearUnauthorized();
   });
 });
