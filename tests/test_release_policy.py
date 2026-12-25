@@ -28,6 +28,8 @@ TAG_PUSH_ONLY = "github.event_name == 'push' && startsWith(github.ref, 'refs/tag
 IMAGES = {"app", "edge", "scanner", "render"}
 SCANNERS = re.compile(r"trivy|anchore/|syft|sbom-action", re.IGNORECASE)
 FORBIDDEN_SECRETS = re.compile(r"\bsecrets\b(?!\.GITHUB_TOKEN\b)")
+SBOM_NAME = "sbom.cdx.json"
+SBOM_LIMIT = 16 * 1024 * 1024  # actions/attest refuses a larger file
 PUSH_COMMANDS = ("docker push", "imagetools create", "cosign ")
 
 
@@ -106,8 +108,24 @@ def _build_violations(job):
     for options in scans:
         if options.get("cache") != "false" or options.get("exit-code") != "1" or options.get("severity") != "HIGH,CRITICAL":
             found.append("build-scan: Trivy must fail on HIGH,CRITICAL without a shared cache")
-    if _index(_uses(job), "anchore/sbom-action@") is None:
-        found.append("build-scan: no SBOM")
+    return found + _sbom_violations(job)
+
+
+def _sbom_violations(job):
+    uses, runs = _uses(job), _runs(job)
+    sbom = _index(uses, "anchore/sbom-action@")
+    if sbom is None:
+        return ["build-scan: no SBOM"]
+    found = []
+    options = job["steps"][sbom]["with"]
+    if options.get("format") != "cyclonedx-json" or options.get("output-file") != "${{ env.SBOM_FILE }}":
+        found.append("build-scan: the SBOM must be CycloneDX, in SBOM_FILE")
+    if _index(runs, f"SBOM_FILE=${{RUNNER_TEMP}}/bundle/{SBOM_NAME}") is None:
+        found.append(f"build-scan: SBOM_FILE must be {SBOM_NAME}")
+    gate = _index(runs, '"$SBOM_FILE"', f'[ "$size" -gt {SBOM_LIMIT} ]', "exit 1")
+    upload = _index(uses, "actions/upload-artifact@")
+    if None in (gate, upload) or not sbom < gate < upload:
+        found.append("build-scan: must fail on an SBOM over the attestation limit, before the upload")
     return found
 
 
@@ -122,6 +140,9 @@ def _publish_violations(job):
         found.append("publish: must verify, load, log in, push, attest and sign, in this order")
     if _index(runs, "cosign sign", "@${IMAGE_DIGEST}") is None:
         found.append("publish: must sign by digest")
+    attested = [step["with"].get("sbom-path") for step in job["steps"] if "attest-sbom@" in step.get("uses", "")]
+    if attested != [f"${{{{ env.BUNDLES }}}}/release-${{{{ matrix.image }}}}-{arch}/{SBOM_NAME}" for arch in ("amd64", "arm64")]:
+        found.append("publish: must attest the SBOM of each architecture")
     return found
 
 
@@ -156,6 +177,12 @@ def _swap(workflow, job, first, second):
     steps[a], steps[b] = steps[b], steps[a]
 
 
+def _replace(workflow, job, part, old, new):
+    step = _step(workflow, job, part)
+    assert old in step["run"]
+    step["run"] = step["run"].replace(old, new)
+
+
 def _add_step(workflow, job, step):
     workflow["jobs"][job]["steps"].insert(0, step)
 
@@ -185,6 +212,15 @@ MUTATIONS = {
     "trivy passes": (lambda w: _step(w, BUILD, "trivy-action")["with"].update({"exit-code": "0"}), "Trivy must fail"),
     "trivy cached": (lambda w: _step(w, BUILD, "trivy-action")["with"].pop("cache"), "Trivy must fail"),
     "no sbom": (lambda w: _step(w, BUILD, "anchore/sbom-action").update(uses="x"), "no SBOM"),
+    "spdx sbom": (lambda w: _step(w, BUILD, "anchore/sbom-action")["with"].update(format="spdx-json"), "must be CycloneDX"),
+    "sbom elsewhere": (lambda w: _step(w, BUILD, "anchore/sbom-action")["with"].update({"output-file": "x"}), "must be CycloneDX"),
+    "sbom renamed in build": (lambda w: _replace(w, BUILD, "SBOM_FILE=", SBOM_NAME, "sbom.json"), "SBOM_FILE must be"),
+    "sbom renamed in publish": (lambda w: _step(w, PUBLISH, "attest-sbom@")["with"].update({"sbom-path": "sbom.json"}),
+                                "attest the SBOM of each"),
+    "no size gate": (lambda w: w["jobs"][BUILD]["steps"].remove(_step(w, BUILD, "$size")), "attestation limit"),
+    "larger size gate": (lambda w: _replace(w, BUILD, "$size", str(SBOM_LIMIT), "99999999"), "attestation limit"),
+    "size gate only warns": (lambda w: _replace(w, BUILD, "$size", "exit 1", "true"), "attestation limit"),
+    "size gate after upload": (lambda w: _swap(w, BUILD, "$size", "upload-artifact@"), "attestation limit"),
     "publish rebuilds": (lambda w: _add_step(w, PUBLISH, {"uses": "docker/build-push-action@x"}), "publish: runs"),
     "publish scans": (lambda w: _add_step(w, PUBLISH, {"uses": "aquasecurity/trivy-action@x"}), "publish: runs"),
     "load before verify": (lambda w: _swap(w, PUBLISH, "docker load", "sha256sum --check"), "in this order"),
