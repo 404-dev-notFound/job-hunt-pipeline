@@ -105,6 +105,7 @@ def test_a_fact_cannot_forge_another_line_or_a_wrapper_tag():
 def test_it_is_deterministic_and_reads_the_database(engine):
     import json
     with engine.begin() as conn:
+        conn.execute(tables.fact_base.delete())
         for f in JUNIOR:
             conn.execute(tables.fact_base.insert().values(id=f["id"], kind=f["kind"], status=f["status"], data=json.dumps(f["data"]), provenance="user_typed"))
     assert load_fact_sheet(engine, TODAY) == build_fact_sheet(JUNIOR, TODAY) == build_fact_sheet(JUNIOR, TODAY)

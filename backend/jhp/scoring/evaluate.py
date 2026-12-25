@@ -4,6 +4,9 @@ The model supplies per-dimension 0-100 scores, evidence quotes, gate verdicts, r
 
 * every evidence quote must occur in the posting (source "jd") or in the profile brief (source "profile");
   a quote that does not is dropped, and a dimension left without evidence becomes `unknown` (capped, not rewarded);
+* what the model says about the candidate counts only with a confirmed fact behind it (verify.py), and the two dimensions
+  about the candidate (skills_match, experience_level) need a verified quote of the fact sheet: the posting saying "12
+  years" is no evidence that the candidate has them;
 * an `inferred` requirement can never be critical or high, and a hard risk flag without a verifying quote is
   only soft (nothing inferred can produce a hard stop);
 * what the posting does not say costs nothing: undisclosed pay is information only, and "visa not offered" costs
@@ -17,16 +20,20 @@ The model supplies per-dimension 0-100 scores, evidence quotes, gate verdicts, r
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from collections.abc import Iterable
+from dataclasses import dataclass, field
 from typing import Literal
 
-from contracts.models import Evaluation, Profile, Requirement, RiskFlag, ScoreRecord, StrengthGap
+from contracts.models import (
+    Evaluation, Profile, Requirement, RiskFlag, ScoreRecord, StrengthGap, Verification, VerificationNote, VerifiedEvaluation,
+)
 
 from jhp.scoring.bands import band_for_fit, score_5, verdict_for
 from jhp.scoring.factsheet import FactSheet
 from jhp.scoring.gates import ResolvedGates, resolve_gates
 from jhp.scoring.permits import find_permit_refusal
 from jhp.scoring.schema import quote_in
+from jhp.scoring.verify import verify_claims
 from jhp.scoring.weights import (
     DIMENSIONS,
     INFORMATION_ONLY_FLAGS,
@@ -40,6 +47,7 @@ from jhp.scoring.weights import (
 from jhp.security import posting_guard
 
 SUMMARY_MAX = 600
+CANDIDATE_DIMENSIONS = frozenset({"skills_match", "experience_level"})  # judged against the candidate, not the posting alone
 _URL = re.compile(r"(?:https?://|www\.)\S+", re.I)
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 
@@ -68,6 +76,9 @@ class EvaluationResult:
     gaps: str
     posting_text: str = ""  # what the quotes were verified against (the guarded description and the profile brief)
     profile_brief: str = ""
+    requirements: tuple[Requirement, ...] = ()  # as verified in code
+    strengths: tuple[StrengthGap, ...] = ()
+    verification: Verification = field(default_factory=Verification)
 
 
 def sanitize_model_text(text: str, limit: int = SUMMARY_MAX) -> str:
@@ -76,10 +87,12 @@ def sanitize_model_text(text: str, limit: int = SUMMARY_MAX) -> str:
     return re.sub(r"\s+", " ", cleaned).strip()[:limit]
 
 
-def verify_dimensions(evaluation: Evaluation, posting_text: str, profile_brief: str) -> tuple[dict[str, tuple[int, str]], int]:
+def verify_dimensions(evaluation: Evaluation, posting_text: str, profile_brief: str,
+                      sheet: FactSheet) -> tuple[dict[str, tuple[int, str]], int]:
     """dimension -> (score, evidence level), the level computed HERE from verified quotes, never taken from the model.
 
     * a dimension with no quote that occurs in its stated source is `unknown` (score capped, never rewarded);
+    * a dimension about the candidate with no verified quote of the fact sheet is `unknown` as well;
     * a dimension with a verified quote is `supported` or `partial` as the model says (`unknown` claims count as partial);
     * a dimension the model left out counts as `unknown` at the cap, it is not renormalised away (compensation is
       handled separately: it is dropped only when the posting advertises no pay);
@@ -92,7 +105,8 @@ def verify_dimensions(evaluation: Evaluation, posting_text: str, profile_brief: 
             raise ScoreInputError(f"duplicate dimension {dim.id!r}")
         kept = [e for e in dim.evidence if quote_in(e.quote, posting_text if e.source == "jd" else profile_brief)]
         dropped_total += len(dim.evidence) - len(kept)
-        if not kept:
+        proven = dim.id not in CANDIDATE_DIMENSIONS or any(e.source == "profile" and quote_in(e.quote, sheet.text) for e in kept)
+        if not kept or not proven:
             level = "unknown"
         else:
             level = dim.evidence_level if dim.evidence_level in ("supported", "partial") else "partial"
@@ -129,23 +143,23 @@ def replace_flag(flag: RiskFlag, severity: Literal["hard", "soft"]) -> RiskFlag:
     return RiskFlag(code=flag.code, severity=severity, quote=flag.quote)
 
 
-def cap_requirements(evaluation: Evaluation) -> list[dict[str, object]]:
-    """Requirements as stored: an `inferred` one is never critical or high."""
+def cap_requirements(evaluation: Evaluation) -> list[Requirement]:
+    """The requirements with the code caps: an `inferred` one is never critical or high."""
     out = []
     for req in evaluation.requirements:
         importance = req.importance
         if req.evidence_tier == "inferred" and importance in ("critical", "high"):
             importance = "meaningful"
-        out.append({**req.model_dump(), "importance": importance})
+        out.append(req.model_copy(update={"importance": importance}))
     return out
 
 
-def verified_evaluation(evaluation: Evaluation, outcome: EvaluationResult) -> Evaluation:
+def verified_evaluation(evaluation: Evaluation, outcome: EvaluationResult) -> VerifiedEvaluation:
     """The model's Evaluation as stored and shown (GET /api/jobs/{id}/evaluation): what the code verified, not what
     the model claimed. Evidence keeps only quotes that occur in their source, evidence levels are the ones computed in
-    verify_dimensions, gates are the resolved ones (so the page shows why a job is held), risk flags and requirement
-    importance carry the code caps, and model prose is stripped of links
-    and addresses. Quotes stay posting text: they are only ever shown as data."""
+    verify_dimensions, gates are the resolved ones (so the page shows why a job is held), risk flags and
+    requirements are the checked ones, strengths are only those a confirmed fact supports, `verification` says what was
+    changed and why, and model prose is stripped of links and addresses. Quotes stay posting text: they are only ever shown as data."""
     posting_text, profile_brief = outcome.posting_text, outcome.profile_brief
     dimensions = []
     for dim in evaluation.dimensions:
@@ -156,20 +170,17 @@ def verified_evaluation(evaluation: Evaluation, outcome: EvaluationResult) -> Ev
     gates = evaluation.gates.model_dump(mode="json")
     resolved = {name: {**gates[name], "verdict": gate.verdict, "note": sanitize_model_text(gate.note, 200), "quote": gate.quote}
                 for name, gate in outcome.gates.gates.items()}
-    capped = cap_requirements(evaluation)
-    requirements = [Requirement.model_validate(item) for item in capped]
-    prose = [StrengthGap(text=sanitize_model_text(item.text, 240) or "n/a", kind=item.kind, skill_tag=item.skill_tag)
-             for item in evaluation.strengths], [
-        StrengthGap(text=sanitize_model_text(item.text, 240) or "n/a", kind=item.kind, skill_tag=item.skill_tag)
-        for item in evaluation.gaps]
-    return Evaluation.model_validate({
+    strengths, gaps = ([item.model_copy(update={"text": sanitize_model_text(item.text, 240) or "n/a"}) for item in items]
+                       for items in (outcome.strengths, evaluation.gaps))
+    return VerifiedEvaluation.model_validate({
         **evaluation.model_dump(mode="json"),
         "gates": resolved,
         "dimensions": [d.model_dump(mode="json") for d in dimensions],
-        "requirements": [r.model_dump(mode="json") for r in requirements],
+        "requirements": [r.model_dump(mode="json") for r in outcome.requirements],
         "risk_flags": [f.model_dump(mode="json") for f in outcome.risk_flags],
-        "strengths": [x.model_dump(mode="json") for x in prose[0]],
-        "gaps": [x.model_dump(mode="json") for x in prose[1]],
+        "strengths": [x.model_dump(mode="json") for x in strengths],
+        "gaps": [x.model_dump(mode="json") for x in gaps],
+        "verification": outcome.verification.model_dump(mode="json"),
     })
 
 
@@ -183,8 +194,15 @@ def _confidence(dimensions: dict[str, tuple[int, str]], dropped: int, guard: str
     return ("low", "medium", "high")[max(0, rank)]
 
 
+def _verification(sheet: FactSheet, notes: Iterable[VerificationNote]) -> Verification:
+    cleaned = [n.model_copy(update={"note": sanitize_model_text(n.note, 300)}) for n in notes]
+    return Verification(total_months=sheet.total_months, professional_months=sheet.professional_months,
+                        internship_months=sheet.internship_months, highest_degree=sheet.highest_degree, notes=cleaned)
+
+
 def score_evaluation(evaluation: Evaluation, ctx: EvalContext) -> EvaluationResult:
-    dimensions, dropped = verify_dimensions(evaluation, ctx.posting_text, ctx.profile_brief)
+    dimensions, dropped = verify_dimensions(evaluation, ctx.posting_text, ctx.profile_brief, ctx.sheet)
+    claims = verify_claims(cap_requirements(evaluation), evaluation.strengths, ctx.sheet)
     flags = verify_flags(evaluation, ctx.posting_text)
     soft = len({f.code for f in flags if counts_as_penalty(f, ctx.posting_text)})
     weights = resolve_weights(ctx.profile.rubric_weights)
@@ -207,9 +225,10 @@ def score_evaluation(evaluation: Evaluation, ctx: EvalContext) -> EvaluationResu
     return EvaluationResult(
         record=record, gates=gates, risk_flags=flags, legitimacy_tier=evaluation.legitimacy.tier,
         review_required=review, dropped_quotes=dropped, dimensions=dimensions,
-        fit_summary=sanitize_model_text("; ".join(s.text for s in evaluation.strengths)),
+        fit_summary=sanitize_model_text("; ".join(s.text for s in claims.strengths)),
         gaps=sanitize_model_text("; ".join(g.text for g in evaluation.gaps)),
-        posting_text=ctx.posting_text, profile_brief=ctx.profile_brief,
+        posting_text=ctx.posting_text, profile_brief=ctx.profile_brief, requirements=claims.requirements, strengths=claims.strengths,
+        verification=_verification(ctx.sheet, claims.notes),
     )
 
 
