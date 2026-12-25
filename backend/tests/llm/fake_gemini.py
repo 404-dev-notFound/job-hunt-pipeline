@@ -10,8 +10,8 @@ from contracts.models import Tier
 from jhp.llm.providers.gemini import GeminiProvider
 from tests.llm.helpers import CANARY_GEMINI, FakeSecrets, json_response
 
-FLASH, LITE = "gemini-3.8-flash", "gemini-3.1-flash-lite"
-MODELS = {Tier.TRIAGE: LITE, Tier.SCORE: FLASH, Tier.TAILOR: FLASH}
+FLASH, LITE, SPARE = "gemini-3.8-flash", "gemini-3.1-flash-lite", "gemini-3.5-flash-lite"
+MODELS = {Tier.TRIAGE: LITE, Tier.SCORE: LITE, Tier.TAILOR: FLASH}  # TAILOR: a user who chose the larger model
 FACTS = {"facts": [{"kind": "skill", "data": [{"key": "skill", "value": "Python"}], "source_quote": "Python"}],
          "language": "en", "warnings": []}
 USAGE = {"promptTokenCount": 2000, "candidatesTokenCount": 1000, "thoughtsTokenCount": 1000, "totalTokenCount": 4000}
@@ -41,7 +41,7 @@ class FakeGemini:
     def __init__(self, roll=0.5, **by_model):
         self.roll = roll
         self.now, self.sleeps, self.calls, self.bodies = 0.0, [], [], []
-        self._answers = {FLASH: by_model.get("flash", []), LITE: by_model.get("lite", [])}
+        self._answers = {FLASH: by_model.get("flash", []), LITE: by_model.get("lite", []), SPARE: by_model.get("spare", ["busy"])}
         self.transport = httpx.MockTransport(self._handle)
 
     def _handle(self, request):
@@ -54,6 +54,8 @@ class FakeGemini:
             return refuse(400, "INVALID_ARGUMENT")
         queue = self._answers[model]
         item = queue.pop(0) if len(queue) > 1 else queue[0]
+        if item == "busy":
+            item = BUSY
         if item == "deadline":  # the server gives up a few seconds before the limit we send it
             self.now += limit - 8
             return refuse(504, "DEADLINE_EXCEEDED")

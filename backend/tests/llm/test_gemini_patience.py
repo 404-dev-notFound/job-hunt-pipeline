@@ -11,16 +11,17 @@ from jhp.cv.prompts import parse_request
 from jhp.llm import factory, pacing
 from jhp.llm.budget import CALLS_PER_REQUEST, estimate_call
 from jhp.llm.catalog import load_catalog, model_for_tier
+from jhp.llm.prompts import SPECS
 from jhp.worker.loop import TASK_TIMEOUT_S
-from tests.llm.fake_gemini import BUSY, FACTS, FLASH, LITE, FakeGemini, answer
+from tests.llm.fake_gemini import BUSY, FACTS, FLASH, LITE, SPARE, FakeGemini, answer
 from tests.llm.helpers import GOOD_TRIAGE, FakeSecrets, RecordingEgress, json_response, make_request
 
 GOOD = (11, answer(GOOD_TRIAGE))
 
 
 def heavy(**over):
-    """A request for the SCORE tier's model with the triage schema."""
-    return make_request(tier=Tier.SCORE, **over)
+    """A request for the larger model with the triage schema."""
+    return make_request(tier=Tier.TAILOR, **over)
 
 
 def waits(api):
@@ -35,12 +36,14 @@ def one_send(req, model=FLASH):
     return estimate_call(req, model, "gemini").usd / CALLS_PER_REQUEST
 
 
-def test_the_larger_model_does_the_work_and_the_small_one_screens_and_reads_the_cv():
-    tier = {t: model_for_tier(t, dict(DEFAULT_MODELS), False, "gemini") for t in Tier}
-    assert tier == {Tier.TRIAGE: LITE, Tier.SCORE: FLASH, Tier.TAILOR: FLASH}
-    assert load_catalog().model_for_prompt("gemini", "parse_cv", FLASH) == LITE
-    assert load_catalog().model_for_prompt("gemini", "evaluate", FLASH) == FLASH
-    assert load_catalog().model_for_prompt("anthropic", "parse_cv", "x") == "x"
+def test_the_small_model_does_the_volume_and_the_scarce_one_writes_cvs_and_drafts():
+    assert {model_for_tier(t, dict(DEFAULT_MODELS), False, "gemini") for t in Tier} == {LITE}
+    better = {name: load_catalog().better_model("gemini", name, spec.tier, LITE) for name, spec in SPECS.items()}
+    assert {name for name, choice in better.items() if choice} == {"tailor", "answers", "cover", "outreach"}
+    assert better["tailor"] == (FLASH, 4) and better["answers"] == (FLASH, 12)
+    assert load_catalog().better_model("gemini", "tailor", Tier.TAILOR, SPARE) is None  # the user chose a model
+    assert load_catalog().better_model("anthropic", "tailor", Tier.TAILOR, "claude-sonnet-5-5") is None
+    assert load_catalog().fallback_models("gemini") == (LITE, SPARE) and load_catalog().fallback_models("anthropic") == ()
 
 
 def test_a_busy_model_is_waited_for_and_then_answers_itself(caplog):
@@ -68,11 +71,11 @@ def test_the_fallback_answers_only_after_all_the_patience_is_used(caplog):
 
 @pytest.mark.parametrize("flash", [["deadline"], [BUSY], [BUSY, "deadline"]])
 def test_no_call_outlives_its_time_whatever_the_api_does(flash):
-    api = FakeGemini(flash=flash, lite=["deadline"])
+    api = FakeGemini(flash=flash, lite=["deadline"], spare=["deadline"])
     with pytest.raises(LLMError) as err:
         api.complete(heavy())
     assert err.value.code == "overloaded" and api.now <= 260 < 270 < TASK_TIMEOUT_S
-    assert max(limit for _, limit in api.calls) <= 90 and models(api)[-1] == LITE
+    assert max(limit for _, limit in api.calls) <= 90 and models(api)[-1] == SPARE
 
 
 def test_a_call_a_user_waits_for_is_shorter():
@@ -82,9 +85,15 @@ def test_a_call_a_user_waits_for_is_shorter():
     assert api.now <= 150 and len(api.calls) >= 2
 
 
-def test_the_cv_is_read_by_the_small_model_even_when_it_hung_once():
-    api = FakeGemini(lite=["deadline", (7, answer(FACTS))])
-    assert api.complete(parse_request("Python")).model == LITE
+def test_the_cv_is_read_by_the_second_small_model_when_the_first_one_hangs():
+    api = FakeGemini(lite=["deadline"], spare=[(7, answer(FACTS))])
+    assert api.complete(parse_request("Python")).model == SPARE and api.now < 100
+
+
+def test_a_limit_that_leaves_no_time_moves_on_to_the_next_model():
+    limited = json_response({"error": {"code": 429, "message": "quota"}}, 429, {"Retry-After": "9999"}, lib=httpx)
+    api = FakeGemini(lite=[(1, limited)], spare=[(7, answer(FACTS))])
+    assert api.complete(parse_request("Python")).model == SPARE and models(api) == [LITE, SPARE]
 
 
 def test_a_task_can_shorten_its_calls():

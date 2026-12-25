@@ -13,6 +13,7 @@ from contracts.ports import LLM_OUTPUT_MODELS, LLMError, resolve_output_model
 from jhp.cv.prompts import parse_request
 from jhp.llm.catalog import load_catalog
 from jhp.llm.errors import stored_code
+from jhp.llm.prompts import SPECS
 from jhp.llm.providers.gemini import response_schema, thinking_level
 from jhp.llm.schema import json_schema_for
 from tests.llm.fake_gemini import FACTS, LITE, FakeGemini, answer, keywords, refuse
@@ -75,14 +76,22 @@ def test_a_request_the_provider_rejects_has_its_own_stored_code_and_is_loud(stat
                                            ("parse_cv", "LOW"), ("propose_template", "LOW"), ("evaluate", "MEDIUM")])
 def test_only_the_evaluation_thinks_harder(name, level):
     req = parse_request("x").model_copy(update={"prompt_name": name, "tier": Tier.TAILOR})
-    assert thinking_level(req) == level
+    assert thinking_level(req, "gemini-3.8-flash") == thinking_level(req, "gemini-3.1-flash-lite") == level
+
+
+@pytest.mark.parametrize("model", ["gemini-3.8-flash", "gemini-3.1-flash-lite"])
+def test_no_prompt_asks_a_model_for_a_thinking_level_it_does_not_have(model):
+    levels = load_catalog().thinking_levels(model)
+    assert "MINIMAL" not in levels
+    for name in SPECS:
+        assert thinking_level(parse_request("x").model_copy(update={"prompt_name": name}), model) in levels
 
 
 def test_an_unusable_answer_keeps_its_code():
     assert stored_code(LLMError("bad_output")) == "bad_output"
 
 
-def test_the_fallback_is_catalog_data_of_the_same_provider():
+def test_every_model_the_catalog_names_for_gemini_is_a_priced_gemini_model():
     catalog = load_catalog()
-    assert catalog.overload_fallback("gemini") == LITE and catalog.provider_of(LITE) == "gemini"
-    assert catalog.overload_fallback("anthropic") is None
+    for model in (*catalog.fallback_models("gemini"), *catalog.default_models("gemini").values()):
+        assert catalog.provider_of(model) == "gemini"

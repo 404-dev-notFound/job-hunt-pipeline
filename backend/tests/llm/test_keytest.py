@@ -110,6 +110,20 @@ def test_the_evaluation_sample_is_synthetic_and_every_sample_call_has_little_tim
     assert sum(limits) + 30 < TASK_TIMEOUT_S  # 30 s: the connection check before them
 
 
+def test_the_key_test_never_uses_the_scarce_gemini_model():
+    provider = ScriptedProvider(OK)
+    tiers, complete = [], provider.complete
+
+    async def spy(req):
+        tiers.append(req.tier)
+        return await complete(req)
+
+    provider.complete = spy
+    settings = FakeSettings({"provider": "gemini", "models": {"score": "gemini-3.8-flash", "tailor": "gemini-3.8-flash"}})
+    outcome, _, _ = run({}, provider, settings=settings)
+    assert outcome.gate.evaluate == "ok" and tiers == [Tier.TRIAGE] * 4
+
+
 def test_ollama_is_not_asked_for_an_evaluation_it_does_not_support():
     provider = ScriptedProvider(OK)
     outcome, _, _ = run({"provider": "ollama"}, provider)

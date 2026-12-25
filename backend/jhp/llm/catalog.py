@@ -74,14 +74,24 @@ class Catalog:
         row = self._data["provider_defaults"][provider]
         return {Tier(tier): model for tier, model in row.items()}
 
-    def model_for_prompt(self, provider: str, prompt_name: str, tier_model: str) -> str:
-        """The catalog's own model for this prompt, else the model of its tier."""
-        return str(self._data["prompt_models"].get(provider, {}).get(prompt_name, tier_model))
+    @property
+    def gemini_limits(self) -> dict[str, dict[str, int]]:
+        return {model: dict(row) for model, row in self._data["gemini_limits"].items()}
 
-    def overload_fallback(self, provider: str) -> str | None:
-        """The provider's own model that takes over while the tier's model is overloaded."""
-        model = self._data["overload_fallback"].get(provider)
-        return None if model is None else str(model)
+    def thinking_levels(self, model: str) -> tuple[str, ...]:
+        """What the model accepts, lowest first; an unknown model gets the two every Gemini 3 model takes."""
+        return tuple(self._data["models"].get(model, {}).get("thinking_levels", ("LOW", "MEDIUM")))
+
+    def better_model(self, provider: str, prompt_name: str, tier: Tier, tier_model: str) -> tuple[str, int] | None:
+        """(model, requests to keep free) of the scarce model preferred for this prompt; None when the user chose the tier's."""
+        row = self._data["better_models"].get(provider, {}).get(prompt_name)
+        if row is None or tier_model != self.default_models(provider)[tier]:
+            return None
+        return str(row["model"]), int(row["keep_free"])
+
+    def fallback_models(self, provider: str) -> tuple[str, ...]:
+        """The provider's own models that take over, in order."""
+        return tuple(self._data["fallback_models"].get(provider, ()))
 
     def _prices(self, model: str, provider: str, prompt_tokens: int) -> tuple[float, float, float]:
         row = self._data["models"].get(model)

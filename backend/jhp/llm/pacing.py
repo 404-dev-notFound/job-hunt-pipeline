@@ -24,6 +24,7 @@ class CallPolicy:
     attempt_s: float = math.inf
     reserve_s: float = 0.0  # kept back for the fallback model
     last_try_s: float = 10.0  # with less time than this left, another attempt could not finish
+    rate_limited_wait_s: float = 0.0  # after a 429 that names no delay: limits are counted per minute
     resend_timeouts: bool = False  # one request without an answer may be sent again; the lost one is booked as if billed
 
 
@@ -34,7 +35,7 @@ def default_policy(timeout_s: float) -> CallPolicy:
 # Gemini answers 503 "high demand" while Google has no capacity for a model. That is not our rate limit (429), and it often
 # passes within a minute or two, so the waits are long. The fallback model is used only when this time is over.
 GEMINI_BACKGROUND = CallPolicy(waits_s=(5.0, 15.0, 45.0, 90.0), jitter=0.25, retry_after_cap_s=120.0, send_s=260.0, total_s=260.0,
-                               attempt_s=90.0, reserve_s=60.0, last_try_s=20.0, resend_timeouts=True)
+                               attempt_s=90.0, reserve_s=60.0, last_try_s=20.0, rate_limited_wait_s=60.0, resend_timeouts=True)
 GEMINI_USER_WAITS = replace(GEMINI_BACKGROUND, send_s=150.0, total_s=150.0)
 USER_WAITS_PROMPTS = frozenset({"parse_cv", "propose_template"})
 GEMINI_MAX_CONCURRENT = 2
@@ -67,6 +68,13 @@ class Pacer:
         self._next_start = -math.inf
         self._loop: asyncio.AbstractEventLoop | None = None
         self._slots = asyncio.Semaphore(max_concurrent)
+
+    def delay(self) -> float:
+        """Seconds until the next start is allowed, as things stand now."""
+        return max(0.0, self._next_start - self._clock())
+
+    def hold(self, seconds: float) -> None:
+        self._next_start = max(self._next_start, self._clock() + seconds)
 
     @asynccontextmanager
     async def slot(self) -> AsyncIterator[None]:

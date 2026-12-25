@@ -111,13 +111,16 @@ async def _model_gate(provider: LLMProvider, provider_id: str, models: Mapping[T
         triage_model = fallback  # the cheap tier cannot hold the schema: triage with the SCORE-tier model
     evaluate = None
     if provider_id != "ollama":  # it only does triage
-        evaluate = await _evaluate_check(provider, provider_id, models[Tier.SCORE], caps, library, spender)
+        # A larger Gemini model has few requests a day: the test must not use one up.
+        tier = Tier.TRIAGE if provider_id == "gemini" else Tier.SCORE
+        evaluate = await _evaluate_check(provider, provider_id, tier, models[tier], caps, library, spender)
     return GateResult(passed=passed, total=GATE_SIZE, triage_model=triage_model, evaluate=evaluate)
 
 
-async def _evaluate_check(provider: LLMProvider, provider_id: str, model: str, caps: Caps, library: PromptLibrary,
-                          spender: Spender) -> EvaluateCheck:
-    request = library.build_request("evaluate", untrusted_text=GATE_POSTINGS[0], context={"profile_summary": GATE_PROFILE})
+async def _evaluate_check(provider: LLMProvider, provider_id: str, tier: Tier, model: str, caps: Caps,
+                          library: PromptLibrary, spender: Spender) -> EvaluateCheck:
+    request = library.build_request("evaluate", untrusted_text=GATE_POSTINGS[0], context={"profile_summary": GATE_PROFILE},
+                                    tier=tier)
     try:
         with limit_call_time(EVALUATE_CALL_S):
             await spender.run(request, provider_id=provider_id, model=model, caps=caps, call=lambda: provider.complete(request))

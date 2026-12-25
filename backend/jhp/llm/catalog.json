@@ -7,21 +7,40 @@
   "default_effort": {"triage": "low", "score": "medium", "tailor": "medium"},
   "provider_defaults": {
     "anthropic": {"triage": "claude-haiku-5-5", "score": "claude-sonnet-5-5", "tailor": "claude-sonnet-5-5"},
-    "gemini": {"triage": "gemini-3.1-flash-lite", "score": "gemini-3.8-flash", "tailor": "gemini-3.8-flash"},
+    "gemini": {"triage": "gemini-3.1-flash-lite", "score": "gemini-3.1-flash-lite", "tailor": "gemini-3.1-flash-lite"},
     "ollama": {"triage": "llama3.1:8b", "score": "llama3.1:8b", "tailor": "llama3.1:8b"},
     "claude_cli": {"triage": "haiku", "score": "sonnet", "tailor": "sonnet"}
   },
-  "overload_fallback_note": "Provider -> its model that answers any prompt once the retries of the first model are used up (jhp/llm/pacing.py). Logged as 'llm fallback'; the usage ledger names the model that answered. Never another provider.",
-  "prompt_models_note": "Provider -> prompt -> model, whatever the tier's model is. parse_cv: a one-time copy job while the user waits.",
-  "prompt_models": {"gemini": {"parse_cv": "gemini-3.1-flash-lite"}},
-  "overload_fallback": {"gemini": "gemini-3.1-flash-lite"},
+  "fallback_models_note": "Provider -> its models that take over, in this order, when a model is still overloaded after all retries (jhp/llm/pacing.py) or its day is used up. gemini-3.5-flash-lite: quality not checked yet. Logged as 'llm fallback'; the usage ledger names the model that answered. Never another provider.",
+  "gemini_limits_note": "Limits of a FREE key as the dashboard showed them on 2026-12-25 (https://aistudio.google.com/rate-limit); paid tiers differ. Put yours in JHP_GEMINI_LIMITS (docs/gemini.md). The app stays at 80% per minute and 90% per day.",
+  "gemini_limits": {
+    "default": {"rpm": 5, "tpm": 250000, "rpd": 20},
+    "gemini-3.1-flash-lite": {"rpm": 15, "tpm": 250000, "rpd": 500},
+    "gemini-3.5-flash-lite": {"rpm": 15, "tpm": 250000, "rpd": 500},
+    "gemini-3.8-flash": {"rpm": 5, "tpm": 250000, "rpd": 20},
+    "gemini-3.6-flash": {"rpm": 5, "tpm": 250000, "rpd": 20}
+  },
+  "better_models_note": "Provider -> prompt -> a scarce, better model, used while MORE than keep_free of its requests are left today; else the tier's model. Not used when the user chose a model for the tier. Drafts keep more free, so that CVs come first.",
+  "better_models": {
+    "gemini": {
+      "tailor": {"model": "gemini-3.8-flash", "keep_free": 4},
+      "answers": {"model": "gemini-3.8-flash", "keep_free": 12},
+      "cover": {"model": "gemini-3.8-flash", "keep_free": 12},
+      "outreach": {"model": "gemini-3.8-flash", "keep_free": 12}
+    }
+  },
+  "fallback_models": {"gemini": ["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"]},
   "models": {
     "claude-haiku-5-5": {"provider": "anthropic", "in": 0.10, "out": 0.50, "cache_read": 0.01,
       "long_threshold": 100000, "in_long": 0.50, "out_long": 2.50, "effort": true},
     "claude-sonnet-5-5": {"provider": "anthropic", "in": 2.00, "out": 10.00, "cache_read": 0.10, "effort": true},
     "claude-opus-5-5": {"provider": "anthropic", "in": 4.00, "out": 20.00, "cache_read": 0.20, "effort": true},
-    "gemini-3.1-flash-lite": {"provider": "gemini", "in": 0.25, "out": 1.50, "cache_read": 0.025, "thinks": true},
-    "gemini-3.8-flash": {"provider": "gemini", "in": 1.50, "out": 7.50, "cache_read": 0.15, "thinks": true}
+    "gemini-3.1-flash-lite": {"provider": "gemini", "in": 0.25, "out": 1.50, "cache_read": 0.025, "thinks": true,
+      "thinking_levels": ["LOW", "MEDIUM", "HIGH"]},
+    "gemini-3.5-flash-lite": {"provider": "gemini", "in": 0.30, "out": 2.50, "cache_read": 0.03, "thinks": true,
+      "thinking_levels": ["LOW", "MEDIUM", "HIGH"]},
+    "gemini-3.8-flash": {"provider": "gemini", "in": 1.50, "out": 7.50, "cache_read": 0.15, "thinks": true,
+      "thinking_levels": ["LOW", "MEDIUM", "HIGH"]}
   },
   "unknown_model_price": {
     "anthropic": {"in": 8.00, "out": 40.00, "cache_read": 0.80},

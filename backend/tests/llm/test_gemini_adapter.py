@@ -80,8 +80,8 @@ def test_safety_block_and_truncation_fail_closed(gsecrets):
 @pytest.mark.parametrize(("response", "code", "calls"), [
     (error(400, "INVALID_ARGUMENT", "API key not valid. Please pass a valid API key."), "invalid_key", 1),
     (error(403, "PERMISSION_DENIED", "denied"), "invalid_key", 1),
-    (error(429, "RESOURCE_EXHAUSTED", "quota"), "rate_limited", 5),
-    (error(503, "UNAVAILABLE", "overloaded"), "overloaded", 5),
+    (error(429, "RESOURCE_EXHAUSTED", "quota"), "rate_limited", 10),
+    (error(503, "UNAVAILABLE", "overloaded"), "overloaded", 10),
 ])
 def test_error_mapping_and_retry_policy(gsecrets, response, code, calls):
     rec = rec_of(response)

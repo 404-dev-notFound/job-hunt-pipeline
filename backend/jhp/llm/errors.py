@@ -5,6 +5,8 @@ or header that echoes request data cannot reach logs, task results or the UI.
 """
 from __future__ import annotations
 
+from datetime import datetime
+
 from contracts.models import SecretStatus
 from contracts.ports import LLMError, LLMErrorCode
 
@@ -15,6 +17,7 @@ BREAKER_CODES: frozenset[str] = frozenset({"invalid_key", "no_credit"})
 # Stored (tasks, run_steps) instead of `bad_output` when the provider refused the request itself: the contract's error
 # codes have no member for it, and `bad_output` would count against the job although nothing was answered.
 PROVIDER_REJECTED = "provider_rejected"
+QUOTA_EXHAUSTED = "quota_exhausted"  # the provider's requests-per-day limit; stored instead of `rate_limited`
 GENERIC_MESSAGES: dict[str, str] = {
     "invalid_key": "the provider rejected the API key",
     "no_credit": "the provider account has no credit or hit its spend limit",
@@ -48,6 +51,7 @@ class ProviderError(LLMError):
         maybe_billed: bool = False,
         rejected: bool = False,
         unanswered: bool = False,
+        quota_resets_at: datetime | None = None,
     ) -> None:
         super().__init__(code, message or GENERIC_MESSAGES[code])
         self.status: SecretStatus | None = status or _STATUS_FOR_CODE.get(code)
@@ -55,6 +59,7 @@ class ProviderError(LLMError):
         self.spent = spent
         self.rejected = rejected  # the provider refused the request (HTTP 4xx): a bug of this app, nothing was generated
         self.model = model
+        self.quota_resets_at = quota_resets_at  # set only when the daily limit is used up
         self.unanswered = unanswered  # the provider ran out of time on it (HTTP 504): safe to repeat, but maybe billed
         # The request may have reached the provider and been generated although no usable answer came back: it is booked at
         # its worst case (see Spender) and never sent again. A timeout always is.
@@ -67,7 +72,7 @@ class ProviderError(LLMError):
     def with_spent(self, spent: Usage, model: str) -> ProviderError:
         return ProviderError(self.code, str(self), status=self.status, retry_after=self.retry_after, spent=spent, model=model,
                              maybe_billed=self.maybe_billed, rejected=self.rejected,
-                             unanswered=self.unanswered)
+                             unanswered=self.unanswered, quota_resets_at=self.quota_resets_at)
 
 
 def request_rejected() -> ProviderError:
@@ -76,7 +81,9 @@ def request_rejected() -> ProviderError:
 
 def stored_code(exc: LLMError) -> str:
     """The code to store for a failed step or task."""
-    return PROVIDER_REJECTED if isinstance(exc, ProviderError) and exc.rejected else exc.code
+    if isinstance(exc, ProviderError) and exc.rejected:
+        return PROVIDER_REJECTED
+    return QUOTA_EXHAUSTED if isinstance(exc, ProviderError) and exc.quota_resets_at else exc.code
 
 
 # httpx and httpx2 use the same names. Only these prove that no request left this machine.

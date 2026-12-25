@@ -7,8 +7,8 @@ import math
 import random
 import time
 from abc import ABC, abstractmethod
-from collections.abc import Awaitable, Callable, Mapping
-from contextlib import nullcontext
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
+from contextlib import asynccontextmanager, nullcontext
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -17,7 +17,8 @@ from contracts.ports import LLMRequest, LLMResult, SecretStore, TestResult, reso
 
 from jhp.llm.budget import CALLS_PER_REQUEST, estimate_call
 from jhp.llm.catalog import Usage, load_catalog
-from jhp.llm.errors import GENERIC_MESSAGES, ProviderError
+from jhp.llm.errors import GENERIC_MESSAGES, ProviderError, stored_code
+from jhp.llm.governor import Governor
 from jhp.llm.pacing import CallPolicy, Pacer, call_time_limit, default_policy
 from jhp.llm.redact import harden_sdk_logging, redact
 from jhp.llm.schema import json_schema_for, parse_output, violation_summary
@@ -144,6 +145,7 @@ class BaseProvider(ABC):
         max_retries: int | None = None,
         clock: Callable[[], float] = time.monotonic,
         pacer: Pacer | None = None,
+        governor: Governor | None = None,
     ) -> None:
         harden_sdk_logging()
         self._models = dict(models)
@@ -154,6 +156,7 @@ class BaseProvider(ABC):
         self._max_retries = max_retries
         self._clock = clock
         self._pacer = pacer
+        self._governor = governor
 
     # ------------------------------------------------------------------ adapter hooks
     @abstractmethod
@@ -231,10 +234,14 @@ class BaseProvider(ABC):
         return default_policy(req.timeout_s)
 
     def _candidates(self, req: LLMRequest) -> tuple[str, ...]:
-        """The model of this request, then the catalog's fallback (same provider), if it names one."""
-        model = load_catalog().model_for_prompt(self.id, req.prompt_name, self.model_for(req.tier))
-        fallback = load_catalog().overload_fallback(self.id)
-        return (model,) if fallback in (None, model) else (model, fallback)
+        """The models that may answer, in order: the scarce better one while enough of its day is left, the tier's, then the
+        catalog's fallbacks (always the same provider)."""
+        tier_model = self.model_for(req.tier)
+        better = load_catalog().better_model(self.id, req.prompt_name, req.tier, tier_model)
+        first = []
+        if better is not None and (self._governor is None or self._governor.remaining_today(better[0]) > better[1]):
+            first = [better[0]]
+        return tuple(dict.fromkeys([*first, tier_model, *load_catalog().fallback_models(self.id)]))
 
     def _can_afford_repair(self, call: Call) -> bool:
         """The budget guard reserved two sends. When a lost request is already booked, a repair must still fit in, if need
@@ -247,22 +254,24 @@ class BaseProvider(ABC):
         return True
 
     async def _send_available(self, call: Call) -> Reply:
-        """The answer of the first model still in play, or of the fallback once the first one's time is over."""
+        """The answer of the first model in play that gives one. A model is left behind when it is still overloaded or
+        limited after all its retries, or at once when its day is used up."""
         policy = call.policy
-        ends = min(call.ends, self._clock() + policy.send_s)
-        if len(call.models) > 1:
+        ends, attempt_s = min(call.ends, self._clock() + policy.send_s), policy.attempt_s
+        while len(call.models) > 1:
             left = ends - self._clock()
             try:
-                return await self._send_with_retries(call, self._clock() + max(left - policy.reserve_s, left / 2), policy.attempt_s)
+                return await self._send_with_retries(call, self._clock() + max(left - policy.reserve_s, left / 2), attempt_s)
             except ProviderError as exc:
                 if exc.code == "timeout" and policy.resend_timeouts and not call.lost:
                     self._book_lost(call)
-                elif exc.code != "overloaded":
+                elif exc.code not in ("overloaded", "rate_limited"):
                     raise
-            log.warning("llm fallback provider=%s prompt=%s from=%s to=%s", self.id, call.req.prompt_name, call.models[0], call.models[1])
+                log.warning("llm fallback provider=%s prompt=%s from=%s to=%s code=%s", self.id, call.req.prompt_name, call.models[0],
+                            call.models[1], stored_code(exc))
             call.models = call.models[1:]
-            return await self._send_with_retries(call, ends, min(policy.attempt_s, (ends - self._clock()) / 2))
-        return await self._send_with_retries(call, ends, policy.attempt_s)
+            attempt_s = min(policy.attempt_s, max(policy.last_try_s, (ends - self._clock()) / 2))
+        return await self._send_with_retries(call, ends, attempt_s)
 
     def _book_lost(self, call: Call) -> None:
         """A request that got no answer may have been generated and billed: booked at its worst case, once per call."""
@@ -282,7 +291,7 @@ class BaseProvider(ABC):
         waits = policy.waits_s if self._max_retries is None else policy.waits_s[: self._max_retries]
         for attempt in range(len(waits) + 1):
             try:
-                async with self._pacer.slot() if self._pacer else nullcontext():
+                async with self._admitted(call, ends), self._pacer.slot() if self._pacer else nullcontext():
                     return await self._attempt(send(), label, attempt)
             except ProviderError as exc:
                 error = exc
@@ -290,6 +299,8 @@ class BaseProvider(ABC):
                 self._book_lost(call)
             # A request that may have been generated and billed (a timeout, a dropped connection) is not sent again, unless
             # the policy allows it once and the lost request is booked.
+            if error.quota_resets_at is not None:
+                raise error
             resend = error.code == "timeout" and policy.resend_timeouts and not call.lost
             delay = self._delay(policy, waits[attempt], error, ends) if attempt < len(waits) else None
             if delay is None or not (error.retryable or resend):
@@ -301,11 +312,34 @@ class BaseProvider(ABC):
             await self._sleep(delay)
         raise ProviderError("network")  # unreachable: the loop always returns or raises
 
+    @asynccontextmanager
+    async def _admitted(self, call: Call, ends: float) -> AsyncIterator[None]:
+        """Waits for the provider's rate limits and counts the request unless it never left this machine."""
+        if self._governor is None:
+            yield
+            return
+        governor, model = self._governor, call.models[0]
+        async with governor.slot(model, _one_send(self.id, model, call.req)[0].input_tokens, ends):
+            sent = True
+            try:
+                yield
+            except ProviderError as exc:
+                sent = exc.code != "network" or exc.maybe_billed
+                if exc.quota_resets_at is not None:
+                    governor.day_is_used_up(model)
+                elif exc.code == "rate_limited":
+                    governor.hold(model, exc.retry_after or call.policy.rate_limited_wait_s)
+                raise
+            finally:
+                if sent:
+                    governor.count(model, call.req.tier.value)
+
     def _delay(self, policy: CallPolicy, wait_s: float, error: ProviderError, ends: float) -> float | None:
         """Seconds until the next attempt, or None when it would come too late. A wait is cut short rather than leaving time
         unused, but never below what the provider asked for."""
         delay = wait_s * (1 - policy.jitter + 2 * policy.jitter * self._rng())
-        asked = min(error.retry_after or 0.0, policy.retry_after_cap_s)
+        unasked = policy.rate_limited_wait_s if error.code == "rate_limited" else 0.0
+        asked = min(error.retry_after or unasked, policy.retry_after_cap_s)
         room = ends - self._clock() - policy.last_try_s
         shortest = max(asked, policy.waits_s[0] * (1 - policy.jitter))
         return None if room < shortest else min(max(delay, asked), room)

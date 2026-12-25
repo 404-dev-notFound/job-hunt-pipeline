@@ -9,6 +9,7 @@ import logging
 import re
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from typing import Any
 
 import httpx
@@ -19,6 +20,7 @@ from google.genai import errors, types
 
 from jhp.llm.catalog import Usage, load_catalog
 from jhp.llm.errors import NEVER_SENT, ProviderError, connection_failure, request_rejected
+from jhp.llm.governor import pacific_midnights, quota_exhausted
 from jhp.llm.pacing import GEMINI_MAX_CONCURRENT, GEMINI_MIN_SPACING_S, CallPolicy, Pacer, gemini_policy
 from jhp.llm.providers.base import BaseProvider, KeyHolder, Prepared, Reply, Repair, repair_text
 from jhp.llm.redact import redact
@@ -73,8 +75,11 @@ def response_schema(schema: dict[str, Any]) -> dict[str, Any]:
     return walk(inline_refs(schema))
 
 
-def thinking_level(req: LLMRequest) -> str:
-    return "MEDIUM" if req.prompt_name in MEDIUM_THINKING_PROMPTS else "LOW"
+def thinking_level(req: LLMRequest, model: str) -> str:
+    """Only levels the model accepts: gemini-3.8-flash answers `minimal` with an error."""
+    wanted = "MEDIUM" if req.prompt_name in MEDIUM_THINKING_PROMPTS else "LOW"
+    levels = load_catalog().thinking_levels(model)
+    return wanted if wanted in levels else levels[0]
 
 
 def _log_rejection(status: int, message: str) -> None:
@@ -83,13 +88,22 @@ def _log_rejection(status: int, message: str) -> None:
     log.error("gemini rejected a request of this app http=%d message=%s", status, detail)
 
 
-def _retry_after(exc: errors.APIError) -> float | None:
-    """Seconds from the Retry-After header or from the RetryInfo detail ("34s") Google puts in the error body."""
-    found = [getattr(getattr(exc, "response", None), "headers", {}).get("retry-after")]
+def _details(exc: errors.APIError) -> list[dict[str, Any]]:
     body = exc.details if isinstance(exc.details, dict) else {}
     inner = body.get("error", body)
     details = inner.get("details") if isinstance(inner, dict) else None
-    found += [d.get("retryDelay") for d in details or [] if isinstance(d, dict)]
+    return [d for d in details if isinstance(d, dict)] if isinstance(details, list) else []
+
+
+def _day_is_used_up(exc: errors.APIError) -> bool:
+    """A QuotaFailure detail names the limit that was hit, for example GenerateRequestsPerDayPerProjectPerModel-FreeTier."""
+    return any("perday" in str(v).lower() for d in _details(exc) for v in d.get("violations") or [])
+
+
+def _retry_after(exc: errors.APIError) -> float | None:
+    """Seconds from the Retry-After header or from the RetryInfo detail ("34s") Google puts in the error body."""
+    found = [getattr(getattr(exc, "response", None), "headers", {}).get("retry-after")]
+    found += [d.get("retryDelay") for d in _details(exc)]
     for value in found:
         match = re.fullmatch(r"(\d{1,6}(?:\.\d+)?)s?", str(value or ""))
         if match:
@@ -108,6 +122,8 @@ def classify(exc: Exception) -> ProviderError:
         if code == 403:
             return ProviderError("invalid_key", status="org_not_allowed")
         if code == 429:
+            if _day_is_used_up(exc):
+                return quota_exhausted(pacific_midnights(datetime.now(timezone.utc))[1])
             return ProviderError("rate_limited", retry_after=_retry_after(exc))
         if code >= 500:
             return ProviderError("overloaded", retry_after=_retry_after(exc), unanswered=code == 504)
@@ -157,7 +173,7 @@ class GeminiProvider(BaseProvider):
             system_instruction=system, max_output_tokens=req.max_output_tokens + load_catalog().thinking_headroom(model, req.tier),
             temperature=0,
             response_mime_type="application/json", response_json_schema=response_schema(schema),
-            thinking_config=types.ThinkingConfig(thinking_level=thinking_level(req)),
+            thinking_config=types.ThinkingConfig(thinking_level=thinking_level(req, model)),
         )
 
     def build_contents(self, prepared: Prepared, repair: Repair | None) -> list[types.Content]:
@@ -180,6 +196,8 @@ class GeminiProvider(BaseProvider):
 
     async def _probe(self, secret: KeyHolder | None, model: str) -> list[str]:
         async def work(client: genai.Client) -> list[str]:
+            if self._governor is not None:
+                self._governor.count(model, "triage")
             await client.aio.models.generate_content(
                 model=model, contents=PROBE_PROMPT, config=types.GenerateContentConfig(max_output_tokens=PROBE_TOKENS))
             pager = await client.aio.models.list()
