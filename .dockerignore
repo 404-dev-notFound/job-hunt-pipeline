@@ -6,6 +6,9 @@
 !backend/requirements-lock.txt
 !frontend/
 !seeds/
+!LICENSE
+!NOTICE
+!third_party/
 
 # Never ship, even inside the allowed folders.
 frontend/node_modules/

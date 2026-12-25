@@ -14,6 +14,8 @@ export default defineConfig(({ mode }) => ({
     outDir: "dist",
     emptyOutDir: true,
     sourcemap: false,
+    // Licence texts of every bundled package: dist/.vite/license.md. It ships in the image; the api never serves dotfiles.
+    license: true,
     // Fonts are emitted as files, never inlined as data: URLs, so the CSP needs no font-src data:.
     assetsInlineLimit: 0,
   },

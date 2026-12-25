@@ -1,7 +1,7 @@
 # Vendored code
 
 Everything under `scanner/vendor/` is derived from career-ops (MIT, copyright (c) 2026 Santiago
-Fernández de Valderrama; licence text in `LICENSE` next to this file). The robots.txt matcher inside
+Fernández de Valderrama; licence text in `LICENSE` next to this file, which ships in the scanner image). The robots.txt matcher inside
 it was ported upstream from ai-job-search (MIT, copyright (c) 2026 Mads Lorentzen); that notice is kept
 in `lib/robots-check.mjs`. Each file carries a one-line "Derived from ..." header.
 

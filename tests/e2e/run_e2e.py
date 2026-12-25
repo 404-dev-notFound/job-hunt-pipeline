@@ -9,7 +9,7 @@ the product only PREPARED (nothing marked emailed/applied/contacted, no outbound
 CV line or posting line in any container log, the api has no route out and only worker and scanner sit on the egress network.
 
 The model is the scripted fake (tests/e2e/fakes) and the scanner is the fake scanner: both are selected only by
-tests/e2e/compose.e2e.yaml. Docker is required; the project name `jhp-e2e` and its volumes are the only things touched.
+tests/e2e/compose.e2e.yaml. Docker is required; the project `jhp-e2e`, its volumes and the image tag `e2e` are the only things touched.
 Exit code 0 only when every assertion held. Uses the standard library only.
 """
 from __future__ import annotations
@@ -28,6 +28,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 PROJECT = "jhp-e2e"
 COMPOSE = ["docker", "compose", "-p", PROJECT, "-f", str(ROOT / "compose.yaml"), "-f", str(ROOT / "tests/e2e/compose.e2e.yaml")]
+# Own image tag, so a test build never replaces the `latest` images of a stack you really use.
+COMPOSE_ENV = {**os.environ, "JHP_VERSION": "e2e"}
 PORT = int(os.environ.get("JHP_E2E_PORT", "18765"))
 PUBLIC = "http://127.0.0.1:8765"  # what the browser would send; the stack is reached on PORT
 KEY_CANARY = "sk-ant-api03-E2ECANARY" + uuid.uuid4().hex
@@ -47,7 +49,7 @@ def check(condition: bool, message: str) -> None:
 
 
 def compose(*args: str, capture: bool = True, check_rc: bool = True) -> str:
-    done = subprocess.run([*COMPOSE, *args], capture_output=capture, text=True, cwd=ROOT, check=False)
+    done = subprocess.run([*COMPOSE, *args], capture_output=capture, text=True, cwd=ROOT, env=COMPOSE_ENV, check=False)
     if check_rc and done.returncode != 0:
         raise Failure(f"docker compose {' '.join(args)} failed: {done.stderr[-800:]}")
     return (done.stdout or "") + (done.stderr or "")
@@ -195,7 +197,7 @@ def assert_network_shape() -> None:
     check({s for s, n in nets.items() if egress in n} == {"worker", "scanner"}, f"only worker and scanner are on the egress network ({nets})")
     check(nets["api"] == {f"{PROJECT}_apinet"}, "the api is on the internal api network only")
     probe = "import socket,sys\ntry:\n socket.create_connection(('1.1.1.1',443),4)\nexcept OSError:\n sys.exit(0)\nsys.exit(1)"
-    done = subprocess.run([*COMPOSE, "exec", "-T", "api", "python", "-c", probe], capture_output=True, text=True, cwd=ROOT)
+    done = subprocess.run([*COMPOSE, "exec", "-T", "api", "python", "-c", probe], capture_output=True, text=True, cwd=ROOT, env=COMPOSE_ENV)
     check(done.returncode == 0, "the api container cannot open a connection to the internet")
     static = subprocess.run([sys.executable, str(ROOT / "scripts/check_egress.py")], cwd=ROOT, capture_output=True, text=True)
     check(static.returncode == 0, "scripts/check_egress.py: no outbound code reachable from the api")

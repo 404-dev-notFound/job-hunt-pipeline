@@ -43,3 +43,8 @@ stays as defence in depth.
    planted symlink cannot expose `master.key` or other files.
 4. **Key next to the data.** `master.key` lives in a named volume on the same machine as the
    database; it protects copied databases and exports, not a local attacker with Docker access.
+5. **LaTeX templates.** In `render`, TeX runs as the same user (uid 10001) that owns the spool with waiting documents.
+   A second user would need a Linux capability or one container per document. The screening in `render/texpolicy.py`,
+   the engine flags, a build folder per request and the check of the finished PDF block every known way to read another
+   request's file, but a hostile template with an unknown bypass could show part of another waiting document of the
+   same person. The owner accepted this for the first release; the README tells users to use only templates they trust.

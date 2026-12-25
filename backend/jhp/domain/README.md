@@ -14,7 +14,7 @@ f71ce045); the scanner's vendored copy must reproduce it too.
 
 ## Ported upstream code (for NOTICE / docs/ATTRIBUTION.md, owned by WP10)
 
-* ai-job-search, MIT, Mads Lorentzen, pin `d554e79` (licence copy: `backend/jhp/security/LICENSE.ai-job-search`):
+* ai-job-search, MIT, Mads Lorentzen, pin `d554e79` (licence copy: `third_party/ai-job-search/LICENSE`):
   `posting_guard.py`, `job_key.py`, the score maths and unreachable retry rule (`scoring/weights.py`,
   `scoring/rank_state.py`), the eligibility/language/location gates (`scoring/gates.py`) and their tests.
 * The upstream scanner project, MIT, Santiago Fernandez de Valderrama, pin `f71ce045` (named in NOTICE by WP10;

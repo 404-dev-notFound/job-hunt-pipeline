@@ -61,6 +61,18 @@ def test_trademark_repository_is_clean():
 
 # --------------------------------------------------------------------------- notices
 
+def test_the_licence_that_ships_in_the_scanner_image_matches_third_party():
+    assert (ROOT / "scanner/vendor/LICENSE").read_bytes() == (ROOT / "third_party" / SEEDED / "LICENSE").read_bytes()
+
+
+def test_the_app_image_ships_the_notices():
+    dockerfile, ignore = ((ROOT / name).read_text(encoding="utf-8") for name in ("Dockerfile", ".dockerignore"))
+    assert "COPY --chmod=0755 LICENSE NOTICE /app/licenses/" in dockerfile
+    assert "COPY --chmod=0755 third_party/ /app/licenses/third_party/" in dockerfile
+    assert {"!LICENSE", "!NOTICE", "!third_party/"} <= set(ignore.splitlines())
+    assert "license: true," in (ROOT / "frontend/vite.config.ts").read_text(encoding="utf-8")
+
+
 def test_notices_flags_unlisted_derived_file_and_bare_third_party(tmp_path):
     _write(tmp_path, "backend/jhp/x.py", "# Portions derived from upstream (url) @ abc, path.\n")
     (tmp_path / "third_party" / "upstream").mkdir(parents=True)

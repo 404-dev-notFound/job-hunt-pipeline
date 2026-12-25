@@ -39,3 +39,6 @@ def test_the_runner_is_importable_and_parses_its_arguments(capsys):
         module.main(["--help"])
     assert stop.value.code == 0
     assert module.KEY_CANARY.startswith("sk-ant-api03-E2ECANARY")
+    # Own project and image tag: a run never touches the volumes or the `latest` images of the real stack.
+    assert module.PROJECT != yaml.safe_load((ROOT / "compose.yaml").read_text(encoding="utf-8"))["name"]
+    assert module.COMPOSE_ENV["JHP_VERSION"] == "e2e"

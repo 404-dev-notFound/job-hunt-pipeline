@@ -34,4 +34,4 @@ In the app: switch tier T3 on (Settings, Sources) and create an ingest token wit
 no dependencies. Tests: `npm test`.
 
 Derived in part from ai-job-search (c) Mads Lorentzen, MIT: the parsing of the guest HTML in `src/parse.js`
-(see `LICENSE.ai-job-search`). Fetching, pacing, stop rules and posting are new.
+(see `third_party/ai-job-search/LICENSE`). Fetching, pacing, stop rules and posting are new.

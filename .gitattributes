@@ -1,0 +1,13 @@
+# Text is stored and checked out with LF on every system, whatever core.autocrlf says.
+# Without this, a Windows clone gets CRLF files, which then go into the container images.
+* text=auto eol=lf
+
+# Never converted, even if git would guess "text".
+*.png   binary
+*.jpg   binary
+*.gif   binary
+*.ico   binary
+*.woff  binary
+*.woff2 binary
+*.pdf   binary
+*.zip   binary
