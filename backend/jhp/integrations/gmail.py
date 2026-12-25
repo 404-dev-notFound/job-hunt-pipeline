@@ -6,7 +6,9 @@ PKCE code exchange) -> refresh token kept only in the SecretStore. `poll` (worke
 senders' messages with the minimum scope (gmail.readonly), incrementally by history id; mail bodies are parsed
 into postings in memory and discarded. `revoke` revokes at Google and deletes everything local.
 
-Internal `integrations` rows: `gmail` (public config + status), `gmail_state` ({history_id}),
+A temporary failure (rate limit, 5xx, network) never drops mail: see `jhp.integrations.gmail_cursor`.
+
+Internal `integrations` rows: `gmail` (public config + status), `gmail_state` (sync cursor),
 `gmail_oauth` ({pending: {sha256(state): {expires_at, code}}}, entries live 10 minutes, single use). The PKCE verifier is
 never in this row: the random verifier and the one-time authorisation code wait in the SecretStore secret
 `gmail:oauth_pending` until the worker exchanges them.
@@ -16,13 +18,15 @@ from __future__ import annotations
 import base64
 import logging
 import re
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
 from email.utils import parseaddr
 from urllib.parse import urlencode
 
 from contracts.models import NormalizedPosting
 from jhp.integrations.email_alerts import AlertTemplates, parse_alert_mail
 from jhp.integrations.eml import EmlRejected, parse_eml
+from jhp.integrations.gmail_cursor import RetryEntry, SyncCursor
 from jhp.integrations.postings import client_id_for
 from jhp.integrations.safe_http import FetchError, SafeFetcher
 from jhp.integrations.gmail_oauth import (
@@ -35,21 +39,42 @@ TOKEN_URL = "https://oauth2.googleapis.com/token"
 REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 API = "https://gmail.googleapis.com/gmail/v1/users/me"
 MAX_MESSAGES_PER_POLL = 100
-MAX_HISTORY_PAGES = 5
+MAX_LIST_PAGES = 5  # listing calls per poll and kind; a longer list is continued by the next poll
+LIST_PAGE_SIZE = 100
 INITIAL_WINDOW = "newer_than:7d"
 _ADDRESS = re.compile(r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,189}$")
 RECONNECT_MESSAGE = "Google rejected the stored authorisation; reconnect Gmail."
+REVOKE_UNCONFIRMED_MESSAGE = "Disconnected here, but Google did not confirm; also remove the app at myaccount.google.com."
+
+
+MAX_ATTEMPTS = 5  # tries for one message that keeps failing while others can be read; then it is skipped
+MAX_CONSECUTIVE_FAILURES = 3  # this many failures in a row mean Gmail is down: stop and try again at the next poll
+_RATE_REASONS = frozenset({"rateLimitExceeded", "userRateLimitExceeded", "dailyLimitExceeded", "quotaExceeded"})
+_PERMANENT_FETCH_ERRORS = frozenset({"too_large"})  # everything else (network, timeout, DNS, ...) may work next time
 
 
 class ReconnectNeeded(GmailError):
     """The refresh token is no longer valid (revoked or expired): the user must connect again."""
 
 
+class GmailRateLimited(GmailError):
+    """Gmail asked us to slow down: stop this poll, keep everything unread for the next one."""
+
+
+class GmailRefused(GmailError):
+    """HTTP 400: Gmail does not accept this request (for example an expired page token)."""
+
+
+class MessageTooLarge(GmailError):
+    """The message exceeds the download cap: trying again cannot help."""
+
+
 @dataclass
 class GmailPollResult:
     queued: int = 0
     messages_read: int = 0
-    skipped: int = 0  # messages that could not be fetched or parsed (too large, API error); never block the sync
+    skipped: int = 0  # messages given up on (too large, or failing again and again); never block the sync
+    waiting: int = 0  # listed messages not read yet; the next poll continues with them
     untrusted: int = 0  # allow-listed sender but spam/trash or failing DMARC: never turned into postings
 
 
@@ -113,6 +138,27 @@ def _trusted_sender(meta: dict, header_list: list[dict], from_address: str) -> b
     return bool(domain) and bool(google) and all(v == "pass" for v in google) and verdicts[0] == "pass"
 
 
+def _is_rate_limit(data: object) -> bool:
+    error = data.get("error") if isinstance(data, dict) else None
+    reasons = error.get("errors") if isinstance(error, dict) else None
+    return isinstance(reasons, list) and any(isinstance(r, dict) and r.get("reason") in _RATE_REASONS for r in reasons)
+
+
+def _page_token(page: dict) -> str | None:
+    token = page.get("nextPageToken")
+    return token if isinstance(token, str) and token else None
+
+
+@dataclass
+class _Batch:
+    """What happened to the messages of one poll."""
+    postings: list[NormalizedPosting] = field(default_factory=list)
+    processed: list[RetryEntry] = field(default_factory=list)
+    failed: list[RetryEntry] = field(default_factory=list)
+    any_read: bool = False
+    stopped: bool = False
+
+
 class _OfflineFetcher:
     """Used in the API process, which must never make outbound calls (start/callback need none)."""
 
@@ -151,7 +197,8 @@ class GmailIntegration(GmailAuthorization):
         data = self._json(response.body)
         if response.status != 200 or not isinstance(data, dict):
             self._set_status("error", "Google refused the sign-in")
-            raise GmailError("Google refused the sign-in (" + str(data.get("error", response.status))[:40] + ").")
+            reason = data.get("error", response.status) if isinstance(data, dict) else response.status
+            raise GmailError("Google refused the sign-in (" + str(reason)[:40] + ").")
         refresh_token = data.get("refresh_token")
         granted = set(str(data.get("scope", "")).split())
         if granted != {GMAIL_SCOPE}:
@@ -173,7 +220,7 @@ class GmailIntegration(GmailAuthorization):
         try:
             return json.loads(body.decode("utf-8"))
         except (ValueError, UnicodeError):
-            return {}
+            return None
 
     def _revoke_quietly(self, token: str | None) -> None:
         if not token:
@@ -206,83 +253,175 @@ class GmailIntegration(GmailAuthorization):
 
     def _api(self, access: str, path: str, **query: str) -> dict:
         url = f"{API}{path}" + (f"?{urlencode(query, doseq=True)}" if query else "")
-        response = self._fetcher.get(url, headers={"Authorization": f"Bearer {access}"})
+        try:
+            response = self._fetcher.get(url, headers={"Authorization": f"Bearer {access}"})
+        except FetchError as error:
+            if error.code in _PERMANENT_FETCH_ERRORS:
+                raise MessageTooLarge("Gmail sent more than the size limit") from error
+            raise GmailError(f"could not reach Gmail ({error.code})") from error
         if response.status == 401:
             self._set_status("needs_reconnect", RECONNECT_MESSAGE)
             raise ReconnectNeeded(RECONNECT_MESSAGE)
         if response.status == 404:
             raise LookupError(path)
+        data = self._json(response.body)
+        if response.status == 429 or (response.status == 403 and _is_rate_limit(data)):
+            raise GmailRateLimited("Gmail asked us to slow down")
+        if response.status == 400:
+            raise GmailRefused("Gmail API answered 400")
         if response.status != 200:
             raise GmailError(f"Gmail API answered {response.status}")
-        data = self._json(response.body)
-        return data if isinstance(data, dict) else {}
+        if not isinstance(data, dict):
+            raise GmailError("Gmail API sent an unreadable answer")
+        return data
 
     def _allowlist(self) -> list[str]:
         return [a.lower() for a in self._config().get("sender_allowlist", []) if _ADDRESS.match(a)]
 
-    def _message_ids_initial(self, access: str, allow: list[str]) -> list[str]:
-        query = f"from:({' OR '.join(allow)}) {INITIAL_WINDOW}"
-        listing = self._api(access, "/messages", q=query, maxResults="50")
-        return [m["id"] for m in listing.get("messages", []) if isinstance(m, dict) and "id" in m]
-
-    def _message_ids_since(self, access: str, history_id: str) -> tuple[list[str], str | None]:
-        ids: list[str] = []
-        latest: str | None = None
-        token = ""
-        for _ in range(MAX_HISTORY_PAGES):
-            query = {"startHistoryId": history_id, "historyTypes": "messageAdded", "maxResults": "100"}
-            if token:
-                query["pageToken"] = token
-            page = self._api(access, "/history", **query)
-            for record in page.get("history", []):
-                ids.extend(a["message"]["id"] for a in record.get("messagesAdded", []) if "message" in a)
-            latest = str(page["historyId"]) if page.get("historyId") else latest
-            token = page.get("nextPageToken", "")
-            if not token:
+    def _list_mailbox(self, access: str, allow: list[str], cursor: SyncCursor, token: str | None) -> SyncCursor:
+        """Bounded full sync: recent mail of the allow-listed senders, continued from `token` when a poll hit the page cap."""
+        query = {"q": f"from:({' OR '.join(allow)}) {INITIAL_WINDOW}", "maxResults": str(LIST_PAGE_SIZE)}
+        for _ in range(MAX_LIST_PAGES):
+            page = self._api(access, "/messages", **query, **({"pageToken": token} if token else {}))
+            cursor = cursor.with_new(m.get("id") for m in page.get("messages", []) if isinstance(m, dict))
+            token = _page_token(page)
+            if token is None:
                 break
-        return ids, latest
+        return replace(cursor, list_token=token)
+
+    def _list_history(self, access: str, cursor: SyncCursor) -> SyncCursor:
+        """Mail added since the stored position. At the page cap the position becomes the last record seen, not the
+        mailbox's current history id, so the next poll continues exactly there."""
+        query = {"startHistoryId": str(cursor.history_id), "historyTypes": "messageAdded", "maxResults": str(LIST_PAGE_SIZE)}
+        token: str | None = None
+        last_record: str | None = None
+        for _ in range(MAX_LIST_PAGES):
+            page = self._api(access, "/history", **query, **({"pageToken": token} if token else {}))
+            for record in page.get("history", []):
+                cursor = cursor.with_new(a.get("message", {}).get("id") for a in record.get("messagesAdded", []))
+                last_record = str(record["id"]) if record.get("id") else last_record
+            token = _page_token(page)
+            if token is None:
+                return replace(cursor, history_id=str(page.get("historyId") or cursor.history_id))
+        if last_record is None:
+            raise LookupError("history has no resumable position")  # the caller does a full sync instead
+        return replace(cursor, history_id=last_record)
 
     def poll(self) -> GmailPollResult:
         """Read new alert mails and queue their postings in `inbox` (idempotent)."""
-        postings, result = self.read_new_postings()
-        result.queued = sum(1 for p in postings if self._inbox.add(p, client_id_for("gmail", p.url)))
+        queued = 0
+
+        def deliver(postings: list[NormalizedPosting]) -> None:
+            nonlocal queued
+            queued = sum(1 for p in postings if self._inbox.add(p, client_id_for("gmail", p.url)))
+
+        _, result = self.read_new_postings(deliver)
+        result.queued = queued
         return result
 
-    def read_new_postings(self) -> tuple[list[NormalizedPosting], GmailPollResult]:
-        """Download and parse the allow-listed senders' new mails; returns the postings (nothing is queued here)."""
+    def read_new_postings(self, deliver: Callable[[list[NormalizedPosting]], None] | None = None,
+                          ) -> tuple[list[NormalizedPosting], GmailPollResult]:
+        """Download and parse the allow-listed senders' new mails; returns the postings (nothing is queued here).
+
+        `deliver` runs before the sync position is saved: if it fails, the same mails are read again next time."""
         result = GmailPollResult()
-        postings: list[NormalizedPosting] = []
         config = self._config()
         allow = self._allowlist()
-        if not config.get("enabled") or not allow or not self._svc.secrets.get("gmail:refresh_token"):
-            return postings, result  # not connected: nothing else is touched (no pending-state housekeeping either)
+        connection = self._svc.secrets.get("gmail:refresh_token")
+        if not config.get("enabled") or not allow or not connection:
+            return [], result  # not connected: nothing else is touched (no pending-state housekeeping either)
         try:
             self.prune_expired()
         except GmailError:
             log.warning("gmail pending-state cleanup skipped")  # housekeeping must never stop the sync
         access = self._access_token()
-        state_row = self._store.get("gmail_state")
-        history_id = state_row.config.get("history_id") if state_row else None
-        new_history = None
-        ids: list[str] = []
-        if history_id:
+        cursor = self._list_new(access, allow)
+        batch = self._read_batch(access, cursor.next_batch(MAX_MESSAGES_PER_POLL), allow, result)
+        cursor = cursor.after_batch(batch.processed, self._still_retryable(batch, result))
+        if self._svc.secrets.get("gmail:refresh_token") != connection:
+            return [], result  # disconnected while we were reading: leave no trace of the sync
+        if deliver is not None:
+            deliver(batch.postings)
+        self._store.put("gmail_state", cursor.to_config(), status="internal")
+        self._report(cursor, batch, result)
+        return batch.postings, result
+
+    def _list_new(self, access: str, allow: list[str]) -> SyncCursor:
+        """The stored position plus the messages that arrived since. Nothing is saved, so a failure here loses nothing."""
+        row = self._store.get("gmail_state")
+        cursor = SyncCursor.from_config(row.config if row else {})
+        try:
+            if len(cursor.queue) >= MAX_MESSAGES_PER_POLL:
+                return cursor  # enough to read already: the queue stays bounded, the position stays where it is
+            if cursor.history_id:
+                try:
+                    listed = self._list_history(access, cursor)
+                    return self._continue_full_sync(access, allow, listed) if listed.list_token else listed
+                except (LookupError, GmailRefused):
+                    log.info("gmail history expired: falling back to a bounded full sync")
+            latest = str(self._api(access, "/profile").get("historyId") or "")
+            return self._list_mailbox(access, allow, replace(cursor, history_id=latest or None), None)
+        except ReconnectNeeded:
+            raise
+        except GmailError as error:
+            self._set_status("error", f"{error}; new mail will be read at the next check")
+            raise
+
+    def _continue_full_sync(self, access: str, allow: list[str], cursor: SyncCursor) -> SyncCursor:
+        try:
+            return self._list_mailbox(access, allow, cursor, cursor.list_token)
+        except GmailRefused:
+            # Gmail no longer accepts the page token. Start that listing over once (mail already read is recognised by the
+            # inbox) and do not continue it again: a token that never survives until the next poll must not loop forever.
+            log.warning("gmail page token expired: listing the most recent mail again")
+            return replace(self._list_mailbox(access, allow, cursor, None), list_token=None)
+
+    def _read_batch(self, access: str, entries: list[RetryEntry], allow: list[str], result: GmailPollResult) -> _Batch:
+        batch = _Batch()
+        failures_in_a_row = 0
+        for entry in entries:
+            batch.processed.append(entry)
             try:
-                ids, new_history = self._message_ids_since(access, str(history_id))
-            except LookupError:
-                history_id = None  # Gmail dropped that history: fall back to a bounded full sync
-        if not history_id:
-            new_history = str(self._api(access, "/profile").get("historyId", ""))
-            ids = self._message_ids_initial(access, allow)
-        for message_id in list(dict.fromkeys(ids))[:MAX_MESSAGES_PER_POLL]:
-            postings.extend(self._read_message(access, message_id, allow, result))
-        if new_history:
-            self._store.put("gmail_state", {"history_id": new_history}, status="internal")
-        self._set_status("ok", ok=True)
-        return postings, result
+                batch.postings.extend(self._read_message(access, entry.message_id, allow, result))
+                batch.any_read = True
+                failures_in_a_row = 0
+            except ReconnectNeeded:
+                raise  # a rejected authorisation is fatal for the whole poll; the saved position is unchanged
+            except GmailRateLimited:
+                batch.failed.append(entry)
+                batch.stopped = True
+            except GmailError as error:
+                log.warning("gmail message postponed: %s", type(error).__name__)
+                batch.failed.append(replace(entry, attempts=entry.attempts + 1))
+                failures_in_a_row += 1
+                batch.stopped = failures_in_a_row >= MAX_CONSECUTIVE_FAILURES
+            if batch.stopped:
+                break
+        return batch
+
+    @staticmethod
+    def _still_retryable(batch: _Batch, result: GmailPollResult) -> list[RetryEntry]:
+        """Attempts count only when Gmail served other messages in the same poll: an outage uses up nobody's attempts."""
+        before = {e.message_id: e.attempts for e in batch.processed}
+        if not batch.any_read:
+            return [replace(e, attempts=before[e.message_id]) for e in batch.failed]
+        kept = [e for e in batch.failed if e.attempts < MAX_ATTEMPTS]
+        given_up = len(batch.failed) - len(kept)
+        if given_up:
+            result.skipped += given_up
+            log.warning("gmail: gave up on %d message(s) after %d attempts", given_up, MAX_ATTEMPTS)
+        return kept
+
+    def _report(self, cursor: SyncCursor, batch: _Batch, result: GmailPollResult) -> None:
+        result.waiting = len(cursor.queue) + len(cursor.retry)
+        note = f"{result.waiting} message(s) will be read at the next check" if result.waiting else None
+        if batch.stopped:
+            self._set_status("error", f"Gmail is temporarily unavailable; {note}")
+        else:
+            self._set_status("ok", note, ok=True)
 
     def _read_message(self, access: str, message_id: str, allow: list[str], result: GmailPollResult) -> list[NormalizedPosting]:
-        if not re.fullmatch(r"[A-Za-z0-9]{1,64}", message_id):
-            return []
+        """Postings of one mail. Raises GmailError when the download failed and should be tried again."""
         try:
             meta = self._api(access, f"/messages/{message_id}", format="metadata", metadataHeaders=["From", "Authentication-Results"])
             header_list = meta.get("payload", {}).get("headers", [])
@@ -296,28 +435,43 @@ class GmailIntegration(GmailAuthorization):
             raw = self._api(access, f"/messages/{message_id}", format="raw").get("raw", "")
             data = base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4))
             mail = parse_eml(data)
-        except ReconnectNeeded:
-            raise  # a rejected authorisation is fatal for the whole poll
-        except (FetchError, GmailError) as error:
-            # One oversized, slow or failing message must not stall the sync forever: skip it, count it, log the class only.
+        except MessageTooLarge:
             result.skipped += 1
-            log.warning("gmail message skipped: %s", getattr(error, "code", type(error).__name__))
+            log.warning("gmail message skipped: too large")
             return []
         except (LookupError, EmlRejected, ValueError):
-            return []
+            return []  # deleted meanwhile, or not a readable mail
         if mail.sender not in allow:
             return []
         result.messages_read += 1
         return parse_alert_mail(mail, origin="gmail", templates=self._templates)
 
     def revoke(self) -> None:
+        """Revoke at Google, then forget everything local: token, half-finished sign-ins (verifier, code) and sync state.
+
+        The local part always runs, whatever Google answers. If Google did not confirm, the user is told to remove the
+        access there, because the token needed for a second attempt is gone."""
         token = self._svc.secrets.get("gmail:refresh_token")
-        self._revoke_quietly(token)
+        confirmed = not token
+        try:
+            confirmed = confirmed or self._revoke_at_google(token)
+        finally:
+            self._forget_everything_local()
+            self._set_status("off", None if confirmed else REVOKE_UNCONFIRMED_MESSAGE)
+        self._events.add("gmail_disconnected", "integration", "gmail", {"confirmed_by_google": confirmed})
+
+    def _revoke_at_google(self, token: str) -> bool:
+        try:
+            status = self._fetcher.post(REVOKE_URL, form={"token": token}).status
+        except FetchError:
+            return False
+        return status in (200, 400)  # 400: Google does not know the token (any more)
+
+    def _forget_everything_local(self) -> None:
         self._svc.secrets.delete("gmail:refresh_token")
+        self._store.delete("gmail_oauth")  # first the states, so a late callback finds nothing to claim
         self._store.delete("gmail_state")
-        self._store.delete("gmail_oauth")
-        self._set_status("off")
-        self._events.add("gmail_disconnected", "integration", "gmail", None)
+        self.forget_pending_secret()
 
 
 __all__ = ["CallbackOutcome", "GMAIL_SCOPE", "GmailError", "GmailIntegration", "GmailPollResult", "ReconnectNeeded"]
