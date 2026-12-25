@@ -49,7 +49,7 @@ def check(condition: bool, message: str) -> None:
 
 
 def compose(*args: str, capture: bool = True, check_rc: bool = True) -> str:
-    done = subprocess.run([*COMPOSE, *args], capture_output=capture, text=True, cwd=ROOT, env=COMPOSE_ENV, check=False)
+    done = subprocess.run([*COMPOSE, *args], capture_output=capture, encoding="utf-8", errors="replace", cwd=ROOT, env=COMPOSE_ENV, check=False)
     if check_rc and done.returncode != 0:
         raise Failure(f"docker compose {' '.join(args)} failed: {done.stderr[-800:]}")
     return (done.stdout or "") + (done.stderr or "")
@@ -178,6 +178,7 @@ def assert_prepared_only(api: Api, job_ids: list[str]) -> None:
 
 def assert_no_leaks(token: str) -> None:
     logs = compose("logs", "--no-color", "--no-log-prefix")
+    check("Application startup complete" in logs and '"logger": "jhp.' in logs, "the api and worker logs were read")
     cv_lines = [" ".join(line.split()) for line in CV_FILE.read_text(encoding="utf-8").splitlines()]
     cv_lines = [line for line in cv_lines if len(line) >= 30 and not line.startswith("%")][:40]
     posting_lines = [line.strip() for line in POSTING.splitlines() if len(line.strip()) >= 30]
@@ -192,15 +193,15 @@ def assert_network_shape() -> None:
         ids = compose("ps", "-q", service).split()
         if not ids:
             continue
-        info = json.loads(subprocess.run(["docker", "inspect", ids[0]], capture_output=True, text=True, check=True).stdout)[0]
+        info = json.loads(subprocess.run(["docker", "inspect", ids[0]], capture_output=True, encoding="utf-8", errors="replace", check=True).stdout)[0]
         nets[service] = set(info["NetworkSettings"]["Networks"]) | ({"none"} if info["HostConfig"]["NetworkMode"] == "none" else set())
     egress = f"{PROJECT}_egress"
     check({s for s, n in nets.items() if egress in n} == {"worker", "scanner"}, f"only worker and scanner are on the egress network ({nets})")
     check(nets["api"] == {f"{PROJECT}_apinet"}, "the api is on the internal api network only")
     probe = "import socket,sys\ntry:\n socket.create_connection(('1.1.1.1',443),4)\nexcept OSError:\n sys.exit(0)\nsys.exit(1)"
-    done = subprocess.run([*COMPOSE, "exec", "-T", "api", "python", "-c", probe], capture_output=True, text=True, cwd=ROOT, env=COMPOSE_ENV)
+    done = subprocess.run([*COMPOSE, "exec", "-T", "api", "python", "-c", probe], capture_output=True, encoding="utf-8", errors="replace", cwd=ROOT, env=COMPOSE_ENV)
     check(done.returncode == 0, "the api container cannot open a connection to the internet")
-    static = subprocess.run([sys.executable, str(ROOT / "scripts/check_egress.py")], cwd=ROOT, capture_output=True, text=True)
+    static = subprocess.run([sys.executable, str(ROOT / "scripts/check_egress.py")], cwd=ROOT, capture_output=True, encoding="utf-8", errors="replace")
     check(static.returncode == 0, "scripts/check_egress.py: no outbound code reachable from the api")
 
 
