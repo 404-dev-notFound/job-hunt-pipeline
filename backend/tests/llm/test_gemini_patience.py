@@ -36,11 +36,10 @@ def one_send(req, model=FLASH):
     return estimate_call(req, model, "gemini").usd / CALLS_PER_REQUEST
 
 
-def test_the_small_model_does_the_volume_and_the_scarce_one_writes_cvs_and_drafts():
+def test_the_small_model_does_the_volume_and_the_scarce_one_tailors_cvs_only():
     assert {model_for_tier(t, dict(DEFAULT_MODELS), False, "gemini") for t in Tier} == {LITE}
     better = {name: load_catalog().better_model("gemini", name, spec.tier, LITE) for name, spec in SPECS.items()}
-    assert {name for name, choice in better.items() if choice} == {"tailor", "answers", "cover", "outreach"}
-    assert better["tailor"] == (FLASH, 4) and better["answers"] == (FLASH, 12)
+    assert {name for name, choice in better.items() if choice} == {"tailor"} and better["tailor"] == (FLASH, 4)
     assert load_catalog().better_model("gemini", "tailor", Tier.TAILOR, SPARE) is None  # the user chose a model
     assert load_catalog().better_model("anthropic", "tailor", Tier.TAILOR, "claude-sonnet-5-5") is None
     assert load_catalog().fallback_models("gemini") == (LITE, SPARE) and load_catalog().fallback_models("anthropic") == ()
