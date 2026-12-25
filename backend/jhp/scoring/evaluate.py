@@ -9,6 +9,8 @@ The model supplies per-dimension 0-100 scores, evidence quotes, gate verdicts, r
   years" is no evidence that the candidate has them;
 * an `inferred` requirement can never be critical or high, and a hard risk flag without a verifying quote is
   only soft (nothing inferred can produce a hard stop);
+* years, degree and leadership the posting states are compared with the confirmed facts in code (requirements.py), which
+  overrules the model; unmet or unproven critical requirements cap the number (caps.py);
 * what the posting does not say costs nothing: undisclosed pay is information only, and "visa not offered" costs
   points only with a verified quote that really refuses sponsorship (counts_as_penalty);
 * fit_100 / score_5 / band come from weights.compute_fit and bands, never from the model;
@@ -20,7 +22,7 @@ The model supplies per-dimension 0-100 scores, evidence quotes, gate verdicts, r
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -29,9 +31,11 @@ from contracts.models import (
 )
 
 from jhp.scoring.bands import band_for_fit, score_5, verdict_for
+from jhp.scoring.caps import critical_unknown, score_cap
 from jhp.scoring.factsheet import FactSheet
 from jhp.scoring.gates import ResolvedGates, resolve_gates
 from jhp.scoring.permits import find_permit_refusal
+from jhp.scoring.requirements import HardChecks, run_hard_checks
 from jhp.scoring.schema import quote_in
 from jhp.scoring.verify import verify_claims
 from jhp.scoring.weights import (
@@ -168,7 +172,7 @@ def verified_evaluation(evaluation: Evaluation, outcome: EvaluationResult) -> Ve
         dimensions.append(dim.model_copy(update={
             "evidence": kept, "evidence_level": level, "rationale": sanitize_model_text(dim.rationale, 240)}))
     gates = evaluation.gates.model_dump(mode="json")
-    resolved = {name: {**gates[name], "verdict": gate.verdict, "note": sanitize_model_text(gate.note, 200), "quote": gate.quote}
+    resolved = {name: {**gates.get(name, {}), "verdict": gate.verdict, "note": sanitize_model_text(gate.note, 200), "quote": gate.quote}
                 for name, gate in outcome.gates.gates.items()}
     strengths, gaps = ([item.model_copy(update={"text": sanitize_model_text(item.text, 240) or "n/a"}) for item in items]
                        for items in (outcome.strengths, evaluation.gaps))
@@ -194,41 +198,62 @@ def _confidence(dimensions: dict[str, tuple[int, str]], dropped: int, guard: str
     return ("low", "medium", "high")[max(0, rank)]
 
 
-def _verification(sheet: FactSheet, notes: Iterable[VerificationNote]) -> Verification:
+def overrule(requirements: Sequence[Requirement], hard: HardChecks) -> tuple[list[Requirement], list[VerificationNote]]:
+    """The hard checks have the last word: a failed one makes the match `no`, a flagged one is at most `partial`."""
+    out, notes = [], []
+    for req, found in zip(requirements, hard.by_requirement, strict=True):
+        match = req.match
+        if found is not None and found.verdict == "FAIL":
+            match = "no"
+        elif found is not None and found.verdict == "FLAG" and match == "yes":
+            match = "partial"
+        if match != req.match:
+            notes.append(VerificationNote(code="hard_check", note=found.note[:300]))
+        out.append(req.model_copy(update={"match": match}))
+    return out, notes
+
+
+def _verification(sheet: FactSheet, cap: int | None, notes: Iterable[VerificationNote]) -> Verification:
     cleaned = [n.model_copy(update={"note": sanitize_model_text(n.note, 300)}) for n in notes]
     return Verification(total_months=sheet.total_months, professional_months=sheet.professional_months,
-                        internship_months=sheet.internship_months, highest_degree=sheet.highest_degree, notes=cleaned)
+                        internship_months=sheet.internship_months, highest_degree=sheet.highest_degree, score_cap=cap, notes=cleaned)
 
 
 def score_evaluation(evaluation: Evaluation, ctx: EvalContext) -> EvaluationResult:
     dimensions, dropped = verify_dimensions(evaluation, ctx.posting_text, ctx.profile_brief, ctx.sheet)
     claims = verify_claims(cap_requirements(evaluation), evaluation.strengths, ctx.sheet)
+    hard = run_hard_checks(claims.requirements, ctx.posting_text, ctx.sheet)
+    requirements, overruled = overrule(claims.requirements, hard)
+    cap = score_cap(requirements, ctx.posting_text, hard_failed=bool(hard.failed))
     flags = verify_flags(evaluation, ctx.posting_text)
     soft = len({f.code for f in flags if counts_as_penalty(f, ctx.posting_text)})
     weights = resolve_weights(ctx.profile.rubric_weights)
     drop = frozenset() if comp_is_known(evaluation, {k: v[1] for k, v in dimensions.items()}) else frozenset({"compensation"})
     fit = compute_fit(dimensions, weights, drop=drop, soft_flags=soft)
+    fit_100 = fit.fit_100 if cap is None else min(fit.fit_100, cap)
     gates = resolve_gates(evaluation, posting_text=ctx.posting_text, profile=ctx.profile,
-                          location_reason=ctx.location_reason, visa_signal=ctx.visa_signal)
+                          location_reason=ctx.location_reason, visa_signal=ctx.visa_signal, hard=hard)
     confidence = _confidence(dimensions, dropped, ctx.guard_severity)
+    if confidence == "high" and critical_unknown(requirements, ctx.posting_text):
+        confidence = "medium"
     review = ctx.guard_severity == "high" or bool(gates.held)
     band, verdict = verdict_for(
-        band_for_fit(fit.fit_100),
+        band_for_fit(fit_100),
         gate_failed=gates.vetoed,
         hard_flag=any(f.severity == "hard" for f in flags),
         suspicious=evaluation.legitimacy.tier == "suspicious",
         review=review,
         low_confidence=confidence == "low",
     )
-    record = ScoreRecord(fit_100=fit.fit_100, score_5=score_5(fit.fit_100), band=band, verdict=verdict,
+    record = ScoreRecord(fit_100=fit_100, score_5=score_5(fit_100), band=band, verdict=verdict,
                          confidence=confidence, penalties=fit.penalties, weights_used=fit.weights_used)
     return EvaluationResult(
         record=record, gates=gates, risk_flags=flags, legitimacy_tier=evaluation.legitimacy.tier,
         review_required=review, dropped_quotes=dropped, dimensions=dimensions,
         fit_summary=sanitize_model_text("; ".join(s.text for s in claims.strengths)),
-        gaps=sanitize_model_text("; ".join(g.text for g in evaluation.gaps)),
-        posting_text=ctx.posting_text, profile_brief=ctx.profile_brief, requirements=claims.requirements, strengths=claims.strengths,
-        verification=_verification(ctx.sheet, claims.notes),
+        gaps=sanitize_model_text("; ".join([*(c.note for c in hard.failed), *(g.text for g in evaluation.gaps)])),
+        posting_text=ctx.posting_text, profile_brief=ctx.profile_brief, requirements=tuple(requirements), strengths=claims.strengths,
+        verification=_verification(ctx.sheet, cap, [*claims.notes, *overruled]),
     )
 
 

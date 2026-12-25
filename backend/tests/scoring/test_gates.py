@@ -95,7 +95,7 @@ def test_declared_languages(make_profile):
 
 
 def test_as_json_has_every_gate(make_eval, make_profile):
-    assert set(resolve(make_eval, make_profile).as_json()) == {"eligibility", "language", "location", "work_auth"}
+    assert set(resolve(make_eval, make_profile).as_json()) == {"eligibility", "language", "location", "work_auth", "experience", "education"}
 
 
 # ---- review item 2: silence is not permission, for real ----------------------------------------------------------
