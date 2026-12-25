@@ -101,6 +101,14 @@ class GmailAuthorization:
             change(entries)
             self._write_secret_entries(entries)
 
+    def forget_pending_secret(self) -> None:
+        """Delete every waiting verifier and code. A store that does not know the name cannot hold any."""
+        with _SECRET_LOCK:
+            try:
+                self._write_secret_entries({})
+            except GmailError:
+                return
+
     def prune_expired(self) -> None:
         """Forget expired authorisations (row and secret) without waiting for a new start."""
         now = self._svc.clock.now()

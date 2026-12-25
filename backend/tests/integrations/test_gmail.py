@@ -401,3 +401,60 @@ def test_spam_label_and_a_different_from_domain_are_untrusted():
     good = "mx.google.com; dmarc=pass header.from=linkedin.com"
     assert _trusted([good], labels=("SPAM",)) is False
     assert _trusted([good], address="jobs@e.linkedin.com") is False, "header.from must equal the From domain"
+
+
+# ------------------------------------------------------------------------------------------------ revoke leaves nothing behind
+
+def _assert_nothing_left(engine, secrets_store):
+    assert "gmail:refresh_token" not in secrets_store.values and "gmail:oauth_pending" not in secrets_store.values
+    store = IntegrationsStore(engine)
+    assert store.get("gmail_state") is None and store.get("gmail_oauth") is None
+    assert store.get("gmail").status == "off"
+
+
+def test_revoke_also_removes_a_half_finished_sign_in(gmail, google, secrets_store, engine):
+    connect(gmail, google)
+    fields = google.begin_auth(gmail.start_authorization())  # a second sign-in, back from Google but not exchanged yet
+    outcome = gmail.receive_callback(state=fields["state"], code=fields["code"], error=None)
+    assert "gmail:oauth_pending" in secrets_store.values  # verifier and one-time code
+    gmail.revoke()
+    _assert_nothing_left(engine, secrets_store)
+    with pytest.raises(GmailError, match="expired"):
+        gmail.exchange(outcome.state_id)  # the queued exchange task finds nothing: revoked stays revoked
+    assert "gmail:refresh_token" not in secrets_store.values
+
+
+@pytest.mark.parametrize("failure", [400, 429, 500, 503, httpx.ConnectError("down"), RuntimeError("unexpected")])
+def test_revoke_removes_everything_local_whatever_google_answers(gmail, google, secrets_store, engine, failure):
+    connect(gmail, google)
+    gmail.start_authorization()
+    original = google.handler
+
+    def handler(request):
+        if request.url.path == "/revoke":
+            if isinstance(failure, Exception):
+                raise failure
+            return httpx.Response(failure, json={"error": "x"})
+        return original(request)
+
+    gmail._fetcher._transport = httpx.MockTransport(handler)
+    if isinstance(failure, RuntimeError):
+        with pytest.raises(RuntimeError):
+            gmail.revoke()
+    else:
+        gmail.revoke()
+    _assert_nothing_left(engine, secrets_store)
+    error = IntegrationsStore(engine).get("gmail").last_error
+    if failure == 400:  # Google no longer knows the token: it is revoked
+        assert error is None
+    else:
+        assert "myaccount.google.com" in error and google.refresh_token not in error
+
+
+def test_revoke_twice_and_without_a_connection_is_harmless(gmail, google, secrets_store, engine):
+    gmail.revoke()
+    connect(gmail, google)
+    gmail.revoke()
+    gmail.revoke()
+    assert google.revoked == [google.refresh_token]
+    _assert_nothing_left(engine, secrets_store)

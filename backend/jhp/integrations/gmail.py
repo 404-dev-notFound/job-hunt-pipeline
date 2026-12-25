@@ -39,6 +39,7 @@ MAX_HISTORY_PAGES = 5
 INITIAL_WINDOW = "newer_than:7d"
 _ADDRESS = re.compile(r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,189}$")
 RECONNECT_MESSAGE = "Google rejected the stored authorisation; reconnect Gmail."
+REVOKE_UNCONFIRMED_MESSAGE = "Disconnected here, but Google did not confirm; also remove the app at myaccount.google.com."
 
 
 class ReconnectNeeded(GmailError):
@@ -311,13 +312,31 @@ class GmailIntegration(GmailAuthorization):
         return parse_alert_mail(mail, origin="gmail", templates=self._templates)
 
     def revoke(self) -> None:
+        """Revoke at Google, then forget everything local: token, half-finished sign-ins (verifier, code) and sync state.
+
+        The local part always runs, whatever Google answers. If Google did not confirm, the user is told to remove the
+        access there, because the token needed for a second attempt is gone."""
         token = self._svc.secrets.get("gmail:refresh_token")
-        self._revoke_quietly(token)
+        confirmed = not token
+        try:
+            confirmed = confirmed or self._revoke_at_google(token)
+        finally:
+            self._forget_everything_local()
+            self._set_status("off", None if confirmed else REVOKE_UNCONFIRMED_MESSAGE)
+        self._events.add("gmail_disconnected", "integration", "gmail", {"confirmed_by_google": confirmed})
+
+    def _revoke_at_google(self, token: str) -> bool:
+        try:
+            status = self._fetcher.post(REVOKE_URL, form={"token": token}).status
+        except FetchError:
+            return False
+        return status in (200, 400)  # 400: Google does not know the token (any more)
+
+    def _forget_everything_local(self) -> None:
         self._svc.secrets.delete("gmail:refresh_token")
+        self._store.delete("gmail_oauth")  # first the states, so a late callback finds nothing to claim
         self._store.delete("gmail_state")
-        self._store.delete("gmail_oauth")
-        self._set_status("off")
-        self._events.add("gmail_disconnected", "integration", "gmail", None)
+        self.forget_pending_secret()
 
 
 __all__ = ["CallbackOutcome", "GMAIL_SCOPE", "GmailError", "GmailIntegration", "GmailPollResult", "ReconnectNeeded"]
