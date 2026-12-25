@@ -35,6 +35,12 @@ First version meant for people other than the author. Draft: the date is set whe
   zip file and "delete everything".
 - **Release workflow** that builds, scans, signs and publishes the images for `linux/amd64` and `linux/arm64`.
 
+### Fixed
+
+- **CVs from a PDF or Word upload** now hold every confirmed fact, are tailored, and always come out as a PDF named after
+  you and the job. Before, most fields were blank and no PDF was made. To repair jobs that are already prepared, run
+  `docker compose exec worker python -m jhp.cv.regenerate` (add `--tailor` to use the AI again).
+
 ### Known limits
 
 See "Known limits" in the README.

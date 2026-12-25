@@ -147,7 +147,10 @@ Details: [docs/threat-model.md](docs/threat-model.md). To report a problem priva
   Elsewhere, add careers pages, RSS feeds or single links yourself.
 - LinkedIn, Indeed and similar sites are not scanned. The optional tools for them can break those sites' rules; read
   their warnings in [extension/README.md](extension/README.md) and [contrib/README.md](contrib/README.md).
-- A PDF or Word CV is rebuilt with a simple built-in layout. Only a LaTeX CV keeps your own design.
+- A PDF or Word CV is rebuilt with a simple built-in layout. Only a LaTeX CV keeps your own design. The usual resume
+  macros (`\resumeItem`, `\resumeSubheading`, `\cventry`, plain `\item`) are found without any marks in the file.
+- After an update that changes how CVs are made, `docker compose exec worker python -m jhp.cv.regenerate` makes the PDFs
+  of prepared jobs again without an AI call; add `--tailor` to tailor them again (one call per job).
 - When a tailored CV does not pass the checks, the app gives you your base CV instead and says so.
 - Your CV, jobs and notes are not encrypted by the app. Turn on disk encryption (BitLocker, FileVault or LUKS).
 - One person per installation. There is no phone app and no sync between computers.
