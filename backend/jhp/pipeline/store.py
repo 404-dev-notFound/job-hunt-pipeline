@@ -16,6 +16,7 @@ from contracts import tables
 from contracts.api_models import Schedule, ScheduleUpdate
 from contracts.models import Run, RunStatus
 from jhp.pipeline.clock import from_iso, to_iso
+from jhp.pipeline.redact import redact
 from jhp.pipeline.slots import next_slot_after, parse_slot_times, zone_for
 
 MAX_STEP_ATTEMPTS = 3
@@ -174,7 +175,7 @@ class RunStore:
         if skipped is not None:
             values["skipped"] = json.dumps(skipped[:50])
         if notes is not None:
-            values["notes"] = notes[:500]
+            values["notes"] = redact(notes, 500)
         with self.engine.begin() as conn:
             conn.execute(update(tables.runs).where(tables.runs.c.id == run_id).values(**values))
 
@@ -211,7 +212,7 @@ class RunStore:
         with self.engine.begin() as conn:
             conn.execute(update(tables.run_steps).where(tables.run_steps.c.id == step_id).values(
                 status=status, finished_at=to_iso(now), error_code=error_code,
-                error_detail=error_detail[:500] if error_detail else None, model=model,
+                error_detail=redact(error_detail, 500) if error_detail else None, model=model,
                 tokens_in=tokens_in, tokens_out=tokens_out))
 
     def open_steps(self, run_id: int, name: str) -> list[StepState]:
