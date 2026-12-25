@@ -60,20 +60,20 @@ def test_a_registered_secret_is_masked_in_the_worker_log_line_even_without_a_kno
         logging.getLogger().handlers = []
 
 
-@pytest.mark.parametrize("secret", ["plain-value-without-a-prefix-9f3a", 'quoted"value\\with-escapes-77'])
-def test_a_secret_across_the_cut_never_leaves_its_first_half_in_the_line(secret, capsys):
+@pytest.mark.parametrize("canary", ["plain-value-without-a-prefix-9f3a", 'quoted"value\\with-escapes-77'])
+def test_a_secret_across_the_cut_never_leaves_its_first_half_in_the_line(canary, capsys):
     """Masking after the cut cannot recognise half a secret, so every field is masked first and cut last."""
     from jhp.core.redaction import forget_all_secrets, register_secret
     from jhp.worker.logsetup import MAX_FIELD, configure_logging
 
     forget_all_secrets()
-    register_secret(secret)
+    register_secret(canary)
     try:
         configure_logging("info")
         padding = "x" * (MAX_FIELD - 16) + " "
-        logging.getLogger("jhp.worker").error("%s%s", padding, secret, extra={"detail": padding + secret})
+        logging.getLogger("jhp.worker").error("%s%s", padding, canary, extra={"detail": padding + canary})
         out = json.loads(capsys.readouterr().err)
-        assert out["msg"].startswith("xxx") and secret[:8] not in out["msg"] and secret[:8] not in out["detail"]
+        assert out["msg"].startswith("xxx") and canary[:8] not in out["msg"] and canary[:8] not in out["detail"]
         assert max(len(out["msg"]), len(out["detail"])) <= MAX_FIELD
     finally:
         forget_all_secrets()
