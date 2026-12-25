@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Literal
 
@@ -88,6 +89,25 @@ def posting_url_keys(p: NormalizedPosting) -> tuple[list[str], list[str]]:
     return keep_own, [k for k in dict.fromkeys(claims) if k and k not in keep_own][:MAX_URL_KEYS]
 
 
+@dataclass(frozen=True)
+class _PostingIdentity:
+    """What matching needs to know about one posting (see posting_url_keys for own and claim keys)."""
+
+    company_key: str
+    role_key: str
+    city_key: str
+    primary_key: str
+    keys: list[str]
+    claim_keys: list[str]
+    requisitions: frozenset[str]
+
+
+def _identify(p: NormalizedPosting, requisitions: frozenset[str]) -> _PostingIdentity:
+    keys, claim_keys = posting_url_keys(p)
+    return _PostingIdentity(company_key(p.company), role_key(p.title), city_key(p.location or ""),
+                            canonical_job_key(p.url) or normalize_url(p.url), keys, claim_keys, requisitions)
+
+
 class SqlIngestService:
     """Implements contracts.ports.IngestService over SQLite (inbox, postings) and a JobsRepo."""
 
@@ -111,8 +131,6 @@ class SqlIngestService:
             log.warning("posting skipped (%s): its style sheets are too large to check (origin %s, source %s)",
                         REASON_CSS_OVER_LIMIT, p.origin, p.source_id)
             return IngestResult(status="rejected", job_id=None, reasons=[REASON_CSS_OVER_LIMIT])
-        ckey, rkey, city = company_key(p.company), role_key(p.title), city_key(p.location or "")
-        keys, claim_keys = posting_url_keys(p)
         primary_key = canonical_job_key(p.url) or normalize_url(p.url)
         if not primary_key:
             # No key can be derived from the page URL (`https://x..example/j`, port 99999, an over-long label): every
@@ -121,35 +139,51 @@ class SqlIngestService:
             return IngestResult(status="rejected", job_id=None, reasons=["invalid_url"])
         if p.apply_url and not (canonical_job_key(p.apply_url) or normalize_url(p.apply_url)):
             p = p.model_copy(update={"apply_url": None})  # an apply link no key can be derived from is dropped, not stored
-            keys, claim_keys = posting_url_keys(p)
-        reqs = requisition_ids(p.requisition_id, outcome.description_text)
+        who = _identify(p, requisition_ids(p.requisition_id, outcome.description_text))
 
         profile = self._profile()
         policy = self.postings.source_location_policy(p.source_id)
         config = self._filter_config(profile)
         if config.problems:
             log.warning("profile filter entries ignored: %s", "; ".join(config.problems))
-        verdict = filters.apply_filters(p, config, company_key=ckey, now=now, policy=policy,
+        verdict = filters.apply_filters(p, config, company_key=who.company_key, now=now, policy=policy,
                                        description=outcome.description_text)
 
         flags = list(outcome.trust_flags)
-        history = self.postings.history(ckey)
-        if is_repost(Sighting(ckey, rkey, p.url, now.date(), source_host(p.url)), history):
+        history = self.postings.history(who.company_key)
+        if is_repost(Sighting(who.company_key, who.role_key, p.url, now.date(), source_host(p.url)), history):
             flags.append(REASON_REPOST)
         report = {**outcome.guard_report, "filters": list(verdict.reasons), "visa_signal": verdict.visa_signal,
                   "relocation_signal": verdict.relocation_signal}
         posting_id, _created = self.postings.upsert(PostingWrite(
             source_id=p.source_id, url_key=primary_key, url=p.url, apply_url=p.apply_url, company=p.company,
-            company_key=ckey, role=p.title, role_key=rkey, location=p.location, city_key=city, work_mode=p.workplace,
+            company_key=who.company_key, role=p.title, role_key=who.role_key, location=p.location, city_key=who.city_key, work_mode=p.workplace,
             remote_scope=list(p.remote_scope) if p.remote_scope else None,
-            requisition_id=next(iter(sorted(reqs)), None),
+            requisition_id=next(iter(sorted(who.requisitions)), None),
             listing_identity=p.listing_identity.model_dump() if p.listing_identity else None, country=p.country,
             salary=p.salary.model_dump(mode="json") if p.salary else None, posted_at=p.posted_at,
             closes_at=p.closes_at, lang=p.language, description_text=outcome.description_text,
             description_hash=outcome.description_hash, trust_score=outcome.trust_score,
             trust_flags=list(dict.fromkeys(flags)), guard_report=report, is_agency=p.is_agency, seen_at=now))
 
-        match = find_match(Candidate(ckey, rkey, p.title, city, keys, reqs, p.url, claim_keys), self.index)
+        return self._file(p, posting_id, who, verdict)
+
+    def judge_stored(self, p: NormalizedPosting, config: filters.FilterConfig, policy: str) -> filters.FilterResult:
+        """Today's filters on a posting that is already stored (`p` is built from its row, so its text is the cleaned one)."""
+        return filters.apply_filters(p, config, company_key=company_key(p.company), now=self.clock.now(), policy=policy)
+
+    def file_stored(self, p: NormalizedPosting, posting_id: int, verdict: filters.FilterResult) -> IngestResult:
+        """The last part of ingest (matching, merge rules, user-owned rule, job) for a stored posting that passes now. The
+        posting row is not touched: this is not a new sighting."""
+        # The row keeps one form of an id read from the text; the text gives all of them back.
+        from_text = requisition_ids(None, p.description_text)
+        known = from_text if p.requisition_id in from_text else requisition_ids(p.requisition_id)
+        return self._file(p, posting_id, _identify(p, known), verdict)
+
+    def _file(self, p: NormalizedPosting, posting_id: int, who: _PostingIdentity, verdict: filters.FilterResult) -> IngestResult:
+        """Match the posting with the known jobs, then create a job, merge into one, or leave everything as it is."""
+        match = find_match(Candidate(who.company_key, who.role_key, p.title, who.city_key, who.keys, who.requisitions, p.url,
+                                     who.claim_keys), self.index)
         known = match.job
         # A job that already exists is updated with this sighting whatever the filters say today.
         if verdict.passed is False and (known is None or match.outranked):
@@ -168,16 +202,16 @@ class SqlIngestService:
         # job's own posting; any other page that merely names the same company (even on the same shared board) cannot
         # redirect the apply link or write the location. The exception is an apply link that points at the job's own
         # posting (an aggregator listing linking the employer's real page).
-        apply_url, location, work_mode, city = p.apply_url, p.location, p.workplace, city or None
+        apply_url, location, work_mode, city = p.apply_url, p.location, p.workplace, who.city_key or None
         if merge_into is not None and not owns:
             if not (p.apply_url and job_identity and _identity(p.apply_url) == job_identity):
                 apply_url = None
             location, work_mode, city = None, None, None
         upsert = JobUpsert(
             merge_into=merge_into, posting_id=posting_id, origin=ORIGIN_TO_JOB_ORIGIN[p.origin], company=p.company,
-            company_key=ckey, role=p.title, role_key=rkey, location=location, city_key=city,
+            company_key=who.company_key, role=p.title, role_key=who.role_key, location=location, city_key=city,
             work_mode=work_mode, url=p.url, apply_url=apply_url,
-            listing_key=make_key(p.company, p.title, p.url)[:300], url_keys=keys or [primary_key],
+            listing_key=make_key(p.company, p.title, p.url)[:300], url_keys=who.keys or [who.primary_key],
             possible_duplicate_of=known.job_id if known is not None and match.mode in ("fuzzy", "near") else None,
             is_agency=p.is_agency,
             source=JobSourceRef(source_id=p.source_id, label=p.source_label[:80], url=p.url))

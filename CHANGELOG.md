@@ -41,6 +41,10 @@ First version meant for people other than the author. Draft: the date is set whe
   you and the job. Before, most fields were blank and no PDF was made. To repair jobs that are already prepared, run
   `docker compose exec worker python -m jhp.cv.regenerate` (add `--tailor` to use the AI again).
 
+- **A changed profile** now also applies to postings found earlier. Before, a posting rejected under the old titles, places or
+  work modes was never looked at again. The next run does this once per change; `docker compose exec worker python -m
+  jhp.pipeline.refilter` does it at once.
+
 ### Known limits
 
 See "Known limits" in the README.

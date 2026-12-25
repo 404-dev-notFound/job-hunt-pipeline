@@ -14,8 +14,9 @@ from datetime import datetime, timedelta
 from contracts import tables
 from contracts.models import SourceConfig
 from pydantic import ValidationError
-from sqlalchemy import Engine, and_, bindparam, or_, select, update
+from sqlalchemy import Engine, and_, bindparam, exists, or_, select, update
 
+from jhp.db.engine import write_transaction
 from jhp.domain.description import REPORT_KEY, has_description
 from jhp.domain.url_key import normalize_url
 from jhp.security.gate import GuardOutcome, severity_rank
@@ -227,6 +228,23 @@ class PostingStore:
             if row is not None:
                 report = {**_loads_dict(row.guard_report), REPORT_KEY: {"status": "unavailable", "reason": reason}}
                 conn.execute(update(t).where(t.c.id == posting_id).values(guard_report=json.dumps(report)))
+
+    def without_job(self, after_id: int, limit: int) -> list[dict[str, object]]:
+        """Open postings that belong to no job, in id order. One that was merged into a job is known by its URL key."""
+        t, j, k = tables.postings, tables.jobs, tables.job_url_keys
+        stmt = (select(t).where(t.c.id > after_id, t.c.closed_at.is_(None), ~exists().where(j.c.posting_id == t.c.id),
+                                ~exists().where(k.c.url_key == t.c.url_key)).order_by(t.c.id).limit(limit))
+        with self.engine.connect() as conn:
+            return [dict(row) for row in conn.execute(stmt).mappings()]
+
+    def record_verdicts(self, verdicts: Mapping[int, Mapping[str, object]]) -> None:
+        """Replace what the filters said (`filters`, `visa_signal`, `relocation_signal`) in the guard reports of stored
+        postings, in one transaction. The rest of the report is left alone."""
+        t = tables.postings
+        with write_transaction(self.engine) as conn:
+            for posting_id, verdict in verdicts.items():
+                stored = conn.execute(select(t.c.guard_report).where(t.c.id == posting_id)).scalar_one_or_none()
+                conn.execute(update(t).where(t.c.id == posting_id).values(guard_report=json.dumps({**_loads_dict(stored), **verdict})))
 
     def history(self, company_key: str) -> list[Sighting]:
         t = tables.postings

@@ -22,7 +22,7 @@ from jhp.db.engine import read_connection
 # secret-looking key (token, secret, verifier, state, code, ...) of theirs is registered for redaction.
 PUBLIC_INTEGRATION_NAMES: frozenset[str] = frozenset(INTEGRATION_NAMES)
 INTERNAL_INTEGRATION_ROWS: frozenset[str] = frozenset({
-    "gmail_oauth", "gmail_state", "ingest_token_meta", "wall_state", "apollo_state"})
+    "gmail_oauth", "gmail_state", "ingest_token_meta", "wall_state", "apollo_state", "profile_filter"})
 
 
 def is_public_integration(name: str) -> bool:

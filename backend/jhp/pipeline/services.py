@@ -23,7 +23,7 @@ from contracts.ports import (
     SettingsRepo,
 )
 from jhp.pipeline.events import EventSink, NullEventSink
-from jhp.pipeline.ports import BudgetPort, DailyCallsPort, Describer, Exporter, LivenessStage, PipelineReads, ScanStage
+from jhp.pipeline.ports import BudgetPort, DailyCallsPort, Describer, Exporter, LivenessStage, PipelineReads, Refilter, ScanStage
 
 
 @dataclass
@@ -44,6 +44,7 @@ class Services:
     scan: ScanStage | None = None
     alerts: AlertsSource | None = None
     describer: Describer | None = None
+    refilter: Refilter | None = None
     apollo: ApolloClient | None = None
     budget: BudgetPort | None = None
     daily_calls: DailyCallsPort | None = None

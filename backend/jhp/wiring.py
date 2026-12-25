@@ -50,6 +50,7 @@ from jhp.pipeline.clock import SystemClock
 from jhp.pipeline.events import DbEventSink
 from jhp.pipeline.ports import BudgetCheck, RunUsage
 from jhp.pipeline.reads import SqlPipelineReads
+from jhp.pipeline.refilter import StoredPostingRefilter
 from jhp.pipeline.services import Services
 from jhp.domain.ingest import SqlIngestService
 from jhp.scoring.service import PromptSpec, SqlScorer
@@ -262,7 +263,8 @@ def build_runtime(engine: Engine) -> tuple[Services | None, TaskServices]:
     ingest = SqlIngestService(engine, jobs, profile, wired.clock)
     scorer = SqlScorer(engine, wired.router, jobs, profile, wired.clock, prompts=LibraryPrompts(wired.library))
     describer = PostingDescriber(engine, wired.scanner, ingest, NetworkLogSink(engine))
-    services = assemble_services(wired, scorer=scorer, ingest=ingest, describer=describer)
+    services = assemble_services(wired, scorer=scorer, ingest=ingest, describer=describer,
+                                 refilter=StoredPostingRefilter(engine, ingest, profile, wired.clock))
     return services, TaskServices(integrations=wired.integrations, cv_parser=wired.parser, scanner=wired.scanner)
 
 

@@ -168,6 +168,30 @@ class ScanStage(Protocol):
     def run(self, run_id: int) -> ScanSummary: ...
 
 
+RefilterStatus = Literal["unchanged", "no_titles", "busy", "done", "continued", "retry"]
+
+
+@dataclass(frozen=True)
+class RefilterReport:
+    """`continued`: the time limit was reached, the next call goes on from there. `retry`: some postings raised an error and
+    the pass is repeated by the next call."""
+
+    status: RefilterStatus
+    checked: int = 0
+    new: int = 0
+    merged: int = 0
+    rejected: int = 0
+    unreadable: int = 0
+    failed: int = 0
+
+
+@runtime_checkable
+class Refilter(Protocol):
+    def run(self) -> RefilterReport:
+        """Apply the current profile filters to stored postings without a job, once per change of the profile."""
+        ...
+
+
 @runtime_checkable
 class PostingSink(Protocol):
     """Where the default scan stage lands a scanner job line (WP2/WP9 own the inbox INSERT)."""

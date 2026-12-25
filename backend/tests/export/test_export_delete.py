@@ -430,7 +430,8 @@ INTERNAL = {"gmail_oauth": {"enabled": True, "refresh_token": "CANARY-internal-r
             "gmail_state": {"enabled": True, "state": "CANARY-internal-state-00002"},
             "ingest_token_meta": {"label": "CANARY-internal-label-00003"},
             "wall_state": {"enabled": True, "seen": "CANARY-internal-wall-00004"},
-            "apollo_state": {"enabled": True, "history_id": "CANARY-internal-apollo-5"}}
+            "apollo_state": {"enabled": True, "history_id": "CANARY-internal-apollo-5"},
+            "profile_filter": {"applied": "CANARY-internal-filter-6"}}
 
 
 def test_internal_integration_rows_are_never_exported_only_public_names_are(services):

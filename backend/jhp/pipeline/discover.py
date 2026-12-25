@@ -1,4 +1,4 @@
-"""Runbook steps 1-5: read user edits, scan, alerts, ingest, liveness. Every stage is non-fatal."""
+"""Runbook steps 1-5: read user edits, scan, alerts, ingest, refilter, liveness. Every stage is non-fatal."""
 from __future__ import annotations
 
 import logging
@@ -83,6 +83,25 @@ async def ingest(ctx: StepRunner) -> None:
     await ctx.step("ingest", body)
 
 
+async def refilter(ctx: StepRunner) -> None:
+    stage = ctx.svc.refilter
+    if stage is None:
+        await ctx.step("refilter", lambda: Skip("not_configured"))
+        return
+
+    def body():
+        report = stage.run()
+        if report.status in ("unchanged", "no_titles", "busy"):
+            return Skip(f"profile_{report.status}")
+        ctx.store.add_counts(ctx.run.id, {"refiltered": report.checked, "refilter_new": report.new, "refilter_errors": report.failed,
+                                          "new": report.new, "merged": report.merged})
+        rest = {"continued": " (the rest follows in the next run)", "retry": f" ({report.failed} failed, tried again in the next run)"}
+        ctx.notes.append(f"profile changed: refiltered {report.checked}, new {report.new}{rest.get(report.status, '')}")
+        return report
+
+    await ctx.step("refilter", body)
+
+
 async def liveness(ctx: StepRunner) -> None:
     stage = ctx.svc.liveness
     if stage is None:
@@ -100,6 +119,7 @@ async def discover(ctx: StepRunner) -> None:
     await scan(ctx)
     await alerts(ctx)
     await ingest(ctx)
+    await refilter(ctx)
     await liveness(ctx)
 
 
