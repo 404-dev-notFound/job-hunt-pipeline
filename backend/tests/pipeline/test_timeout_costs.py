@@ -1,6 +1,6 @@
 """A request that always times out is bounded in sends and in money, with the REAL router, spender, ledger, budget guard and
 Anthropic adapter (only the HTTP transport is a fake): one send per call (a timed-out request is never repeated), a booked
-worst-case estimate per timed-out send, MAX_FAILED_ATTEMPTS counted attempts per job, then it is parked with a note."""
+worst-case estimate per timed-out send, MAX_FAILED_ATTEMPTS counted attempts per job, then it is left alone."""
 import json
 from pathlib import Path
 
@@ -89,9 +89,7 @@ def test_a_job_that_always_times_out_costs_a_fixed_number_of_sends_in_total_not_
     rows, booked = evaluate_ledger(engine)
     assert rows == 6 and booked < 1.2  # counted by the ledger, a few cents each, bounded
     with engine.connect() as conn:
-        assert conn.execute(select(tables.jobs.c.status)).scalar() == "Below threshold"  # parked, not deleted
-        notes = conn.execute(select(tables.status_events.c.note)).scalars().all()
-    assert notes == [] or "no answer in time (6 of 6 attempts)" in notes[-1]  # the test repo records no events
+        assert conn.execute(select(tables.jobs.c.status)).scalar() == "Queued"  # left alone, not deleted
 
 
 def test_ten_jobs_that_time_out_are_bounded_too(engine, clock, tmp_path):

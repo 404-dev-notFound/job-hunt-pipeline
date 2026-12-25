@@ -4,32 +4,30 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Literal
 
 from pydantic import ValidationError
 from sqlalchemy import Engine, and_, case, exists, func, or_, select
 
 from contracts import tables
-from contracts.models import RESCORABLE, ScanSource
+from contracts.models import ScanSource
 from jhp.pipeline.clock import from_iso
-from jhp.pipeline.ports import ContactView, DocView, ExhaustedJob, JobView
+from jhp.pipeline.ports import ContactView, DocView, JobView
 
 MAX_SOURCES = 1000
 # Failures that say nothing about the job itself (provider or budget trouble) never count toward a bound. Everything else
-# does, in two kinds. UNUSABLE: the model answered and the answer could not be used, so the posting itself is the likely
-# cause. NO ANSWER: a timeout, or a step a crashed or cancelled run left `running`; the request may have been billed, but a
-# slow provider looks exactly like that, so it gets more attempts and longer waits.
+# does, in two kinds. UNUSABLE: the model answered and the answer could not be used, so the posting is the likely cause.
+# NO ANSWER: a timeout, or a step a crashed or cancelled run left `running`. The request may have been billed, but a slow
+# provider looks exactly like that, so it gets more attempts and longer waits.
 TRANSIENT_CODES = ("rate_limited", "overloaded", "network", "invalid_key", "no_credit", "budget_stopped")
 TIMEOUT_CODE = "timeout"
 RUN_OVER = ("succeeded", "partial", "failed", "budget_stopped", "skipped_missed", "cancelled")
 MAX_EVALUATE_FAILURES = 3  # unusable answers
-MAX_FAILED_ATTEMPTS = 6  # both kinds together: what one job may cost before it is parked with a note
+MAX_FAILED_ATTEMPTS = 6  # both kinds together: what one job may cost
 BACKOFF_BASE = timedelta(hours=1)
 BACKOFF_CAP = timedelta(hours=24)
 TIMEOUT_BACKOFF_BASE = timedelta(hours=4)
 TIMEOUT_BACKOFF_CAP = timedelta(hours=48)
 CANDIDATE_FACTOR = 5  # look past jobs that are in backoff
-SECONDS = 19  # `YYYY-MM-DDTHH:MM:SS`: the writers use different UTC suffixes (`Z`, `+00:00`), the rest compares as text
 
 
 @dataclass(frozen=True)
@@ -41,15 +39,6 @@ class Failures:
     @property
     def total(self) -> int:
         return self.unusable + self.no_answer
-
-
-def _since_user_retry(step):
-    """SQL: the step began after the user last sent the job back for scoring. That status change (an audited
-    status_events row) is what resets the counters: no step row is ever edited or deleted."""
-    e = tables.status_events
-    retried = (select(func.max(func.substr(e.c.at, 1, SECONDS)))
-               .where(e.c.job_id == step.c.job_id, e.c.source == "user", e.c.to_status.in_(sorted(RESCORABLE))).scalar_subquery())
-    return func.substr(func.coalesce(step.c.started_at, step.c.finished_at), 1, SECONDS) >= func.coalesce(retried, "")
 
 
 def _failure_kinds():
@@ -66,8 +55,7 @@ def _exhausted(step_name: str, job_id_column):
     unusable, no_answer = _failure_kinds()
 
     def count(kind):
-        return (select(func.count()).where(s.c.job_id == job_id_column, s.c.name == step_name, kind, _since_user_retry(s))
-                .scalar_subquery())
+        return select(func.count()).where(s.c.job_id == job_id_column, s.c.name == step_name, kind).scalar_subquery()
 
     return or_(count(unusable) >= MAX_EVALUATE_FAILURES, count(or_(unusable, no_answer)) >= MAX_FAILED_ATTEMPTS)
 
@@ -78,8 +66,7 @@ def _failures(conn, step_name: str, job_ids: list[str]) -> dict[str, Failures]:
     rows = conn.execute(
         select(s.c.job_id, func.sum(case((unusable, 1), else_=0)).label("unusable"), func.count().label("total"),
                func.max(func.coalesce(s.c.finished_at, s.c.started_at)).label("last"))
-        .where(s.c.name == step_name, s.c.job_id.in_(job_ids), or_(unusable, no_answer), _since_user_retry(s))
-        .group_by(s.c.job_id)).all()
+        .where(s.c.name == step_name, s.c.job_id.in_(job_ids), or_(unusable, no_answer)).group_by(s.c.job_id)).all()
     return {r.job_id: Failures(r.unusable, r.total - r.unusable, from_iso(r.last)) for r in rows}
 
 
@@ -102,18 +89,14 @@ def _due(failures: Failures | None, now: datetime) -> bool:
     return now - failures.last >= wait
 
 
-def _evaluated(job_id_column):
-    s = tables.run_steps
-    return exists().where(and_(s.c.job_id == job_id_column, s.c.name == "evaluate", s.c.status == "succeeded", _since_user_retry(s)))
-
-
 class SqlPipelineReads:
     def __init__(self, engine: Engine) -> None:
         self.engine = engine
 
     def jobs_needing_scoring(self, limit: int, now: datetime | None = None) -> list[str]:
-        """Oldest first. A job whose triage failed waits (see `_due`) and is not planned again once its attempts are used
-        up (see `jobs_exhausted`): poison postings never fill the window. `now=None` applies no backoff."""
+        """Oldest first. A job whose triage failed waits (see `_due`) and is skipped for good once its attempts are used up
+        (see `jobs_triage_exhausted`): poison postings never fill the window. `now=None`
+        applies no backoff."""
         if limit <= 0:
             return []
         j = tables.jobs
@@ -126,31 +109,28 @@ class SqlPipelineReads:
             failed = _failures(conn, "triage", candidates)
         return _fresh_first(candidates, failed, now)[:limit]
 
-    def jobs_needing_evaluation(self, limit: int, now: datetime) -> list[str]:
-        """Queued jobs without a successful evaluate step, oldest first, minus those in backoff or out of attempts."""
-        if limit <= 0:
-            return []
+    def jobs_triage_exhausted(self, limit: int) -> list[str]:
+        """`Needs scoring` jobs whose triage attempts are used up: the pipeline marks them visibly."""
         j = tables.jobs
         with self.engine.connect() as conn:
+            rows = conn.execute(select(j.c.job_id).where(j.c.status == "Needs scoring", _exhausted("triage", j.c.job_id))
+                                .order_by(j.c.created_at, j.c.job_id).limit(max(0, limit))).all()
+        return [r.job_id for r in rows]
+
+    def jobs_needing_evaluation(self, limit: int, now: datetime) -> list[str]:
+        """Oldest first; a job whose evaluate failed k times waits (see `_due`) and is dropped when out of attempts."""
+        if limit <= 0:
+            return []
+        j, s = tables.jobs, tables.run_steps
+        evaluated = exists().where(and_(s.c.job_id == j.c.job_id, s.c.name == "evaluate", s.c.status == "succeeded"))
+        with self.engine.connect() as conn:
             candidates = [r.job_id for r in conn.execute(
-                select(j.c.job_id).where(j.c.status == "Queued", ~_evaluated(j.c.job_id), ~_exhausted("evaluate", j.c.job_id))
+                select(j.c.job_id).where(j.c.status == "Queued", ~evaluated, ~_exhausted("evaluate", j.c.job_id))
                 .order_by(j.c.created_at, j.c.job_id).limit(limit * CANDIDATE_FACTOR)).all()]
             if not candidates:
                 return []
             failed = _failures(conn, "evaluate", candidates)
         return _fresh_first(candidates, failed, now)[:limit]
-
-    def jobs_exhausted(self, step_name: Literal["triage", "evaluate"], limit: int) -> list[ExhaustedJob]:
-        """Jobs still waiting for `step_name` whose attempts are used up: the pipeline parks them with a visible note."""
-        j = tables.jobs
-        waiting = (j.c.status == "Needs scoring" if step_name == "triage"
-                   else and_(j.c.status == "Queued", ~_evaluated(j.c.job_id)))
-        with self.engine.connect() as conn:
-            job_ids = [r.job_id for r in conn.execute(
-                select(j.c.job_id).where(waiting, _exhausted(step_name, j.c.job_id))
-                .order_by(j.c.created_at, j.c.job_id).limit(max(0, limit))).all()]
-            failed = _failures(conn, step_name, job_ids) if job_ids else {}
-        return [ExhaustedJob(job_id, failed[job_id].unusable, failed[job_id].no_answer) for job_id in job_ids]
 
     def job_status(self, job_id: str) -> str | None:
         with self.engine.connect() as conn:

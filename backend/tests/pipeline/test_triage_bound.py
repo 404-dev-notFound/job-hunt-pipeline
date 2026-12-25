@@ -124,4 +124,4 @@ def test_exhausted_jobs_are_filtered_in_sql_so_they_never_fill_the_window(engine
         conn.execute(insert(tables.jobs).values(job_id="J-9999", status="Needs scoring", created_at="2026-12-23T06:00:00Z"))
     assert reads.jobs_needing_scoring(5, clock.now()) == ["J-9999"]
     assert reads.jobs_needing_scoring(5) == ["J-9999"]  # also without the backoff clock
-    assert len(reads.jobs_exhausted("triage", 100)) == 26
+    assert len(reads.jobs_triage_exhausted(100)) == 26
