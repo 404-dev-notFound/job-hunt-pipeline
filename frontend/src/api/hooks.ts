@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
 import { call, TaskTimeoutError } from "./client";
 import type * as T from "./generated/types";
 import { getContacts, getEvaluation } from "./proposed";
@@ -137,12 +138,30 @@ export function useSaveSchedule() {
   });
 }
 
+/**
+ * Saves a key. React Query keeps a mutation's variables for as long as the mutation exists, so the mutation is dropped at once
+ * (gcTime: 0) and the hook is reset when the save ends, success or not: the key must not stay in page memory after it is saved.
+ */
 export function usePutSecret() {
   const client = useQueryClient();
-  return useMutation({
+  const mutation = useMutation({
     mutationFn: ({ name, value }: { name: T.SecretInfo["name"]; value: string }) => call("put_api_secrets_name", { path: { name }, body: { value } }),
     onSuccess: () => invalidate(client, keys.secrets, keys.settings),
+    gcTime: 0,
   });
+  const { mutateAsync, reset } = mutation;
+  const putSecret = useCallback(
+    async (variables: { name: T.SecretInfo["name"]; value: string }) => {
+      try {
+        return await mutateAsync(variables);
+      } finally {
+        reset();
+      }
+    },
+    [mutateAsync, reset],
+  );
+  // Only the wrapped call is offered: mutate() would leave the variables behind.
+  return { mutateAsync: putSecret, isPending: mutation.isPending };
 }
 
 export function useDeleteSecret() {
