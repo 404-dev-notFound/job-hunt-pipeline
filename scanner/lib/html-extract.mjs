@@ -3,6 +3,7 @@
 
 import { htmlToText } from "../vendor/providers/_html-to-text.mjs";
 import { decodeEntities } from "../vendor/providers/_html-entities.mjs";
+import { descriptionRegion, MIN_DESCRIPTION_CHARS } from "./posting-detail.mjs";
 import { clip, stripTags, defuseOpeners, elementInner, metaContent, asciiLower, removeActiveContent } from "./safe-html.mjs";
 
 export { stripTags };
@@ -121,9 +122,26 @@ export function jobFromPage(html, pageUrl) {
   const title = decodeEntities(metaContent(page, "og:title")).trim()
     || decodeEntities(stripTags(elementInner(page, "title", MAX_PAGE_SCAN))).replace(/\s+/g, " ").trim()
     || decodeEntities(stripTags(elementInner(page, "h1", MAX_PAGE_SCAN))).replace(/\s+/g, " ").trim();
-  const company = decodeEntities(metaContent(page, "og:site_name")) || new URL(pageUrl).hostname.replace(/^www\./, "");
+  const company = decodeEntities(metaContent(page, "og:site_name")).trim() || new URL(pageUrl).hostname.replace(/^www\./, "");
   const body = elementInner(page, "main", MAX_PAGE_SCAN) || elementInner(page, "body", MAX_PAGE_SCAN) || page;
-  return { title, url: pageUrl, company, description: htmlToText(body, { cap: 12000, budget: MAX_PAGE_SCAN }), location: "" };
+  return { title, url: pageUrl, company, description: htmlToText(body, { cap: 12000, budget: MAX_PAGE_SCAN }), descriptionHtml: body, location: "" };
+}
+
+/** The posting of a fetched page and where its text was found
+ * (`jsonld`, `region`: the element marked as the description, `page`: everything visible, menus included). */
+export function jobFromHtml(html, pageUrl) {
+  const posting = findJobPosting(extractJsonLd(html));
+  const ld = posting ? jobFromJsonLd(posting, pageUrl) : null;
+  if (ld && ld.title.trim() && ld.company.trim() && ld.description.length >= MIN_DESCRIPTION_CHARS) return { raw: ld, jsonld: true, from: "jsonld" };
+  const page = jobFromPage(html, pageUrl);
+  // Structured data can be incomplete (no title, no employer, a one-line teaser): the page fills only what is missing.
+  const known = ld ? { ...ld, title: ld.title.trim() ? ld.title : page.title, company: ld.company.trim() ? ld.company : page.company } : page;
+  if (known.description.length >= MIN_DESCRIPTION_CHARS && ld) return { raw: known, jsonld: true, from: "jsonld" };
+  const region = descriptionRegion(cleanPageHtml(html));
+  const text = region ? htmlToText(region, { cap: 12000, budget: MAX_PAGE_SCAN }) : "";
+  if (text.length >= MIN_DESCRIPTION_CHARS) return { raw: { ...known, description: text, descriptionHtml: region }, jsonld: Boolean(ld), from: "region" };
+  if (ld && ld.description) return { raw: known, jsonld: true, from: "jsonld" };
+  return { raw: { ...known, description: page.description, descriptionHtml: page.descriptionHtml }, jsonld: Boolean(ld), from: "page" };
 }
 
 /** Link and button texts, the "apply control" evidence the liveness classifier reads. One linear pass. */

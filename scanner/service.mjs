@@ -18,6 +18,7 @@ import { createTransport } from "./lib/transport.mjs";
 import { runScan, validateScanRequest, RequestError } from "./lib/scan.mjs";
 import { fetchPosting, FetchPostingError } from "./lib/fetch-posting.mjs";
 import { checkLiveness, validateLivenessRequest } from "./lib/liveness.mjs";
+import { BoundedPolicyCache } from "./lib/robots.mjs";
 import { loadProviders } from "./vendor/providers/_registry.mjs";
 
 export const VERSION = "0.1.0";
@@ -84,6 +85,7 @@ export function createScanner(token, options = {}) {
   const getProviders = () => (providersPromise ??= loadProviders(PROVIDERS_DIR));
   const log = options.log ?? (() => {});
   const bodyDeadlineMs = options.bodyDeadlineMs ?? BODY_DEADLINE_MS;
+  const robotsCache = new BoundedPolicyCache(); // one robots.txt request per host, however many postings are fetched there
   let active = 0;
 
   const server = createServer(async (req, res) => {
@@ -147,7 +149,7 @@ export function createScanner(token, options = {}) {
       return send(res, 422, { error: "invalid_request" });
     }
     try {
-      return send(res, 200, await fetchPosting(body.url, { transport }));
+      return send(res, 200, await fetchPosting(body.url, { transport, robotsCache }));
     } catch (err) {
       if (err instanceof FetchPostingError) return send(res, err.status, { error: err.code, ...err.extra });
       throw err;

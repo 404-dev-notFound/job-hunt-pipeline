@@ -38,6 +38,10 @@ export class BoundedPolicyCache {
     return this;
   }
 
+  delete(key) {
+    return this.entries.delete(key);
+  }
+
   clear() {
     this.entries.clear();
   }
