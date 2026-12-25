@@ -2,6 +2,7 @@
 before it is scored, is never evaluated without a text, and jobs an earlier version threw away on empty text come back."""
 import json
 from types import SimpleNamespace
+from urllib.parse import urlsplit
 
 import pytest
 from sqlalchemy import insert, select, update
@@ -160,7 +161,7 @@ def test_one_host_gets_at_most_fifteen_requests_per_run_and_the_rest_waits_for_i
     other = list_job(world, 99, host="careers.example.org")
     world.h.profile.profile = Profile(max_score_per_run=50, max_prepare_per_run=0)
     run(world)
-    assert sum("jobs.example.com" in u for u in world.scanner.calls) == describe_stage.MAX_PER_HOST
+    assert [urlsplit(u).hostname for u in world.scanner.calls].count("jobs.example.com") == describe_stage.MAX_PER_HOST
     assert scorers(world, other) == ["triage", "evaluate"]  # another host is not held up
     assert all("ranking models" in r.untrusted_text for r in world.router.requests) and len(calls(world, TRIAGE)) == 16
     run(world)
