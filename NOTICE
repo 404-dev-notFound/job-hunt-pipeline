@@ -14,7 +14,8 @@ career-ops
   Used in: scanner/vendor/ (list of files and changes in scanner/vendor/VENDOR.md),
   scanner/lib/ip-guard.mjs, backend/jhp/cv/claims.py, backend/jhp/cv/fact_gate.py,
   backend/jhp/domain/{dedup,filters,url_key}.py, backend/jhp/scoring/{bands,triage}.py,
-  backend/jhp/security/trust.py and their tests.
+  backend/jhp/security/trust.py and their tests (ported: backend/tests/domain/test_url_key.py,
+  backend/tests/security/test_trust.py).
   This project is not affiliated with or endorsed by career-ops.
 
 ai-job-search
@@ -22,7 +23,8 @@ ai-job-search
   https://github.com/ai-job-search-dev/ai-job-search
   Used in: backend/jhp/cv/ats_check.py, backend/jhp/domain/job_key.py,
   backend/jhp/scoring/{gates,rank_state,weights}.py, backend/jhp/security/{css_hidden,posting_guard}.py
-  and their tests, contrib/linkedin-guest/src/, and (through career-ops) scanner/vendor/lib/robots-check.mjs.
+  and their tests (ported: backend/tests/domain/test_job_key.py, backend/tests/security/test_posting_guard.py),
+  contrib/linkedin-guest/src/, and (through career-ops) scanner/vendor/lib/robots-check.mjs.
 
 bklit-ui
   Copyright (c) 2026 uixmat. MIT License: third_party/bklit-ui/LICENSE
