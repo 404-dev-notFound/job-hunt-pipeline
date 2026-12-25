@@ -9,7 +9,6 @@ import logging
 
 import httpx
 import pytest
-from contracts.llm_outputs import ParsedCv
 from contracts.models import Tier
 from contracts.ports import LLM_OUTPUT_MODELS, LLMError, resolve_output_model
 
@@ -85,14 +84,6 @@ class FakeGemini:
 BUSY = (1, refuse(503, "UNAVAILABLE"))
 
 
-def test_the_schema_gemini_gets_has_no_state_multiplying_keywords_and_keeps_them_as_hints():
-    schema = response_schema(json_schema_for(ParsedCv))
-    assert not keywords(schema) & STATE_KEYWORDS
-    assert "at most 300 items" in schema["properties"]["facts"]["description"]
-    datum = schema["properties"]["facts"]["items"]["properties"]["data"]["items"]
-    assert "^[a-z][a-z0-9_]{0,39}$" in datum["properties"]["key"]["description"]
-
-
 @pytest.mark.parametrize("name", sorted(LLM_OUTPUT_MODELS))
 def test_every_output_model_is_sent_without_them(name):
     source = json_schema_for(resolve_output_model(name))
@@ -101,7 +92,7 @@ def test_every_output_model_is_sent_without_them(name):
 
 def test_a_property_named_like_a_keyword_is_kept():
     schema = {"type": "object", "properties": {"pattern": {"type": "string", "maxLength": 5}}}
-    assert response_schema(schema)["properties"]["pattern"] == {"type": "string", "description": "at most 5 characters"}
+    assert response_schema(schema)["properties"]["pattern"] == {"type": "string"}
 
 
 def test_the_dropped_limits_are_still_enforced_on_the_answer():
@@ -129,11 +120,11 @@ def test_an_overloaded_model_falls_back_to_the_catalog_model_and_says_so(caplog)
     assert result.est_cost_usd == pytest.approx((2000 * 0.25 + 2000 * 1.50) / 1_000_000)
 
 
-def test_a_model_that_hangs_leaves_half_of_the_time_to_the_fallback():
+def test_a_model_that_hangs_is_given_up_early_enough_for_the_fallback():
     api = FakeGemini(flash=["deadline"], lite=[(7, answer(FACTS))])
     assert api.complete(parse_request("Python")).model == LITE
     assert [m for m, _ in api.calls] == [FLASH, LITE]
-    assert api.calls[0][1] == 90 and api.now < 100
+    assert api.calls[0][1] == 60 and api.now < 70
 
 
 def test_when_every_model_hangs_the_call_ends_within_its_own_limit():
@@ -141,6 +132,13 @@ def test_when_every_model_hangs_the_call_ends_within_its_own_limit():
     with pytest.raises(LLMError) as err:
         api.complete(parse_request("Python"))
     assert err.value.code == "overloaded" and api.now <= 180
+
+
+def test_a_fallback_that_hangs_once_is_tried_again():
+    """Seen with the real API: the same small model answered one call in 7 s and let another run into our 170 s limit."""
+    api = FakeGemini(flash=[BUSY], lite=["deadline", (7, answer(FACTS))])
+    assert api.complete(parse_request("Python")).model == LITE
+    assert [m for m, _ in api.calls][-2:] == [LITE, LITE] and max(limit for _, limit in api.calls) == 60
 
 
 def test_a_repair_stays_on_the_model_that_answered_and_both_answers_are_priced():

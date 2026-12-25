@@ -47,26 +47,21 @@ def inline_refs(schema: dict[str, Any]) -> dict[str, Any]:
 
 
 # Gemini compiles the schema into a state machine and answers 400 ("too many states for serving") when it grows too big: a
-# bounded array repeats its item schema once per position, so 300 facts x 20 pairs could never be served. Google's advice
-# is to move such limits into descriptions; parse_output() enforces every one of them on the answer.
-STATE_KEYWORDS = {"minItems": "at least {} items", "maxItems": "at most {} items", "minLength": "at least {} characters",
-                  "maxLength": "at most {} characters", "pattern": "must match the regular expression {}"}
+# bounded array repeats its item schema once per position, so 300 facts x 20 pairs could never be served. parse_output()
+# still enforces every one of these limits on the answer.
+STATE_KEYWORDS = frozenset({"minItems", "maxItems", "minLength", "maxLength", "pattern"})
 
 
 def response_schema(schema: dict[str, Any]) -> dict[str, Any]:
-    """The schema as Gemini gets it: local references inlined, size and pattern limits turned into description text."""
+    """The schema as Gemini gets it: local references inlined, size and pattern limits left out."""
 
     def walk(node: Any) -> Any:
         if isinstance(node, list):
             return [walk(item) for item in node]
         if not isinstance(node, dict):
             return node
-        kept = {k: {name: walk(sub) for name, sub in v.items()} if k == "properties" else walk(v)
+        return {k: {name: walk(sub) for name, sub in v.items()} if k == "properties" else walk(v)
                 for k, v in node.items() if k not in STATE_KEYWORDS}
-        hints = [text.format(node[k]) for k, text in STATE_KEYWORDS.items() if k in node]
-        if not hints:
-            return kept
-        return {**kept, "description": "; ".join([*([kept["description"]] if "description" in kept else []), *hints])}
 
     return walk(inline_refs(schema))
 

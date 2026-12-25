@@ -27,6 +27,7 @@ BACKOFF_BASE_S = 0.5
 OVERLOAD_BACKOFF_BASE_S = 2.0  # demand spikes outlast the short waits that suit other errors
 BACKOFF_CAP_S = 8.0
 MIN_RETRY_S = 10.0  # with less time than this left, another attempt could not finish
+FALLBACK_ATTEMPT_S = 60.0  # a hung model hangs for as long as it may: with a fallback, try again sooner instead
 COMPLETE_BUDGET_S = 280.0  # the call and its repair together: below the worker's task limit, which would hide the real error
 RETRY_AFTER_CAP_S = 30.0
 OUTPUT_INSTRUCTION = (
@@ -221,11 +222,12 @@ class BaseProvider(ABC):
         """The reply, and the models still in play (the one that answered first). Only `overloaded` moves on to the
         fallback: the provider said it did not answer, so nothing is paid twice."""
         ends = self._clock() + budget_s
+        limit = FALLBACK_ATTEMPT_S if len(self._candidates(req)) > 1 else math.inf
         while True:
             left = ends - self._clock()
             try:
                 return models, await self._send_with_retries(secret, models[0], req, prepared, schema, repair,
-                                                             left / 2 if len(models) > 1 else left)
+                                                             min(left / 2, limit) if len(models) > 1 else left, limit)
             except ProviderError as exc:
                 if exc.code != "overloaded" or len(models) == 1:
                     raise
@@ -233,12 +235,12 @@ class BaseProvider(ABC):
             models = models[1:]
 
     async def _send_with_retries(self, secret: KeyHolder | None, model: str, req: LLMRequest, prepared: Prepared,
-                                 schema: dict[str, Any], repair: Repair | None, budget_s: float) -> Reply:
+                                 schema: dict[str, Any], repair: Repair | None, budget_s: float, attempt_s: float) -> Reply:
         """All attempts share `budget_s`, so retries cannot add up to several times the request's timeout."""
         ends = self._clock() + budget_s
 
         async def attempt() -> Reply:
-            left = ends - self._clock()
+            left = min(ends - self._clock(), attempt_s)
             timed = req.model_copy(update={"timeout_s": max(1, math.ceil(left))})
             return await asyncio.wait_for(self._send(secret, model, timed, prepared, schema, repair), left)
 
