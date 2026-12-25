@@ -42,9 +42,10 @@ call, the default branch is already protected.
 Required status checks (the CI job names): `test (3.12)`, `test (3.x)`, `lint`,
 `gitleaks`, `codeql`, `semgrep`, `dependency-review`, `pip-audit`, `workflow-lint`,
 `repo-guard`, `compose-policy`, `compose-config`, `hadolint`, `container-build`,
-`trivy-config`, `frontend`, `scanner`, `extension`, `contrib-linkedin-guest`, `contrib-claude-bridge`, `notices`. This is the list in the code; `check`
-shows whether the live settings match it. `scorecard`, `e2e` and `release` never run for a pull request, so they are not required. A test derives the
-job names from `.github/workflows` and fails if a job is added without being added to
+`trivy-config`, `frontend`, `scanner`, `extension`, `notices`. This is the list in the code; `check`
+shows whether the live settings match it. `scorecard`, `e2e` and `release` never run for a pull request, so they are not required.
+`contrib-linkedin-guest` and `contrib-claude-bridge` run on every pull request, but the owner chose not to require them.
+A test derives the job names from `.github/workflows` and fails if any other job is added without being added to
 `REQUIRED_CHECKS`, or if a required name no longer matches a job.
 
 ## Ruleset `release-tag-protection` (tags matching `refs/tags/v*`, enforcement: active)

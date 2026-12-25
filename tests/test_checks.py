@@ -91,6 +91,30 @@ def test_notices_passes_when_listed(tmp_path):
     assert check_notices.problems(tmp_path) == []
 
 
+@pytest.mark.parametrize("header", ["Derived from upstream (c) A. Author, MIT.", "Derived in part from the upstream (c) A. Author"])
+def test_notices_recognises_the_headers_this_repository_uses(tmp_path, header):
+    _write(tmp_path, "backend/jhp/x.py", f'"""A module.\n\n{header}\n"""\n')
+    assert check_notices.problems(tmp_path) == ["backend/jhp/x.py: derived file not listed in NOTICE or docs/ATTRIBUTION.md"]
+
+
+def test_notices_ignores_our_own_older_code_and_plain_prose(tmp_path):
+    _write(tmp_path, "backend/jhp/x.py", '"""Derived from the legacy tracker (same author)."""\n')
+    _write(tmp_path, "backend/jhp/y.py", "# The id is derived from the public key.\n")
+    assert check_notices.problems(tmp_path) == []
+
+
+def test_notices_reads_brace_lists_and_folders_exactly(tmp_path):
+    for name in ("a/one.py", "a/two.py", "a/three.py", "lib/deep/four.py", "library/five.py"):
+        _write(tmp_path, name, "# Derived from upstream (c) A. Author, MIT\n")
+    _write(tmp_path, "NOTICE", "Used in: a/{one,two}.py, lib/, and xa/three.py.\n")
+    assert [line.split(":")[0] for line in check_notices.problems(tmp_path)] == ["a/three.py", "library/five.py"]
+
+
+def test_notices_sees_the_derived_files_of_this_repository():
+    found = check_notices.derived_files(ROOT)
+    assert {"backend/jhp/domain/url_key.py", "backend/jhp/domain/filters.py", "scanner/vendor/lib/url-key.mjs"} <= set(found)
+
+
 def test_notices_repository_is_clean():
     assert check_notices.problems(ROOT) == []
 

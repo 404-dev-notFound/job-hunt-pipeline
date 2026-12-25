@@ -39,8 +39,9 @@ ALLOWED_METHODS = WRITE_METHODS | {"GET"}
 # Job names of the CI workflows, as GitHub reports them as status check contexts:
 # `test (${{ matrix.python }})` rendered over the matrix ["3.12", "3.x"], plus every
 # other job. scorecard is scheduled-only and never reports on a pull request, so it
-# is not required. tests/test_repo_settings.py derives the set from the workflow
-# files and fails when a job is added without being listed here. The container,
+# is not required. The `contrib-...` jobs do run on every pull request, but the owner
+# decided not to require them. tests/test_repo_settings.py derives the set from the workflow
+# files and fails when any other job is added without being listed here. The container,
 # node and notices jobs exist from WP0 on so the required set stays fixed in Wave 1.
 REQUIRED_CHECKS: list[str] = [
     "test (3.12)",
@@ -61,8 +62,6 @@ REQUIRED_CHECKS: list[str] = [
     "frontend",
     "scanner",
     "extension",
-    "contrib-linkedin-guest",
-    "contrib-claude-bridge",
     "notices",
 ]
 
