@@ -32,6 +32,7 @@ def codes(text, *, posting=POSTING):
     "I have designed a permit-driven routing engine.",
     "I took a document pipeline to production.",
     "I contributed fixes to the open-source tracing library.",
+    "For the depots I took a Kafka-based document pipeline to production.",
     "The role asks for Rust, which my work so far does not cover.",
     "The role asks for Rust and Kubernetes. I took a document pipeline to production.",
     "The posting mentions the Autonomous Systems group.",
@@ -45,6 +46,9 @@ def test_a_true_sentence_passes(text):
     ("For a climate study I built a 500K-parameter CNN.", "invented_metric"),
     ("I built a 412K-parameter CNN at Initech.", "invented_employer"),
     ("I built a CNN at K-Initech.", "invented_employer"),
+    ("I took an Initech-powered document pipeline to production.", "invented_employer"),
+    ("I took a document pipeline to production at Initech-Kafka.", "invented_employer"),
+    ("I built a CNN at 3-Initech.", "invented_employer"),
     ("I built a CNN at 3Initech.", "invented_skill"),
     # a name from the posting is not a past employer or a skill of the candidate
     ("I built a CNN at Globex Labs.", "invented_employer"),
@@ -52,6 +56,7 @@ def test_a_true_sentence_passes(text):
     ("The role asks for Rust, and I know Rust well.", "invented_skill"),
     ("I know the Rust the role asks for.", "invented_skill"),
     ("The role asks for Rust, used daily at Globex Labs.", "invented_employer"),
+    ("The role asks for Rust, used at Globex Labs.", "invented_employer"),
     ("The role asks for Rust and I used Kubernetes.", "invented_skill"),
     ("I know Rust. The role asks for Kubernetes and Rust.", "invented_skill"),
     ("The role asks for Terraform.", "invented_skill"),  # not in the posting either
@@ -75,7 +80,7 @@ def test_posting_terms_need_the_drafts_switch():
 
 
 def test_a_verb_that_stands_alone_reaches_its_object_but_not_the_next_statement():
-    source = "Designed, as sole engineer, a routing engine, supported the billing dashboard."
+    source = "Designed, as sole engineer, a routing engine, supported the release, the billing dashboard."
     assert cl.scope_inflations("I designed a routing engine.", [source]) == []
     assert cl.scope_inflations("I designed the billing dashboard.", [source]) != []
 

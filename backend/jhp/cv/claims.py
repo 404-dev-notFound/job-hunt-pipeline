@@ -177,6 +177,15 @@ def _tool_shaped(tok: str) -> bool:
     return tok.isupper() and 2 <= len(tok) <= 8 and low not in COMMON_ACRONYMS and tok.isalpha()
 
 
+_COMPOUND = re.compile(r"(.+)-(?:based|powered|driven|enabled|assisted|related)")
+
+
+def known_word(word: str, vocab: set[str]) -> bool:
+    """In the vocabulary, or a plain compound of a word that is ("LLM-powered" where the facts say LLM)."""
+    compound = _COMPOUND.fullmatch(word)
+    return word in vocab or (compound is not None and compound.group(1) in vocab)
+
+
 def tool_claims(text: str) -> set[str]:
     """Tool-shaped tokens (PyTorch, k8s, C++, Node.js, AWS, known tech names), case-folded."""
     found = set()

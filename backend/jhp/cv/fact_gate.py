@@ -136,7 +136,7 @@ def check_text(text: str, grounding: Grounding, cfg: GateConfig = GateConfig(), 
             out.append(hit("invented_skill", "block", f"'{tool}' is not in the cited facts"))
     for entity in sorted(cl.entity_claims(scan)):
         words = [w.rstrip(".") for w in entity.split()]
-        if entity not in waived and not all(w in vocab for w in words):
+        if entity not in waived and not all(cl.known_word(w, vocab) for w in words):
             code = "invented_title" if _after_as(text, entity) else "invented_employer"
             out.append(hit(code, "block", f"'{entity}' is not in the cited facts"))
     sources = [t for t in (grounding.allowed_text, base_text) if t]
