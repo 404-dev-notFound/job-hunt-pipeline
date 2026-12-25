@@ -30,6 +30,23 @@ SCANNERS = re.compile(r"trivy|anchore/|syft|sbom-action", re.IGNORECASE)
 FORBIDDEN_SECRETS = re.compile(r"\bsecrets\b(?!\.GITHUB_TOKEN\b)")
 SBOM_NAME = "sbom.cdx.json"
 SBOM_LIMIT = 16 * 1024 * 1024  # actions/attest refuses a larger file
+# The whole Trivy input. Anything else (skip-dirs, another target, a softer severity) must be a visible change here.
+TRIVY_OPTIONS = {
+    "version": "v0.70.0",
+    "cache": "false",
+    "input": "${{ env.IMAGE_TAR }}",
+    "scanners": "vuln",
+    "severity": "HIGH,CRITICAL",
+    "ignore-unfixed": "true",
+    "exit-code": "1",
+    "format": "table",
+}
+IMAGE_TAR = "IMAGE_TAR=${RUNNER_TEMP}/bundle/image.tar"
+# The only step that may be skipped: a dry run has no tag whose ancestry could be checked.
+CONDITIONAL_STEPS = {(GATE, "The tagged commit must be on main")}
+EXACT_VERSION = re.compile(r"v\d+\.\d+\.\d+")
+USES_LINE = re.compile(r"^\s*(?:- )?uses:\s*(.*)$", re.MULTILINE)
+PINNED_USES = re.compile(r"[\w.-]+(?:/[\w.-]+)+@[0-9a-f]{40} # v\d+\.\d+\.\d+")
 PUSH_COMMANDS = ("docker push", "imagetools create", "cosign ")
 
 
@@ -85,8 +102,14 @@ def _shape_violations(workflow):
 
 
 def _step_violations(name, job):
-    found = []
+    found = [f"{name}: continue-on-error"] if "continue-on-error" in job else []
+    if name != PROMOTE and re.search(r"\blatest\b", yaml.safe_dump(job)):
+        found.append(f"{name}: only promote may move latest")
     for step in job["steps"]:
+        if "continue-on-error" in step:
+            found.append(f"{name}: continue-on-error on a step")
+        if "if" in step and (name, step.get("name")) not in CONDITIONAL_STEPS:
+            found.append(f"{name}: a step can be skipped")
         options = step.get("with") or {}
         if step.get("uses", "").startswith("actions/checkout@") and options.get("persist-credentials") is not False:
             found.append(f"{name}: checkout keeps credentials")
@@ -102,12 +125,11 @@ def _build_violations(job):
         found.append("build-scan: must build once, into a tarball, without pushing")
     if any(command in run for run in _runs(job) for command in PUSH_COMMANDS) or _index(_uses(job), "login-action") is not None:
         found.append("build-scan: must not push or log in")
-    scans = [step["with"] for step in job["steps"] if "trivy-action" in step.get("uses", "")]
-    if not scans:
-        found.append("build-scan: no Trivy scan")
-    for options in scans:
-        if options.get("cache") != "false" or options.get("exit-code") != "1" or options.get("severity") != "HIGH,CRITICAL":
-            found.append("build-scan: Trivy must fail on HIGH,CRITICAL without a shared cache")
+    if any(key in options for options in builds for key in ("cache-from", "cache-to")):
+        found.append("build-scan: must not use a shared build cache")
+    scans = [step for step in job["steps"] if "trivy-action" in step.get("uses", "")]
+    if len(scans) != 1 or scans[0].get("with") != TRIVY_OPTIONS or "env" in scans[0] or _index(_runs(job), IMAGE_TAR) is None:
+        found.append("build-scan: Trivy must fail on HIGH,CRITICAL in the built tarball, with exactly TRIVY_OPTIONS")
     return found + _sbom_violations(job)
 
 
@@ -143,6 +165,12 @@ def _publish_violations(job):
     attested = [step["with"].get("sbom-path") for step in job["steps"] if "attest-sbom@" in step.get("uses", "")]
     if attested != [f"${{{{ env.BUNDLES }}}}/release-${{{{ matrix.image }}}}-{arch}/{SBOM_NAME}" for arch in ("amd64", "arm64")]:
         found.append("publish: must attest the SBOM of each architecture")
+    attestations = [step["with"] for step in job["steps"] if "actions/attest" in step.get("uses", "")]
+    if any(options.get("push-to-registry") is not True for options in attestations):
+        found.append("publish: attestations must go to the registry")
+    cosign = [step.get("with") or {} for step in job["steps"] if "cosign-installer@" in step.get("uses", "")]
+    if len(cosign) != 1 or not EXACT_VERSION.fullmatch(str(cosign[0].get("cosign-release"))):
+        found.append("publish: cosign must have an exact version")
     return found
 
 
@@ -165,6 +193,23 @@ def release():
 
 def test_the_release_workflow_has_no_violation(release):
     assert violations(release) == []
+
+
+def unpinned(text):
+    """`uses:` values without a full commit SHA and an exact version comment. Offline: it cannot tell a wrong SHA."""
+    return [value for value in USES_LINE.findall(text) if not PINNED_USES.fullmatch(value)]
+
+
+def test_every_action_has_a_commit_sha_and_a_version_comment():
+    text = RELEASE.read_text(encoding="utf-8")
+
+    assert len(USES_LINE.findall(text)) == text.count("uses: ") > 0
+    assert unpinned(text) == []
+
+
+@pytest.mark.parametrize("value", ["a/b@v1", "a/b@" + "0" * 39 + " # v1.2.3", "a/b@" + "0" * 40, "a/b@" + "0" * 40 + " # v1"])
+def test_a_weaker_pin_is_rejected(value):
+    assert unpinned(f"    steps:\n      - uses: {value}\n") == [value]
 
 
 def _step(workflow, job, part):
@@ -211,6 +256,28 @@ MUTATIONS = {
     "build logs in": (lambda w: _add_step(w, BUILD, {"uses": "docker/login-action@x"}), "must not push or log in"),
     "trivy passes": (lambda w: _step(w, BUILD, "trivy-action")["with"].update({"exit-code": "0"}), "Trivy must fail"),
     "trivy cached": (lambda w: _step(w, BUILD, "trivy-action")["with"].pop("cache"), "Trivy must fail"),
+    "trivy continues on error": (lambda w: _step(w, BUILD, "trivy-action").update({"continue-on-error": True}), "continue-on-error"),
+    "trivy skipped": (lambda w: _step(w, BUILD, "trivy-action").update({"if": False}), "can be skipped"),
+    "trivy skips folders": (lambda w: _step(w, BUILD, "trivy-action")["with"].update({"skip-dirs": "/usr"}), "Trivy must fail"),
+    "trivy set by env": (lambda w: _step(w, BUILD, "trivy-action").update(env={"TRIVY_SKIP_DIRS": "/usr"}), "Trivy must fail"),
+    "trivy reads another file": (lambda w: _step(w, BUILD, "trivy-action")["with"].update(input="other.tar"), "Trivy must fail"),
+    "trivy unfixed option gone": (lambda w: _step(w, BUILD, "trivy-action")["with"].pop("ignore-unfixed"), "Trivy must fail"),
+    "no trivy": (lambda w: w["jobs"][BUILD]["steps"].remove(_step(w, BUILD, "trivy-action")), "Trivy must fail"),
+    "tarball moved": (lambda w: _replace(w, BUILD, "IMAGE_TAR=", "bundle/image.tar", "other.tar"), "Trivy must fail"),
+    "build continues on error": (lambda w: w["jobs"][BUILD].update({"continue-on-error": True}), "continue-on-error"),
+    "size gate skipped": (lambda w: _step(w, BUILD, "$size").update({"if": "false"}), "can be skipped"),
+    "signing skipped": (lambda w: _step(w, PUBLISH, "cosign sign").update({"if": "false"}), "can be skipped"),
+    "attest continues on error": (lambda w: _step(w, PUBLISH, "attest-sbom@").update({"continue-on-error": True}), "continue-on-error"),
+    "push continues on error": (lambda w: _step(w, PUBLISH, "docker push").update({"continue-on-error": True}), "continue-on-error"),
+    "publish moves latest": (lambda w: _replace(w, PUBLISH, "imagetools create", 'create --tag "${IMAGE_NAME}:${VERSION}"',
+                                                'create --tag "${IMAGE_NAME}:${VERSION}" --tag "${IMAGE_NAME}:latest"'), "may move latest"),
+    "provenance not pushed": (lambda w: _step(w, PUBLISH, "attest-build-provenance")["with"].update({"push-to-registry": False}),
+                              "go to the registry"),
+    "sbom not pushed": (lambda w: _step(w, PUBLISH, "attest-sbom@")["with"].pop("push-to-registry"), "go to the registry"),
+    "floating cosign": (lambda w: _step(w, PUBLISH, "cosign-installer")["with"].update({"cosign-release": "latest"}), "exact version"),
+    "default cosign": (lambda w: _step(w, PUBLISH, "cosign-installer").pop("with"), "exact version"),
+    "cache read": (lambda w: _step(w, BUILD, "build-push-action")["with"].update({"cache-from": "type=gha"}), "shared build cache"),
+    "cache written": (lambda w: _step(w, BUILD, "build-push-action")["with"].update({"cache-to": "type=gha"}), "shared build cache"),
     "no sbom": (lambda w: _step(w, BUILD, "anchore/sbom-action").update(uses="x"), "no SBOM"),
     "spdx sbom": (lambda w: _step(w, BUILD, "anchore/sbom-action")["with"].update(format="spdx-json"), "must be CycloneDX"),
     "sbom elsewhere": (lambda w: _step(w, BUILD, "anchore/sbom-action")["with"].update({"output-file": "x"}), "must be CycloneDX"),
