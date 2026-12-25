@@ -7,6 +7,8 @@ export interface ChartRow {
   value: number;
 }
 
+const TABLE_ROW_REM = 2.5; // Th and Td are h-10
+
 /** Title, a text summary (the chart's accessible name), the chart, and a table view of the same numbers. */
 export function ChartCard({ title, summary, rows, valueLabel, children }: { title: string; summary: string; rows: ChartRow[]; valueLabel: string; children: ReactNode }) {
   const [asTable, setAsTable] = useState(false);
@@ -15,12 +17,14 @@ export function ChartCard({ title, summary, rows, valueLabel, children }: { titl
     <Card aria-labelledby={`${id}-title`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id={`${id}-title`} className="text-base font-medium">{title}</h2>
-        <Button variant="ghost" size="sm" aria-pressed={asTable} onClick={() => setAsTable((v) => !v)}>
+        <Button variant="ghost" size="sm" aria-pressed={asTable} aria-controls={`${id}-body`} onClick={() => setAsTable((v) => !v)}>
           {asTable ? "View as chart" : "View as table"}
         </Button>
       </div>
       <p className="mt-1 text-text-secondary">{summary}</p>
-      <div className="mt-4">
+      {/* The chart REPLACES the table in this one box (never both at once). The box is as tall as the table
+          (header row + one row each, h-10), so toggling does not move the cards below it. */}
+      <div id={`${id}-body`} data-chart-card-body className="relative mt-4" style={{ minHeight: `${(rows.length + 1) * TABLE_ROW_REM}rem` }}>
         {asTable ? (
           <Table aria-label={`${title} data`}>
             <thead><tr><Th>Group</Th><Th>{valueLabel}</Th></tr></thead>
