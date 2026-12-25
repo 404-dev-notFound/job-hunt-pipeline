@@ -62,6 +62,17 @@ class UsageLedger:
             usd, tokens = conn.execute(query).one()
         return float(usd), int(tokens)
 
+    def run(self, run_id: int) -> tuple[float, int]:
+        """What the steps of one pipeline run have spent so far."""
+        usage, steps = tables.ai_usage, tables.run_steps
+        query = select(
+            func.coalesce(func.sum(usage.c.est_cost_usd), 0.0),
+            func.coalesce(func.sum(usage.c.tokens_in + usage.c.tokens_out), 0),
+        ).select_from(usage.join(steps, steps.c.id == usage.c.run_step_id)).where(steps.c.run_id == run_id)
+        with self._engine.connect() as conn:
+            usd, tokens = conn.execute(query).one()
+        return float(usd), int(tokens)
+
     def calls_since(self, since_iso: str, provider: str) -> int:
         """Attempts counted since `since_iso` (rows written by reserve_attempt, successful or not)."""
         usage = tables.ai_usage
