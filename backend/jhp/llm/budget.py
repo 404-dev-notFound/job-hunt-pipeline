@@ -10,7 +10,7 @@ from contracts.models import Caps
 from contracts.ports import LLMError, LLMRequest
 
 from jhp.llm.catalog import Usage, load_catalog
-from jhp.pipeline.context import current_run_id
+from jhp.pipeline.context import current_run_id, current_task_id
 
 CHARS_PER_TOKEN = 3.5
 SAFETY_FACTOR = 1.25
@@ -66,6 +66,7 @@ class BudgetGuard:
         self._pending_usd = 0.0
         self._pending_tokens = 0
         self._pending_run: dict[int | None, tuple[float, int]] = {}
+        self._task: int | None = None
 
     def reset_run(self) -> None:
         with self._lock:
@@ -78,6 +79,7 @@ class BudgetGuard:
     def reserve(self, est: Estimate, caps: Caps) -> Reservation:
         key = current_run_id.get()
         with self._lock:
+            self._start_task(key)
             day_usd, day_tokens = self._totals.today()
             month_usd, _ = self._totals.month()
             run_usd, run_tokens = self._run.get(key, (0.0, 0))
@@ -96,6 +98,15 @@ class BudgetGuard:
             self._pending_usd, self._pending_tokens = all_usd, all_tokens
             self._pending_run[key] = (run_pending_usd + est.usd, run_pending_tokens + est.tokens)
             return Reservation(est.usd, est.tokens, key)
+
+    def _start_task(self, key: int | None) -> None:
+        """Outside a run (key test, CV parse, template proposal) the per-run caps apply to each queued task: the tally
+        starts again with the next task instead of growing until the worker restarts. Day and month caps are unaffected.
+        Reservations still pending are kept. Call with the lock held."""
+        task = current_task_id.get()
+        if key is None and task is not None and task != self._task:
+            self._task = task
+            self._run.pop(None, None)
 
     def settle(self, reservation: Reservation, usd: float, tokens: int) -> None:
         """Release the reservation and add what was really spent to the run tally (call after the ledger row)."""

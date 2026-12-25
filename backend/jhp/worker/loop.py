@@ -16,6 +16,7 @@ from contracts.models import TaskKind
 from contracts.ports import LLMError
 from jhp.db.engine import write_transaction
 from jhp.pipeline.clock import to_iso
+from jhp.pipeline.context import current_task_id
 from jhp.pipeline.events import EventSink, NullEventSink
 from jhp.pipeline.redact import error_detail
 from jhp.worker.registry import HandlerRegistry, TaskContext, TaskFailed, invoke
@@ -78,6 +79,7 @@ class TaskQueue:
         if not isinstance(payload, dict):
             return "failed", None, "bad_payload"
         ctx = TaskContext(row.id, row.kind, self.engine, self._now, self.services)
+        token = current_task_id.set(row.id)
         try:
             result = await asyncio.wait_for(invoke(handler, ctx, payload), self.timeout_s)
         except asyncio.TimeoutError:
@@ -87,6 +89,8 @@ class TaskQueue:
         except Exception as exc:
             log.error("task handler failed", extra={"task_id": row.id, "kind": row.kind, "detail": error_detail(exc)})
             return "failed", None, type(exc).__name__
+        finally:
+            current_task_id.reset(token)
         return self._encode(result)
 
     @staticmethod
