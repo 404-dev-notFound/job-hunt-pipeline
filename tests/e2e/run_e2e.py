@@ -168,6 +168,7 @@ def assert_prepared_only(api: Api, job_ids: list[str]) -> None:
         check(not any(job.get(f) for f in ("applied_at", "emailed_at", "linkedin_at")), f"{job_id}: nothing is marked applied, emailed or contacted")
         kinds = {d["kind"] for d in api.ok("GET", f"/api/jobs/{job_id}/documents")}
         check({"tailored_pdf", "answers_md"} <= kinds, f"{job_id}: the CV PDF ({job.get('cv_flag')}) and the answers draft exist ({sorted(kinds)})")
+        check(job.get("cv_flag") == "tailored", f"{job_id}: the CV is tailored, not the base CV ({job.get('cv_flag')})")
         scores = api.ok("GET", f"/api/jobs/{job_id}/scores")
         check({s["scorer"] for s in scores} >= {"triage", "evaluate"}, f"{job_id}: triage and evaluate scores are recorded")
         check(api.ok("GET", f"/api/jobs/{job_id}/evaluation")["rubric_version"], f"{job_id}: a verified evaluation is stored")

@@ -109,8 +109,6 @@ If `docker compose pull` says that an image was not found or access was denied, 
 ## Notes for Windows
 
 - Use Docker Desktop with WSL 2, which is its default.
-- In the log you may see `workspace is owned by uid 0 but the service runs as uid 10001`. On Docker Desktop this
-  is harmless. You do not need to run the command it suggests. On Linux you do.
 - The app runs only while your computer is awake and Docker is running. To have it start by itself, turn on *Start Docker Desktop
   when you sign in*. After a sleep, the app catches up with one run.
 
