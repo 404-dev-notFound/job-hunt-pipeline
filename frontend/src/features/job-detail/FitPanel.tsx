@@ -3,6 +3,8 @@ import type { Job, JobScore } from "@/api/generated/types";
 import type { Evaluation, Gate } from "@/api/proposed";
 import { EvidenceLine, ScoreMeter } from "@/components/app/primitives";
 import { Badge, Card } from "@/components/ui/misc";
+import { needsDescription } from "@/lib/jobs";
+import { PasteDescription } from "./PasteDescription";
 
 const DIMENSION_LABEL: Record<string, string> = {
   skills_match: "Skills match",
@@ -30,17 +32,19 @@ function GateRow({ name, gate }: { name: string; gate: Gate }) {
 }
 
 export function FitPanel({ job, score, evaluation, evaluationMissing }: { job: Job; score: JobScore | undefined; evaluation: Evaluation | null | undefined; evaluationMissing: boolean }) {
+  const waiting = needsDescription(job); // an evaluation made without the job text is not shown
   return (
     <Card aria-labelledby="fit-heading" className="border-accent">
       <h2 id="fit-heading" className="text-base font-medium">Fit explanation</h2>
       <div className="mt-2 flex flex-wrap items-center gap-3">
         <ScoreMeter score={job.score_5} />
-        {score ? <Badge tone="accent">{score.verdict}</Badge> : null}
-        {score ? <span className="text-meta text-text-muted">Confidence {score.confidence}. Estimated by the model, math done in code.</span> : null}
+        {score && !waiting ? <Badge tone="accent">{score.verdict}</Badge> : null}
+        {score && !waiting ? <span className="text-meta text-text-muted">Confidence {score.confidence}. Estimated by the model, math done in code.</span> : null}
       </div>
       {job.fit_summary ? <p className="mt-2">{job.fit_summary}</p> : null}
-      {evaluationMissing ? <p className="mt-3 text-text-secondary">The detailed evaluation is not available for this job yet.</p> : null}
-      {evaluation ? (
+      {waiting ? <PasteDescription key={job.job_id} job={job} /> : null}
+      {evaluationMissing && !waiting ? <p className="mt-3 text-text-secondary">The detailed evaluation is not available for this job yet.</p> : null}
+      {evaluation && !waiting ? (
         <div className="mt-4 flex flex-col gap-5">
           <section aria-labelledby="gates-heading">
             <h3 id="gates-heading" className="mb-2 font-medium">Gates</h3>

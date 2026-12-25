@@ -1,6 +1,6 @@
 import { Search } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { useJobs, usePatchJob } from "@/api/hooks";
 import type { Job } from "@/api/generated/types";
 import { ErrorNotice, PageHeader } from "@/components/app/primitives";
@@ -9,11 +9,12 @@ import { Input, Label } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/misc";
 import { useAnnouncer } from "@/lib/announcer";
-import { BOARD_STATUSES, jobTitle, type JobStatus } from "@/lib/jobs";
+import { BOARD_STATUSES, jobTitle, needsDescription, type JobStatus } from "@/lib/jobs";
 import { Board } from "./Board";
 import { JobsTable } from "./JobsTable";
 
 const SEARCH_DEBOUNCE_MS = 250;
+const NAMED_WAITING = 5;
 const SCORE_OPTIONS = ["0", "3", "3.5", "4", "4.5"] as const;
 
 export default function JobsPage() {
@@ -33,6 +34,7 @@ export default function JobsPage() {
 
   const jobs = useJobs({ q: query || undefined, min_score: Number(minScore) > 0 ? Number(minScore) : undefined });
   const patch = usePatchJob();
+  const waiting = (jobs.data?.items ?? []).filter(needsDescription);
 
   const move = (job: Job, status: JobStatus) => {
     patch.mutate(
@@ -97,6 +99,17 @@ export default function JobsPage() {
       </div>
       {jobs.isError ? <ErrorNotice error={jobs.error} retry={() => void jobs.refetch()} /> : null}
       {jobs.isLoading ? <Skeleton className="h-64 w-full" /> : null}
+      {waiting.length > 0 ? (
+        <section aria-labelledby="needs-text" className="mb-4 rounded-card border border-border bg-surface p-3">
+          <h2 id="needs-text" className="font-medium">{waiting.length === 1 ? "1 job needs" : `${waiting.length} jobs need`} a description</h2>
+          <ul className="mt-1 flex flex-col gap-1">
+            {waiting.slice(0, NAMED_WAITING).map((job) => (
+              <li key={job.job_id}><Link className="font-medium text-accent-text underline" to={`/jobs/${job.job_id}`}>{jobTitle(job)}</Link> <span className="text-text-secondary">{job.fit_summary}</span></li>
+            ))}
+          </ul>
+          {waiting.length > NAMED_WAITING ? <p className="mt-1 text-text-secondary">All of them are under Needs scoring (Show pipeline stages).</p> : null}
+        </section>
+      ) : null}
       {jobs.data && view === "board" ? <Board jobs={jobs.data.items} showSystem={showSystem} mobileStatus={mobileStatus} onMove={move} /> : null}
       {jobs.data && view === "table" ? <JobsTable jobs={jobs.data.items} onMove={move} /> : null}
     </>

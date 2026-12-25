@@ -59,7 +59,7 @@ def unavailable_reason(guard_report: str | None) -> str | None:
 def needs_description_summary(reason: str | None) -> str:
     """The text for jobs.fit_summary. Fixed sentences only: nothing from the posting or the site gets in here."""
     return (f"{NEEDS_DESCRIPTION}: {explain(reason)}. Not evaluated yet; any score shown comes from the title only. "
-            "Open the posting, copy its text and paste it here to have it scored in the next run.")
+            "Open the posting, copy its text and paste it on this job's page to have it scored in the next run.")
 
 
 def _words(text: str) -> list[str]:

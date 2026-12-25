@@ -23,6 +23,11 @@ export const STATUS_TONE: Record<JobStatus, BadgeTone> = {
   Skipped: "neutral",
 };
 
+/** The pipeline could not read the job text (backend/jhp/domain/description.py): fit_summary starts with this and says why. */
+const NEEDS_DESCRIPTION = "Needs description";
+export const needsDescription = (job: Pick<Job, "status" | "fit_summary">): boolean =>
+  job.status === "Needs scoring" && (job.fit_summary ?? "").startsWith(NEEDS_DESCRIPTION);
+
 export function jobTitle(job: Pick<Job, "role" | "company" | "job_id">): string {
   return [job.role, job.company].filter(Boolean).join(", ") || job.job_id;
 }
