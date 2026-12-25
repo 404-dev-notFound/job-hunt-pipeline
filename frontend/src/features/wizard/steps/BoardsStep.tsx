@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { Label } from "@/components/ui/input";
 import { Card } from "@/components/ui/misc";
 import { Checkbox, Switch } from "@/components/ui/switch";
+import { tiersBlock } from "../api";
 import { useWizard } from "../controller";
 import { StepFrame } from "../StepFrame";
 
@@ -15,11 +16,10 @@ export function BoardsStep() {
   const [ack, setAck] = useState(tiers.t2 ?? false);
 
   const save = () => {
-    // Only the extension is offered here. The two riskier helpers keep whatever Settings says.
-    const next = { t2: on, t3: tiers.t3 ?? false, t4: tiers.t4 ?? false };
+    // Only the extension is offered here. The two riskier helpers keep whatever Settings says right now.
     void finish(STEP, {
       boards: { choice: "reviewed" },
-      sources: { disabled_seed_ids: block("sources").disabled_seed_ids ?? [], tiers: next, tos_acknowledged: Object.entries(next).filter(([, value]) => value).map(([tier]) => tier) },
+      sources: ({ settings: live }) => ({ disabled_seed_ids: block("sources").disabled_seed_ids ?? [], ...tiersBlock(live.sources_tiers, { t2: on }) }),
     });
   };
 

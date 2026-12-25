@@ -76,3 +76,51 @@ describe("a schedule changed in Settings is not undone by the wizard", () => {
     expect(await screen.findByLabelText("Run times")).toHaveValue("08:00");
   });
 });
+
+describe("limits and source choices changed elsewhere are not undone", () => {
+  it("keeps a spend limit changed in another tab when the last step finishes, and sends only what was edited here", async () => {
+    const state = finishedOnce(false);
+    renderApp("/setup/9");
+    const perMonth = await screen.findByLabelText("Per month (USD)");
+    // Another tab lowers the daily limit after this screen loaded.
+    state.settings = { ...state.settings, ai: { ...state.settings.ai, caps: { ...state.settings.ai?.caps, usd_per_day: 0.25 } } };
+    await userEvent.clear(perMonth);
+    await userEvent.type(perMonth, "7");
+    await click("Finish without a run");
+    await screen.findByText(/Setup is saved/);
+    expect(state.settings.ai?.caps).toMatchObject({ usd_per_day: 0.25, usd_per_month: 7 });
+  });
+
+  it("keeps a spend limit changed in another tab when the AI step is tested", async () => {
+    const state = finishedOnce(false);
+    renderApp("/setup/1");
+    const perDay = await screen.findByLabelText("Per day (USD)");
+    state.settings = { ...state.settings, ai: { ...state.settings.ai, caps: { ...state.settings.ai?.caps, usd_per_month: 4 } } };
+    await userEvent.clear(perDay);
+    await userEvent.type(perDay, "2");
+    await click("Test key");
+    await screen.findByTestId("test-result");
+    expect(state.settings.ai?.caps).toMatchObject({ usd_per_day: 2, usd_per_month: 4 });
+  });
+
+  it("keeps a source tier switched on in another tab when the sources step is saved", async () => {
+    const state = finishedOnce(false);
+    renderApp("/setup/6");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled());
+    state.settings = { ...state.settings, sources_tiers: { t2: false, t3: true, t4: false } };
+    await click("Continue");
+    await screen.findByRole("heading", { level: 2, name: "Gmail alerts" });
+    expect(state.settings.sources_tiers).toMatchObject({ t2: false, t3: true });
+  });
+
+  it("keeps a source tier switched on in another tab when the extension step is saved", async () => {
+    const state = finishedOnce(false);
+    renderApp("/setup/8");
+    await userEvent.click(await screen.findByRole("switch", { name: "Accept postings from the extension" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /accept the risk/ }));
+    state.settings = { ...state.settings, sources_tiers: { t2: false, t3: false, t4: true } };
+    await click("Save and continue");
+    await screen.findByRole("heading", { level: 2, name: "Check and run" });
+    expect(state.settings.sources_tiers).toMatchObject({ t2: true, t4: true });
+  });
+});
