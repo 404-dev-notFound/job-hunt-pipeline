@@ -27,6 +27,7 @@ DEFAULT_TIMEOUT_S = 15.0
 DEFAULT_DEADLINE_S = 30.0  # total time for one call including redirects and a slow-dripping body
 USER_AGENT = "jhp-worker/0.1 (+local job-hunt app)"
 _REDIRECT_CODES = frozenset({301, 302, 303, 307, 308})
+_NEVER_SENT = frozenset({"bad_url", "dns", "blocked"})
 
 
 class FetchError(Exception):
@@ -65,6 +66,11 @@ def assert_public_ip(address: str) -> None:
         raise FetchError("blocked", "address is not public")
     if isinstance(ip, ipaddress.IPv6Address) and (ip.sixtofour is not None or ip.teredo is not None or any(ip in net for net in _NAT64)):
         raise FetchError("blocked", "tunnel or translation address")
+
+
+def never_sent(error: FetchError) -> bool:
+    """True when the request certainly did not reach the server (refused here, or no connection was ever made)."""
+    return error.code in _NEVER_SENT or isinstance(error.__cause__, (httpx.ConnectError, httpx.ConnectTimeout))
 
 
 def system_resolver(host: str) -> list[str]:
