@@ -16,8 +16,8 @@ def test_fixture_scores_in_code(make_eval, make_profile):
     # skills 84, experience 75, culture 70 (verified quote, kept), career 88, comp 72 -> 79.49 -> 79, all computed
     # by code; the fixture's comp_not_disclosed flag is information only and costs nothing
     assert result.record.fit_100 == 79 and result.record.penalties == 0
-    assert result.record.band == "consider" and result.record.score_5 == 4.0
-    assert result.record.verdict in {"Consider", "Review"}
+    assert result.record.band == "apply" and result.record.score_5 == 4.0  # the band follows the displayed score
+    assert result.record.verdict == "Apply"
 
 
 def test_fabricated_quote_demotes_dimension(make_eval, make_profile):

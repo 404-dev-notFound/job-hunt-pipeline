@@ -3,6 +3,7 @@ import json
 import pytest
 from contracts import tables
 from contracts.ports import LLMError
+from jhp.scoring.bands import min_fit_for
 from jhp.scoring.service import ScoringError, profile_brief
 from sqlalchemy import select
 
@@ -64,15 +65,16 @@ async def test_evaluate_computes_the_number_in_code_and_queues(scorer, engine, i
     record = await scorer.evaluate(job)
     assert record.fit_100 >= 80 and record.band in {"apply", "strong_apply"}
     row = score_rows(engine, job)[0]
-    assert row["scorer"] == "evaluate" and row["rubric_version"] == "rubric_v1" and row["prompt_version"] == "evaluate@1"
+    assert row["scorer"] == "evaluate" and row["rubric_version"] == "rubric_v2" and row["prompt_version"] == "evaluate@1"
     assert row["input_hash"] and json.loads(row["gates"])["location"]["verdict"] == "PASS"
     assert job_status(engine, job) == "Queued"
 
 
-async def test_below_threshold_evaluation_is_parked(scorer, engine, ingest_job):
+async def test_below_threshold_evaluation_is_parked(scorer, engine, ingest_job, router):
+    uniform_eval(router, 78)
     job = ingest_job()
-    record = await scorer.evaluate(job)  # fixture evaluation lands at 79, one point under the cutoff
-    assert record.fit_100 == 79 and job_status(engine, job) == "Below threshold"
+    record = await scorer.evaluate(job)
+    assert record.fit_100 == 78 and job_status(engine, job) == "Below threshold"
 
 
 @pytest.mark.parametrize("method", ["triage", "evaluate"])
@@ -163,7 +165,7 @@ async def test_duplicate_dimensions_from_the_model_are_a_bad_output(scorer, rout
     assert err.value.code == "bad_output"
 
 
-# ---- review item 4: rounding must not promote below the apply band ---------------------------------------------------
+# ---- one rule: the displayed score against the user's threshold --------------------------------------------------------
 
 def uniform_eval(router, score):
     data = json.loads(json.dumps(router.answers["contracts.models.Evaluation"]))
@@ -173,34 +175,34 @@ def uniform_eval(router, score):
     router.answers["contracts.models.Evaluation"] = data
 
 
-@pytest.mark.parametrize(("fit", "queued"), [(79, False), (80, True), (89, True), (90, True), (60, False)])
-async def test_promotion_uses_the_exact_fit_not_the_rounded_score(scorer, engine, ingest_job, router, fit, queued):
+@pytest.mark.parametrize(("fit", "shown", "queued"), [(78, 3.9, False), (79, 4.0, True), (80, 4.0, True), (89, 4.5, True), (60, 3.0, False)])
+async def test_a_job_qualifies_when_the_score_it_shows_reaches_the_threshold(scorer, engine, ingest_job, router, fit, shown, queued):
     uniform_eval(router, fit)
     job = ingest_job()
     record = await scorer.evaluate(job)
-    assert record.fit_100 == fit
+    assert (record.fit_100, record.score_5) == (fit, shown)
     assert (job_status(engine, job) == "Queued") is queued
     assert (job in scorer.select_top(5)) is queued
 
 
-async def test_fit_79_shows_4_0_but_is_not_auto_prepared(scorer, engine, ingest_job, router):
-    uniform_eval(router, 79)
-    job = ingest_job()
-    record = await scorer.evaluate(job)
-    assert record.score_5 == 4.0 and record.band == "consider"
-    assert job_status(engine, job) == "Below threshold" and scorer.select_top(5) == []
-
-
-async def test_select_top_ignores_a_consider_row_even_when_queued(scorer, engine, ingest_job, router, set_status_job):
-    uniform_eval(router, 79)
+async def test_select_top_ignores_a_row_below_the_threshold_even_when_queued(scorer, engine, ingest_job, router, set_status_job):
+    uniform_eval(router, 78)
     job = ingest_job()
     await scorer.evaluate(job)
     set_status_job(job, "Queued")  # e.g. moved by hand
     assert scorer.select_top(5) == []
 
 
-@pytest.mark.parametrize(("min_score", "min_fit"), [(4.0, 80), (4.025, 81), (4.03, 81), (4.02, 80), (3.9, 78), (3.925, 79), (4.975, 100), (5.0, 100), (0.0, 0)])
-def test_the_threshold_conversion_rounds_half_up_not_to_even(min_score, min_fit):
-    from contracts.models import Profile
-    from jhp.scoring.service import _min_fit
-    assert _min_fit(Profile(min_score=min_score)) == min_fit
+@pytest.mark.parametrize(("min_score", "fit", "queued"), [(3.5, 70, True), (3.5, 69, True), (3.5, 68, False), (4.5, 88, False), (4.5, 89, True), (1.0, 58, False)])
+async def test_the_users_own_threshold_decides(scorer, engine, ingest_job, router, profile, min_score, fit, queued):
+    """1.0 with 58: shown as 2.9, in the skip band; the page says Skip, so nothing is prepared."""
+    scorer._profile = lambda: profile.model_copy(update={"min_score": min_score})
+    uniform_eval(router, fit)
+    job = ingest_job()
+    await scorer.evaluate(job)
+    assert (job_status(engine, job) == "Queued") is queued and (job in scorer.select_top(5)) is queued
+
+
+@pytest.mark.parametrize(("min_score", "min_fit"), [(4.0, 79), (4.025, 81), (4.1, 81), (3.9, 77), (4.975, 99), (5.0, 99), (0.0, 0)])
+def test_the_threshold_as_a_fit(min_score, min_fit):
+    assert min_fit_for(min_score) == min_fit

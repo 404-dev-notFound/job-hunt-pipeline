@@ -22,7 +22,7 @@ async def test_scores_newest_first_with_parsed_json(client, scorer, ingest_job):
     rows = response.json()
     assert [r["scorer"] for r in rows] == ["evaluate", "triage"]
     assert rows[0]["gates"]["location"]["verdict"] == "PASS" and rows[0]["weights"]["skills_match"] == 26.0
-    assert rows[0]["rubric_version"] == "rubric_v1" and rows[1]["triage_5"] == 4.6
+    assert rows[0]["rubric_version"] == "rubric_v2" and rows[1]["triage_5"] == 4.6
 
 
 def test_job_without_scores_is_an_empty_list(client, ingest_job):

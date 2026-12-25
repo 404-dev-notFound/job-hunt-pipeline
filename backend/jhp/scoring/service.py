@@ -19,7 +19,6 @@ import hashlib
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
-from decimal import ROUND_HALF_UP, Decimal
 from datetime import datetime, timezone
 from typing import Any, Protocol
 
@@ -30,7 +29,7 @@ from pydantic import ValidationError
 from sqlalchemy import Engine, func, insert, select
 
 from jhp.domain.description import DescriptionMissing, has_description, needs_description_summary, unavailable_reason
-from jhp.scoring.bands import NOT_AUTO_PREPARED, band_for_fit, triage_verdict
+from jhp.scoring.bands import NOT_AUTO_PREPARED, band_for_fit, min_fit_for, triage_verdict
 from jhp.scoring.evaluate import EvalContext, EvaluationResult, sanitize_model_text, score_evaluation, verified_evaluation
 from jhp.scoring.factsheet import FactSheet, load_fact_sheet
 from jhp.scoring.triage import TRIAGE_WEIGHTS, compute_triage_5, drop_silence
@@ -232,21 +231,22 @@ class SqlScorer:
                     input_hash=self._hash(untrusted, profile, sheet),
                     evaluation=verified_evaluation(evaluation, outcome))
         self.jobs.set_score(job_id, outcome.record.score_5, outcome.fit_summary or None, outcome.gaps or None)
-        promote = (_clears_threshold(outcome.record.fit_100, outcome.record.band, profile) and not outcome.gates.vetoed
+        promote = (clears_threshold(outcome.record.fit_100, outcome.record.band, profile) and not outcome.gates.vetoed
                    and outcome.record.verdict not in NOT_AUTO_PREPARED - {"Review"})
         self._move(job, "Queued" if promote else "Below threshold", f"evaluated {outcome.record.score_5}")
         return outcome.record
 
     # ------------------------------------------------------------------ selection
     def select_top(self, limit: int) -> list[str]:
-        """Queued jobs whose latest evaluation clears the user's threshold and may be prepared automatically."""
+        """Queued jobs whose latest evaluation, made under the current rules, clears the user's threshold and may be prepared automatically."""
         if limit <= 0:
             return []
         profile = self._profile()
         j, s = tables.jobs, tables.job_scores
         latest = select(func.max(s.c.id)).where(s.c.scorer == "evaluate").group_by(s.c.job_id)
         stmt = (select(j.c.job_id).select_from(j.join(s, s.c.job_id == j.c.job_id))
-                .where(s.c.id.in_(latest), j.c.status == "Queued", s.c.fit_100 >= _min_fit(profile), s.c.band.in_(APPLY_BANDS),
+                .where(s.c.id.in_(latest), s.c.rubric_version == RUBRIC_VERSION, j.c.status == "Queued",
+                       s.c.fit_100 >= min_fit_for(profile.min_score), s.c.band != "skip",
                        s.c.verdict.notin_(sorted(NOT_AUTO_PREPARED)))
                 .order_by(s.c.score_5.desc(), s.c.id).limit(limit))
         with self.engine.connect() as conn:
@@ -290,13 +290,7 @@ class SqlScorer:
             conn.execute(insert(tables.job_scores).values(**values))
 
 
-APPLY_BANDS = ("apply", "strong_apply")
-
-
-def _min_fit(profile: Profile) -> int:
-    """The user's threshold on the exact 0-100 scale (4.0/5 = 80); the rounded score_5 is display only."""
-    return int((Decimal(str(profile.min_score)) * 20).to_integral_value(rounding=ROUND_HALF_UP))
-
-
-def _clears_threshold(fit_100: int, band: str, profile: Profile) -> bool:
-    return fit_100 >= _min_fit(profile) and band in APPLY_BANDS
+def clears_threshold(fit_100: int, band: str, profile: Profile) -> bool:
+    """The score the user SEES (one decimal) reaches the score the user SET: 79 is shown as 4.0 and qualifies at 4.0, 78
+    is 3.9 and does not. A job in the skip band never does, however low the setting."""
+    return fit_100 >= min_fit_for(profile.min_score) and band != "skip"
