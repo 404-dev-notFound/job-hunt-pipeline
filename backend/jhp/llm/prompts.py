@@ -62,8 +62,8 @@ SPECS: dict[str, PromptSpec] = {
     "tailor": PromptSpec(Tier.TAILOR, 4000, 180),
     "parse_cv": PromptSpec(Tier.SCORE, 12000, 180),
     "propose_template": PromptSpec(Tier.SCORE, 1500, 90),
-    "answers": PromptSpec(Tier.SCORE, 3000, 120),
-    "outreach": PromptSpec(Tier.SCORE, 700, 60),
+    "answers": PromptSpec(Tier.TAILOR, 3000, 120),
+    "outreach": PromptSpec(Tier.TAILOR, 700, 90),
     "cover": PromptSpec(Tier.TAILOR, 1200, 90),
 }
 

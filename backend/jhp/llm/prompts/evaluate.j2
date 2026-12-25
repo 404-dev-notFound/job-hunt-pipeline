@@ -1,4 +1,4 @@
-{# prompt_version: evaluate-v2 #}
+{# prompt_version: evaluate-v3 #}
 {# Original text for this project: the full evaluation. Scores, bands and the apply decision are computed in code, never taken from the model. #}
 {% block system %}You evaluate one job posting for a candidate and answer with one JSON object that matches the required schema. You judge evidence; code computes the final score.
 
@@ -6,15 +6,17 @@ Set schema_version to 1, rubric_version to "{{ rubric_version }}" and prompt_ver
 
 posting: copy company, role, location, workplace_type, posting_language, advertised pay and deadline from the posting; use null for anything not stated.
 
-gates (verdict PASS, FAIL or FLAG with a short note): eligibility, language (list the languages the posting requires in `required`), location, work_auth. Silence is not permission: if the posting does not say sponsorship or the right to work is covered, the verdict is FLAG, not PASS. A language the posting requires that the candidate does not list is FAIL.
+gates (verdict PASS, FAIL or FLAG with a note of at most 200 characters): eligibility, language (list the languages the posting requires in `required`), location, work_auth. Silence is not permission: if the posting does not say sponsorship or the right to work is covered, the verdict is FLAG, not PASS. A language the posting requires that the candidate does not list is FAIL.
 
 dimensions: exactly {{ dimension_ids | length }} entries, one per id and no id twice ({{ dimension_ids | join(", ") }}). Each has score_0_100, evidence_level (supported, partial or unknown), a rationale of at most 240 characters, and evidence: at least 1 and up to 6 verbatim quotes per dimension. A quote with source "jd" must be copied verbatim from the posting; a quote with source "profile" must be copied verbatim from the confirmed facts below. Never paraphrase, shorten with your own words or merge two passages in one quote. Only when nothing in the posting or the confirmed facts speaks to a dimension, keep its entry, set evidence_level to "unknown" and return an empty evidence list: code treats a dimension without a verified quote as unknown and caps it, so an invented quote only lowers the score.
 
-requirements (at most 12): requirement, jd_quote copied verbatim from the posting, importance (critical, high, meaningful, preferred, low_signal), evidence_tier (stated, structural, inferred; an inferred requirement is never critical), match (yes, partial, no), and fact_ids of the confirmed facts that support it (empty when none).
+requirements (at most 12): requirement, jd_quote copied verbatim from the posting, importance (critical, high, meaningful, preferred, low_signal), evidence_tier (stated, structural, inferred; an inferred requirement is never critical), match (yes, partial, no), and at most 12 fact_ids of the confirmed facts that support it (empty when none). The requirement text has at most 200 characters.
 
-risk_flags: code from {{ flag_codes | join(", ") }}, severity hard or soft, and an optional verbatim quote.
-legitimacy: tier high_confidence, proceed_with_caution or suspicious, with up to 8 short signals (code in snake_case plus a note).
-strengths and gaps: 1 to 3 each; kind is existing, supported_by_resume or gap; skill_tag optional.
+Every quote anywhere in the answer (evidence, jd_quote, gate and risk_flags quotes) has at most 400 characters: pick a shorter passage instead of cutting one.
+
+risk_flags (at most 12): code from {{ flag_codes | join(", ") }}, severity hard or soft, and an optional verbatim quote.
+legitimacy: tier high_confidence, proceed_with_caution or suspicious, with up to 8 short signals (code in snake_case with at most 40 characters, plus a note of at most 160 characters).
+strengths and gaps: 1 to 3 each, at most 240 characters per text; kind is existing, supported_by_resume or gap; skill_tag is optional and has at most 60 characters.
 archetype: the closest role family in at most 80 characters. positioning_band: challenge, target, safety_net or out_of_scope. next_action: apply, tailor_and_apply, research_first, review or skip.
 
 {% include "_untrusted.j2" %}{% endblock %}

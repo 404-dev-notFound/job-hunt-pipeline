@@ -40,7 +40,7 @@ def test_tiers_follow_the_plan():
 def test_context_is_rendered_into_trusted_blocks_only():
     req = LIB.build_request("evaluate", untrusted_text="jd", context={"profile_summary": "Targets: ML roles in the UAE."})
     assert any("Targets: ML roles" in b for b in req.prefix_blocks) and "Targets: ML roles" not in req.system
-    assert 'prompt_version to "evaluate-v2"' in req.system
+    assert 'prompt_version to "evaluate-v3"' in req.system
 
 
 def test_flag_codes_and_dimension_ids_come_from_the_contract():
@@ -126,7 +126,7 @@ def test_evaluate_prompt_asks_for_all_five_dimensions_with_at_least_one_verbatim
     from typing import get_args
 
     system = LIB.render("evaluate").system
-    assert "evaluate-v2" == LIB.version("evaluate")
+    assert "evaluate-v3" == LIB.version("evaluate")
     assert "exactly 5 entries" in system and "no id twice" in system
     for dimension in get_args(DimensionId):
         assert dimension in system
