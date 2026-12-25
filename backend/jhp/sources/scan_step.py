@@ -28,6 +28,7 @@ from jhp.sources.store import HEALTHY, NOT_A_FAILURE, SourcesStore
 
 log = logging.getLogger("jhp.sources")
 MAX_SOURCES_PER_SCAN = 1000
+NAMED_SOURCES = 4
 
 
 class SourceScanStage:
@@ -44,15 +45,17 @@ class SourceScanStage:
         if not sources:
             return ScanSummary(notes=("scan: no enabled sources",))
         labels = {s.source_id: s.provider for s in sources}
+        names = {s.source_id: str(s.entry.get("name") or s.provider) for s in sources}
         request = ScanRequest(scan_id=uuid4(), budget_s=self.budget_s, since_days=self.since_days, sources=sources)
         cycle = self.store.start_cycle(run_id, len(sources))
         postings = new = skipped = ok = rate_limited = 0
         awaited = set(labels)
         failed: list[dict[str, str]] = []
+        cut_short: list[int] = []
         try:
             for line in self.scanner.scan(request):
                 if isinstance(line, ScannerJobLine):
-                    landed = self._land(line, labels, postings)
+                    landed = self._land(line, labels, new)
                     postings, new, skipped = postings + (landed is not None), new + bool(landed), skipped + (landed is None)
                 elif isinstance(line, ScannerNetLine):
                     self._relay(line)
@@ -63,16 +66,32 @@ class SourceScanStage:
                     awaited.remove(line.source_id)
                     kind = self._result(line)
                     ok, rate_limited = ok + (kind == "ok"), rate_limited + (kind == "limited")
+                    if line.status == "partial":
+                        cut_short.append(line.source_id)
                     if kind == "failed":
                         failed.append({"source_id": str(line.source_id), "status": line.status})
         finally:
             self.store.finish_cycle(cycle, ok + rate_limited, failed, new)
-        notes = (f"scan: {rate_limited} source(s) rate limited, will retry next run",) if rate_limited else ()
+        notes = self._notes(rate_limited, [names[source_id] for source_id in cut_short], new)
         return ScanSummary(sources_ok=ok + rate_limited, sources_failed=len(failed), postings=postings, skipped_lines=skipped, notes=notes)
 
-    def _land(self, line: ScannerJobLine, labels: dict[int, str], postings: int) -> bool | None:
-        """True: queued. False: already queued by an earlier scan. None: skipped (over the cap or not a valid posting)."""
-        if postings >= MAX_POSTINGS_PER_SCAN:
+    @staticmethod
+    def _notes(rate_limited: int, cut_short: list[str], new: int) -> tuple[str, ...]:
+        notes = []
+        if rate_limited:
+            notes.append(f"scan: {rate_limited} source(s) rate limited, will retry next run")
+        if cut_short:
+            named = ", ".join(name[:40] for name in cut_short[:NAMED_SOURCES])
+            more = f" and {len(cut_short) - NAMED_SOURCES} more" if len(cut_short) > NAMED_SOURCES else ""
+            notes.append(f"scan: {len(cut_short)} source(s) list more postings than were read ({named}{more})")
+        if new >= MAX_POSTINGS_PER_SCAN:
+            notes.append(f"scan: stopped at {MAX_POSTINGS_PER_SCAN} new postings, the rest is read in the next run")
+        return tuple(notes)
+
+    def _land(self, line: ScannerJobLine, labels: dict[int, str], new: int) -> bool | None:
+        """True: queued. False: already queued by an earlier scan. None: skipped (over the cap or not a valid posting). Only
+        new postings count toward the cap, or the known ones would keep the sources scanned last out for good."""
+        if new >= MAX_POSTINGS_PER_SCAN:
             return None
         try:
             return self.sink.add(to_normalized(line, labels.get(line.source_id, "scanner")))

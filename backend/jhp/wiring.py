@@ -54,6 +54,7 @@ from jhp.pipeline.services import Services
 from jhp.domain.ingest import SqlIngestService
 from jhp.scoring.service import PromptSpec, SqlScorer
 from jhp.scoring.weights import RUBRIC_VERSION
+from jhp.sources.describe import PostingDescriber
 from jhp.sources.scan_step import SourceScanStage
 from jhp.sources.scanner_client import HttpScannerClient
 from jhp.sources.seeds import apply_wizard_choices, import_default_seed
@@ -260,7 +261,8 @@ def build_runtime(engine: Engine) -> tuple[Services | None, TaskServices]:
     jobs, profile = SqlJobsRepo(engine), SqlProfileRepo(engine).get
     ingest = SqlIngestService(engine, jobs, profile, wired.clock)
     scorer = SqlScorer(engine, wired.router, jobs, profile, wired.clock, prompts=LibraryPrompts(wired.library))
-    services = assemble_services(wired, scorer=scorer, ingest=ingest)
+    describer = PostingDescriber(engine, wired.scanner, ingest, NetworkLogSink(engine))
+    services = assemble_services(wired, scorer=scorer, ingest=ingest, describer=describer)
     return services, TaskServices(integrations=wired.integrations, cv_parser=wired.parser, scanner=wired.scanner)
 
 

@@ -10,6 +10,7 @@ from contracts.tables import create_test_engine
 from jhp.domain.ingest import SqlIngestService
 from jhp.scoring.service import SqlScorer
 
+from tests.description_texts import long_enough
 from tests.domain.fakes import FakeJobsRepo
 from contracts import tables
 from contracts.models import Evaluation, NormalizedPosting, Profile
@@ -147,6 +148,7 @@ def ingest_job(engine, repo, profile, make_posting):
 
     def _ingest(**overrides):
         counter["n"] += 1
+        overrides["description_text"] = long_enough(overrides.get("description_text", make_posting().description_text))
         fields = {"url": f"https://jobs.example.com/{counter['n']}", "apply_url": None, "listing_identity": None,
                   "company": f"Company {counter['n']}", **overrides}
         result = service.ingest(make_posting(**fields))

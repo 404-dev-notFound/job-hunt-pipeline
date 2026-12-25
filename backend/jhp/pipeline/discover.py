@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 from collections import Counter
+from datetime import timedelta
 
 from contracts.models import IngestResult
 from jhp.pipeline.steps import Skip, StepRunner
@@ -10,7 +11,7 @@ from jhp.pipeline.steps import Skip, StepRunner
 log = logging.getLogger("jhp.pipeline")
 MAX_ALERT_POSTINGS = 200
 INGEST_BATCH = 100
-MAX_INGEST_PER_RUN = 2000
+INGEST_TIME_BUDGET = timedelta(minutes=10)  # about 13 ms a posting: far more than one scan delivers
 
 
 def _count(results: list[IngestResult]) -> dict[str, int]:
@@ -66,13 +67,18 @@ async def alerts(ctx: StepRunner) -> None:
 
 async def ingest(ctx: StepRunner) -> None:
     def body():
+        """Work until the inbox is empty: filters are free, and what is left behind would delay the sources scanned last."""
         results: list[IngestResult] = []
-        while len(results) < MAX_INGEST_PER_RUN:
+        started = ctx.svc.clock.now()
+        while ctx.svc.clock.now() - started <= INGEST_TIME_BUDGET:
             batch = ctx.svc.ingest.process_inbox(INGEST_BATCH)
-            if not batch:
-                break
             results.extend(batch)
-        ctx.store.add_counts(ctx.run.id, _count(results))
+            if not batch and not ctx.svc.reads.inbox_left(untried_only=True):
+                break  # a batch in which every row failed is not the end while others have not been tried
+        left = ctx.svc.reads.inbox_left()
+        ctx.store.add_counts(ctx.run.id, {**_count(results), "inbox_left": left})
+        if left:
+            ctx.notes.append(f"inbox left: {left} (continued in the next run)")
 
     await ctx.step("ingest", body)
 

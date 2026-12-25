@@ -1,7 +1,8 @@
 // Shared by test/redos.test.mjs: hostile 2 MiB inputs and every untrusted-text entry point.
 import { cleanText, toScannerJob, stripActiveHtml } from "../../lib/map-job.mjs";
 import { stripTags, elementInner, metaContent, removeActiveContent, defuseOpeners } from "../../lib/safe-html.mjs";
-import { extractJsonLd, jobFromPage, applyControls, pageText, jobFromJsonLd } from "../../lib/html-extract.mjs";
+import { extractJsonLd, jobFromHtml, jobFromPage, applyControls, pageText, jobFromJsonLd } from "../../lib/html-extract.mjs";
+import { descriptionRegion } from "../../lib/posting-detail.mjs";
 import { htmlToText, visibleText } from "../../vendor/providers/_html-to-text.mjs";
 import { decodeEntities } from "../../vendor/providers/_html-entities.mjs";
 import { parseArticles, countArticles } from "../../vendor/providers/avature.mjs";
@@ -42,6 +43,7 @@ const INPUTS = {
   feed: rep("<feed "),
   xmlns: `<feed${rep(" xmlns")}`,
   classLink: rep('<a class="link" href="/JobDetail/x" '),
+  region: rep('<div itemprop="description">'),
   jobLink: rep('<a search-results-list__job-link" href="a" '),
 };
 export { INPUTS };
@@ -57,6 +59,8 @@ export const CASES = [
   ["metaContent", (x) => metaContent(x, "og:title")],
   ["extractJsonLd", (x) => extractJsonLd(x)],
   ["jobFromPage", (x) => jobFromPage(x, "https://a.example.com/x")],
+  ["jobFromHtml", (x) => jobFromHtml(x, "https://a.example.com/x")],
+  ["descriptionRegion", (x) => { descriptionRegion(x); descriptionRegion(`<div itemprop="description">${x}`); }],
   ["applyControls", (x) => applyControls(x)],
   ["pageText", (x) => pageText(x)],
   ["htmlToText", (x) => htmlToText(x, { cap: 12000 })],

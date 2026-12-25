@@ -29,11 +29,20 @@ from pydantic import ValidationError
 TOKEN_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 DEFAULT_URL = "http://scanner:8080"
 DEFAULT_TOKEN_FILE = "/run/jhp-secrets/scanner.token"
+PAGE_REFUSALS = frozenset({400, 403, 422, 502})  # 401, 408, 5xx and 503 (busy) are about the sidecar
+ERROR_CODE = re.compile(r"[a-z0-9_]{1,60}")
 SCAN_READ_TIMEOUT_S = 3700.0  # the scan budget is at most 3600 s; lines keep arriving while it runs
 
 
 class ScannerError(RuntimeError):
-    """The scanner could not be reached or answered unusably. Never carries the token."""
+    """The scanner could not be reached or answered unusably. Never carries the token.
+
+    `code` is the scanner's own error code for this request (`robots_disallowed`, `upstream_http_404`, ...); None when the
+    sidecar itself is the problem (down, busy, wrong token)."""
+
+    def __init__(self, message: str, code: str | None = None) -> None:
+        super().__init__(message)
+        self.code = code
 
 
 class HttpScannerClient:
@@ -91,11 +100,22 @@ class HttpScannerClient:
         except httpx.HTTPError as err:
             raise ScannerError(f"scanner unreachable ({type(err).__name__})") from err
         if response.status_code != 200:
-            raise self._fail(f"refused {path}", response)
+            raise ScannerError(str(self._fail(f"refused {path}", response)), self._refusal(response))
         try:
             return response.json()
         except (ValueError, RecursionError) as err:
             raise self._fail(f"answered {path} with invalid JSON") from err
+
+    @staticmethod
+    def _refusal(response: httpx.Response) -> str | None:
+        """The error code in the body of a refusal that is about the requested page."""
+        if response.status_code not in PAGE_REFUSALS:
+            return None
+        try:
+            code = response.json().get("error")
+        except (ValueError, RecursionError, AttributeError):
+            return None
+        return code if isinstance(code, str) and ERROR_CODE.fullmatch(code) else None
 
     def fetch_posting(self, url: str) -> FetchPostingResponse:
         try:

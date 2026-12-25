@@ -10,6 +10,7 @@ from jhp.domain.ingest import SqlIngestService
 from jhp.scoring.service import SqlScorer
 from sqlalchemy import select
 
+from tests.description_texts import long_enough
 from tests.domain.fakes import FakeJobsRepo
 from tests.pipeline.conftest import FakeClock
 from tests.pipeline.harness import make_harness
@@ -78,7 +79,8 @@ def test_the_pipeline_stages_run_the_real_scorer_to_ready_to_review(tmp_path, ma
     h.svc.scorer = SqlScorer(engine, router, repo, lambda: profile, clock)
     h.svc.ingest = SqlIngestService(engine, repo, lambda: profile, clock)
     for n in range(3):
-        h.inbox.add(make_posting(url=f"https://jobs.example.com/p/{n}", apply_url=None, listing_identity=None, company=f"Company {n}"))
+        h.inbox.add(make_posting(url=f"https://jobs.example.com/p/{n}", apply_url=None, listing_identity=None, company=f"Company {n}",
+                                 description_text=long_enough("Python, PyTorch, SQL. Hybrid in Dubai.")))
     run = h.new_run()
     assert h.execute(run) == "succeeded"
     counts = h.store.get_run(run.id).counts

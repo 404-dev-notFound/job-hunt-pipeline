@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 from urllib.parse import urlsplit
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 
@@ -16,8 +16,9 @@ from contracts.models import SourceConfig
 from pydantic import ValidationError
 from sqlalchemy import Engine, and_, bindparam, or_, select, update
 
+from jhp.domain.description import REPORT_KEY, has_description
 from jhp.domain.url_key import normalize_url
-from jhp.security.gate import severity_rank
+from jhp.security.gate import GuardOutcome, severity_rank
 from jhp.domain.dedup import KnownJob, Sighting, source_host, to_date
 
 
@@ -53,15 +54,27 @@ class InboxStore:
     def __init__(self, engine: Engine) -> None:
         self.engine = engine
 
-    def claim(self, limit: int, now: datetime, exclude: Collection[int] = ()) -> list[InboxRow]:
-        """Take up to `limit` pending rows (not in `exclude`). Claiming costs a row nothing: attempts are counted by
+    @staticmethod
+    def _pending(now: datetime):
+        t = tables.inbox
+        stale = f"{CLAIM_PREFIX}{(now - CLAIM_TTL).isoformat()}"
+        return or_(t.c.processed_at.is_(None), and_(t.c.processed_at.like(f"{CLAIM_PREFIX}%"), t.c.processed_at < stale))
+
+    def pending_ids(self, limit: int, now: datetime) -> list[int]:
+        """The next rows to work on: never tried ones first (oldest first), then the ones that failed before, so rows that
+        keep failing cannot hold up the rest."""
+        t = tables.inbox
+        with self.engine.connect() as conn:
+            return list(conn.execute(select(t.c.id).where(self._pending(now)).order_by(t.c.result.is_not(None), t.c.id)
+                                     .limit(max(0, limit))).scalars())
+
+    def claim(self, limit: int, now: datetime, only: Collection[int] | None = None) -> list[InboxRow]:
+        """Take up to `limit` pending rows (of `only`, when given). Claiming costs a row nothing: attempts are counted by
         start_attempt, just before THAT row is worked on, so rows waiting in a batch are never penalised."""
         t = tables.inbox
         marker = f"{CLAIM_PREFIX}{now.isoformat()}"
-        stale = f"{CLAIM_PREFIX}{(now - CLAIM_TTL).isoformat()}"
-        pending = or_(t.c.processed_at.is_(None), and_(t.c.processed_at.like(f"{CLAIM_PREFIX}%"), t.c.processed_at < stale))
         candidates = (select(t.c.id, t.c.processed_at, t.c.origin, t.c.source_id, t.c.payload, t.c.result)
-                      .where(pending, t.c.id.notin_(list(exclude)) if exclude else True).order_by(t.c.id).limit(max(0, limit)))
+                      .where(self._pending(now), True if only is None else t.c.id.in_(list(only))).order_by(t.c.id).limit(max(0, limit)))
         claimed: list[InboxRow] = []
         with self.engine.begin() as conn:
             for row_id, current, origin, source_id, payload, result in conn.execute(candidates).all():
@@ -179,6 +192,42 @@ class PostingStore:
             row = conn.execute(select(tables.postings).where(tables.postings.c.id == posting_id)).mappings().first()
         return dict(row) if row else None
 
+    @staticmethod
+    def report(row: Mapping[str, object]) -> dict[str, object]:
+        """The stored guard report of a posting row ({} when unreadable)."""
+        return _loads_dict(str(row["guard_report"] or "{}"))
+
+    def find_page(self, url_key: str, url: str) -> dict[str, object] | None:
+        """The stored posting of exactly this page, or None."""
+        t = tables.postings
+        with self.engine.connect() as conn:
+            for key in dict.fromkeys((url_key, normalize_url(url) or url)):
+                row = conn.execute(select(t).where(t.c.url_key == key)).mappings().first()
+                if row is not None and _same_page(row["url"], url):
+                    return dict(row)
+        return None
+
+    def attach_description(self, posting_id: int, outcome: GuardOutcome, filters: dict[str, object]) -> bool:
+        """Store a description fetched (or pasted) for a posting that has none. `filters` are the report fields read from the
+        text. False when the posting is gone or got a description in the meantime (nothing is written)."""
+        t = tables.postings
+        with self.engine.begin() as conn:
+            row = conn.execute(select(t).where(t.c.id == posting_id)).mappings().first()
+            if row is None or has_description(row["description_text"]):
+                return False
+            guard = _sticky_guard(row, {**outcome.guard_report, **filters}, list(outcome.trust_flags), outcome.trust_score)
+            conn.execute(update(t).where(t.c.id == posting_id).values(
+                description_text=outcome.description_text, description_hash=outcome.description_hash, **guard))
+        return True
+
+    def mark_description_unavailable(self, posting_id: int, reason: str) -> None:
+        t = tables.postings
+        with self.engine.begin() as conn:
+            row = conn.execute(select(t.c.guard_report).where(t.c.id == posting_id)).first()
+            if row is not None:
+                report = {**_loads_dict(row.guard_report), REPORT_KEY: {"status": "unavailable", "reason": reason}}
+                conn.execute(update(t).where(t.c.id == posting_id).values(guard_report=json.dumps(report)))
+
     def history(self, company_key: str) -> list[Sighting]:
         t = tables.postings
         stmt = select(t.c.company_key, t.c.role_key, t.c.url, t.c.first_seen_at).where(t.c.company_key == company_key)
@@ -260,23 +309,45 @@ def _loads_dict(raw: str | None) -> dict:
         return {}
 
 
-def _refresh_values(row, p: PostingWrite) -> dict:
-    """Column values for a re-sighting of the same page.
-
-    The guard result is sticky for the life of the row: the highest severity ever seen (with the counts and excerpts
-    that justified it), the union of trust flags and the lowest trust score are kept, so editing one character of a
-    description cannot launder a flagged posting. A changed description is stored (it is re-guarded before every
-    model call anyway); its filters and signals replace the old ones."""
-    values: dict = {"last_seen_at": p.seen_at.isoformat(), "closed_at": None}
-    if row["description_hash"] != p.description_hash:
-        values.update(description_text=p.description_text, description_hash=p.description_hash)
-    stored_report = _loads_dict(row["guard_report"])
-    report = dict(p.guard_report)
+def _sticky_guard(row, fresh_report: dict[str, object], fresh_flags: list[str], fresh_score: float) -> dict[str, object]:
+    """Guard columns after a new look at a stored page: the highest severity ever seen (with the counts and excerpts that
+    justified it), the union of trust flags and the lowest trust score are kept."""
+    stored_report, report = _loads_dict(row["guard_report"]), dict(fresh_report)
     if severity_rank(stored_report.get("severity")) > severity_rank(report.get("severity")):
         for key in ("severity", "verdict", "counts", "excerpts"):
             if key in stored_report:
                 report[key] = stored_report[key]
-    flags = list(dict.fromkeys([*json.loads(row["trust_flags"] or "[]"), *p.trust_flags]))
-    score = min(p.trust_score, row["trust_score"] if row["trust_score"] is not None else 1.0)
-    values.update(trust_score=score, trust_flags=json.dumps(flags[:20]), guard_report=json.dumps(report))
+    flags = list(dict.fromkeys([*json.loads(row["trust_flags"] or "[]"), *fresh_flags]))
+    score = min(fresh_score, row["trust_score"] if row["trust_score"] is not None else 1.0)
+    return {"trust_score": score, "trust_flags": json.dumps(flags[:20]), "guard_report": json.dumps(report)}
+
+
+SKIPPED_VISA = "skipped_visa"  # the one filter that reads the description
+
+
+def _keep_text_signals(stored: dict, report: dict) -> dict:
+    """`report` of a sighting without a description, with what the stored description said about visas and relocation."""
+    kept = {key: stored[key] for key in ("visa_signal", "relocation_signal") if key in stored}
+    filters = [f for f in report.get("filters") or [] if f != SKIPPED_VISA]
+    if SKIPPED_VISA in (stored.get("filters") or []):
+        filters.append(SKIPPED_VISA)
+    return {**report, **kept, "filters": filters}
+
+
+def _refresh_values(row, p: PostingWrite) -> dict:
+    """Column values for a re-sighting of the same page.
+
+    The guard result is sticky for the life of the row, so editing one character of a description cannot launder a flagged
+    posting. A changed description is stored (it is re-guarded before every model call anyway); its filters and signals
+    replace the old ones. The exception: a list or an alert that names the posting without its text never replaces a
+    description that was already read."""
+    values: dict = {"last_seen_at": p.seen_at.isoformat(), "closed_at": None}
+    report, stored = dict(p.guard_report), _loads_dict(row["guard_report"])
+    if has_description(row["description_text"]) and not has_description(p.description_text):
+        report = _keep_text_signals(stored, report)
+    elif row["description_hash"] != p.description_hash:
+        values.update(description_text=p.description_text, description_hash=p.description_hash)
+    if REPORT_KEY in stored and not has_description(p.description_text) and not has_description(row["description_text"]):
+        report[REPORT_KEY] = stored[REPORT_KEY]
+    values.update(_sticky_guard(row, report, p.trust_flags, p.trust_score))
     return values

@@ -1,6 +1,6 @@
 """The deterministic pipeline (runbook steps 1-8 as explicit, resumable run_steps).
 
-    read_user_edits, scan, alerts, ingest, liveness_sweep, triage, evaluate, select_top,
+    read_user_edits, scan, alerts, ingest, liveness_sweep, describe, triage, evaluate, select_top,
     prepare (prepare_folder, tailor_cv, answers, apollo_contacts, outreach, finalize_job), export, finalize
 
 `execute` is safe to call again for a run that crashed: finished steps are skipped (run_steps is the idempotency
@@ -13,7 +13,7 @@ import logging
 
 from contracts.api_models import SseRunFinished, SseRunStarted
 from contracts.models import Run, RunStatus
-from jhp.pipeline import discover, prepare_stage, scoring_stage
+from jhp.pipeline import describe_stage, discover, prepare_stage, scoring_stage
 from jhp.pipeline.services import Services
 from jhp.pipeline.steps import Skip, StepRunner
 from jhp.pipeline.store import MAX_STEP_ATTEMPTS, RunStore
@@ -38,6 +38,7 @@ class PipelineRunner:
         ctx = StepRunner(self.svc, self.store, run)
         profile = self.svc.profile.get()
         await discover.discover(ctx)
+        await describe_stage.describe(ctx)
         await scoring_stage.triage(ctx, profile)
         await scoring_stage.evaluate(ctx, profile)
         await scoring_stage.select_top(ctx, profile)

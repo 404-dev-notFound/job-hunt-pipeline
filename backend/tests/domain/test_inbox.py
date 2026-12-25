@@ -257,8 +257,7 @@ def test_a_poison_first_row_does_not_cost_the_rows_behind_it(service, repo, engi
             service.process_inbox(100)
         clock.current += CLAIM_TTL + timedelta(seconds=1)
     results = service.process_inbox(100)
-    by_status = sorted(r.status for r in results)
-    assert by_status == ["new", "new", "new", "rejected"]  # the poison row alone is rejected, the other three are ingested
+    assert [r.status for r in results] == ["rejected"]  # the poison row alone: the others went first after its first crash
     stored = rows(engine)
     assert json.loads(stored[0]["result"])["reasons"] == ["internal_error"]
     assert [json.loads(r["result"])["status"] for r in stored[1:]] == ["new", "new", "new"]
