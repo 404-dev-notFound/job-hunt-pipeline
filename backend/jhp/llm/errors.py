@@ -47,6 +47,7 @@ class ProviderError(LLMError):
         model: str | None = None,
         maybe_billed: bool = False,
         rejected: bool = False,
+        unanswered: bool = False,
     ) -> None:
         super().__init__(code, message or GENERIC_MESSAGES[code])
         self.status: SecretStatus | None = status or _STATUS_FOR_CODE.get(code)
@@ -54,6 +55,7 @@ class ProviderError(LLMError):
         self.spent = spent
         self.rejected = rejected  # the provider refused the request (HTTP 4xx): a bug of this app, nothing was generated
         self.model = model
+        self.unanswered = unanswered  # the provider ran out of time on it (HTTP 504): safe to repeat, but maybe billed
         # The request may have reached the provider and been generated although no usable answer came back: it is booked at
         # its worst case (see Spender) and never sent again. A timeout always is.
         self.maybe_billed = maybe_billed or code == "timeout"
@@ -64,7 +66,8 @@ class ProviderError(LLMError):
 
     def with_spent(self, spent: Usage, model: str) -> ProviderError:
         return ProviderError(self.code, str(self), status=self.status, retry_after=self.retry_after, spent=spent, model=model,
-                             maybe_billed=self.maybe_billed, rejected=self.rejected)
+                             maybe_billed=self.maybe_billed, rejected=self.rejected,
+                             unanswered=self.unanswered)
 
 
 def request_rejected() -> ProviderError:

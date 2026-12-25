@@ -52,7 +52,7 @@ def test_a_connection_that_was_never_made_is_retried_and_costs_nothing(engine, p
     h, recorder = harness(engine, provider_id, lambda lib: lib.ConnectError("refused"))
     with pytest.raises(LLMError) as err:
         h.call()
-    assert err.value.code == "network" and len(recorder.requests) == 3 and usage_rows(engine) == []
+    assert err.value.code == "network" and len(recorder.requests) == (5 if provider_id == "gemini" else 3) and usage_rows(engine) == []
 
 
 def test_an_unreadable_answer_is_booked_and_not_requested_again(engine):

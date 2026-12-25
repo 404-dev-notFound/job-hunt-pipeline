@@ -6,18 +6,20 @@ products, which includes CV text.
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from typing import Any
 
 import httpx
-from contracts.models import SecretName, Tier
+from contracts.models import SecretName
 from contracts.ports import LLMRequest
 from google import genai
 from google.genai import errors, types
 
 from jhp.llm.catalog import Usage, load_catalog
-from jhp.llm.errors import ProviderError, connection_failure, request_rejected
+from jhp.llm.errors import NEVER_SENT, ProviderError, connection_failure, request_rejected
+from jhp.llm.pacing import GEMINI_MAX_CONCURRENT, GEMINI_MIN_SPACING_S, CallPolicy, Pacer, gemini_policy
 from jhp.llm.providers.base import BaseProvider, KeyHolder, Prepared, Reply, Repair, repair_text
 from jhp.llm.redact import redact
 
@@ -26,11 +28,10 @@ HOST = "generativelanguage.googleapis.com"
 BASE_URL = f"https://{HOST}/"  # fixed: GOOGLE_GEMINI_BASE_URL in the environment must not redirect the key
 PROBE_TOKENS = 16
 PROBE_PROMPT = "Reply with the single word OK."
-THINKING_LEVEL = {Tier.TRIAGE: "LOW", Tier.SCORE: "MEDIUM", Tier.TAILOR: "MEDIUM"}
 MAX_LOGGED_MESSAGE = 160
-# Copying facts out of a text and short drafts need little reasoning on any tier (one outreach call spent 1,218 thinking
-# tokens on a 152-token answer).
-LOW_THINKING_PROMPTS = frozenset({"parse_cv", "answers", "outreach", "cover"})
+# Only the evaluation weighs evidence. Extraction and short drafts need little reasoning (one outreach call spent 1,218
+# thinking tokens on a 152-token answer).
+MEDIUM_THINKING_PROMPTS = frozenset({"evaluate"})
 BLOCKED_FINISH = {"SAFETY", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII", "RECITATION", "IMAGE_SAFETY"}
 
 
@@ -73,7 +74,7 @@ def response_schema(schema: dict[str, Any]) -> dict[str, Any]:
 
 
 def thinking_level(req: LLMRequest) -> str:
-    return "LOW" if req.prompt_name in LOW_THINKING_PROMPTS else THINKING_LEVEL[req.tier]
+    return "MEDIUM" if req.prompt_name in MEDIUM_THINKING_PROMPTS else "LOW"
 
 
 def _log_rejection(status: int, message: str) -> None:
@@ -82,8 +83,22 @@ def _log_rejection(status: int, message: str) -> None:
     log.error("gemini rejected a request of this app http=%d message=%s", status, detail)
 
 
+def _retry_after(exc: errors.APIError) -> float | None:
+    """Seconds from the Retry-After header or from the RetryInfo detail ("34s") Google puts in the error body."""
+    found = [getattr(getattr(exc, "response", None), "headers", {}).get("retry-after")]
+    body = exc.details if isinstance(exc.details, dict) else {}
+    inner = body.get("error", body)
+    details = inner.get("details") if isinstance(inner, dict) else None
+    found += [d.get("retryDelay") for d in details or [] if isinstance(d, dict)]
+    for value in found:
+        match = re.fullmatch(r"(\d{1,6}(?:\.\d+)?)s?", str(value or ""))
+        if match:
+            return float(match.group(1))
+    return None
+
+
 def classify(exc: Exception) -> ProviderError:
-    if isinstance(exc, httpx.TimeoutException):
+    if isinstance(exc, httpx.TimeoutException) and type(exc).__name__ not in NEVER_SENT:
         return ProviderError("timeout")
     if isinstance(exc, errors.APIError):
         code = int(exc.code or 0)
@@ -93,9 +108,9 @@ def classify(exc: Exception) -> ProviderError:
         if code == 403:
             return ProviderError("invalid_key", status="org_not_allowed")
         if code == 429:
-            return ProviderError("rate_limited")
+            return ProviderError("rate_limited", retry_after=_retry_after(exc))
         if code >= 500:
-            return ProviderError("overloaded")
+            return ProviderError("overloaded", retry_after=_retry_after(exc), unanswered=code == 504)
         _log_rejection(code, str(exc.message or ""))
         return request_rejected()
     return connection_failure(exc)
@@ -109,6 +124,10 @@ class GeminiProvider(BaseProvider):
     def __init__(self, *, transport: httpx.AsyncBaseTransport | None = None, **kwargs: Any) -> None:
         super().__init__(**kwargs)
         self._transport = transport
+        self._pacer = self._pacer or Pacer(GEMINI_MAX_CONCURRENT, GEMINI_MIN_SPACING_S, self._clock, self._sleep)
+
+    def _policy(self, req: LLMRequest) -> CallPolicy:
+        return gemini_policy(req.prompt_name)
 
     @asynccontextmanager
     async def _session(self, secret: KeyHolder | None, timeout_s: float) -> AsyncIterator[genai.Client]:

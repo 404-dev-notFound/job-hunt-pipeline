@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from contracts.models import Tier
 from contracts.ports import LLMProvider, SecretStore
 
+from jhp.llm.pacing import shared_pacer
 from jhp.llm.providers.anthropic import AnthropicProvider
 from jhp.llm.providers.base import EgressPort
 from jhp.llm.providers.claude_cli import ClaudeCliProvider
@@ -20,7 +21,7 @@ def build_provider(provider_id: str, models: Mapping[Tier, str], *, secrets: Sec
     if provider_id == "anthropic":
         return AnthropicProvider(models=models, secrets=secrets, egress=egress)
     if provider_id == "gemini":
-        return GeminiProvider(models=models, secrets=secrets, egress=egress)
+        return GeminiProvider(models=models, secrets=secrets, egress=egress, pacer=shared_pacer("gemini"))
     if provider_id == "ollama":
         return OllamaProvider(models=models, egress=egress)
     if provider_id == "claude_cli":

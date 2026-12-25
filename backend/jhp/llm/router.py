@@ -15,7 +15,7 @@ from contracts.ports import Clock, LLMError, LLMErrorCode, LLMProvider, LLMReque
 
 from jhp.llm.breaker import BLOCKING_STATUSES, CircuitBreaker
 from jhp.llm.budget import BudgetGuard
-from jhp.llm.catalog import model_for_tier
+from jhp.llm.catalog import load_catalog, model_for_tier
 from jhp.llm.ledger import CacheStore, UsageLedger, cache_key
 from jhp.llm.schema import json_schema_for, parse_output
 from jhp.llm.spend import Spender
@@ -57,7 +57,7 @@ class Router:
         if provider_id == "ollama" and req.tier not in OLLAMA_TIERS:
             raise LLMError("bad_output", "the local Ollama provider is limited to the triage tier")
         models = {tier: model_for_tier(tier, ai.models, ai.quality_opus, provider_id) for tier in Tier}
-        model = models[req.tier]
+        model = load_catalog().model_for_prompt(provider_id, req.prompt_name, models[req.tier])
         schema_json = str(json_schema_for(resolve_output_model(req.output_model)))
         key = cache_key(provider_id, model, req, schema_json)
         cached = self._lookup(key, req, model)
