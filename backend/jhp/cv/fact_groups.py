@@ -28,6 +28,8 @@ OWNER_NAMES: dict[str, tuple[tuple[str, ...], ...]] = {
     "experience": (EMPLOYER, ROLE), "education": (SCHOOL, DEGREE), "project": (NAME,), "certification": (NAME,), "award": (NAME,),
 }
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+ONGOING = 10**6
+_MONTH_NAMES = [m.lower() for m in MONTHS]
 _ISO = re.compile(r"^(\d{4})-(\d{2})(?:-\d{2})?$")
 _MONTH_YEAR = re.compile(r"\b(" + "|".join(m.lower() for m in MONTHS) + r")[a-z]*\.?\s+((?:19|20)\d{2})\b")
 
@@ -130,7 +132,19 @@ def with_entries(cards: Sequence[FactCard]) -> list[FactCard]:
 
 def _month_index(text: str) -> int | None:
     m = _MONTH_YEAR.search(fmt_date(text).lower())
-    return int(m.group(2)) * 12 + [x.lower() for x in MONTHS].index(m.group(1)) if m else None
+    return int(m.group(2)) * 12 + _MONTH_NAMES.index(m.group(1)) if m else None
+
+
+def recency(card: FactCard) -> int:
+    """When a job or project ended, as a month number that only serves to compare entries: unreadable dates count as oldest."""
+    data = card.data
+    end = pick(data, END)
+    ongoing = card.kind == "experience" and not end and pick(data, START) and any(k in data for k in END)
+    text = fmt_date(end or pick(data, DATE) or pick(data, START)).lower()
+    if ongoing or re.search(r"\b(?:present|current|now|today|ongoing)\b", text):
+        return ONGOING
+    months = [int(m.group(2)) * 12 + _MONTH_NAMES.index(m.group(1)) for m in _MONTH_YEAR.finditer(text)]
+    return max(months, default=max((int(y) * 12 for y in re.findall(r"\b(?:19|20)\d{2}\b", text)), default=-1))
 
 
 def experience_months(cards: Iterable[FactCard]) -> int | None:
