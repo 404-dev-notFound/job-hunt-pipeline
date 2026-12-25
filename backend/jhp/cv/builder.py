@@ -28,7 +28,7 @@ from jhp.cv.facts import FactStore
 from jhp.cv.file_names import cv_file_stem
 from jhp.cv.latex_policy import scan_tex
 from jhp.cv.ports import JobContextProvider
-from jhp.cv.slots import EditError, SlotMap, apply_edits, parse_slots, payload_to_edits, without_longer_text
+from jhp.cv.slots import EditError, SlotMap, apply_edits, in_slot_spelling, parse_slots, payload_to_edits, without_longer_text
 from jhp.cv.workspace import application_folder
 from jhp.llm.errors import stored_code
 
@@ -105,7 +105,7 @@ class CvPipeline:
         payload = await self._ask(ctx, smap, confirmed, out)
         if payload is None:
             return out
-        outcome = gate_payload(payload, smap, confirmed, company=ctx.company, role=ctx.role, posting_text=ctx.posting_text, cfg=self.gate)
+        outcome = gate_payload(in_slot_spelling(payload), smap, confirmed, company=ctx.company, role=ctx.role, posting_text=ctx.posting_text, cfg=self.gate)
         out.checks.extend(outcome.checks)
         out.fallbacks = outcome.fallbacks
         if outcome.unchanged and not outcome.structural_failure:

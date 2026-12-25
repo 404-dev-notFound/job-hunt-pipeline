@@ -207,7 +207,8 @@ def entity_claims(text: str) -> set[str]:
     """Capitalised word runs that are not at the start of a sentence and not tool-shaped (employers, products, places)."""
     found: set[str] = set()
     for number, sentence in enumerate(s for s in _SENTENCE.split(unicodedata.normalize("NFC", text)) if s.strip()):
-        words = re.findall(r"[A-Za-z][A-Za-z0-9&'.-]*", sentence)
+        # A/B is one word. 2TB and 300K are numbers: consumed whole, so that no letter of them is left over as a name.
+        words = [w for w in re.findall(r"\b[A-Za-z]/[A-Za-z]\b|[0-9][A-Za-z0-9]*|[A-Za-z][A-Za-z0-9&'.-]*", sentence) if not w[0].isdigit()]
         run: list[str] = []
         for index, word in enumerate(words + [""]):
             clean = _clean_token(word)
@@ -215,7 +216,7 @@ def entity_claims(text: str) -> set[str]:
             # ("... Microsoft adopted the design"): those count unless the word looks like a verb or a common opener.
             initial_ok = index == 0 and number > 0 and not _verb_like(clean) and _past_verb(words[1] if len(words) > 1 else "")
             cap = bool(clean) and clean[0].isupper() and (index > 0 or initial_ok) and clean.casefold() not in COMMON_CAPITALISED
-            cap = cap and not (clean.isupper() and len(clean) > 1) and not _tool_shaped(clean)
+            cap = cap and not (clean.isupper() and len(clean) > 1 and "/" not in clean) and not _tool_shaped(clean)
             if cap:
                 run.append(clean)
             else:

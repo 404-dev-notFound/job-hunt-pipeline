@@ -15,6 +15,7 @@ from jhp.cv.facts import FactStore
 from jhp.cv.file_names import cv_file_stem
 from jhp.cv.latex_text import latex_to_text
 from jhp.cv.ports import JobContext
+from jhp.cv.prompts import slots_block
 from jhp.cv.slots import parse_slots
 from tests.cv.alex_facts import alex_cards
 from tests.cv.fakes import FakeJobs, FakeLLM, FakeProfile, FakeRender
@@ -180,3 +181,50 @@ def test_the_prompt_shows_which_fact_stands_behind_each_slot(world):
 def test_densities_have_the_same_slots():
     a, b = (parse_slots(bootstrap_base_tex(alex_cards(), d)) for d in (STANDARD, COMPACT))
     assert [s.id for s in a.all_slots] == [s.id for s in b.all_slots]
+
+
+def test_empty_edits_for_entries_without_bullets_are_ignored(world):
+    """Real models list every entry, certifications included. That is no edit, and must not sink the rest of the reply."""
+    reply = good_reply()
+    reply["entries"] += [{"entry_id": e, "bullets": [], "dropped_slot_ids": []} for e in ("cert-0", "cert-1", "exp-1")]
+    result = run(pipeline(world, reply))
+    assert not result.base_used and "edit_failed" not in codes(result)
+
+
+def test_a_word_for_word_copy_of_a_fact_with_typographic_dashes_is_unchanged(world):
+    card = next(c for c in world["facts"].list() if c.id == 8)
+    fancy = card.data["text"].replace("64% to 88%", "64%\u201388%") + " \u2014 the team\u2019s own set"
+    world["facts"].save(card.model_copy(update={"data": {"text": fancy}, "source_quote": fancy}))
+    b = parse_slots(bootstrap_base_tex(world["facts"].list())).entry("exp-0").bullets
+    reply = {"summary": None, "skills": [], "entries": [{"entry_id": "exp-0", "dropped_slot_ids": [], "bullets": [
+        {"slot_id": b[1].id, "text": fancy, "fact_ids": [8]}, {"slot_id": b[0].id, "text": b[0].text, "fact_ids": [7]}]}]}
+    result = run(pipeline(world, reply))
+    assert not result.base_used and result.fallbacks == 0 and "dash_character" not in codes(result)
+
+
+def test_a_summary_nobody_asked_for_is_left_out(world):
+    reply = {**good_reply(), "summary": {"slot_id": None, "text": "Seasoned leader of large teams.", "fact_ids": [7]}}
+    pipe = pipeline(world, reply)
+    result = run(pipe)
+    assert not result.base_used and "summary_ignored" in codes(result) and "Seasoned" not in read(world, result.tex_document_id)
+    assert "return null for summary" in "\n".join(pipe.llm.requests[0].prefix_blocks)
+
+
+def test_a_slot_too_long_for_a_reply_says_how_to_keep_it():
+    tex = bootstrap_base_tex(alex_cards()).replace("Wrote the on-call guide", "Wrote " + "a very long guide " * 30)
+    block = slots_block(parse_slots(tex), alex_cards())
+    assert "(over 400 characters: leave it out of the reply to keep it" in block and block.count("over 400") == 1
+
+
+def test_a_new_bullet_under_an_entry_without_bullets_is_still_refused(world):
+    reply = good_reply()
+    reply["entries"].append({"entry_id": "cert-0", "dropped_slot_ids": [], "bullets": [{"slot_id": None, "text": "Built a retrieval assistant", "fact_ids": [8]}]})
+    result = run(pipeline(world, reply))
+    assert "bullet_fallback" in codes(result) and "cert-0-" not in read(world, result.tex_document_id)
+
+
+def test_entries_without_bullets_are_not_offered_as_editable(world):
+    pipe = pipeline(world, good_reply)
+    run(pipe)
+    prefix = "\n".join(pipe.llm.requests[0].prefix_blocks)
+    assert "entry cert-0" not in prefix and "entry exp-0" in prefix

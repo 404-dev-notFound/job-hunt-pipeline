@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 
 from contracts.models import EntryEdit, SkillsEdit, SlotText, TailoredCV
 
-from jhp.cv.latex_text import brace_group, escape_latex, latex_to_text, mask_comments
+from jhp.cv.latex_text import UnrenderableText, brace_group, escape_latex, latex_to_text, mask_comments
 
 DEFAULT_ITEM_MACROS = frozenset({"resumeItem", "resumeSubItem", "cvlistitem"})
 DEFAULT_HEADER_MACROS = {"resumeSubheading": 4, "resumeSubSubheading": 2, "resumeProjectHeading": 2, "cventry": 6}
@@ -403,6 +403,27 @@ def payload_to_edits(smap: SlotMap, payload: TailoredCV) -> Edits:
         summary=payload.summary.text if payload.summary else None,
         skills={s.slot_id: tuple(s.items) for s in payload.skills},
         entries=entries,
+    )
+
+
+def as_slot_text(text: str) -> str:
+    """`text` spelled the way slots show it (plain hyphens and quotes). A model copies a fact with the typography of the
+    user's CV, and a word-for-word copy must count as unchanged."""
+    try:
+        return latex_to_text(escape_latex(text))
+    except UnrenderableText:
+        return text  # the gate reports it
+
+
+def in_slot_spelling(payload: TailoredCV) -> TailoredCV:
+    def one(s: SlotText) -> SlotText:
+        text = as_slot_text(s.text)
+        return s.model_copy(update={"text": text if len(text) <= MAX_SLOT_TEXT else s.text})
+
+    return TailoredCV(
+        summary=one(payload.summary) if payload.summary else None,
+        entries=[EntryEdit(entry_id=e.entry_id, bullets=[one(b) for b in e.bullets], dropped_slot_ids=list(e.dropped_slot_ids)) for e in payload.entries],
+        skills=[SkillsEdit(slot_id=s.slot_id, items=[as_slot_text(i) for i in s.items]) for s in payload.skills],
     )
 
 

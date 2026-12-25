@@ -254,6 +254,9 @@ def _gate_summary(run: _Run, payload: TailoredCV) -> SlotText | None:
     if s is None:
         return None
     base = run.smap.summary
+    if base is None and s.slot_id is None:  # offered, not asked for: the CV has nowhere to put it, the rest still counts
+        run.checks.append(GuardCheck(code="summary_ignored", severity="info", message="this CV has no summary, so the proposed one was left out"))
+        return None
     if base is None or (s.slot_id not in (None, base.id)):
         run.structure("unknown_slot", f"summary slot {s.slot_id!r} does not exist", s.slot_id)
         return None
@@ -268,6 +271,8 @@ def _gate_entry(run: _Run, edit: EntryEdit) -> EntryEdit | None:
     if entry is None:
         run.structure("unknown_slot", f"entry {edit.entry_id!r} does not exist", edit.entry_id)
         return None
+    if not edit.bullets and not edit.dropped_slot_ids:
+        return None  # listed without a change
     ids = {b.id: b for b in entry.bullets}
     seen: set[str] = set()
     for sid in [b.slot_id for b in edit.bullets if b.slot_id] + list(edit.dropped_slot_ids):
@@ -277,6 +282,10 @@ def _gate_entry(run: _Run, edit: EntryEdit) -> EntryEdit | None:
         seen.add(sid)
     if set(edit.dropped_slot_ids) and len(set(edit.dropped_slot_ids)) >= len(ids):
         run.structure("structural", f"cannot drop every bullet of {entry.id}", entry.id)
+        return None
+    if not entry.bullets:  # a heading only (a certification): there is no list a bullet could go into
+        run.edits, run.fallbacks = run.edits + 1, run.fallbacks + 1
+        run.checks.append(GuardCheck(code="bullet_fallback", severity="warn", message="this entry has no bullets to edit", slot_id=entry.id))
         return None
     kept: list[SlotText] = []
     for b in edit.bullets:
