@@ -1,4 +1,5 @@
 """Migrations after 0001 (contract follow-up): each one upgrades a database that already holds rows."""
+import hashlib
 import json
 
 import pytest
@@ -50,6 +51,81 @@ def test_ingest_tokens_migration_survives_a_malformed_meta_row(tmp_path):
     _upgrade(eng, tmp_path)
     with eng.connect() as conn:
         assert conn.exec_driver_sql("SELECT client, expires_at FROM ingest_tokens").one() == (None, None)
+    eng.dispose()
+
+
+def _old_token(conn, token_id, token, revoked_at=None, client=None, expires_at=None):
+    conn.exec_driver_sql(
+        "INSERT INTO ingest_tokens(id, token_sha256, label, created_at, revoked_at, client, expires_at) VALUES (?, ?, 'l', '2026-12-01T00:00:00Z', ?, ?, ?)",
+        (token_id, hashlib.sha256(token.encode()).hexdigest(), revoked_at, client, expires_at))
+
+
+def _put_meta(conn, text):
+    conn.exec_driver_sql("INSERT INTO integrations(name, config, status) VALUES ('ingest_token_meta', ?, 'internal')", (text,))
+
+
+def test_0005_moves_the_metadata_of_tokens_issued_after_0002_into_the_table_and_drops_the_row(tmp_path):
+    """The code of revision 0004 still wrote `client` and `expires_at` only to the stopgap row."""
+    from contracts import tables
+    from jhp.integrations.tokens import IngestTokenStore
+
+    names = ["jhp_it_" + letter * 43 for letter in "ABCDEFG"]
+    eng = _database_at(tmp_path, "0004")
+    with write_transaction(eng) as conn:
+        for number, token in enumerate(names[:6], start=1):
+            _old_token(conn, number, token, revoked_at="2026-12-02T00:00:00Z" if number == 4 else None)
+        _old_token(conn, 7, names[6], client="contrib", expires_at="2099-01-01T00:00:00Z")  # filled by 0002 already
+        _put_meta(conn, json.dumps({
+            "1": {"client": "extension", "expires_at": None}, "2": {"client": "contrib", "expires_at": "2099-01-01T00:00:00Z"},
+            "3": {"client": "contrib", "expires_at": "2020-01-01T00:00:00Z"}, "4": {"client": "extension", "expires_at": None},
+            "5": {"client": "contrib", "expires_at": "whenever"}, "7": {"client": "extension", "expires_at": None}}))
+        conn.exec_driver_sql("INSERT INTO integrations(name, config, status) VALUES ('wall_state', '{}', 'internal')")
+    assert _upgrade(eng, tmp_path) == migrate.head_revision()
+    with eng.connect() as conn:
+        rows = conn.exec_driver_sql("SELECT id, client, expires_at FROM ingest_tokens ORDER BY id").all()
+        left = conn.exec_driver_sql("SELECT name FROM integrations").all()
+    assert [tuple(r) for r in rows] == [
+        (1, "extension", None), (2, "contrib", "2099-01-01T00:00:00Z"), (3, "contrib", "2020-01-01T00:00:00Z"), (4, "extension", None),
+        (5, None, None),  # unreadable expiry: unusable rather than valid forever
+        (6, None, None), (7, "contrib", "2099-01-01T00:00:00Z")]
+    assert left == [("wall_state",)]
+    store = IngestTokenStore(eng)
+    accepted = [store.authenticate(token) for token in names]
+    assert [a.client if a else None for a in accepted] == ["extension", "contrib", None, None, None, None, "contrib"]
+    assert tables.ingest_tokens.c.client is not None and list((tmp_path / "backups").iterdir()), "a backup was written first"
+    eng.dispose()
+
+
+@pytest.mark.parametrize("text", ["[1, 2]", "null", '{"1": "x"}', '{"1": {"client": "admin"}}'])
+def test_0005_survives_a_malformed_meta_row_and_removes_it(tmp_path, text):
+    eng = _database_at(tmp_path, "0004")
+    with write_transaction(eng) as conn:
+        _old_token(conn, 1, "x")
+        _put_meta(conn, text)
+    _upgrade(eng, tmp_path)
+    with eng.connect() as conn:
+        assert conn.exec_driver_sql("SELECT client, expires_at FROM ingest_tokens").one() == (None, None)
+        assert conn.exec_driver_sql("SELECT COUNT(*) FROM integrations").scalar() == 0
+    eng.dispose()
+
+
+def test_0005_on_a_database_without_tokens_or_metadata_changes_nothing_and_can_be_undone(tmp_path):
+    eng = _database_at(tmp_path, "0004")
+    _upgrade(eng, tmp_path)
+    with write_transaction(eng) as conn:
+        migrate.command.downgrade(migrate._alembic_config(conn), "0004")
+        assert conn.exec_driver_sql("SELECT COUNT(*) FROM integrations").scalar() == 0
+    eng.dispose()
+
+
+def test_0005_downgrade_gives_the_older_code_its_metadata_row_back(tmp_path):
+    eng = _database_at(tmp_path, "0005")
+    with write_transaction(eng) as conn:
+        _old_token(conn, 1, "a", client="contrib", expires_at="2099-01-01T00:00:00Z")
+        _old_token(conn, 2, "b")
+        migrate.command.downgrade(migrate._alembic_config(conn), "0004")
+        meta = conn.exec_driver_sql("SELECT config, status FROM integrations WHERE name='ingest_token_meta'").one()
+    assert json.loads(meta[0]) == {"1": {"client": "contrib", "expires_at": "2099-01-01T00:00:00Z"}} and meta[1] == "internal"
     eng.dispose()
 
 

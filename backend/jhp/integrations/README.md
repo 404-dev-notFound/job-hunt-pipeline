@@ -13,4 +13,11 @@ Rules: everything a source produces lands in `inbox` as a `NormalizedPosting`; e
 requests is untrusted data; the API process makes no outbound call (`scripts/check_egress.py`), all network work is in
 `jhp.worker.handlers.integrations` through `safe_http.SafeFetcher` (public IPs only, pinned, capped, no blind redirects).
 
+Gmail sync position (`gmail_cursor`, stored in the internal row `gmail_state`): a poll reads at most 100 messages and
+lists at most 5 pages; the next poll continues where it stopped. A temporary failure (429, 5xx, network) delays a
+message, never drops it; a message that keeps failing while others can be read is given up after 5 tries.
+
+Apollo credits: a reveal reserves one credit and one contact slot first. A refused or unsent request gives both back; a
+request that went out without a usable answer keeps the credit counted (Apollo may have charged) and frees the slot.
+
 Run the tests (from `backend/`): `python -m pytest tests/integrations -q -p no:cacheprovider`.
