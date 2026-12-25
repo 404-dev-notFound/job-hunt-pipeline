@@ -37,6 +37,14 @@ def _exhausted(step_name: str, job_id_column):
     return select(func.count()).where(s.c.job_id == job_id_column, _counted(step_name)).scalar_subquery() >= MAX_EVALUATE_FAILURES
 
 
+def _has_failed(step_name: str, job_id_column):
+    """SQL sort key: jobs without a failed attempt come first, so however many jobs wait in backoff, they cannot fill the
+    candidate window and keep a fresh job from ever being planned."""
+    s = tables.run_steps
+    return exists().where(and_(s.c.job_id == job_id_column, s.c.name == step_name, s.c.status == "failed",
+                               s.c.error_code.not_in(TRANSIENT_CODES)))
+
+
 def _fresh_first(candidates: list[str], failed: dict, now: datetime) -> list[str]:
     """Jobs that are due, those with fewer failed attempts first (oldest first among equals): a poison posting cannot keep
     a good newer one out of the window."""
@@ -68,7 +76,7 @@ class SqlPipelineReads:
         with self.engine.connect() as conn:
             candidates = [r.job_id for r in conn.execute(
                 select(j.c.job_id).where(j.c.status == "Needs scoring", ~_exhausted("triage", j.c.job_id))
-                .order_by(j.c.created_at, j.c.job_id).limit(limit * CANDIDATE_FACTOR if now else limit)).all()]
+                .order_by(_has_failed("triage", j.c.job_id), j.c.created_at, j.c.job_id).limit(limit * CANDIDATE_FACTOR if now else limit)).all()]
             if not candidates or now is None:
                 return candidates[:limit]
             failed = {r.job_id: (r.n, from_iso(r.last)) for r in conn.execute(
@@ -93,7 +101,7 @@ class SqlPipelineReads:
         with self.engine.connect() as conn:
             candidates = [r.job_id for r in conn.execute(
                 select(j.c.job_id).where(j.c.status == "Queued", ~evaluated, ~_exhausted("evaluate", j.c.job_id))
-                .order_by(j.c.created_at, j.c.job_id).limit(limit * CANDIDATE_FACTOR)).all()]
+                .order_by(_has_failed("evaluate", j.c.job_id), j.c.created_at, j.c.job_id).limit(limit * CANDIDATE_FACTOR)).all()]
             if not candidates:
                 return []
             failed = {r.job_id: (r.n, from_iso(r.last)) for r in conn.execute(
