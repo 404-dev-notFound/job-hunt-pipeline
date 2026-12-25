@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Protocol, runtime_checkable
+from typing import Literal, Protocol, runtime_checkable
 
 from contracts.models import NormalizedPosting, ScanSource
 
@@ -50,14 +50,23 @@ class DocView:
     sha256: str | None
 
 
+@dataclass(frozen=True)
+class ExhaustedJob:
+    """A job whose triage or evaluate attempts are used up, and what they ended in."""
+
+    job_id: str
+    unusable: int  # the model answered, but not with something that can be used
+    no_answer: int  # timeouts and runs that died while waiting
+
+
 @runtime_checkable
 class PipelineReads(Protocol):
     """Read-only queries over tables other packages own (jobs, contacts, documents, sources)."""
 
     def jobs_needing_scoring(self, limit: int, now: datetime | None = None) -> list[str]: ...
 
-    def jobs_triage_exhausted(self, limit: int) -> list[str]:
-        """`Needs scoring` jobs whose triage failed 3 times (counted attempts), so they are never planned again."""
+    def jobs_exhausted(self, step_name: Literal["triage", "evaluate"], limit: int) -> list[ExhaustedJob]:
+        """Jobs still waiting for `step_name` that are out of attempts, so they are never planned again."""
         ...
 
     def jobs_needing_evaluation(self, limit: int, now: datetime) -> list[str]:

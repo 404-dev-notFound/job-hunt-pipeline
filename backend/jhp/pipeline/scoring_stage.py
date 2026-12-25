@@ -1,7 +1,10 @@
 """Runbook step 6 (score) and select_top: triage, then evaluate, then pick the jobs to prepare."""
 from __future__ import annotations
 
+from typing import Literal
+
 from contracts.models import Profile
+from jhp.pipeline.ports import ExhaustedJob
 from jhp.pipeline.steps import Skip, StepRunner
 
 PENDING_OPEN = ("pending", "running", "failed")
@@ -27,14 +30,28 @@ async def _work_jobs(ctx: StepRunner, name: str, action, count_key: str) -> None
             ctx.store.add_counts(ctx.run.id, {count_key: 1})
 
 
+def _give_up_note(name: str, job: ExhaustedJob) -> str:
+    what = "triage" if name == "triage" else "evaluation"
+    if job.no_answer > job.unusable:
+        why = f"the AI provider gave no answer in time ({job.no_answer} of {job.no_answer + job.unusable} attempts)"
+    else:
+        why = "the posting could not be scored"
+    return f"{what} failed repeatedly: {why}; not retried automatically"
+
+
+def _park_exhausted(ctx: StepRunner, name: Literal["triage", "evaluate"]) -> None:
+    """Visible, not silent: a job that is out of attempts leaves the queue with its reason in the status history. When the
+    user sets it back to `Needs scoring` (JobsRepo.set_status with source `user`) the attempts start again from zero."""
+    for job in ctx.svc.reads.jobs_exhausted(name, EXHAUSTED_BATCH):
+        ctx.svc.jobs.set_status(job.job_id, "Below threshold", "system", _give_up_note(name, job))
+        ctx.notes.append(f"{name} gave up on {job.job_id}")
+
+
 async def triage(ctx: StepRunner, profile: Profile) -> None:
     cap = profile.max_score_per_run
 
     def plan():
-        for job_id in ctx.svc.reads.jobs_triage_exhausted(EXHAUSTED_BATCH):
-            # Visible, not silent: the job leaves the scoring queue with its reason (the user can move it back by hand).
-            ctx.svc.jobs.set_status(job_id, "Below threshold", "system", "triage failed repeatedly: the posting could not be scored")
-            ctx.notes.append(f"triage gave up on {job_id}")
+        _park_exhausted(ctx, "triage")
         _plan(ctx, "triage", cap, ctx.svc.reads.jobs_needing_scoring(cap, ctx.svc.clock.now()))
 
     await ctx.step("triage_plan", plan)
@@ -45,6 +62,7 @@ async def evaluate(ctx: StepRunner, profile: Profile) -> None:
     cap = profile.max_score_per_run
 
     def plan():
+        _park_exhausted(ctx, "evaluate")
         triaged = [s.job_id for s in ctx.store.steps_for_run(ctx.run.id) if s.name == "triage" and s.status == "succeeded"]
         queued = [j for j in triaged if ctx.svc.reads.job_status(j) == "Queued"]
         # Also Queued jobs from earlier runs that never got an evaluation (it failed, or the run stopped first).
