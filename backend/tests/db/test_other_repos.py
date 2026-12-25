@@ -61,6 +61,9 @@ def test_documents_add_list_get(engine, job):
     assert len(repo.all_for_export()) == 2
     with pytest.raises(NotFoundError):
         repo.list_for_job("J-0404")
+    for kind, path in (("answers_md", "a.md"), ("tailored_pdf", "old.pdf"), ("tailored_tex", "new.tex"), ("tailored_pdf", "new.pdf")):
+        repo.add(DocumentCreate(job_id=job, kind=kind, path=f"applications/J-0001/{path}", sha256="a" * 64, size=1, mime="text/plain"))
+    assert [d.file_name for d in repo.list_for_job(job)] == ["new.pdf", "new.tex", "a.md"]  # the PDF is what the user applies with
     with pytest.raises(NotFoundError):
         repo.add(DocumentCreate(job_id="J-0404", kind="answers_md", path="a.md", sha256="c" * 64, size=1, mime="text/markdown"))
 

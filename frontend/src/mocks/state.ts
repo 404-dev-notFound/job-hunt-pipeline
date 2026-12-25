@@ -81,8 +81,8 @@ export function freshState(): MockState {
     baseCv: { ...fixtures.baseCv },
     contacts: [{ ...fixtures.contact }],
     documents: [
-      doc(13, "tailored_tex", "cv.tex", "application/x-tex"),
-      doc(14, "tailored_pdf", "cv.pdf", "application/pdf"),
+      doc(14, "tailored_pdf", "Alex_Example_Acme_ML_Engineer.pdf", "application/pdf"),
+      doc(13, "tailored_tex", "Alex_Example_Acme_ML_Engineer.tex", "application/x-tex"),
       doc(15, "answers_md", "answers.md", "text/markdown"),
       doc(16, "outreach_md", "outreach.md", "text/markdown"),
     ],

@@ -17,7 +17,7 @@ FACTS = [
     card("experience", {"employer": "Northwind & Sons Ltd", "title": "Data Engineer", "start": "2022-01", "end": None, "location": "Springfield"}),
     card("bullet", {"text": "Cut failed runs by 35% across 40 jobs.", "employer": "Northwind & Sons Ltd"}),
     card("bullet", {"text": "Wrote runbooks for the team.", "entry": "Data Engineer | Northwind & Sons Ltd"}),
-    card("bullet", {"text": "Unassigned bullet that must not appear."}),
+    card("bullet", {"text": "Names no employer: belongs to the entry above."}),
     card("education", {"institution": "Fabrikam State University", "degree": "B.S. Information Systems", "start": "2015", "end": "2019"}),
     card("skill", {"name": "Python"}),
     card("skill", {"name": "C#"}),
@@ -28,10 +28,10 @@ FACTS = [
 def test_bootstrap_builds_safe_slotted_tex_from_confirmed_facts_only():
     tex = bootstrap_base_tex(FACTS)
     assert scan_tex(tex) == []
-    assert "Rejected skill" not in tex and "Unassigned bullet" not in tex
+    assert "Rejected skill" not in tex and "Names no employer" in tex
     assert r"Northwind \& Sons Ltd" in tex and r"Cut failed runs by 35\% across 40 jobs." in tex and "Jan 2022 - Present" in tex
     smap = parse_slots(tex)
-    assert [e.id for e in smap.entries][:1] == ["exp-0"] and len(smap.entries[0].bullets) == 2
+    assert [e.id for e in smap.entries][:1] == ["exp-0"] and len(smap.entries[0].bullets) == 3
     assert smap.skills[0].items == ("Python", r"C#") or smap.skills[0].items == ("Python", "C#")
     assert render_payload(smap, identity_payload(smap, 1)) == tex
 

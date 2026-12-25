@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ApiError } from "@/api/client";
 import type { CvChange, FactCard, GuardCheck } from "@/api/generated/types";
 import { useCvDiff, useFacts, useGuardReport, usePatchFact } from "@/api/hooks";
 import { EvidenceLine } from "@/components/app/primitives";
@@ -13,12 +14,29 @@ export type GuardState =
   | { kind: "blocked"; message: string }
   | { kind: "supported"; factIds: number[] }
   | { kind: "needs-fact"; facts: FactCard[] }
+  | { kind: "removed" }
   | { kind: "new-claim" };
+
+/** Why this job got the base CV, from the machine codes of the guard report (backend/jhp/cv/builder.py and base_cv.py). */
+export function baseCvReason(checks: readonly GuardCheck[]): string {
+  const has = (...codes: string[]) => checks.some((c) => codes.includes(c.code));
+  if (has("generated_cv_used", "base_compile_failed")) return "Your LaTeX file did not compile here, so the CV was not tailored.";
+  if (has("no_base_cv")) return "There is no base CV to tailor yet.";
+  if (has("not_tailored")) return "This CV was rebuilt without the AI, so it is your base CV.";
+  if (has("slots_unsupported")) return "Your base CV was used: this file has no bullets the app can edit.";
+  if (has("no_confirmed_facts")) return "Your base CV was used: there are no confirmed facts to tailor with.";
+  if (has("llm_failed", "bad_output")) return "Your base CV was used: the AI did not give a usable answer.";
+  if (has("no_changes")) return "Your base CV was used: the AI proposed no changes for this job.";
+  const blocked = new Set(checks.filter((c) => c.severity === "block" && c.slot_id).map((c) => c.slot_id)).size;
+  if (has("too_many_fallbacks") && blocked > 0) return `Your base CV was used: the fact check blocked ${blocked} of the AI's edits.`;
+  return "Your base CV was used: the tailored version did not pass the final checks.";
+}
 
 /** Derives the fact-guard chip of one suggestion from the guard report and the confirmed facts. */
 export function guardStateOf(change: CvChange, checks: GuardCheck[], facts: FactCard[]): GuardState {
   const block = checks.find((c) => c.severity === "block" && c.slot_id === change.slot_id);
   if (block) return { kind: "blocked", message: block.message };
+  if (change.after == null) return { kind: "removed" };
   const ids = change.fact_ids ?? [];
   if (ids.length === 0) return { kind: "new-claim" };
   const unconfirmed = ids.map((id) => facts.find((f) => f.id === id)).filter((f): f is FactCard => !f || f.status !== "confirmed");
@@ -29,6 +47,7 @@ function Chip({ state }: { state: GuardState }) {
   if (state.kind === "blocked") return <Badge tone="danger">Blocked: {state.message}</Badge>;
   if (state.kind === "supported") return <Badge tone="success">Supported by your confirmed facts ({state.factIds.map((i) => `#${i}`).join(", ")})</Badge>;
   if (state.kind === "needs-fact") return <Badge tone="warning">New claim, confirm the fact behind it</Badge>;
+  if (state.kind === "removed") return <Badge tone="neutral">Left out for this job</Badge>;
   return <Badge tone="warning">New claim, needs your confirmation</Badge>;
 }
 
@@ -36,7 +55,7 @@ function Hunk({ change, state, decision, onDecide }: { change: CvChange; state: 
   const patch = usePatchFact();
   const { toast } = useAnnouncer();
   const [confirmedClaim, setConfirmedClaim] = useState(false);
-  const canAccept = state.kind === "supported" || (state.kind === "new-claim" && confirmedClaim);
+  const canAccept = state.kind === "supported" || state.kind === "removed" || (state.kind === "new-claim" && confirmedClaim);
   return (
     <li className="flex flex-col gap-2 py-4" data-slot={change.slot_id}>
       <div className="flex flex-wrap items-center gap-2">
@@ -49,7 +68,7 @@ function Hunk({ change, state, decision, onDecide }: { change: CvChange; state: 
         <div className="rounded-control bg-surface-2 p-2"><p className="text-meta font-medium text-text-secondary">Before</p><p className="line-through decoration-text-muted">{change.before ?? "(empty)"}</p></div>
         <div className="rounded-control bg-accent-subtle p-2"><p className="text-meta font-medium text-accent-text">After</p><p>{change.after ?? "(removed)"}</p></div>
       </div>
-      <EvidenceLine>{(change.fact_ids ?? []).length ? `Based on fact ${(change.fact_ids ?? []).map((i) => `#${i}`).join(", ")}.` : "No fact backs this wording yet."}</EvidenceLine>
+      {state.kind === "removed" ? null : <EvidenceLine>{(change.fact_ids ?? []).length ? `Based on fact ${(change.fact_ids ?? []).map((i) => `#${i}`).join(", ")}.` : "No fact backs this wording yet."}</EvidenceLine>}
       {state.kind === "needs-fact" ? (
         <div className="flex flex-wrap gap-2">
           {state.facts.map((f) => (
@@ -113,12 +132,13 @@ export function Suggestions({ jobId }: { jobId: string | undefined }) {
     <Card aria-labelledby="suggest-heading">
       <h2 id="suggest-heading" className="text-base font-medium">AI suggestions for {jobId}</h2>
       <p className="mt-1 text-text-secondary">Each change is checked against your confirmed facts. Accepting records your review in this browser; nothing is sent anywhere.</p>
-      {diff.data?.base_used ? <p role="note" className="mt-2 text-warning">The base CV was used because the tailored version failed its checks.</p> : null}
+      {diff.data?.base_used && !guard.isLoading ? <p role="note" className="mt-2 text-warning">{baseCvReason(checks)}</p> : null}
       {diff.isLoading ? <p role="status" className="mt-2 text-text-muted">Loading suggestions</p> : null}
-      {diff.isSuccess && changes.length === 0 ? <p className="mt-2">No changes were suggested for this job.</p> : null}
+      {diff.error instanceof ApiError && diff.error.status === 404 ? <p className="mt-2">No CV has been prepared for this job yet.</p> : null}
+      {diff.data && !diff.data.base_used && changes.length === 0 ? <p className="mt-2">Only the order changed: the bullets that matter most for this job come first.</p> : null}
       <ul className="mt-2 divide-y divide-border">
         {changes.map((change) => (
-          <Hunk key={change.slot_id} change={change} state={guardStateOf(change, checks, facts.data ?? [])} decision={decisions[change.slot_id]} onDecide={(d) => setDecisions({ ...decisions, [change.slot_id]: d })} />
+          <Hunk key={`${change.slot_id}:${change.before === null}`} change={change} state={guardStateOf(change, checks, facts.data ?? [])} decision={decisions[change.slot_id]} onDecide={(d) => setDecisions({ ...decisions, [change.slot_id]: d })} />
         ))}
       </ul>
     </Card>

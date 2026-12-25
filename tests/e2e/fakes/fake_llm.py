@@ -87,7 +87,7 @@ def parsed_cv_for(req: LLMRequest) -> dict[str, Any]:
 
 
 ENTRY_LINE = re.compile(r"^entry (\S+):", re.MULTILINE)
-BULLET_LINE = re.compile(r"^  (\S+): (.+)$", re.MULTILINE)
+BULLET_LINE = re.compile(r"^  (\S+)(?: \[fact \d+\])?: (.+)$", re.MULTILINE)
 
 
 def tailor_for(req: LLMRequest) -> dict[str, Any]:

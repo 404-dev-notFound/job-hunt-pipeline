@@ -12,7 +12,10 @@ deterministic renderer escapes and substitutes it; the fact gate and `cv_guard` 
 | Fact gate and claim extraction | `cv/fact_gate.py`, `cv/claims.py` |
 | Structure guard (legacy `backend/cv_guard.py` port) | `cv/cv_guard.py` |
 | Facts: cards, quote check, confirm rules | `cv/facts.py`, `cv/parse.py` |
-| Tailoring (`CvBuilder`), bootstrap base for PDF/DOCX users | `cv/builder.py`, `cv/bootstrap.py` |
+| Tailoring (`CvBuilder`) | `cv/builder.py` |
+| Which entry owns a bullet, key spellings, dates | `cv/fact_groups.py` |
+| Generated CV for PDF/DOCX users; page fit; fallback when a user's file does not compile | `cv/bootstrap.py`, `cv/base_cv.py` |
+| Rebuild the CVs of prepared jobs (`python -m jhp.cv.regenerate [--tailor] [--job J-0001]`) | `cv/regenerate.py` |
 | Drafts: answers, outreach (<=120 words), optional cover | `drafts/service.py`, `drafts/grounding.py`, `drafts/sheet.py` (fact sheet), prompts in `llm/prompts/*.j2` |
 | Draft again without scoring: `docker compose exec worker python -m jhp.drafts.redraft J-0001` | `drafts/redraft.py` |
 | Spool client / render service | `cv/render_client.py` / `render/watcher.py` |

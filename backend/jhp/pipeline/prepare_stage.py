@@ -53,7 +53,7 @@ def write_launch_page(svc: Services, view: JobView, folder_name: str) -> None:
     """launch.html from the job's current drafts, contacts and CV; a new document row only when the page changed."""
     folder = folders.ensure_folder(svc.workspace, folder_name)
     docs = svc.reads.documents(view.job_id)
-    cv_href = next((Path(d.path).name for d in docs if d.kind == "tailored_pdf" and d.path.startswith(folder_name + "/")), None)
+    cv_href = next((Path(d.path).name for d in reversed(docs) if d.kind == "tailored_pdf" and d.path.startswith(folder_name + "/")), None)
     html = build_launch_html(view, svc.reads.contacts(view.job_id), _read_text(folder / "answers.md"), cv_href)
     data = _atomic_write(folder / LAUNCH_FILE, html)
     digest = hashlib.sha256(data).hexdigest()

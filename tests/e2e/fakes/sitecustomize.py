@@ -7,7 +7,7 @@ if os.environ.get("JHP_E2E_FAKES") == "1":
     import jhp.llm.factory as factory
     from fake_llm import ScriptedProvider
 
-    def build_provider(provider_id, models, *, secrets, egress):
+    def build_provider(provider_id, models, *, secrets, egress, governor=None):
         return ScriptedProvider(models=models, secrets=secrets, egress=egress)
 
     factory.build_provider = build_provider

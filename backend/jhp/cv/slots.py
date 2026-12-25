@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 
 from contracts.models import EntryEdit, SkillsEdit, SlotText, TailoredCV
 
-from jhp.cv.latex_text import brace_group, escape_latex, latex_to_text, mask_comments
+from jhp.cv.latex_text import UnrenderableText, brace_group, escape_latex, latex_to_text, mask_comments
 
 DEFAULT_ITEM_MACROS = frozenset({"resumeItem", "resumeSubItem", "cvlistitem"})
 DEFAULT_HEADER_MACROS = {"resumeSubheading": 4, "resumeSubSubheading": 2, "resumeProjectHeading": 2, "cventry": 6}
@@ -272,10 +272,28 @@ def _summary_slot(masked: str, tex: str, region: tuple[int, int]) -> Slot | None
     return Slot("summary-0", "summary", None, (lo, hi), (lo, hi), text)
 
 
+def _split_outside_brackets(raw: str, sep: str) -> list[str]:
+    """Split at `sep` except inside (...): `Transformers (BERT, ViT)` is one skill."""
+    parts, depth, last, i = [], 0, 0, 0
+    while i < len(raw):
+        if raw.startswith(sep, i) and depth <= 0:
+            parts.append(raw[last:i])
+            i = last = i + len(sep)
+            continue
+        depth += {"(": 1, ")": -1}.get(raw[i], 0)
+        i += 1
+    return [*parts, raw[last:]]
+
+
 def _split_items(raw: str) -> tuple[tuple[str, ...], str]:
-    sep = max(SEPARATORS, key=lambda s: (raw.count(s), -SEPARATORS.index(s)))
-    sep = sep if raw.count(sep) else ", "
-    return tuple(p.strip() for p in raw.split(sep) if p.strip()), sep
+    if raw.count("(") != raw.count(")"):
+        split = str.split
+    else:
+        split = _split_outside_brackets
+    counts = {s: len(split(raw, s)) for s in SEPARATORS}
+    sep = max(SEPARATORS, key=lambda s: (counts[s], -SEPARATORS.index(s)))
+    sep = sep if counts[sep] > 1 else ", "
+    return tuple(p.strip() for p in split(raw, sep) if p.strip()), sep
 
 
 def _skills_slots(b: _Builder, region: tuple[int, int]) -> None:
@@ -386,6 +404,44 @@ def payload_to_edits(smap: SlotMap, payload: TailoredCV) -> Edits:
         skills={s.slot_id: tuple(s.items) for s in payload.skills},
         entries=entries,
     )
+
+
+def as_slot_text(text: str) -> str:
+    """`text` spelled the way slots show it (plain hyphens and quotes). A model copies a fact with the typography of the
+    user's CV, and a word-for-word copy must count as unchanged."""
+    try:
+        return latex_to_text(escape_latex(text))
+    except UnrenderableText:
+        return text  # the gate reports it
+
+
+def in_slot_spelling(payload: TailoredCV) -> TailoredCV:
+    def one(s: SlotText) -> SlotText:
+        text = as_slot_text(s.text)
+        return s.model_copy(update={"text": text if len(text) <= MAX_SLOT_TEXT else s.text})
+
+    return TailoredCV(
+        summary=one(payload.summary) if payload.summary else None,
+        entries=[EntryEdit(entry_id=e.entry_id, bullets=[one(b) for b in e.bullets], dropped_slot_ids=list(e.dropped_slot_ids)) for e in payload.entries],
+        skills=[SkillsEdit(slot_id=s.slot_id, items=[as_slot_text(i) for i in s.items]) for s in payload.skills],
+    )
+
+
+def without_longer_text(smap: SlotMap, payload: TailoredCV) -> TailoredCV:
+    """The payload with every wording longer than its base text undone and added bullets removed: order and drops stay."""
+    entries = []
+    for entry in payload.entries:
+        kept = []
+        for b in entry.bullets:
+            base = smap.slot(b.slot_id) if b.slot_id else None
+            if base is not None:
+                fits = len(b.text) <= len(base.text) or len(base.text) > MAX_SLOT_TEXT
+                kept.append(b if fits else SlotText(slot_id=b.slot_id, text=base.text, fact_ids=b.fact_ids))
+        entries.append(EntryEdit(entry_id=entry.entry_id, bullets=kept, dropped_slot_ids=list(entry.dropped_slot_ids)))
+    summary = payload.summary
+    if summary and smap.summary and len(summary.text) > len(smap.summary.text):
+        summary = None
+    return TailoredCV(summary=summary, entries=entries, skills=list(payload.skills))
 
 
 def render_payload(smap: SlotMap, payload: TailoredCV) -> str:
