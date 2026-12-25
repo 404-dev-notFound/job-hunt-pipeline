@@ -65,3 +65,21 @@ def alex_cards(first_id: int = 1) -> list[FactCard]:
             quote = SKILL_QUOTES[key] + ", ".join(items) if key in SKILL_QUOTES else None
         cards.append(FactCard(id=first_id + n, kind=kind, data=data, status="confirmed", provenance="cv_quote", source_quote=quote, ord=n))
     return cards
+
+
+_CLAUSES = (
+    ", documented for the support desk and reviewed with two senior engineers before every monthly release of the service",
+    ", with dashboards that show daily volume, error classes and response times to the operations and compliance teams",
+    ", after comparing three designs in a short written study that the group still uses when it plans similar work",
+)
+
+
+def alex_long_cards() -> list[FactCard]:
+    """The same 44 facts with longer bullets under the jobs and projects: some ten lines too many for one page, even in the smallest layout."""
+    out, n = [], 0
+    for card in alex_cards():
+        if card.kind == "bullet" and 6 <= card.id <= 30 and card.id % 3:
+            card = card.model_copy(update={"data": {"text": card.data["text"] + _CLAUSES[n % len(_CLAUSES)]}})
+            n += 1
+        out.append(card)
+    return out

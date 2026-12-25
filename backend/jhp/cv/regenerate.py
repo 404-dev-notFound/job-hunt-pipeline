@@ -29,6 +29,7 @@ class Rebuilt:
     job_id: str
     flag: str
     pdf: bool
+    pages: int | None = None
 
 
 def prepared_jobs(engine: Engine) -> list[str]:
@@ -52,7 +53,7 @@ async def regenerate(cv: CvPipeline, job_ids: Iterable[str], *, tailor: bool, re
         except Exception as exc:
             done.append(Rebuilt(job_id, f"failed: {type(exc).__name__}", False))
         else:
-            done.append(Rebuilt(job_id, "base_used" if result.base_used else "tailored", result.pdf_document_id is not None))
+            done.append(Rebuilt(job_id, "base_used" if result.base_used else "tailored", result.pdf_document_id is not None, result.guard_report.pages))
     return done
 
 
@@ -77,6 +78,12 @@ def _wire() -> Wired:
     return engine, svc.cv, refresh
 
 
+def _pdf_note(row: Rebuilt) -> str:
+    if not row.pdf:
+        return "no PDF"
+    return f"PDF ready ({row.pages} page{'' if row.pages == 1 else 's'})"
+
+
 def _job_id(text: str) -> str:
     if not re.fullmatch(r"J-\d{4,}", text):
         raise argparse.ArgumentTypeError("a job id looks like J-0001")
@@ -96,7 +103,7 @@ def main(argv: Sequence[str] | None = None, wire: Callable[[], Wired] = _wire) -
         print(f"{job_id}: skipped (not prepared, or you already acted on it)")
     rows = asyncio.run(regenerate(cv, [j for j in wanted if j in allowed], tailor=args.tailor, refresh=refresh))
     for row in rows:
-        print(f"{row.job_id}: {row.flag}, {'PDF ready' if row.pdf else 'no PDF'}")
+        print(f"{row.job_id}: {row.flag}, {_pdf_note(row)}")
     return 1 if refused or any(not row.pdf for row in rows) else 0
 
 

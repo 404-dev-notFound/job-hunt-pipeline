@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 from contracts.models import FactCard
@@ -19,14 +20,23 @@ from contracts.models import FactCard
 from jhp.cv import fact_groups as fg
 from jhp.cv.latex_text import MAX_CODEPOINT, escape_latex
 
-STANDARD, COMPACT = "standard", "compact"
-DENSITIES = (STANDARD, COMPACT)  # tried in this order until the CV fits its page target
+STANDARD, COMPACT = "standard layout", "10pt text"
+_TWO_LINES = r"\item[] \textbf{#1} \hfill #2 \\ \textit{#3} \hfill \textit{#4}"
+_ONE_LINE = r"\item[] \textbf{#1}, \textit{#3} \hfill \textit{#4}\quad #2"
+_HALF_POINT = r"\renewcommand{\normalsize}{\fontsize{10.5}{12.6}\selectfont}"  # the article class has only 10, 11 and 12pt
 _LAYOUT = {
-    STANDARD: {"SIZE": "11pt", "MARGIN": "0.7in", "FONT": "charter", "LINES": "1", "SECTION": "9pt", "ENTRY": "4pt", "ITEM": "1pt",
-               "HEADING": r"\item[] \textbf{#1} \hfill #2 \\ \textit{#3} \hfill \textit{#4}"},
-    COMPACT: {"SIZE": "10pt", "MARGIN": "0.45in", "FONT": "mathptmx", "LINES": "0.95", "SECTION": "4pt", "ENTRY": "1pt", "ITEM": "0pt",
-              "HEADING": r"\item[] \textbf{#1}, \textit{#3} \hfill \textit{#4}\quad #2"},
+    STANDARD: {"SIZE": "11pt", "BODY": "", "MARGIN": "0.7in", "FONT": "charter", "LINES": "1", "SECTION": "9pt", "ENTRY": "4pt", "ITEM": "1pt",
+               "NOTE": r"\small", "HEADING": _TWO_LINES},
+    "tighter spacing": {"SIZE": "11pt", "BODY": "", "MARGIN": "0.6in", "FONT": "charter", "LINES": "1", "SECTION": "6pt", "ENTRY": "2pt", "ITEM": "0pt",
+                        "NOTE": r"\small", "HEADING": _TWO_LINES},
+    "narrow margins": {"SIZE": "11pt", "BODY": "", "MARGIN": "0.5in", "FONT": "charter", "LINES": "0.95", "SECTION": "4pt", "ENTRY": "1pt", "ITEM": "0pt",
+                       "NOTE": r"\small", "HEADING": _ONE_LINE},
+    "10.5pt text": {"SIZE": "10pt", "BODY": _HALF_POINT, "MARGIN": "0.5in", "FONT": "mathptmx", "LINES": "0.95", "SECTION": "4pt", "ENTRY": "1pt",
+                    "ITEM": "0pt", "NOTE": r"\normalsize", "HEADING": _ONE_LINE},
+    COMPACT: {"SIZE": "10pt", "BODY": "", "MARGIN": "0.5in", "FONT": "mathptmx", "LINES": "0.95", "SECTION": "3pt", "ENTRY": "0pt", "ITEM": "0pt",
+              "NOTE": r"\normalsize", "HEADING": _ONE_LINE},
 }
+DENSITIES = tuple(_LAYOUT)  # roomiest first. Text is never below 10pt and margins never below 0.5in
 PREAMBLE = r"""\documentclass[@SIZE@,letterpaper]{article}
 \usepackage[margin=@MARGIN@]{geometry}
 \usepackage[T1]{fontenc}
@@ -41,13 +51,14 @@ PREAMBLE = r"""\documentclass[@SIZE@,letterpaper]{article}
 \setlength{\parindent}{0pt}
 \raggedbottom
 \linespread{@LINES@}
+@BODY@
 \titleformat{\section}{\large\bfseries}{}{0pt}{}[\titlerule]
 \titlespacing*{\section}{0pt}{@SECTION@}{2pt}
 \newcommand{\resumeItem}[1]{\item{}#1}
 \newcommand{\resumeSubheading}[4]{@HEADING@}
 \newcommand{\resumeEntry}[2]{\item[] \textbf{#1} \hfill #2}
 \newcommand{\resumePlainEntry}[2]{\item[] #1 \hfill #2}
-\newcommand{\resumeNote}[1]{\\ {\small #1}}
+\newcommand{\resumeNote}[1]{\\ {@NOTE@ #1}}
 \newcommand{\resumeSubHeadingListStart}{\begin{itemize}[leftmargin=0pt, label={}, topsep=0pt, parsep=0pt, itemsep=@ENTRY@]}
 \newcommand{\resumeSubHeadingListEnd}{\end{itemize}}
 \newcommand{\resumeItemListStart}{\begin{itemize}[leftmargin=0.18in, label=\textbullet, topsep=@ITEM@, parsep=0pt, itemsep=@ITEM@]}
@@ -57,6 +68,7 @@ SECTIONS = (("experience", "Experience"), ("education", "Education"), ("project"
             ("certification", "Certifications"), ("award", "Awards"), ("language", "Spoken Languages"))
 CONTACT_FIELDS = ("name", "location", "email", "phone")
 SUMMARY_KEYS = ("summary", "profile", "objective", "about")
+_ENTRY_IDS = {"experience": "exp", "project": "proj"}  # as jhp.cv.slots numbers them
 ITEM_KEYS = frozenset({"items", "skills", "list", "values", "name", "skill", "keywords"})
 LABEL_KEYS = ("category", "label", "group", "name")
 ACRONYMS = {w.lower(): w for w in ("AI", "ML", "LLM", "LLMs", "NLP", "MLOps", "DevOps", "SQL", "API", "APIs", "AWS", "GCP", "CI", "CD",
@@ -116,11 +128,22 @@ def _notes(data: dict[str, Any], used: Sequence[str]) -> str:
     return "; ".join(p for p in free + named if p)
 
 
+@dataclass(frozen=True)
+class GeneratedCv:
+    """The .tex and where its lines come from, so that jhp.cv.fit can leave facts out and name them."""
+
+    tex: str
+    sources: dict[str, tuple[int, ...]]  # a bullet, skills or section line -> the ids of the facts printed there
+    recency: dict[str, int]  # slot entry id of a job or project -> fact_groups.recency
+
+
 class _Cv:
     def __init__(self, cards: Sequence[FactCard]) -> None:
         self.cards = cards
         self.groups = fg.group_bullets(cards)
         self.printed: set[str] = set()
+        self.sources: dict[str, tuple[int, ...]] = {}
+        self.recency: dict[str, int] = {}
 
     def kind(self, kind: str) -> list[tuple[int, FactCard]]:
         return [(i, c) for i, c in enumerate(self.cards) if c.kind == kind and c.status == "confirmed"]
@@ -133,8 +156,12 @@ class _Cv:
             key = " ".join(text.casefold().split())
             if self.cards[i].status == "confirmed" and _e(text) and key not in self.printed:
                 self.printed.add(key)
+                self.source(_item(_e(text)), [self.cards[i]])
                 out.append(_e(text))
         return out
+
+    def source(self, line: str, cards: Sequence[FactCard]) -> None:
+        self.sources[line] = tuple(dict.fromkeys(c.id for c in cards if c.id is not None))
 
     def entry(self, index: int, left: Sequence[str], right: Sequence[str], used: Sequence[str]) -> str:
         """`left`/`right`: first and second line. Empty first cells move up, so no line ever starts blank."""
@@ -152,8 +179,12 @@ class _Cv:
         lines = [head + (f"\\resumeNote{{{note}}}" if note else "")]
         bullets = self.bullets(self.groups.owned.get(index, []))
         if bullets:
-            lines += [r"\resumeItemListStart", *(f"\\resumeItem{{{b}}}" for b in bullets), r"\resumeItemListEnd"]
+            lines += [r"\resumeItemListStart", *map(_item, bullets), r"\resumeItemListEnd"]
         return "\n".join(lines)
+
+
+def _item(text: str) -> str:
+    return f"\\resumeItem{{{text}}}"
 
 
 def _date_keys(card: FactCard) -> list[str]:
@@ -203,9 +234,11 @@ def _skill_label(card: FactCard, key: str) -> str:
     return _title(key)
 
 
-def _skill_lines(cv: _Cv) -> list[tuple[str, list[str]]]:
-    lines: list[tuple[str, list[str]]] = []
+def _skill_lines(cv: _Cv) -> list[tuple[str, list[str], list[FactCard]]]:
+    """(label, skills, the facts they come from) per line."""
+    lines: list[tuple[str, list[str], list[FactCard]]] = []
     singles: list[str] = []
+    single_cards: list[FactCard] = []
     for _, card in cv.kind("skill"):
         data = card.data
         lists = [k for k, v in data.items() if isinstance(v, (list, tuple))]
@@ -216,16 +249,20 @@ def _skill_lines(cv: _Cv) -> list[tuple[str, list[str]]]:
             if key == name_key or not items:
                 continue
             if name_key and len(lists) == 1 and key in lists:
-                lines.append((fg.text_of(data[name_key]), items))
+                lines.append((fg.text_of(data[name_key]), items, [card]))
             elif key in ITEM_KEYS:
                 singles.extend(x for x in items if x not in singles)
+                single_cards.append(card)
             else:
-                lines.append((_skill_label(card, key), items))
-    return lines + ([("Skills", singles)] if singles else [])
+                lines.append((_skill_label(card, key), items, [card]))
+    return lines + ([("Skills", singles, single_cards)] if singles else [])
 
 
 def _skills_section(cv: _Cv) -> str:
-    rows = [f"\\item \\textbf{{{_e(label)}:}} {', '.join(x for x in map(_e, items) if x)}" for label, items in _skill_lines(cv)]
+    rows = []
+    for label, items, cards in _skill_lines(cv):
+        rows.append(f"\\item \\textbf{{{_e(label)}:}} {', '.join(x for x in map(_e, items) if x)}")
+        cv.source(rows[-1], cards)
     if not rows:
         return ""
     return "\n".join([r"\begin{itemize}[leftmargin=0pt, label={}, topsep=0pt, parsep=0pt, itemsep=1pt]", *rows, r"\end{itemize}"])
@@ -240,12 +277,24 @@ def _languages_section(cv: _Cv) -> str:
     return ", ".join(parts)
 
 
+def section_line(title: str) -> str:
+    return f"\\section*{{{title}}}"
+
+
 def _section(title: str, body: str) -> str:
-    return f"\\section*{{{title}}}\n{body}\n" if body else ""
+    return f"{section_line(title)}\n{body}\n" if body else ""
 
 
-def _entries(cv: _Cv, kind: str) -> str:
-    entries = [e for i, _ in cv.kind(kind) if (e := ENTRY[kind](cv, i))]
+def _entries(cv: _Cv, kind: str, title: str) -> str:
+    entries, cards = [], []
+    for i, card in cv.kind(kind):
+        text = ENTRY[kind](cv, i)
+        if text:
+            if kind in _ENTRY_IDS:
+                cv.recency[f"{_ENTRY_IDS[kind]}-{len(entries)}"] = fg.recency(card)
+            entries.append(text)
+            cards += [card, *(cv.cards[b] for b in cv.groups.owned.get(i, []) if cv.cards[b].status == "confirmed")]
+    cv.source(section_line(title), cards)
     return "\n".join([r"\resumeSubHeadingListStart", *entries, r"\resumeSubHeadingListEnd"]) if entries else ""
 
 
@@ -267,10 +316,15 @@ def _additional(cv: _Cv) -> str:
         values = [fg.text_of(v) for v in card.data.values() if fg.text_of(v)]
         if values and not all(any(v.casefold() in p for p in cv.printed) for v in values):  # most metrics repeat a bullet
             rows.append(": ".join(_e(v) for v in values))
-    return "\n".join([r"\resumeItemListStart", *(f"\\resumeItem{{{r}}}" for r in rows if r), r"\resumeItemListEnd"]) if any(rows) else ""
+            cv.source(_item(rows[-1]), [card])
+    return "\n".join([r"\resumeItemListStart", *(_item(r) for r in rows if r), r"\resumeItemListEnd"]) if any(rows) else ""
 
 
 def bootstrap_base_tex(cards: Sequence[FactCard], density: str = STANDARD) -> str:
+    return generate_cv(cards, density).tex
+
+
+def generate_cv(cards: Sequence[FactCard], density: str = STANDARD) -> GeneratedCv:
     """Base .tex from the confirmed facts in `cards`. Pass every fact in stored order: unconfirmed ones are never printed
     but show where a bullet belongs. Raises ValueError when there is no confirmed name to put on the CV."""
     cv = _Cv(cards)
@@ -283,9 +337,9 @@ def bootstrap_base_tex(cards: Sequence[FactCard], density: str = STANDARD) -> st
     builders: dict[str, Callable[[_Cv], str]] = {"skill": _skills_section, "language": _languages_section}
     body = _header(cv, contact) + _section("Summary" if len(summary) >= MIN_SUMMARY else "Profile", summary)
     for kind, title in sorted(SECTIONS, key=lambda s: order[s[0]]):  # the order of the user's own CV
-        body += _section(title, builders[kind](cv) if kind in builders else _entries(cv, kind))
+        body += _section(title, builders[kind](cv) if kind in builders else _entries(cv, kind, title))
     body += _section("Additional Information", _additional(cv))
     preamble = PREAMBLE
     for name, value in _LAYOUT[density].items():
         preamble = preamble.replace(f"@{name}@", value)
-    return preamble + "\n\\begin{document}\n" + body + "\n\\end{document}\n"
+    return GeneratedCv(preamble + "\n\\begin{document}\n" + body + "\n\\end{document}\n", cv.sources, cv.recency)
