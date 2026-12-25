@@ -12,3 +12,9 @@ def test_notice_states_the_six_plain_claims():
     for phrase in ("stays on your machine", "job sites", "ai provider", "apollo", "gmail", "telemetry", "network log", "delete"):
         assert phrase in text, phrase
     assert len(PRIVACY_POINTS) == 6
+
+
+def test_the_notice_names_what_the_network_log_leaves_out():
+    point = next(p for p in PRIVACY_POINTS if "network log" in p)
+    assert "every" not in point.lower()
+    assert "careers page" in point and "pasted link" in point

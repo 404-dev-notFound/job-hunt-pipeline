@@ -31,7 +31,7 @@ First version meant for people other than the author. Draft: the date is set whe
 - **Browser extension** (off by default) that saves the job page you are looking at when you click it.
 - **Scoring.** Fixed rules first, then a cheap screening step, then a five-part evaluation with quoted evidence.
 - **Scheduler** with your own run times, catch-up after sleep, and limits on retries.
-- **Your data.** API keys encrypted at rest, a log of every host the app contacted, daily database backups, export to a
+- **Your data.** API keys encrypted at rest, a log of the hosts the app contacted, daily database backups, export to a
   zip file and "delete everything".
 - **Release workflow** that builds, scans, signs and publishes the images for `linux/amd64` and `linux/arm64`.
 
