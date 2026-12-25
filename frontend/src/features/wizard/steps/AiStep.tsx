@@ -59,6 +59,8 @@ export function AiStep() {
   const { toast, announce } = useAnnouncer();
   const [provider, setProvider] = useState<Provider>(ai.provider ?? "anthropic");
   const [opus, setOpus] = useState(ai.quality_opus ?? false);
+  // What the last save sent: the switch is sent only when it differs from this, so another tab's choice is not turned back.
+  const [opusSaved, setOpusSaved] = useState(opus);
   const { draft: caps, setDraft: setCaps, edited: editedCaps, markSaved } = useCapsDraft(ai.caps ?? {});
   const [test, setTest] = useState<TestState>({ kind: "idle" });
 
@@ -68,7 +70,7 @@ export function AiStep() {
   const parsedCaps = parseCaps(caps, ai.caps ?? {});
   // Built from the live settings at the moment of saving: a limit changed in Settings or another tab is kept unless it was edited here.
   const edited = editedCaps();
-  const block: Record<string, BlockInput> = { ai: ({ settings: live }) => ({ provider, models: live.ai?.models ?? {}, quality_opus: opus, caps: { ...live.ai?.caps, ...edited } }) };
+  const block: Record<string, BlockInput> = { ai: ({ settings: live }) => ({ provider, models: live.ai?.models ?? {}, quality_opus: opus === opusSaved ? live.ai?.quality_opus : opus, caps: { ...live.ai?.caps, ...edited } }) };
   // A replaced key goes back to "untested" on its own record, so both must be fine.
   const working = ai.provider === provider && ai.status === "ok" && (secretName === null || info?.status === "ok");
   const running = test.kind === "running";
@@ -81,6 +83,7 @@ export function AiStep() {
       return;
     }
     markSaved(caps);
+    setOpusSaved(opus);
     let outcome: TestState;
     try {
       const { task_id } = await call("post_api_wizard_test_ai");

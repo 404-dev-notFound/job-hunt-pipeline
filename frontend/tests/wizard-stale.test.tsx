@@ -161,3 +161,31 @@ describe("a limit set back to its first value is saved again", () => {
     expect(state.settings.ai?.caps?.usd_per_day).toBe(first);
   });
 });
+
+describe("the strongest-model switch is sent only when it was changed here", () => {
+  const opusOf = (state: ReturnType<typeof finishedOnce>) => state.settings.ai?.quality_opus;
+
+  it("an untouched switch keeps what another tab set", async () => {
+    const state = finishedOnce(false);
+    renderApp("/setup/1");
+    await screen.findByLabelText("Per day (USD)");
+    state.settings = { ...state.settings, ai: { ...state.settings.ai, quality_opus: true } };
+    await click("Test key");
+    await screen.findByTestId("test-result");
+    expect(opusOf(state)).toBe(true);
+  });
+
+  it("a switch the user changed is sent, and later saves follow the live value again", async () => {
+    const state = finishedOnce(false);
+    renderApp("/setup/1");
+    await userEvent.click(await screen.findByRole("switch", { name: /strongest model/ }));
+    await click("Test key");
+    await screen.findByTestId("test-result");
+    expect(opusOf(state)).toBe(true);
+    // Another tab turns it off again; this tab did nothing since the save.
+    state.settings = { ...state.settings, ai: { ...state.settings.ai, quality_opus: false } };
+    await click("Test key");
+    await waitFor(() => expect(screen.getByTestId("test-result")).toBeInTheDocument());
+    expect(opusOf(state)).toBe(false);
+  });
+});
