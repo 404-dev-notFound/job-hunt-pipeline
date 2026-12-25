@@ -34,7 +34,6 @@ PROMPT_DIR = Path(__file__).with_name("prompts")
 UNTRUSTED_PARTIAL = "_untrusted.j2"
 VERSION_RE = re.compile(r"\{#\s*prompt_version:\s*([a-z_]+-v\d+)\s*#\}")
 DEFAULT_RUBRIC_VERSION = "rubric-v1"
-MAX_PREFIX_BLOCKS = 4
 CONTEXT_PROVENANCE: dict[str, frozenset[str]] = {
     "triage": frozenset({"profile_summary"}),
     "evaluate": frozenset({"profile_summary", "rubric_version"}),
@@ -119,16 +118,13 @@ class PromptLibrary:
         rubric = "".join(template.blocks["rubric"](ctx)).strip() if "rubric" in template.blocks else ""
         return RenderedPrompt(name, version, system, (rubric,) if rubric else ())
 
-    def build_request(self, name: str, *, untrusted_text: str, extra_prefix_blocks: tuple[str, ...] = (),
-                      run_step_id: int | None = None, tier: Tier | None = None,
+    def build_request(self, name: str, *, untrusted_text: str, run_step_id: int | None = None,
+                      tier: Tier | None = None,
                       context: Mapping[str, Any] | None = None) -> LLMRequest:
         rendered = self.render(name, **dict(context or {}))
         spec = SPECS[name]
-        blocks = [*rendered.prefix_blocks, *(sanitize_trusted(b) for b in extra_prefix_blocks)]
-        if len(blocks) > MAX_PREFIX_BLOCKS:
-            raise ValueError(f"at most {MAX_PREFIX_BLOCKS} prefix blocks are supported")
         return LLMRequest(tier=tier or spec.tier, prompt_name=name, prompt_version=rendered.version,
-                          system=rendered.system, prefix_blocks=blocks, untrusted_text=untrusted_text,
+                          system=rendered.system, prefix_blocks=list(rendered.prefix_blocks), untrusted_text=untrusted_text,
                           output_model=PROMPT_OUTPUT_MODELS[name], max_output_tokens=spec.max_output_tokens,
                           timeout_s=spec.timeout_s, run_step_id=run_step_id)
 
