@@ -11,7 +11,8 @@ Invariants (tested):
   fact sheet (confirmed facts only, factsheet.py);
 * the model's output is parsed against a contracts model and never supplies a total, band or verdict;
 * a posting without a usable description is never evaluated and never discarded (it waits as `Needs scoring`);
-* status only moves between the rescorable statuses; user-owned statuses are never touched (JobsRepo refuses too).
+* status only moves between the rescorable statuses, except that a prepared job the user has not touched goes back to
+  `Below threshold` when its new score says Skip (demote.py); user-owned statuses are never touched (JobsRepo refuses too).
 """
 from __future__ import annotations
 
@@ -30,6 +31,7 @@ from sqlalchemy import Engine, func, insert, select
 
 from jhp.domain.description import DescriptionMissing, has_description, needs_description_summary, unavailable_reason
 from jhp.scoring.bands import NOT_AUTO_PREPARED, band_for_fit, min_fit_for, triage_verdict
+from jhp.scoring.demote import demotion_note, prepared_and_untouched
 from jhp.scoring.evaluate import EvalContext, EvaluationResult, sanitize_model_text, score_evaluation, verified_evaluation
 from jhp.scoring.factsheet import FactSheet, load_fact_sheet
 from jhp.scoring.triage import TRIAGE_WEIGHTS, compute_triage_5, drop_silence
@@ -234,6 +236,8 @@ class SqlScorer:
         promote = (clears_threshold(outcome.record.fit_100, outcome.record.band, profile) and not outcome.gates.vetoed
                    and outcome.record.verdict not in NOT_AUTO_PREPARED - {"Review"})
         self._move(job, "Queued" if promote else "Below threshold", f"evaluated {outcome.record.score_5}")
+        if outcome.record.verdict.startswith("Skip") and prepared_and_untouched(self.engine, job_id):
+            self.jobs.set_status(job_id, "Below threshold", "system", demotion_note(outcome))
         return outcome.record
 
     # ------------------------------------------------------------------ selection
