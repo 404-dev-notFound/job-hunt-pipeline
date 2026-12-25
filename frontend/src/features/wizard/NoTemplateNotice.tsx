@@ -6,7 +6,7 @@ import { keys, usePatchFact } from "@/api/hooks";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/misc";
-import { valueToText } from "@/features/cv/fact-values";
+import { stripDirectionControls, valueToText } from "@/features/cv/fact-values";
 import { useAnnouncer } from "@/lib/announcer";
 import { friendlyError } from "@/lib/friendly-error";
 
@@ -58,7 +58,7 @@ export function NoTemplateNotice({ facts }: { facts: readonly FactCard[] }) {
       {contact ? (
         <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3">
           <Field id="template-name" label="Your name" hint="Written at the top of your CV. You typed it, so it counts as confirmed.">
-            <Input id="template-name" autoComplete="name" maxLength={MAX_NAME} value={name} aria-describedby="template-name-hint" onChange={(e) => setName(e.target.value)} />
+            <Input id="template-name" autoComplete="name" maxLength={MAX_NAME} value={name} aria-describedby="template-name-hint" onChange={(e) => setName(stripDirectionControls(e.target.value))} />
           </Field>
           <div><Button type="submit" disabled={!valid || patch.isPending}>Add my name</Button></div>
         </form>

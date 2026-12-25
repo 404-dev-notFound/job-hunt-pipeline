@@ -8,7 +8,7 @@ import { Field, Input } from "@/components/ui/input";
 import { Badge, Card } from "@/components/ui/misc";
 import { useAnnouncer } from "@/lib/announcer";
 import { friendlyError } from "@/lib/friendly-error";
-import { textToValue, valueToText } from "./fact-values";
+import { charCount, factTextProblem, hasDirectionControls, MAX_FACT_CHARS, stripDirectionControls, textToValue, valueToText } from "./fact-values";
 
 const STATUS_TONE = { confirmed: "success", unverified: "warning", rejected: "danger" } as const;
 const STATUS_LABEL = { confirmed: "Confirmed", unverified: "Needs your review", rejected: "Rejected" } as const;
@@ -20,6 +20,14 @@ export function EditDialog({ fact, onClose }: { fact: FactCard; onClose: () => v
   const patch = usePatchFact();
   const { toast } = useAnnouncer();
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(fact.data).map(([k, v]) => [k, valueToText(v)])));
+  const [cleaned, setCleaned] = useState(false);
+  const problems = Object.fromEntries(Object.entries(fact.data).map(([k, v]) => [k, factTextProblem(values[k] ?? "", v)]));
+  const invalid = Object.values(problems).some(Boolean);
+  const change = (key: string, typed: string) => {
+    // Direction overrides can make a fact read differently from what is stored, so they are never kept.
+    if (hasDirectionControls(typed)) setCleaned(true);
+    setValues({ ...values, [key]: stripDirectionControls(typed) });
+  };
   const save = () => {
     const data = Object.fromEntries(Object.entries(fact.data).map(([k, v]) => [k, textToValue(values[k] ?? "", v)]));
     patch.mutate({ id: fact.id ?? 0, patch: { data, status: "unverified" } }, {
@@ -32,10 +40,18 @@ export function EditDialog({ fact, onClose }: { fact: FactCard; onClose: () => v
       <DialogContent>
         <DialogTitle className="text-lg font-medium">Edit fact</DialogTitle>
         <DialogDescription className="text-text-secondary">Changing a fact sets it back to needs review.</DialogDescription>
-        {Object.keys(fact.data).map((key) => (
-          <Field key={key} id={`fact-${key}`} label={key}><Input id={`fact-${key}`} value={values[key] ?? ""} onChange={(e) => setValues({ ...values, [key]: e.target.value })} /></Field>
-        ))}
-        <Button onClick={save} disabled={patch.isPending}>Save fact</Button>
+        {Object.entries(fact.data).map(([key, original]) => {
+          const text = values[key] ?? "";
+          const list = Array.isArray(original);
+          return (
+            <Field key={key} id={`fact-${key}`} label={key} hint={list ? "Separate the items with commas." : `${charCount(text).toLocaleString("en-US")} of ${MAX_FACT_CHARS.toLocaleString("en-US")} characters`}>
+              <Input id={`fact-${key}`} value={text} aria-invalid={problems[key] ? true : undefined} aria-describedby={`fact-${key}-hint${problems[key] ? ` fact-${key}-problem` : ""}`} onChange={(e) => change(key, e.target.value)} />
+              {problems[key] ? <p id={`fact-${key}-problem`} role="alert" className="text-danger">{problems[key]}</p> : null}
+            </Field>
+          );
+        })}
+        {cleaned ? <p role="status" className="text-text-secondary">Hidden text-direction characters were removed from what you typed.</p> : null}
+        <Button onClick={save} disabled={patch.isPending || invalid}>Save fact</Button>
       </DialogContent>
     </Dialog>
   );

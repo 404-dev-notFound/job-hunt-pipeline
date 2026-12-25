@@ -38,6 +38,15 @@ describe("a PDF or Word CV without an editable template", () => {
     expect(state.baseCv).toMatchObject({ kind: "base_cv_tex", bootstrap: true });
   });
 
+  it("keeps text-direction overrides out of the typed name", async () => {
+    checkedPdf(contact({ email: "person@example.com" }));
+    renderApp("/setup/3");
+    const field = await screen.findByLabelText("Your name");
+    await userEvent.click(field);
+    await userEvent.paste("Alex \u202EExample");
+    expect(field).toHaveValue("Alex Example");
+  });
+
   it("does not offer the form when the CV had no contact fact at all, and points to a LaTeX file", async () => {
     checkedPdf();
     renderApp("/setup/3");
