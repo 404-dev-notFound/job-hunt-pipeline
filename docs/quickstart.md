@@ -60,7 +60,9 @@ Good to know:
 - Your key is write-only: after you save it, the page shows only its last four characters.
 - Ollama only does the first quick screening. Reading your CV and writing documents need Anthropic or Gemini.
 - Jobs that need your decision are not prepared by themselves, for example when you wrote a work permit note and the
-  posting does not mention sponsorship. You find them on the Jobs page.
+  posting says it does not sponsor visas or is for citizens only. You find them on the Jobs page.
+- A posting that says nothing about visas or pay loses no points for it and can be prepared. The job page shows
+  "Work authorisation: Check", so ask the employer before you apply. The app never applies for you.
 - You can open the wizard again at any time at `http://127.0.0.1:8765/#/setup`.
 
 ## What runs

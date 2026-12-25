@@ -11,10 +11,10 @@ def ctx(make_profile, **kw):
 
 def test_fixture_scores_in_code(make_eval, make_profile):
     result = score_evaluation(make_eval(), ctx(make_profile))
-    # skills 84, experience 75, culture 70 (verified quote, kept), career 88, comp 72 -> 79.49 -> 79, minus one
-    # soft flag (10) = 69, all computed by code
-    assert result.record.fit_100 == 69 and result.record.penalties == 10
-    assert result.record.band == "consider" and result.record.score_5 == 3.5
+    # skills 84, experience 75, culture 70 (verified quote, kept), career 88, comp 72 -> 79.49 -> 79, all computed
+    # by code; the fixture's comp_not_disclosed flag is information only and costs nothing
+    assert result.record.fit_100 == 79 and result.record.penalties == 0
+    assert result.record.band == "consider" and result.record.score_5 == 4.0
     assert result.record.verdict in {"Consider", "Review"}
 
 
@@ -88,9 +88,8 @@ def test_soft_flags_cost_points_once_per_code(make_eval, make_profile):
     data = make_eval().model_dump(mode="json")
     data["risk_flags"] = [{"code": "repost", "severity": "soft", "quote": None}, {"code": "repost", "severity": "soft", "quote": None},
                           {"code": "stale_posting", "severity": "soft", "quote": None}]
-    # the fixture's comp_not_disclosed soft flag is replaced, so compare absolute penalties
     result = score_evaluation(Evaluation.model_validate(data), ctx(make_profile))
-    assert result.record.penalties == 20 and base.record.penalties == 10
+    assert result.record.penalties == 20 and base.record.penalties == 0
 
 
 def test_unadvertised_comp_is_dropped_and_weights_renormalised(make_eval, make_profile):

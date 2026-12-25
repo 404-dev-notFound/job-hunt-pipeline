@@ -25,6 +25,7 @@ DEFAULT_WEIGHTS: dict[str, Fraction] = {
 }
 SOFT_FLAG_PENALTY = 10  # fit points per soft red flag (= the upstream's -0.5 on the 5-point scale)
 MAX_PENALTY = 30
+INFORMATION_ONLY_FLAGS = frozenset({"comp_not_disclosed"})  # shown to the user, never a penalty: most postings omit pay
 UNKNOWN_EVIDENCE_CAP = 60  # a dimension the posting gives no evidence for earns no credit above this
 
 

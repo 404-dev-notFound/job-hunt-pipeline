@@ -18,11 +18,12 @@ def test_all_pass_on_the_fixture(make_eval, make_profile):
     assert result.gates["language"].verdict == "PASS"
 
 
-def test_silence_is_not_permission(make_eval, make_profile):
+def test_silence_is_not_permission_and_not_a_restriction(make_eval, make_profile):
+    text = "Build ranking models in Dubai. Python and SQL."
     patch = {"gates": {"eligibility": {"verdict": "PASS", "quote": None}, "work_auth": {"verdict": "PASS", "quote": None}}}
-    needs = resolve(make_eval, make_profile, patch, visa="needs employer visa")
-    assert needs.gates["eligibility"].verdict == "FLAG" and needs.gates["work_auth"].verdict == "FLAG"
-    assert not needs.vetoed
+    needs = resolve(make_eval, make_profile, patch, text=text, visa="needs employer visa")
+    assert needs.gates["eligibility"].verdict == "PASS" and needs.gates["work_auth"].verdict == "FLAG"
+    assert not needs.vetoed and needs.held == ()  # the open question is shown, the job is not held back
     # a citizen (no permit needed) is not held to this
     citizen = resolve(make_eval, make_profile, patch)
     assert citizen.gates["eligibility"].verdict == "PASS"
@@ -39,7 +40,9 @@ def test_fail_needs_a_real_quote(make_eval, make_profile):
     fake = {"gates": {"eligibility": {"verdict": "FAIL", "quote": "invented sentence not in the posting", "note": "x"}}}
     assert resolve(make_eval, make_profile, real).gates["eligibility"].verdict == "FAIL"
     forged = resolve(make_eval, make_profile, fake).gates["eligibility"]
-    assert forged.verdict == "FLAG" and forged.quote is None
+    assert forged.verdict == "FLAG" and "invented" not in forged.quote  # TEXT does restrict: the real sentence is shown
+    silent = resolve(make_eval, make_profile, fake, text="Build ranking models in Dubai.")
+    assert silent.gates["eligibility"].verdict == "FLAG" and silent.gates["eligibility"].quote is None and silent.held == ()
     assert not resolve(make_eval, make_profile, fake).vetoed
 
 
@@ -102,7 +105,8 @@ def test_an_irrelevant_quote_does_not_verify_a_permit_pass(make_eval, make_profi
     patch = {"gates": {"eligibility": {"verdict": "PASS", "quote": "Dubai office"},
                        "work_auth": {"verdict": "PASS", "quote": "Hybrid role in the Dubai office"}}}
     result = resolve(make_eval, make_profile, patch, text=text, visa="needs employer visa")
-    assert result.gates["eligibility"].verdict == "FLAG" and result.gates["work_auth"].verdict == "FLAG"
+    assert result.gates["work_auth"].verdict == "FLAG"
+    assert result.gates["eligibility"].quote is None and not result.gates["eligibility"].verified
 
 
 @pytest.mark.parametrize("quote", ["We sponsor visas for engineers", "work permit sponsorship available",
@@ -129,13 +133,21 @@ def test_minimum_quote_length_is_pinned():
 # ---- re-review S-b: lexical permit words are not permission ----------------------------------------------------------
 
 @pytest.mark.parametrize("quote", [
-    "No visa needed to apply online", "We accept Visa card payments", "We do not sponsor visas", "Visa sponsorship is not available",
+    "We do not sponsor visas", "Visa sponsorship is not available",
     "Candidates must be a citizen of the UAE", "Applicants cannot require a visa from us", "Citizens and permanent residents only",
 ])
-def test_refusals_and_misleading_visa_words_do_not_make_a_pass(make_eval, make_profile, quote):
+def test_refusals_do_not_make_a_pass(make_eval, make_profile, quote):
     patch = {"gates": {"eligibility": {"verdict": "PASS", "quote": quote}, "work_auth": {"verdict": "PASS", "quote": quote}}}
     result = resolve(make_eval, make_profile, patch, text=f"Role. {quote}. More.", visa="needs employer visa")
     assert result.gates["eligibility"].verdict == "FLAG" and result.gates["work_auth"].verdict == "FLAG"
+    assert result.held == ("eligibility",)
+
+
+@pytest.mark.parametrize("quote", ["No visa needed to apply online", "We accept Visa card payments"])
+def test_misleading_visa_words_do_not_make_a_work_auth_pass(make_eval, make_profile, quote):
+    patch = {"gates": {"eligibility": {"verdict": "PASS", "quote": quote}, "work_auth": {"verdict": "PASS", "quote": quote}}}
+    result = resolve(make_eval, make_profile, patch, text=f"Role. {quote}. More.", visa="needs employer visa")
+    assert result.gates["work_auth"].verdict == "FLAG" and result.held == ()
 
 
 @pytest.mark.parametrize(("quote", "verdict"), [("visa support", "PASS"), ("visa suppor", "FLAG"), ("sponsored.", "FLAG")])

@@ -6,8 +6,12 @@ Gate, Location pass/fail) and the verdict-veto rules of rank_state.py:
 
 * A FAIL is only believed with a quote that really occurs in the posting; an unverifiable FAIL becomes FLAG
   (a hostile or hallucinating model cannot skip a job on an invented sentence).
-* Silence is not permission: for a candidate who needs a permit, an eligibility or work-authorisation PASS with no
-  verifying quote becomes FLAG ("unverified").
+* Silence is neither permission nor refusal. For a candidate who needs a permit, a work-authorisation PASS with no
+  verifying quote becomes FLAG, so the user sees that it is open; that flag never holds a job back. Eligibility stays
+  PASS: most postings say nothing about permits, and saying nothing is not a restriction.
+* An explicit refusal or citizens-only rule in the posting (permits.find_permit_refusal) flags eligibility with that
+  sentence as the quote, whatever the model answered. `held` lists the flags that stop automatic preparation: an
+  eligibility flag counts only with a quote that occurs in the posting.
 * A language the posting requires that the profile does not declare is a FAIL when the posting really names it.
 * The location gate is the deterministic location filter's decision when the filter rejects the posting.
 * The sponsorship keywords decide work_auth deterministically for a candidate who needs sponsorship.
@@ -21,10 +25,14 @@ from typing import Literal
 from contracts.models import Evaluation, Profile
 
 from jhp.domain.filters import DEFAULT_VISA_NEGATIVE
+from jhp.scoring.permits import find_permit_refusal
 from jhp.scoring.schema import quote_in
 
 GateName = Literal["eligibility", "language", "location", "work_auth"]
 GATE_NAMES: tuple[GateName, ...] = ("eligibility", "language", "location", "work_auth")
+# Gate FLAGs that hold a job back for the user's review. work_auth is excluded on purpose: sponsorship is
+# routinely unstated, so flagging it would stop almost everything; it stays visible in the stored gates.
+REVIEW_GATES: tuple[GateName, ...] = ("eligibility", "language", "location")
 Verdict = Literal["PASS", "FAIL", "FLAG"]
 
 LANGUAGE_NAMES: dict[str, tuple[str, ...]] = {
@@ -35,7 +43,7 @@ LANGUAGE_NAMES: dict[str, tuple[str, ...]] = {
     "fi": ("finnish",), "he": ("hebrew",), "fa": ("persian", "farsi"), "id": ("indonesian",), "vi": ("vietnamese",),
     "th": ("thai",), "ro": ("romanian",), "cs": ("czech",), "el": ("greek",), "uk": ("ukrainian",),
 }
-# A PASS on eligibility / work authorisation for a candidate who needs a permit must quote real wording about it.
+# A PASS on work authorisation for a candidate who needs a permit must quote real wording about it.
 PERMIT_QUOTE_MIN_CHARS = 12
 PERMIT_WORDS = re.compile(
     r"visa|sponsor|right to work|work permit|work authori[sz]|authori[sz]ed to work|eligib|citizen|resident|"
@@ -69,6 +77,11 @@ class ResolvedGates:
     @property
     def flagged(self) -> tuple[str, ...]:
         return tuple(n for n, g in self.gates.items() if g.verdict == "FLAG")
+
+    @property
+    def held(self) -> tuple[str, ...]:
+        """Flags that need the user's decision. An eligibility flag without a quote is silence, not a restriction."""
+        return tuple(n for n in self.flagged if n in REVIEW_GATES and (n != "eligibility" or self.gates[n].verified))
 
     @property
     def vetoed(self) -> bool:
@@ -116,23 +129,32 @@ def _permit_quote_ok(quote: str | None, verified: bool) -> bool:
     return not (NOT_PERMISSION.search(quote) or any(k in lowered for k in DEFAULT_VISA_NEGATIVE))
 
 
-def _model_gate(name: str, evaluation: Evaluation, posting_text: str, needs_permit: bool) -> ResolvedGate:
+def _model_gate(name: str, evaluation: Evaluation, posting_text: str, needs_permit: bool, refusal: str | None) -> ResolvedGate:
     gate = getattr(evaluation.gates, name)
     verified = quote_in(gate.quote, posting_text)
     verdict: Verdict = gate.verdict
     note = gate.note
     if verdict == "FAIL" and not verified:
         verdict, note = "FLAG", f"unverified FAIL (no quote found in the posting): {note}"[:200]
-    elif verdict == "PASS" and needs_permit and name in ("eligibility", "work_auth") and not _permit_quote_ok(gate.quote, verified):
-        verdict, note = "FLAG", "no quote about work authorisation; silence is not permission"
-        verified = False
+    elif verdict == "PASS" and needs_permit and name in ("eligibility", "work_auth"):
+        # an "offer" cut out of the refusing sentence itself ("provide visa sponsorship") is not an offer
+        quote_ok = _permit_quote_ok(gate.quote, verified) and not (refusal and quote_in(gate.quote, refusal))
+        if refusal and (name == "eligibility" or not quote_ok):
+            return ResolvedGate("FLAG", "the posting restricts who may work there or refuses sponsorship", refusal, True, "code")
+        if not quote_ok:
+            verified = False
+            if name == "work_auth":
+                verdict, note = "FLAG", "the posting does not say whether it sponsors a work permit"
+    if name == "eligibility" and verdict == "FLAG" and not verified and refusal:
+        return ResolvedGate("FLAG", note, refusal, True, "code")
     return ResolvedGate(verdict, note, gate.quote if verified else None, verified, "model")
 
 
 def resolve_gates(evaluation: Evaluation, *, posting_text: str, profile: Profile, location_reason: str | None,
                   visa_signal: Literal["positive", "negative", "none"]) -> ResolvedGates:
     needs_permit = _needs_permit(profile)
-    gates = {name: _model_gate(name, evaluation, posting_text, needs_permit) for name in GATE_NAMES}
+    refusal = find_permit_refusal(posting_text)
+    gates = {name: _model_gate(name, evaluation, posting_text, needs_permit, refusal) for name in GATE_NAMES}
 
     # language: requirements vs declared languages
     declared = declared_languages(profile)
