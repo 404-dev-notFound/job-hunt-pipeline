@@ -384,8 +384,8 @@ class Evaluation(Contract):
     requirements: list[Requirement] = Field(max_length=12)
     risk_flags: list[RiskFlag] = Field(default_factory=list, max_length=12)
     legitimacy: Legitimacy
-    strengths: list[StrengthGap] = Field(min_length=1, max_length=3)
-    gaps: list[StrengthGap] = Field(min_length=1, max_length=3)
+    strengths: list[StrengthGap] = Field(max_length=3)  # empty when there is none: a minimum would make a model invent one
+    gaps: list[StrengthGap] = Field(max_length=3)
     archetype: str = Field(max_length=80)
     positioning_band: Literal["challenge", "target", "safety_net", "out_of_scope"]
     next_action: Literal["apply", "tailor_and_apply", "research_first", "review", "skip"]
@@ -425,7 +425,6 @@ class VerifiedEvaluation(Evaluation):
     """The evaluation as stored in job_scores and shown (GET /api/jobs/{id}/evaluation): only what code could verify."""
 
     gates: VerifiedGates
-    strengths: list[StrengthGap] = Field(max_length=3)  # may be empty: a strength without a confirmed fact is removed
     verification: Verification | None = None
 
 

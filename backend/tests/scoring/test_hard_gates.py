@@ -79,3 +79,45 @@ async def test_end_to_end_the_job_is_not_queued_and_the_gates_are_stored(scorer,
         gates = json.loads(conn.execute(select(tables.job_scores.c.gates)).scalar())
     assert record.verdict == "Skip (gate)" and status == "Below threshold" and scorer.select_top(5) == []
     assert gates["experience"]["verdict"] == gates["education"]["verdict"] == "FAIL" and gates["experience"]["source"] == "code"
+
+
+@pytest.mark.parametrize(("years", "severity", "verdict"), [(3, "soft", "Strong apply"), (10, "hard", "Skip (gate)")])
+def test_a_hard_seniority_flag_cannot_go_round_the_tolerance(make_eval, make_profile, years, severity, verdict):
+    """Seen with the real model: a hard flag on a "3+ years" posting, which is inside the tolerance for 15 months."""
+    text = f"Build and ship ranking models. Python, PyTorch, SQL. Minimum {years} years of experience."
+    data = lying(make_eval, requirements=[]).model_dump(mode="json")
+    data["risk_flags"] = [{"code": "seniority_mismatch", "severity": "hard", "quote": f"Minimum {years} years of experience"}]
+    result = score_evaluation(Evaluation.model_validate(data), EvalContext(posting_text=text, profile=make_profile(), profile_brief=JUNIOR.text, sheet=JUNIOR))
+    assert (result.risk_flags[0].severity, result.record.verdict) == (severity, verdict)
+
+
+@pytest.mark.parametrize(("years", "ids", "match"), [(2, [2], "partial"), (3, [2], "partial"), (3, [], "no"), (3, [99], "no"), (4, [2], "no")])
+def test_a_no_for_missing_years_alone_respects_the_tolerance(make_eval, make_profile, years, ids, match):
+    """Seen with the real model: `no` on "minimum 2 years" while citing the jobs that show 15 months of that very work."""
+    text = f"Build and ship ranking models. Python, PyTorch, SQL. Minimum {years} years of experience."
+    result, shown = run(make_eval, make_profile, text=text, requirements=[requirement("no", ids, quote=f"Minimum {years} years of experience")])
+    assert shown.requirements[0].match == match
+    assert (result.record.fit_100 <= 49) is (match == "no")
+
+
+def test_a_no_on_a_degree_stands_whatever_is_cited(make_eval, make_profile):
+    text = "Build and ship ranking models. Python, PyTorch, SQL. A master's degree or equivalent experience."
+    _, shown = run(make_eval, make_profile, text=text, requirements=[requirement("no", [9], quote="A master's degree or equivalent experience")])
+    assert shown.requirements[0].match == "no" and shown.gates.education.verdict == "FLAG"
+
+
+@pytest.mark.parametrize(("text", "penalties"), [("Minimum 3 years of experience.", 0), ("", 10), ("Minimum 10 years of experience.", 10)])
+def test_a_soft_seniority_flag_is_not_charged_for_years_inside_the_tolerance(make_eval, make_profile, text, penalties):
+    data = lying(make_eval, requirements=[]).model_dump(mode="json")
+    data["risk_flags"] = [{"code": "seniority_mismatch", "severity": "soft", "quote": None}]
+    result = score_evaluation(Evaluation.model_validate(data), EvalContext(
+        posting_text=f"Build and ship ranking models. Python, PyTorch, SQL. {text}", profile=make_profile(), profile_brief=JUNIOR.text, sheet=JUNIOR))
+    assert result.record.penalties == penalties and [f.code for f in result.risk_flags] == ["seniority_mismatch"]
+
+
+def test_an_answer_without_strengths_and_gaps_is_valid(make_eval, make_profile):
+    """Seen with the real model: no gaps, honestly answered as an empty list, was refused and paid for twice."""
+    data = {**make_eval().model_dump(mode="json"), "strengths": [], "gaps": []}
+    evaluation = Evaluation.model_validate(data)
+    result = score_evaluation(evaluation, EvalContext(posting_text=LEAD, profile=make_profile(), profile_brief=SHEET.text, sheet=SHEET))
+    assert verified_evaluation(evaluation, result).gaps == []

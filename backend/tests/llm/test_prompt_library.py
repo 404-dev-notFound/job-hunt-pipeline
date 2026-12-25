@@ -159,6 +159,6 @@ def test_a_flagged_or_failed_gate_needs_a_quote_and_a_silent_posting_passes():
 def test_evaluate_judges_the_candidate_by_the_fact_sheet_only():
     system = LIB.render("evaluate").system
     for wanted in ("candidate fact sheet", "match (yes, partial, no, unknown)", "without fact_ids from the sheet is discarded",
-                   "what it asks for is no evidence that the candidate has it", 'at least one "profile" quote'):
+                   "what it asks for is no evidence that the candidate has it", 'at least one "profile" quote', "you judge the kind, code compares the number"):
         assert wanted in system
     assert "candidate fact sheet" in LIB.render("triage").system

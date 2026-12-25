@@ -89,7 +89,7 @@ def test_undisclosed_pay_is_information_only_even_with_a_quote(make_eval, make_p
 
 
 def test_other_soft_flags_still_cost_points(make_eval, make_profile):
-    flags = [flag("visa_not_offered"), flag("comp_not_disclosed"), flag("seniority_mismatch"), flag("contract_only")]
+    flags = [flag("visa_not_offered"), flag("comp_not_disclosed"), flag("repost"), flag("contract_only")]
     assert run(real_shape(make_eval, flags=flags), make_profile).record.penalties == 20
 
 

@@ -11,7 +11,7 @@ LIBRARY = PromptLibrary()
 LIMITS = {
     "evaluate": ["at most 240 characters", "up to 6 verbatim quotes", "requirements (at most 12)", "at most 400 characters",
                  "at most 200 characters", "at most 12 fact_ids", "risk_flags (at most 12)", "up to 8", "at most 160 characters",
-                 "1 to 3 each", "at most 60 characters", "at most 80 characters", "exactly 5 entries"],
+                 "at most 3 each", "at most 60 characters", "at most 80 characters", "exactly 5 entries"],
     "tailor": ["at most 400 characters", "1 to 12 fact_ids", "at most 12 bullets", "at most 24", "at most 40 items"],
     "parse_cv": ["snake_case", "at most 40 characters", "at most 20", "at most 300 facts", "at most 2000 characters", "at most 60 characters"],
     "answers": ["at most 20 answers", "at most 2000 characters", "at most 500 characters", "at most 12 fact_ids"],

@@ -122,21 +122,31 @@ def verify_dimensions(evaluation: Evaluation, posting_text: str, profile_brief: 
     return out, dropped_total
 
 
-def verify_flags(evaluation: Evaluation, posting_text: str) -> tuple[RiskFlag, ...]:
+def verify_flags(evaluation: Evaluation, posting_text: str, hard: HardChecks) -> tuple[RiskFlag, ...]:
     """A hard flag needs a quote that occurs in the posting; otherwise it is downgraded to soft. Undisclosed pay is
-    never hard: it is missing information, not a problem with the job."""
+    never hard: it is missing information, not a problem with the job. Neither is a seniority mismatch when code compared the
+    stated years with the confirmed facts and found them inside the tolerance."""
+    never_hard = INFORMATION_ONLY_FLAGS | ({"seniority_mismatch"} if _years_within_tolerance(hard) else frozenset())
     flags: list[RiskFlag] = []
     for flag in evaluation.risk_flags:
-        if flag.severity == "hard" and (flag.code in INFORMATION_ONLY_FLAGS or not quote_in(flag.quote, posting_text)):
+        if flag.severity == "hard" and (flag.code in never_hard or not quote_in(flag.quote, posting_text)):
             flag = replace_flag(flag, "soft")
         flags.append(flag)
     return tuple(flags)
 
 
-def counts_as_penalty(flag: RiskFlag, posting_text: str) -> bool:
+def _years_within_tolerance(hard: HardChecks) -> bool:
+    """The posting states years, code compared them with the confirmed facts, and they are not a reason to say no."""
+    return hard.experience is not None and hard.experience.verdict != "FAIL"
+
+
+def counts_as_penalty(flag: RiskFlag, posting_text: str, hard: HardChecks) -> bool:
     """Whether a soft flag costs points. Models raise the visa and pay flags when a posting merely says nothing, so
-    those two never count on the model's word alone."""
+    those two never count on the model's word alone. Nor does a seniority mismatch when code found the stated years inside
+    the tolerance: the shortfall is already in the experience_level score and must not be charged twice."""
     if flag.severity != "soft" or flag.code in INFORMATION_ONLY_FLAGS:
+        return False
+    if flag.code == "seniority_mismatch" and _years_within_tolerance(hard):
         return False
     if flag.code == "visa_not_offered":
         return quote_in(flag.quote, posting_text) and find_permit_refusal(flag.quote) is not None
@@ -199,13 +209,17 @@ def _confidence(dimensions: dict[str, tuple[int, str]], dropped: int, guard: str
 
 
 def overrule(requirements: Sequence[Requirement], hard: HardChecks) -> tuple[list[Requirement], list[VerificationNote]]:
-    """The hard checks have the last word: a failed one makes the match `no`, a flagged one is at most `partial`."""
+    """The hard checks have the last word: a failed one makes the match `no`, a flagged one is at most `partial`.
+    A `no` that cites confirmed facts means "the right kind of work, but too short"; code compares the length, so inside
+    the tolerance that is `partial`. A `no` without facts (no such work at all) stands."""
     out, notes = [], []
     for req, found in zip(requirements, hard.by_requirement, strict=True):
         match = req.match
         if found is not None and found.verdict == "FAIL":
             match = "no"
         elif found is not None and found.verdict == "FLAG" and match == "yes":
+            match = "partial"
+        elif found is not None and found.kind == "experience" and match == "no" and req.fact_ids:
             match = "partial"
         if match != req.match:
             notes.append(VerificationNote(code="hard_check", note=found.note[:300]))
@@ -223,10 +237,10 @@ def score_evaluation(evaluation: Evaluation, ctx: EvalContext) -> EvaluationResu
     dimensions, dropped = verify_dimensions(evaluation, ctx.posting_text, ctx.profile_brief, ctx.sheet)
     claims = verify_claims(cap_requirements(evaluation), evaluation.strengths, ctx.sheet)
     hard = run_hard_checks(claims.requirements, ctx.posting_text, ctx.sheet)
+    flags = verify_flags(evaluation, ctx.posting_text, hard)
     requirements, overruled = overrule(claims.requirements, hard)
     cap = score_cap(requirements, ctx.posting_text, hard_failed=bool(hard.failed))
-    flags = verify_flags(evaluation, ctx.posting_text)
-    soft = len({f.code for f in flags if counts_as_penalty(f, ctx.posting_text)})
+    soft = len({f.code for f in flags if counts_as_penalty(f, ctx.posting_text, hard)})
     weights = resolve_weights(ctx.profile.rubric_weights)
     drop = frozenset() if comp_is_known(evaluation, {k: v[1] for k, v in dimensions.items()}) else frozenset({"compensation"})
     fit = compute_fit(dimensions, weights, drop=drop, soft_flags=soft)

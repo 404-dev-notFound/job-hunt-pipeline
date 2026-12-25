@@ -5541,7 +5541,6 @@
               "$ref": "#/components/schemas/StrengthGap"
             },
             "maxItems": 3,
-            "minItems": 1,
             "title": "Gaps",
             "type": "array"
           },
