@@ -135,7 +135,7 @@ def _refresh_bootstrap(svc: CvApiServices) -> None:
 
 def _write_bootstrap(svc: CvApiServices) -> None:
     try:
-        tex = bootstrap_base_tex(svc.facts.confirmed())
+        tex = bootstrap_base_tex(svc.facts.list())
     except ValueError:
         return
     rel = f"{GENERATED_BASE}{uuid.uuid4().hex[:8]}-bootstrap.tex"

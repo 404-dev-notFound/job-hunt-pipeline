@@ -272,10 +272,28 @@ def _summary_slot(masked: str, tex: str, region: tuple[int, int]) -> Slot | None
     return Slot("summary-0", "summary", None, (lo, hi), (lo, hi), text)
 
 
+def _split_outside_brackets(raw: str, sep: str) -> list[str]:
+    """Split at `sep` except inside (...): `Transformers (BERT, ViT)` is one skill."""
+    parts, depth, last, i = [], 0, 0, 0
+    while i < len(raw):
+        if raw.startswith(sep, i) and depth <= 0:
+            parts.append(raw[last:i])
+            i = last = i + len(sep)
+            continue
+        depth += {"(": 1, ")": -1}.get(raw[i], 0)
+        i += 1
+    return [*parts, raw[last:]]
+
+
 def _split_items(raw: str) -> tuple[tuple[str, ...], str]:
-    sep = max(SEPARATORS, key=lambda s: (raw.count(s), -SEPARATORS.index(s)))
-    sep = sep if raw.count(sep) else ", "
-    return tuple(p.strip() for p in raw.split(sep) if p.strip()), sep
+    if raw.count("(") != raw.count(")"):
+        split = str.split
+    else:
+        split = _split_outside_brackets
+    counts = {s: len(split(raw, s)) for s in SEPARATORS}
+    sep = max(SEPARATORS, key=lambda s: (counts[s], -SEPARATORS.index(s)))
+    sep = sep if counts[sep] > 1 else ", "
+    return tuple(p.strip() for p in split(raw, sep) if p.strip()), sep
 
 
 def _skills_slots(b: _Builder, region: tuple[int, int]) -> None:
