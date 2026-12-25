@@ -395,10 +395,10 @@ def requirement_mentions(text: str) -> list[tuple[int, int]]:
     ("and Kubernetes"). A part with a first-person word or a verb of its own is a statement about the candidate and ends the list."""
     found: list[tuple[int, int]] = []
     breaks = [0, *(m.end() for m in _SENTENCE.finditer(text)), len(text)]
-    for start, end in zip(breaks, breaks[1:]):
+    for start, end in zip(breaks, breaks[1:], strict=False):
         cuts = [(start, start), *(m.span() for m in _LIST_SEPARATOR.finditer(text, start, end)), (end, end)]
         citing = False
-        for (_, left), (right, _) in zip(cuts, cuts[1:]):
+        for (_, left), (right, _) in zip(cuts, cuts[1:], strict=False):
             part = text[left:right]
             words = re.findall(r"[A-Za-z][A-Za-z']*", part)
             if _FIRST_PERSON.search(part):
