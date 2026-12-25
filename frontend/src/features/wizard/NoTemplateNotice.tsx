@@ -12,6 +12,8 @@ import { friendlyError } from "@/lib/friendly-error";
 
 const MAX_NAME = 200;
 const hasName = (fact: FactCard): boolean => valueToText(fact.data.name).trim() !== "";
+/** The contact fact the name goes into: one the user confirmed. A removed one is never brought back from here. */
+const confirmedContact = (facts: readonly FactCard[]): FactCard | undefined => facts.find((f) => f.kind === "contact" && f.status === "confirmed");
 
 /**
  * True when a PDF or Word CV cannot get its editable template: the API builds it (bootstrap_base_tex in backend/jhp/cv/bootstrap.py)
@@ -22,14 +24,14 @@ export function needsTemplateName(base: BaseCvInfo | undefined, facts: readonly 
   return !facts.some((f) => f.kind === "contact" && f.status === "confirmed" && hasName(f));
 }
 
-/** Tells the user why no editable CV template exists and lets them add their name to their contact fact. */
+/** Tells the user why no editable CV template exists and lets them add their name to their confirmed contact fact. */
 export function NoTemplateNotice({ facts }: { facts: readonly FactCard[] }) {
   const client = useQueryClient();
   const patch = usePatchFact();
   const { announce, toast } = useAnnouncer();
-  // The contact fact the name goes into: the one the AI found (a removed one too, the user may have removed it by mistake).
-  const contact = facts.find((f) => f.kind === "contact" && f.status === "confirmed") ?? facts.find((f) => f.kind === "contact");
-  const [name, setName] = useState(() => valueToText(contact?.data.name));
+  const contact = confirmedContact(facts);
+  const removed = facts.some((f) => f.kind === "contact" && f.status === "rejected");
+  const [name, setName] = useState("");
   const trimmed = name.trim();
   const valid = trimmed !== "" && trimmed.length <= MAX_NAME;
 
@@ -37,10 +39,15 @@ export function NoTemplateNotice({ facts }: { facts: readonly FactCard[] }) {
     event.preventDefault();
     if (!contact || !valid) return;
     try {
-      // The user typed this name themselves, so saving it also confirms the fact.
-      await patch.mutateAsync({ id: contact.id ?? 0, patch: { data: { ...contact.data, name: trimmed }, status: "confirmed" } });
-      // Every fact is checked, so this only builds the template: it confirms nothing the user has not looked at.
-      await call("post_api_facts_confirm_all");
+      // Read the fact again: another tab may have removed or changed it since this screen loaded.
+      const live = confirmedContact(await call("get_api_facts"));
+      if (!live) {
+        await client.invalidateQueries({ queryKey: keys.facts });
+        toast("Your contact details changed in another window, so nothing was saved.", "error");
+        return;
+      }
+      // The fact was confirmed already and only the name is added. The API builds the template when no fact is left to check.
+      await patch.mutateAsync({ id: live.id ?? 0, patch: { data: { ...live.data, name: trimmed }, status: "confirmed" } });
       await client.invalidateQueries({ queryKey: keys.baseCv });
       announce("Your name was added. The editable CV template is ready.");
     } catch (e) {
@@ -63,7 +70,10 @@ export function NoTemplateNotice({ facts }: { facts: readonly FactCard[] }) {
           <div><Button type="submit" disabled={!valid || patch.isPending}>Add my name</Button></div>
         </form>
       ) : (
-        <p className="text-text-secondary">The AI found no contact details in this CV. Upload your CV as a LaTeX (.tex) file, which needs no template, or add your name and email at the top of your CV and upload it again.</p>
+        <p className="text-text-secondary">
+          {removed ? "You removed the contact details the AI found, so they are not used. If they were right, open “Facts you have checked” above and choose Check again on them, then confirm them. " : "The AI found no contact details in this CV. "}
+          Or upload your CV as a LaTeX (.tex) file, which needs no template, or add your name and email at the top of your CV and upload it again.
+        </p>
       )}
     </Card>
   );

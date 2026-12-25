@@ -38,6 +38,37 @@ describe("a PDF or Word CV without an editable template", () => {
     expect(state.baseCv).toMatchObject({ kind: "base_cv_tex", bootstrap: true });
   });
 
+  it("only sends the name, builds the template from the PATCH alone and never calls confirm-all", async () => {
+    const state = checkedPdf(contact({ email: "person@example.com", phone: "123" }));
+    renderApp("/setup/3");
+    await userEvent.type(await screen.findByLabelText("Your name"), "Alex Example");
+    await userEvent.click(screen.getByRole("button", { name: "Add my name" }));
+    await waitFor(() => expect(state.baseCv).toMatchObject({ kind: "base_cv_tex" }));
+    expect(state.requests.filter((r) => r.path === "/api/facts/confirm-all")).toEqual([]);
+  });
+
+  it("never touches a contact fact the user removed: no form, and the fact stays removed", async () => {
+    const state = checkedPdf(contact({ email: "wrong@example.com" }, "rejected"));
+    renderApp("/setup/3");
+    const notice = await screen.findByRole("region", { name: "No editable CV template yet" });
+    expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
+    expect(notice).toHaveTextContent(/LaTeX/);
+    expect(notice).toHaveTextContent(/Check again/);
+    expect(state.facts.find((f) => f.id === 20)?.status).toBe("rejected");
+    expect(state.requests.some((r) => r.method === "PATCH")).toBe(false);
+  });
+
+  it("does not confirm a contact fact that was removed in another tab after this screen loaded", async () => {
+    const state = checkedPdf(contact({ email: "person@example.com" }));
+    renderApp("/setup/3");
+    await userEvent.type(await screen.findByLabelText("Your name"), "Alex Example");
+    state.facts = state.facts.map((f) => (f.id === 20 ? { ...f, status: "rejected" as const } : f));
+    await userEvent.click(screen.getByRole("button", { name: "Add my name" }));
+    await waitFor(() => expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument());
+    expect(state.facts.find((f) => f.id === 20)).toMatchObject({ status: "rejected", data: { email: "person@example.com" } });
+    expect(state.requests.some((r) => r.method === "PATCH")).toBe(false);
+  });
+
   it("keeps text-direction overrides out of the typed name", async () => {
     checkedPdf(contact({ email: "person@example.com" }));
     renderApp("/setup/3");
