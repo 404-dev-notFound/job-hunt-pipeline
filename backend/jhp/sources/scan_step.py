@@ -10,6 +10,7 @@ the NDJSON stream:
     sources failed together it was our own connection, and none is counted. A source the scan never got to is left alone.
     Only the first result of a source that was in the request counts: the scanner handles hostile pages, so it must not be
     able to switch off other sources;
+  * the same line becomes a row of the scan's history (ScanResultsStore), which the Activity page shows;
   * the cycle (sources total/ok/failed, postings not seen in an earlier scan) is written to `scan_cycles`.
 The scanner being unreachable raises; the pipeline records the step as failed and the run goes on.
 Posting text from the scanner is hostile data: nothing here reads it, WP3's ingest guard does.
@@ -17,6 +18,7 @@ Posting text from the scanner is hostile data: nothing here reads it, WP3's inge
 from __future__ import annotations
 
 import logging
+from collections import Counter
 from collections.abc import Callable
 from uuid import uuid4
 
@@ -27,6 +29,7 @@ from contracts.ports import ScannerClient
 from jhp.pipeline.ports import NetLogSink, PostingSink, ScanSummary
 from jhp.pipeline.scan_stage import MAX_POSTINGS_PER_SCAN, to_normalized
 from jhp.sources.health import NOT_A_FAILURE, is_failure, is_outage
+from jhp.sources.results import ScannedSource, ScanResultsStore
 from jhp.sources.store import SourcesStore
 
 log = logging.getLogger("jhp.sources")
@@ -38,9 +41,11 @@ NOT_REACHED = frozenset({"run-budget", "host-budget"})  # the scan ran out befor
 
 class SourceScanStage:
     def __init__(self, scanner: ScannerClient, store: SourcesStore, sink: PostingSink, netlog: NetLogSink | None = None,
-                 budget_s: int = SCAN_BUDGET_S, since_days: int = 3, prepare: Callable[[], object] | None = None) -> None:
+                 budget_s: int = SCAN_BUDGET_S, since_days: int = 3, prepare: Callable[[], object] | None = None,
+                 results: ScanResultsStore | None = None) -> None:
         self.scanner, self.store, self.sink, self.netlog = scanner, store, sink, netlog
         self.prepare = prepare  # runs before each scan (e.g. apply the wizard's source choices)
+        self.results = results  # None: no per-source history is kept
         self.budget_s, self.since_days = budget_s, since_days
 
     def run(self, run_id: int) -> ScanSummary:
@@ -51,10 +56,12 @@ class SourceScanStage:
             return ScanSummary(notes=("scan: no enabled sources",))
         labels = {s.source_id: s.provider for s in sources}
         names = {s.source_id: str(s.entry.get("name") or s.provider) for s in sources}
+        scanned = {s.source_id: ScannedSource(s.source_id, names[s.source_id], s.provider) for s in sources}
         request = ScanRequest(scan_id=uuid4(), budget_s=self.budget_s, since_days=self.since_days, sources=sources)
         cycle = self.store.start_cycle(run_id, len(sources))
         postings = new = skipped = ok = rate_limited = 0
         awaited = set(labels)
+        new_from: Counter[int] = Counter()
         failures: list[SourceResultLine] = []
         cut_short: list[SourceResultLine] = []
         not_reached: list[int] = []
@@ -64,6 +71,7 @@ class SourceScanStage:
                 if isinstance(line, ScannerJobLine):
                     landed = self._land(line, labels, new)
                     postings, new, skipped = postings + (landed is not None), new + bool(landed), skipped + (landed is None)
+                    new_from[line.source_id] += bool(landed)
                 elif isinstance(line, ScannerNetLine):
                     self._relay(line)
                 elif isinstance(line, SourceResultLine):
@@ -74,6 +82,8 @@ class SourceScanStage:
                     if line.pages_read == 0 and line.truncation_reason in NOT_REACHED:
                         not_reached.append(line.source_id)
                         continue
+                    if self.results is not None:
+                        self.results.record(cycle, run_id, scanned[line.source_id], line, new_from[line.source_id])
                     if line.status == "partial" or line.truncated:
                         cut_short.append(line)
                     if is_failure(line.status):
@@ -85,6 +95,9 @@ class SourceScanStage:
             health_notes = self._record_failures(failures, ok + rate_limited)
             failed = [{"source_id": str(line.source_id), "status": line.status} for line in failures]
             self.store.finish_cycle(cycle, ok + rate_limited, failed, new)
+            if self.results is not None:
+                self.results.record_not_reached(cycle, run_id, [scanned[source_id] for source_id in sorted(awaited.union(not_reached))])
+                self.results.prune()
         notes = health_notes + self._notes(rate_limited, [self._cut_label(names[line.source_id], line) for line in cut_short],
                                            [names[source_id][:40] for source_id in not_reached], new)
         return ScanSummary(sources_ok=ok + rate_limited, sources_failed=len(failures), postings=postings, skipped_lines=skipped, notes=notes)

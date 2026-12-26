@@ -1,12 +1,12 @@
 import { Play } from "lucide-react";
 import { Link, Navigate } from "react-router";
-import { useJobs, useRunNow, useSchedule, useSettings, useUsage } from "@/api/hooks";
+import { useJobs, useSchedule, useSettings, useUsage } from "@/api/hooks";
 import type { Job } from "@/api/generated/types";
 import { EmptyState, ErrorNotice, EvidenceLine, PageHeader, ScoreMeter, StatusPill } from "@/components/app/primitives";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, Skeleton } from "@/components/ui/misc";
+import { useStartRun } from "@/features/activity/use-start-run";
 import { isFinished, isFirstVisit } from "@/features/wizard/steps";
-import { useAnnouncer } from "@/lib/announcer";
 import { formatDateTime, formatUsd, jobTitle } from "@/lib/jobs";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -38,8 +38,7 @@ export default function TodayPage() {
   const schedule = useSchedule();
   const settings = useSettings();
   const usage = useUsage();
-  const runNow = useRunNow();
-  const { toast } = useAnnouncer();
+  const { start: startRun, isPending: starting, queued } = useStartRun();
 
   const items = jobs.data?.items ?? [];
   const ready = items.filter((j) => j.status === "Ready to review").sort(byScore);
@@ -48,12 +47,6 @@ export default function TodayPage() {
   const interviews = items.filter((j) => j.status === "Interview").length;
   const followUps = items.filter((j) => j.follow_up_due && new Date(j.follow_up_due).getTime() <= Date.now()).length;
   const wizardDone = isFinished(settings.data?.wizard ?? {});
-
-  const startRun = (dryRun: boolean) =>
-    runNow.mutate(dryRun, {
-      onSuccess: () => toast(dryRun ? "Dry run queued. No documents will be written." : "Scan queued.", "success"),
-      onError: (error) => toast(error.message, "error"),
-    });
 
   if (isFirstVisit(settings.data)) return <Navigate to="/setup" replace />;
 
@@ -64,11 +57,16 @@ export default function TodayPage() {
         description={schedule.data ? `Last scan ${formatDateTime(schedule.data.last_run_at) || "never"}, next ${formatDateTime(schedule.data.next_run_at) || "not scheduled"}` : undefined}
         actions={
           <>
-            <Button variant="secondary" onClick={() => startRun(true)} disabled={runNow.isPending}>Dry run</Button>
-            <Button onClick={() => startRun(false)} disabled={runNow.isPending}><Play aria-hidden />Run scan now</Button>
+            <Button variant="secondary" onClick={() => startRun(true)} disabled={starting}>Dry run</Button>
+            <Button onClick={() => startRun(false)} disabled={starting}><Play aria-hidden />Run scan now</Button>
           </>
         }
       />
+      {queued ? (
+        <p role="note" className="mb-6 rounded-card border border-border bg-accent-subtle p-4 text-accent-text">
+          Run {queued.id} was added to the queue. <Link className="font-medium underline" to={`/activity/${queued.id}`}>See what it is doing</Link>
+        </p>
+      ) : null}
       {settings.data && !wizardDone ? (
         <div role="note" className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-card border border-border bg-accent-subtle p-4 text-accent-text">
           <span>Setup is not finished. Scans need an AI key and confirmed CV facts.</span>

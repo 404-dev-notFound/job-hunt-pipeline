@@ -6,6 +6,7 @@ from typing import Annotated
 from fastapi import Depends, HTTPException, Request
 from sqlalchemy import Engine
 
+from jhp.pipeline.activity import RunActivity
 from jhp.pipeline.clock import SystemClock
 from jhp.pipeline.store import RunStore
 
@@ -24,3 +25,7 @@ def get_clock() -> SystemClock:
 
 def get_store(engine: Annotated[Engine, Depends(get_engine)]) -> RunStore:
     return RunStore(engine)
+
+
+def get_activity(engine: Annotated[Engine, Depends(get_engine)]) -> RunActivity:
+    return RunActivity(engine)

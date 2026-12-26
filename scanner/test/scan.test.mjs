@@ -165,3 +165,13 @@ test("scan: a hostile page claiming gh_jid=123 cannot make the real Greenhouse p
   const same = await collect([{ source_id: 1, provider: "a", entry: { name: "Acme" } }], { a: ok([hostile, { ...hostile, url: "https://evil.example/jobs/?gh_jid=123&utm_source=x" }]) });
   assert.equal(same.lines.filter((l) => l.type === "job").length, 1, "the same site still dedups against itself");
 });
+
+test("scan: a failed source says what caused it; one that was read has no error_code", async () => {
+  const { lines } = await collect(
+    [{ source_id: 1, provider: "down", entry: {} }, { source_id: 2, provider: "odd", entry: {} }, { source_id: 3, provider: "fine", entry: {} }],
+    { down: failing(Object.assign(new Error("x"), { cause: { code: "ENOTFOUND" } })), odd: failing(Object.assign(new Error("x"), { code: "a b!" })), fine: ok([job(1)]) },
+  );
+  for (const l of lines) assert.deepEqual(validateLine(l), []);
+  const codes = Object.fromEntries(lines.filter((l) => l.type === "source_result").map((l) => [l.source_id, l.error_code]));
+  assert.deepEqual(codes, { 1: "ENOTFOUND", 2: "a-b-", 3: undefined });
+});

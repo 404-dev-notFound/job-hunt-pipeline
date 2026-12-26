@@ -77,6 +77,12 @@ Good to know:
 - "Select all" in Job sources turns on every company the app can scan. Companies without a reader, or whose robots.txt
   forbids scanning, stay off; use their careers page link.
 
+## See what the app is doing
+
+Open *Activity* in the menu. It lists every run. Open one to see its stages, the result of each job source (read, partly
+read, empty, not read, and why), how many postings your profile filtered out and for which reasons, and the AI use. After
+*Run scan now* the notification links to the run, and the page updates by itself until the run ends.
+
 ## What runs
 
 | Service | Image | Network | Holds |

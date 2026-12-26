@@ -266,6 +266,7 @@ export interface OperationTypes {
     query: {
       limit?: number;
       before?: string | null;
+      outside_runs?: boolean;
     };
     body: undefined;
     response: T.NetworkLogEntry[];
@@ -311,7 +312,7 @@ export interface OperationTypes {
       limit?: number;
     };
     body: undefined;
-    response: T.Run[];
+    response: T.RunSummary[];
   };
   post_api_runs: {
     path: undefined;
@@ -325,7 +326,15 @@ export interface OperationTypes {
     };
     query: undefined;
     body: undefined;
-    response: T.Run;
+    response: T.RunDetail;
+  };
+  get_api_runs_id_network: {
+    path: {
+      id: number;
+    };
+    query: undefined;
+    body: undefined;
+    response: T.RunNetworkHost[];
   };
   get_api_schedule: {
     path: undefined;
@@ -525,6 +534,7 @@ export const operations = {
   get_api_runs: { method: "GET", path: "/api/runs", success: 200, kind: "json", body: "none" },
   post_api_runs: { method: "POST", path: "/api/runs", success: 202, kind: "json", body: "json" },
   get_api_runs_id: { method: "GET", path: "/api/runs/{id}", success: 200, kind: "json", body: "none" },
+  get_api_runs_id_network: { method: "GET", path: "/api/runs/{id}/network", success: 200, kind: "json", body: "none" },
   get_api_schedule: { method: "GET", path: "/api/schedule", success: 200, kind: "json", body: "none" },
   put_api_schedule: { method: "PUT", path: "/api/schedule", success: 200, kind: "json", body: "json" },
   get_api_secrets: { method: "GET", path: "/api/secrets", success: 200, kind: "json", body: "none" },

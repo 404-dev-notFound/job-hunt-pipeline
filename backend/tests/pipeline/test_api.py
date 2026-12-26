@@ -27,7 +27,7 @@ def client(engine):
 
 def test_wp6_endpoints_are_all_routed_not_stubbed(client):
     wp6 = [(e.method, e.path) for e in ENDPOINTS if e.owner == "WP6"]
-    assert len(wp6) == 7
+    assert len(wp6) == 8
     for method, path in wp6:
         if path == "/api/events":
             continue
@@ -58,13 +58,16 @@ def test_post_runs_queues_one_and_refuses_a_second(client):
     run = first.json()
     assert run["status"] == "queued" and run["dry_run"] is True and run["trigger"] == "manual"
     assert client.post("/api/runs", json={}).status_code == 409
-    assert client.get(f"/api/runs/{run['id']}").json() == run
+    read = client.get(f"/api/runs/{run['id']}").json()
+    assert {key: read[key] for key in run} == run and read["active"] is True and read["summary"].startswith("Waiting to start")
     assert [r["id"] for r in client.get("/api/runs").json()] == [run["id"]]
 
 
 def test_runs_validation_and_missing(client):
     assert client.get("/api/runs/999").status_code == 404
     assert client.get("/api/runs/0").status_code == 404
+    assert client.get(f"/api/runs/{2**70}").status_code == 404
+    assert client.get("/api/runs/999/network").status_code == 404
     assert client.get("/api/runs/abc").status_code == 422
     assert client.get("/api/runs?limit=1000").status_code == 422
     assert client.post("/api/runs", json={"dry_run": "maybe"}).status_code == 422

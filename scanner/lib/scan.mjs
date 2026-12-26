@@ -136,6 +136,12 @@ export function classifyError(err) {
   return { status: "network", http: null };
 }
 
+/** Short machine-readable cause (`ENOTFOUND`) for `source_result.error_code`; undefined when there is none. */
+export function reasonCode(value) {
+  const text = typeof value === "string" ? value.replace(/[^A-Za-z0-9_-]+/g, "-").slice(0, 60) : "";
+  return text === "" ? undefined : text;
+}
+
 const lastHttp = (hits) => {
   for (let i = hits.length - 1; i >= 0; i--) {
     const n = Number(hits[i].status);
@@ -231,6 +237,7 @@ export async function runScan(request, deps) {
       const c = classifyError(err);
       log(`source ${src.source_id} (${src.provider}): ${c.status}${err?.code ? ` ${err.code}` : ""}`);
       outcome = result(c.status, c.http ?? lastHttp(hits), failureReason(stats, { aborted: controller.signal.aborted, deadlineReason }));
+      outcome.error_code = reasonCode(err?.code ?? err?.cause?.code);
     } finally {
       clearTimeout(timer);
       outerSignal?.removeEventListener("abort", onOuterAbort);
@@ -251,6 +258,7 @@ export async function runScan(request, deps) {
       };
       if (r.truncation_reason !== null) line.truncation_reason = r.truncation_reason;
       if (r.http_status !== null) line.http_status = r.http_status;
+      if (r.error_code) line.error_code = r.error_code;
       await emit(fitSmallLine(line));
     }
   }

@@ -16,6 +16,7 @@ export const keys = {
   baseCv: ["cv-base"] as const,
   integration: (name: T.IntegrationInfo["name"]) => ["integration", name] as const,
   runs: ["runs"] as const,
+  run: (id: number | null) => ["run", id] as const,
   usage: ["usage"] as const,
   sources: ["sources"] as const,
   sourceHealth: ["sources", "health"] as const,
@@ -73,12 +74,31 @@ export const useContacts = (id: string) => useQuery({ queryKey: ["job", id, "con
 export const useSettings = () => useQuery({ queryKey: keys.settings, queryFn: ({ signal }) => call("get_api_settings", { signal }) });
 export const useSecrets = () => useQuery({ queryKey: keys.secrets, queryFn: ({ signal }) => call("get_api_secrets", { signal }) });
 export const useSchedule = () => useQuery({ queryKey: keys.schedule, queryFn: ({ signal }) => call("get_api_schedule", { signal }) });
-export const useRuns = () => useQuery({ queryKey: keys.runs, queryFn: ({ signal }) => call("get_api_runs", { query: { limit: 20 }, signal }) });
+const LIVE_MS = 2_000;
+const isActive = (run: Pick<T.Run, "status">): boolean => run.status === "queued" || run.status === "running";
+
+/** The newest runs; asked again every few seconds while one of them is queued or running. */
+export const useRunList = (limit: number) =>
+  useQuery({
+    queryKey: [...keys.runs, limit],
+    queryFn: ({ signal }) => call("get_api_runs", { query: { limit }, signal }),
+    refetchInterval: ({ state }) => (state.data?.some(isActive) ? LIVE_MS : false),
+    placeholderData: (previous) => previous,
+  });
+export const useRuns = () => useRunList(20);
+export const useRun = (id: number | null) =>
+  useQuery({
+    queryKey: keys.run(id),
+    enabled: id !== null,
+    queryFn: ({ signal }) => call("get_api_runs_id", { path: { id: id ?? 0 }, signal }),
+    refetchInterval: ({ state }) => (state.data?.active ? LIVE_MS : false),
+  });
+export const useRunNetwork = (id: number) => useQuery({ queryKey: [...keys.run(id), "network"], queryFn: ({ signal }) => call("get_api_runs_id_network", { path: { id }, signal }) });
 export const useUsage = () => useQuery({ queryKey: keys.usage, queryFn: ({ signal }) => call("get_api_usage", { signal }) });
 export const useSources = () => useQuery({ queryKey: keys.sources, queryFn: ({ signal }) => call("get_api_sources", { signal }) });
 export const useFacts = () => useQuery({ queryKey: keys.facts, queryFn: ({ signal }) => call("get_api_facts", { signal }) });
 export const useBaseCv = () => useQuery({ queryKey: keys.baseCv, queryFn: ({ signal }) => call("get_api_cv_base", { signal }), retry: false });
-export const useNetworkLog = () => useQuery({ queryKey: keys.networkLog, queryFn: ({ signal }) => call("get_api_network_log", { query: { limit: 200 }, signal }) });
+export const useNetworkLog = () => useQuery({ queryKey: keys.networkLog, queryFn: ({ signal }) => call("get_api_network_log", { query: { limit: 200, outside_runs: true }, signal }) });
 export const useIngestTokens = () => useQuery({ queryKey: keys.tokens, queryFn: ({ signal }) => call("get_api_ingest_tokens", { signal }) });
 
 const invalidate = (client: QueryClient, ...queryKeys: ReadonlyArray<readonly unknown[]>) =>

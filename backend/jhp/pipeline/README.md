@@ -7,6 +7,7 @@ SSE bus and the run endpoints.
 |---|---|
 | Slot math (DST-safe, `zoneinfo`) | `pipeline/slots.py` |
 | Runs, run_steps (idempotency ledger), schedule | `pipeline/store.py` |
+| What the Activity page shows of a run (reads only), and its wording | `pipeline/activity.py`, `pipeline/activity_text.py` |
 | Pipeline steps | `pipeline/runner.py` -> `discover.py`, `describe_stage.py`, `scoring_stage.py`, `prepare_stage.py` |
 | Launch pack (prepare only) | `pipeline/launch_pack.py`, `pipeline/templates/launch.html` |
 | Scanner client and scan stage | `pipeline/scanner_http.py`, `pipeline/scan_stage.py` |

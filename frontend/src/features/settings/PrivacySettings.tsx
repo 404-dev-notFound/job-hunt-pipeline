@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { call, urlFor } from "@/api/client";
-import { useNetworkLog, waitForTask } from "@/api/hooks";
+import { waitForTask } from "@/api/hooks";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
-import { Card, Table, Td, Th } from "@/components/ui/misc";
+import { Card } from "@/components/ui/misc";
 import { useAnnouncer } from "@/lib/announcer";
-import { formatDateTime } from "@/lib/jobs";
+import { RunLogs } from "./RunLogs";
 
 export const DELETE_PHRASE = "DELETE EVERYTHING";
 
@@ -53,7 +53,6 @@ function DeleteEverything() {
 }
 
 export function PrivacySettings() {
-  const log = useNetworkLog();
   const { toast } = useAnnouncer();
   const [exportDoc, setExportDoc] = useState<number | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -77,20 +76,7 @@ export function PrivacySettings() {
 
   return (
     <div className="flex flex-col gap-6">
-      <Card aria-labelledby="network-heading">
-        <h2 id="network-heading" className="text-base font-medium">Network log</h2>
-        <p className="mt-1 text-text-secondary">Outside connections this app made, by host only. Two cases are not listed: the first check of a careers page you add, and a pasted link that could not be loaded. This screen never calls anything outside this computer.</p>
-        {log.data?.length === 0 ? <p className="mt-3">No connections logged yet.</p> : (
-          <Table aria-label="Outbound connections">
-            <thead><tr><Th>Time</Th><Th>Component</Th><Th>Host</Th><Th>Purpose</Th><Th>Status</Th><Th>Bytes</Th></tr></thead>
-            <tbody>
-              {(log.data ?? []).map((e, i) => (
-                <tr key={i}><Td className="tabular">{formatDateTime(e.ts)}</Td><Td>{e.component}</Td><Td className="font-mono">{e.host}</Td><Td>{e.purpose.replace(/_/g, " ")}</Td><Td>{e.status}</Td><Td className="tabular">{e.bytes}</Td></tr>
-              ))}
-            </tbody>
-          </Table>
-        )}
-      </Card>
+      <RunLogs />
       <Card aria-labelledby="export-heading">
         <h2 id="export-heading" className="text-base font-medium">Your data</h2>
         <p className="mt-1 text-text-secondary">Export everything except your saved keys as a zip file, or remove it all.</p>

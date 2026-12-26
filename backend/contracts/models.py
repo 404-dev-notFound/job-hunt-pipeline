@@ -884,6 +884,7 @@ class SourceResultLine(Contract):
     truncation_reason: str | None = Field(None, pattern=r"^[a-z][a-z-]{0,39}$")  # scanner/README.md lists the values
     pages_read: int = Field(0, ge=0)
     postings_found: int = Field(0, ge=0)  # unique postings on the board, before the since_days filter (count is after it)
+    error_code: str | None = Field(None, pattern=r"^[A-Za-z0-9_-]{1,60}$")  # the cause of a failure, e.g. ENOTFOUND
 
 
 class ScannerNetLine(NetHit):

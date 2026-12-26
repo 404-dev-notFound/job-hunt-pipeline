@@ -10,7 +10,7 @@ from datetime import datetime
 from typing import Any
 
 from pydantic import ValidationError
-from sqlalchemy import Engine, insert, select
+from sqlalchemy import Engine, exists, func, insert, or_, select
 
 from contracts import tables
 from contracts.api_models import NetworkLogEntry
@@ -19,6 +19,7 @@ from jhp.db._time import parse_ts, to_text, utc_now
 from jhp.db.engine import read_connection, write_transaction
 
 MAX_PAYLOAD_BYTES = 64 * 1024
+SECOND_CHARS = 19  # len("2026-12-26T10:00:00")
 
 
 class EventLog:
@@ -59,6 +60,14 @@ class TaskQueue:
             return int(result.inserted_primary_key[0])
 
 
+def _during_a_run(ts):
+    """SQL: some run was working at `ts`. The first 19 characters are the UTC second; what follows is `Z` or `+00:00`."""
+    r = tables.runs
+    second = func.substr(ts, 1, SECOND_CHARS)
+    return exists().where(func.substr(r.c.started_at, 1, SECOND_CHARS) <= second,
+                          or_(r.c.status == "running", func.substr(r.c.finished_at, 1, SECOND_CHARS) >= second))
+
+
 class NetworkLog:
     def __init__(self, engine: Engine) -> None:
         self._engine = engine
@@ -68,10 +77,13 @@ class NetworkLog:
             conn.execute(insert(tables.network_log).values(
                 ts=to_text(ts), component=component, host=host, purpose=purpose, status=status, bytes=nbytes))
 
-    def list(self, limit: int = 200, before: datetime | None = None) -> list[NetworkLogEntry]:
+    def list(self, limit: int = 200, before: datetime | None = None, outside_runs: bool = False) -> list[NetworkLogEntry]:
+        """Newest first. `outside_runs` leaves out what a pipeline run did (GET /api/runs/{id}/network lists that per run)."""
         stmt = select(tables.network_log).order_by(tables.network_log.c.ts.desc()).limit(limit)
         if before is not None:
             stmt = stmt.where(tables.network_log.c.ts < to_text(before))
+        if outside_runs:
+            stmt = stmt.where(~_during_a_run(tables.network_log.c.ts))
         with read_connection(self._engine) as conn:
             rows = conn.execute(stmt).all()
         entries = []

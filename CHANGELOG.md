@@ -33,6 +33,10 @@ First version meant for people other than the author. Draft: the date is set whe
 - **Scheduler** with your own run times, catch-up after sleep, and limits on retries.
 - **Your data.** API keys encrypted at rest, a log of the hosts the app contacted, daily database backups, export to a
   zip file and "delete everything".
+- **Activity page.** Every run with its stages, what each job source returned, why postings were filtered out and what the AI
+  cost, in plain words. A running scan is shown live, and *Run scan now* links to it. Details per source are kept for the
+  newest 50 scans.
+- **Log by run.** Settings, Privacy and data groups the outside connections by run.
 - **Release workflow** that builds, scans, signs and publishes the images for `linux/amd64` and `linux/arm64`.
 
 - **Change your setup at any time.** A "Setup" entry in the menu, and the first section of Settings, list every part of the

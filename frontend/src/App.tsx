@@ -13,6 +13,8 @@ const JobsPage = lazy(() => import("@/features/jobs/JobsPage"));
 const JobDetailPage = lazy(() => import("@/features/job-detail/JobDetailPage"));
 const CvPage = lazy(() => import("@/features/cv/CvPage"));
 const InsightsPage = lazy(() => import("@/features/insights/InsightsPage"));
+const ActivityPage = lazy(() => import("@/features/activity/ActivityPage"));
+const RunPage = lazy(() => import("@/features/activity/RunPage"));
 const SettingsPage = lazy(() => import("@/features/settings/SettingsPage"));
 const WizardRoutes = lazy(() => import("@/features/wizard/WizardRoutes"));
 const NotFound = lazy(() => import("@/features/NotFound"));
@@ -35,6 +37,8 @@ export const routes: RouteObject[] = [
       { path: "jobs/:jobId", element: page(<JobDetailPage />) },
       { path: "cv", element: page(<CvPage />) },
       { path: "insights", element: page(<InsightsPage />) },
+      { path: "activity", element: page(<ActivityPage />) },
+      { path: "activity/:runId", element: page(<RunPage />) },
       { path: "settings", element: page(<SettingsPage />) },
       // First-run wizard (WP8) mounts here: /setup, /setup/:step
       { path: "setup/*", element: page(<WizardRoutes />) },

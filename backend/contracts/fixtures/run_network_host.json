@@ -1,0 +1,9 @@
+{
+  "component": "scanner",
+  "host": "boards.example.com",
+  "purpose": "job_source",
+  "requests": 14,
+  "failed": 1,
+  "bytes": 482110,
+  "last_at": "2026-12-09T05:31:00Z"
+}

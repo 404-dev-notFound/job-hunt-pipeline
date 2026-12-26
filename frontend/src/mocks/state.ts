@@ -15,7 +15,7 @@ export interface MockState {
   documents: T.DocumentInfo[];
   documentText: Record<number, string>;
   schedule: T.Schedule;
-  runs: T.Run[];
+  runs: T.RunSummary[];
   tasks: T.Task[];
   sources: T.Source[];
   sourceHealth: T.SourceHealth[];
@@ -91,7 +91,7 @@ export function freshState(): MockState {
       16: "Subject: Question about the ML role\n\nHello Sam,\n\n<script>alert('posting text stays text')</script>\n\nThank you.",
     },
     schedule: structuredClone(fixtures.schedule),
-    runs: [{ ...fixtures.run }, { ...fixtures.run, id: 11, status: "partial", started_at: "2026-12-08T05:30:02Z", counts: { scanned: 100, new: 4, prepared: 1 } }],
+    runs: [{ ...fixtures.runSummary }, { ...fixtures.runSummary, id: 11, summary: "Read 100 postings from 2 sources. 4 became new jobs.", status: "partial", started_at: "2026-12-08T05:30:02Z", counts: { scanned: 100, new: 4, prepared: 1 } }],
     tasks: [],
     sources: [
       { ...fixtures.source },

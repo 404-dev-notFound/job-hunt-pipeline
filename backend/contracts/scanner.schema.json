@@ -766,6 +766,19 @@
           "title": "Elapsed Ms",
           "type": "integer"
         },
+        "error_code": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9_-]{1,60}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error Code"
+        },
         "http_status": {
           "anyOf": [
             {

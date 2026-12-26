@@ -83,7 +83,8 @@ GET    /api/schedule                WP6  Read the schedule
 PUT    /api/schedule                WP6  Replace the schedule
 POST   /api/runs                    WP6  Run now or dry run
 GET    /api/runs                    WP6  List runs
-GET    /api/runs/{id}               WP6  Read a run with its steps
+GET    /api/runs/{id}               WP6  Read a run with its stages and sources
+GET    /api/runs/{id}/network       WP6  Outside connections of a run, per host
 GET    /api/events                  WP6  Server-sent events
 GET    /api/tasks/{id}              WP6  Read a task
 GET    /api/usage                   WP4  Estimated AI spend today and this month

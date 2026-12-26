@@ -49,7 +49,8 @@ robots.txt is read once per host on top of these. With the 1 s pacing, one host 
 
 Every `source_result` line carries `truncated`, `truncation_reason` (only when truncated), `pages_read` (answers
 received) and `postings_found` (unique postings on the board). `count` is the postings sent, after `since_days`. A cut
-board has status `partial`. The worker names those sources in the run note.
+board has status `partial`. The worker names those sources in the run note. A source that failed also says why in
+`error_code` (`ENOTFOUND`, `robots_disallow`).
 
 Per provider. "Config" is a key of the source's entry:
 

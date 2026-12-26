@@ -85,6 +85,14 @@ CREATE TABLE sources(id INTEGER PRIMARY KEY, seed_id TEXT UNIQUE, seed_version T
 -- owner WP2
 CREATE TABLE scan_cycles(id INTEGER PRIMARY KEY, run_id INTEGER, started_at TEXT, finished_at TEXT, sources_total INTEGER,
   sources_ok INTEGER, sources_failed TEXT CHECK(sources_failed IS NULL OR json_valid(sources_failed)), postings_new INTEGER);
+-- owner WP2
+CREATE TABLE scan_source_results(id INTEGER PRIMARY KEY, scan_cycle_id INTEGER NOT NULL, run_id INTEGER, source_id INTEGER NOT NULL,
+  source_name TEXT NOT NULL, provider TEXT, status TEXT NOT NULL, postings_found INTEGER NOT NULL DEFAULT 0,
+  postings_recent INTEGER NOT NULL DEFAULT 0, postings_new INTEGER NOT NULL DEFAULT 0, pages_read INTEGER NOT NULL DEFAULT 0,
+  truncated INTEGER NOT NULL DEFAULT 0, truncation_reason TEXT, error_code TEXT,
+  http_status INTEGER, duration_ms INTEGER NOT NULL DEFAULT 0, at TEXT NOT NULL, UNIQUE(scan_cycle_id, source_id));
+  -- what one source returned in one scan, for the Activity page; the newest 50 scans are kept. The name is copied, so the
+  -- history stays readable when a source is renamed or removed
 -- owner WP3
 CREATE TABLE inbox(id INTEGER PRIMARY KEY, client_id TEXT UNIQUE, origin TEXT NOT NULL, source_id INTEGER,
   payload TEXT NOT NULL CHECK(json_valid(payload)), received_at TEXT NOT NULL, processed_at TEXT,
