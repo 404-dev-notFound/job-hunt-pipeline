@@ -19,8 +19,9 @@ def network_log(
     services: ServicesDep,
     limit: Annotated[int, Query(ge=1, le=1000)] = 200,
     before: Annotated[datetime | None, Query()] = None,
+    outside_runs: Annotated[bool, Query()] = False,
 ) -> list[NetworkLogEntry]:
-    return services.network_log.list(limit=limit, before=before)
+    return services.network_log.list(limit=limit, before=before, outside_runs=outside_runs)
 
 
 @router.post("/api/export", response_model=TaskRef, status_code=202)

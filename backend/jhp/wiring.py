@@ -56,6 +56,7 @@ from jhp.domain.ingest import SqlIngestService
 from jhp.scoring.service import PromptSpec, SqlScorer
 from jhp.scoring.weights import RUBRIC_VERSION
 from jhp.sources.describe import PostingDescriber
+from jhp.sources.results import ScanResultsStore
 from jhp.sources.scan_step import SourceScanStage
 from jhp.sources.scanner_client import HttpScannerClient
 from jhp.sources.seeds import apply_wizard_choices, import_default_seed
@@ -243,7 +244,8 @@ def assemble_services(wired: WorkerWiring, *, scorer=None, ingest=None, **option
         workspace=Path(wired.config.workspace_dir), events=DbEventSink(engine, clock.now), budget=wired.budget, daily_calls=wired.daily,
         alerts=AlertsSourceImpl(wired.integrations), integrations=wired.integrations, cv_parser=wired.parser,
         scan=SourceScanStage(wired.scanner, wired.sources, InboxSink(engine, clock), NetworkLogSink(engine),
-                             prepare=lambda: apply_wizard_choices(engine, wired.settings)), **optional)
+                             prepare=lambda: apply_wizard_choices(engine, wired.settings),
+                             results=ScanResultsStore(engine, clock.now)), **optional)
 
 
 @dataclass(frozen=True)

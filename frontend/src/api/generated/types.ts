@@ -576,8 +576,121 @@ export interface Run {
   trigger: "schedule" | "manual" | "onboarding";
 }
 
+export interface RunAiUsage {
+  calls?: number;
+  est_cost_usd?: number;
+  models?: RunModelUsage[];
+  tokens_in?: number;
+  tokens_out?: number;
+}
+
 export interface RunCreate {
   dry_run?: boolean;
+}
+
+export interface RunDetail {
+  active: boolean;
+  ai?: RunAiUsage;
+  apollo_credits?: number;
+  counts?: {
+    [key: string]: number;
+  };
+  dry_run?: boolean;
+  duration_s?: number | null;
+  est_cost_usd?: number;
+  filtered_out?: number;
+  finished_at?: string | null;
+  id: number;
+  notes?: string | null;
+  reject_reasons?: RunRejectReason[];
+  skipped?: string[];
+  slot_utc?: string | null;
+  sources?: RunSourceResult[];
+  sources_total?: number;
+  stages?: RunStage[];
+  started_at?: string | null;
+  status: "queued" | "running" | "succeeded" | "partial" | "failed" | "budget_stopped" | "skipped_missed" | "cancelled";
+  summary: string;
+  tokens_in?: number;
+  tokens_out?: number;
+  trigger: "schedule" | "manual" | "onboarding";
+}
+
+export interface RunModelUsage {
+  calls: number;
+  est_cost_usd: number;
+  model: string;
+  provider: string;
+  tier?: string | null;
+  tokens_in: number;
+  tokens_out: number;
+}
+
+export interface RunNetworkHost {
+  bytes: number;
+  component: "worker" | "scanner";
+  failed: number;
+  host: string;
+  last_at: string;
+  purpose: "job_source" | "ai" | "apollo" | "gmail" | "rss" | "update";
+  requests: number;
+}
+
+export interface RunRejectReason {
+  code: string;
+  count: number;
+  label: string;
+}
+
+export interface RunSourceResult {
+  at: string;
+  duration_ms: number;
+  error_code?: string | null;
+  http_status?: number | null;
+  name: string;
+  pages_read?: number | null;
+  postings_found: number;
+  postings_new: number;
+  provider?: string | null;
+  source_id: number;
+  status: "reachable" | "empty" | "slug_gone" | "network" | "auth" | "server" | "blocked" | "robots_disallowed" | "timeout" | "partial" | "unverified_zero" | "rate_limited" | "not_reached";
+  truncated?: boolean;
+}
+
+export interface RunStage {
+  duration_s?: number | null;
+  error_code?: string | null;
+  error_detail?: string | null;
+  finished_at?: string | null;
+  jobs_done?: number | null;
+  jobs_failed?: number | null;
+  jobs_total?: number | null;
+  label: string;
+  message?: string | null;
+  name: string;
+  started_at?: string | null;
+  status: "pending" | "running" | "succeeded" | "partial" | "failed" | "skipped" | "budget_stopped";
+}
+
+export interface RunSummary {
+  apollo_credits?: number;
+  counts?: {
+    [key: string]: number;
+  };
+  dry_run?: boolean;
+  duration_s?: number | null;
+  est_cost_usd?: number;
+  finished_at?: string | null;
+  id: number;
+  notes?: string | null;
+  skipped?: string[];
+  slot_utc?: string | null;
+  started_at?: string | null;
+  status: "queued" | "running" | "succeeded" | "partial" | "failed" | "budget_stopped" | "skipped_missed" | "cancelled";
+  summary: string;
+  tokens_in?: number;
+  tokens_out?: number;
+  trigger: "schedule" | "manual" | "onboarding";
 }
 
 export interface SalaryExpectation {
