@@ -72,7 +72,7 @@ function readTest(result: Record<string, unknown>, succeeded: boolean): TestStat
 }
 
 export function AiStep() {
-  const { settings, save, finish, saving } = useWizard();
+  const { settings, save, finish, saving, editing } = useWizard();
   const ai = settings.ai ?? {};
   const client = useQueryClient();
   const secrets = useSecrets();
@@ -128,7 +128,7 @@ export function AiStep() {
       number={STEP}
       intro="The app uses an AI model to read your CV, score postings and draft documents. It runs on your own account, so you control the cost."
       primary={{ label: "Continue", disabled: !working || running || !parsedCaps, onClick: () => void finish(STEP, block) }}
-      hint={working ? null : "Continue opens after a successful test."}
+      hint={working ? null : editing ? "You can save after a successful test." : "Continue opens after a successful test."}
     >
       <fieldset className="flex flex-col gap-4" disabled={running}>
         <legend className="mb-2 text-sm font-medium">Which AI should the app use?</legend>

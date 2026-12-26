@@ -13,7 +13,7 @@ export function WelcomeStep() {
     <StepFrame
       number={0}
       intro="This app finds job postings, scores them against your CV and prepares application documents for you to review."
-      primary={{ label: "Continue", disabled: !ack, onClick: () => void finish(0, { privacy: { acknowledged: true, version: PRIVACY_VERSION } }) }}
+      primary={{ label: "Continue", editLabel: "Done", disabled: !ack, onClick: () => void finish(0, { privacy: { acknowledged: true, version: PRIVACY_VERSION } }) }}
       hint={ack ? null : "Tick the box to continue."}
     >
       <Card aria-labelledby="never-heading">

@@ -43,7 +43,7 @@ function proposalDraft(proposal: Record<string, unknown>): Partial<Draft> {
 }
 
 function HuntForm({ profile, templates }: { profile: T.Profile; templates: T.JobTypeTemplate[] }) {
-  const { state, block, save, finish, setError, saving } = useWizard();
+  const { state, block, save, finish, setError, saving, editing } = useWizard();
   const saveProfile = useSaveProfile();
   const client = useQueryClient();
   const hunt = block("hunt");
@@ -100,7 +100,9 @@ function HuntForm({ profile, templates }: { profile: T.Profile; templates: T.Job
   return (
     <StepFrame
       number={STEP}
-      intro="Tell the app which jobs to look for. Pick a type to start with a sensible list, then change anything you like."
+      intro={editing
+        ? "Change which jobs the app looks for. Picking another type replaces the lists below. The next run also checks the postings it found earlier against your new choices."
+        : "Tell the app which jobs to look for. Pick a type to start with a sensible list, then change anything you like."}
       primary={{ label: "Continue", disabled: missing !== null || proposing || saveProfile.isPending, onClick: () => void submit() }}
       hint={missing}
     >

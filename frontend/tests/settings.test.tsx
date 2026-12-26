@@ -9,6 +9,7 @@ const SECRET = "sk-ant-synthetic-key-0000-wxyz";
 describe("Settings: AI key", () => {
   it("accepts a key write-only: never shown again, field cleared, only last four returned", async () => {
     const { container } = renderApp("/settings");
+    await userEvent.click(await screen.findByRole("tab", { name: "AI" }));
     const field = (await screen.findByLabelText("Anthropic API key")) as HTMLInputElement;
     expect(field.type).toBe("password");
     await userEvent.click(field);
@@ -24,6 +25,7 @@ describe("Settings: AI key", () => {
 
   it("tests the connection through a task and reports the result", async () => {
     renderApp("/settings");
+    await userEvent.click(await screen.findByRole("tab", { name: "AI" }));
     await userEvent.click(await screen.findByRole("button", { name: "Test connection" }));
     expect((await screen.findAllByText("The key works.")).length).toBeGreaterThan(0);
   });
@@ -56,7 +58,7 @@ describe("Settings: schedule, sources, appearance", () => {
   it("toggles a source", async () => {
     renderApp("/settings");
     await userEvent.click(await screen.findByRole("tab", { name: "Sources" }));
-    await userEvent.click(await screen.findByRole("switch", { name: "Scan Globex Example" }));
+    await userEvent.click(await screen.findByRole("switch", { name: "Globex Example" }));
     await waitFor(() => expect(getMockState().sources.find((s) => s.id === 8)?.enabled).toBe(true));
   });
 
@@ -114,7 +116,7 @@ describe("Settings: privacy and data", () => {
 });
 
 describe("Settings accessibility", () => {
-  it.each(["AI", "Schedule", "Sources", "Connections", "Appearance", "Privacy and data"])("%s tab has no violations", async (tab) => {
+  it.each(["Setup", "AI", "Schedule", "Sources", "Connections", "Appearance", "Privacy and data"])("%s tab has no violations", async (tab) => {
     const { container } = renderApp("/settings");
     await userEvent.click(await screen.findByRole("tab", { name: tab }));
     await screen.findByRole("tabpanel");

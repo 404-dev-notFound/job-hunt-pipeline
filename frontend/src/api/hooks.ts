@@ -60,7 +60,7 @@ export const useJobEvents = (id: string) =>
 export const useJobScores = (id: string) =>
   useQuery({ queryKey: ["job", id, "scores"], queryFn: ({ signal }) => call("get_api_jobs_id_scores", { path: { id }, signal }) });
 export const useGuardReport = (id: string) =>
-  useQuery({ queryKey: ["job", id, "guard"], queryFn: ({ signal }) => call("get_api_jobs_id_guard_report", { path: { id }, signal }) });
+  useQuery({ queryKey: ["job", id, "guard"], enabled: Boolean(id), queryFn: ({ signal }) => call("get_api_jobs_id_guard_report", { path: { id }, signal }) });
 export const useCvDiff = (id: string | undefined) =>
   useQuery({
     queryKey: ["job", id, "cv-diff"],
@@ -76,7 +76,6 @@ export const useSchedule = () => useQuery({ queryKey: keys.schedule, queryFn: ({
 export const useRuns = () => useQuery({ queryKey: keys.runs, queryFn: ({ signal }) => call("get_api_runs", { query: { limit: 20 }, signal }) });
 export const useUsage = () => useQuery({ queryKey: keys.usage, queryFn: ({ signal }) => call("get_api_usage", { signal }) });
 export const useSources = () => useQuery({ queryKey: keys.sources, queryFn: ({ signal }) => call("get_api_sources", { signal }) });
-export const useSourceHealth = () => useQuery({ queryKey: keys.sourceHealth, queryFn: ({ signal }) => call("get_api_sources_health", { signal }) });
 export const useFacts = () => useQuery({ queryKey: keys.facts, queryFn: ({ signal }) => call("get_api_facts", { signal }) });
 export const useBaseCv = () => useQuery({ queryKey: keys.baseCv, queryFn: ({ signal }) => call("get_api_cv_base", { signal }), retry: false });
 export const useNetworkLog = () => useQuery({ queryKey: keys.networkLog, queryFn: ({ signal }) => call("get_api_network_log", { query: { limit: 200 }, signal }) });

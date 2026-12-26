@@ -27,7 +27,7 @@ describe("a schedule changed in Settings is not undone by the wizard", () => {
     const auto = await screen.findByRole("switch", { name: "Run by itself at these times" });
     await waitFor(() => expect(auto).toBeChecked());
     expect(await screen.findByText("09:00 (Asia/Dubai)")).toBeInTheDocument();
-    await click("Finish without a run");
+    await click("Save without a run");
     await screen.findByText(/Setup is saved/);
     expect(state.schedule).toMatchObject({ enabled: true, slot_times: ["09:00"], tz: "Asia/Dubai", catch_up_window_h: 6 });
   });
@@ -39,7 +39,7 @@ describe("a schedule changed in Settings is not undone by the wizard", () => {
     const auto = await screen.findByRole("switch", { name: "Run by itself at these times" });
     await screen.findByText("11:00 (UTC)");
     expect(auto).not.toBeChecked();
-    await click("Finish without a run");
+    await click("Save without a run");
     await screen.findByText(/Setup is saved/);
     expect(state.schedule).toMatchObject({ enabled: false, slot_times: ["11:00"] });
   });
@@ -50,7 +50,7 @@ describe("a schedule changed in Settings is not undone by the wizard", () => {
     await screen.findByRole("switch", { name: "Run by itself at these times" });
     // Another tab turns the schedule on and changes its times after this screen loaded.
     state.schedule = { ...state.schedule, enabled: true, slot_times: ["07:30"] };
-    await click("Finish without a run");
+    await click("Save without a run");
     await screen.findByText(/Setup is saved/);
     expect(state.schedule).toMatchObject({ enabled: true, slot_times: ["07:30"] });
   });
@@ -59,7 +59,7 @@ describe("a schedule changed in Settings is not undone by the wizard", () => {
     const state = finishedOnce(false);
     renderApp("/setup/9");
     await userEvent.click(await screen.findByRole("switch", { name: "Run by itself at these times" }));
-    await click("Finish without a run");
+    await click("Save without a run");
     await screen.findByText(/Setup is saved/);
     expect(state.schedule.enabled).toBe(true);
   });
@@ -89,7 +89,7 @@ describe("limits and source choices changed elsewhere are not undone", () => {
     state.settings = { ...state.settings, ai: { ...state.settings.ai, caps: { ...state.settings.ai?.caps, usd_per_day: 0.25 } } };
     await userEvent.clear(perMonth);
     await userEvent.type(perMonth, "7");
-    await click("Finish without a run");
+    await click("Save without a run");
     await screen.findByText(/Setup is saved/);
     expect(state.settings.ai?.caps).toMatchObject({ usd_per_day: 0.25, usd_per_month: 7 });
   });
@@ -109,10 +109,10 @@ describe("limits and source choices changed elsewhere are not undone", () => {
   it("keeps a source tier switched on in another tab when the sources step is saved", async () => {
     const state = finishedOnce(false);
     renderApp("/setup/6");
-    await waitFor(() => expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Done" })).toBeEnabled());
     state.settings = { ...state.settings, sources_tiers: { t2: false, t3: true, t4: false } };
-    await click("Continue");
-    await screen.findByRole("heading", { level: 2, name: "Gmail alerts" });
+    await click("Done");
+    await screen.findByRole("heading", { level: 2, name: "Change your setup" });
     expect(state.settings.sources_tiers).toMatchObject({ t2: false, t3: true });
   });
 
@@ -122,8 +122,8 @@ describe("limits and source choices changed elsewhere are not undone", () => {
     await userEvent.click(await screen.findByRole("switch", { name: "Accept postings from the extension" }));
     await userEvent.click(screen.getByRole("checkbox", { name: /accept the risk/ }));
     state.settings = { ...state.settings, sources_tiers: { t2: false, t3: false, t4: true } };
-    await click("Save and continue");
-    await screen.findByRole("heading", { level: 2, name: "Check and run" });
+    await click("Save changes");
+    await screen.findByRole("heading", { level: 2, name: "Change your setup" });
     expect(state.settings.sources_tiers).toMatchObject({ t2: true, t4: true });
   });
 });
@@ -138,16 +138,16 @@ describe("a limit set back to its first value is saved again", () => {
     const perDay = await screen.findByLabelText("Per day (USD)");
     await userEvent.clear(perDay);
     await userEvent.type(perDay, "10");
-    await click("Finish without a run");
+    await click("Save without a run");
     await screen.findByText(/Setup is saved/);
     expect(state.settings.ai?.caps?.usd_per_day).toBe(10);
     await userEvent.clear(perDay);
     await userEvent.type(perDay, String(first));
-    await click("Finish without a run");
+    await click("Save without a run");
     await waitFor(() => expect(state.settings.ai?.caps?.usd_per_day).toBe(first));
   });
 
-  it("AI step: 10 saved by the test, back to the first value, Continue", async () => {
+  it("AI step: 10 saved by the test, back to the first value, saved", async () => {
     const state = finishedOnce(false);
     const first = original(state);
     renderApp("/setup/1");
@@ -159,8 +159,8 @@ describe("a limit set back to its first value is saved again", () => {
     expect(state.settings.ai?.caps?.usd_per_day).toBe(10);
     await userEvent.clear(perDay);
     await userEvent.type(perDay, String(first));
-    await click("Continue");
-    await screen.findByRole("heading", { level: 2, name: "Apollo contacts" });
+    await click("Save changes");
+    await screen.findByRole("heading", { level: 2, name: "Change your setup" });
     expect(state.settings.ai?.caps?.usd_per_day).toBe(first);
   });
 });
@@ -223,7 +223,7 @@ describe("automatic runs fail safe", () => {
     const auto = screen.queryByRole("switch", { name: "Run by itself at these times" });
     if (auto) {
       expect(auto).not.toBeChecked();
-      const finish = screen.queryByRole("button", { name: "Finish without a run" });
+      const finish = screen.queryByRole("button", { name: "Save without a run" });
       if (finish) await userEvent.click(finish);
       await new Promise((resolve) => setTimeout(resolve, 300));
     }
