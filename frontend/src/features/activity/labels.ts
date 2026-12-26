@@ -36,14 +36,14 @@ export const SOURCE_GROUPS: Array<{ key: SourceGroup; label: string; tone: Badge
 ];
 
 export function groupOf(source: RunSourceResult): SourceGroup {
-  if (source.truncated) return "truncated";
-  if (source.status === "reachable") return "ok";
+  if (source.status === "partial") return "truncated";
+  if (source.status === "reachable") return source.truncated ? "truncated" : "ok";
   return source.status === "empty" || source.status === "unverified_zero" ? "empty" : "failed";
 }
 
 const SOURCE_TEXT: Record<RunSourceResult["status"], string> = {
   reachable: "",
-  empty: "The site answered, but has no recent postings.",
+  empty: "The site answered, but lists no postings.",
   unverified_zero: "The site answered with no postings. That may be wrong.",
   partial: "The board lists more postings than were read.",
   slug_gone: "The careers page was not found. It may have moved.",
@@ -57,19 +57,25 @@ const SOURCE_TEXT: Record<RunSourceResult["status"], string> = {
   not_reached: "The scan ended before this source was read.",
 };
 
-const REASON_TEXT: Record<string, string> = {
+/** `truncation_reason` codes: the table in scanner/README.md. */
+const SHORT_READ: Record<string, string> = {
+  "request-budget": "Stopped at the request limit for one source.",
+  "host-budget": "Stopped at the request limit for this site.",
+  "run-budget": "The scan reached its time or request limit.",
+  "time-budget": "Stopped at the time limit for one source.",
+  "posting-cap": "Stopped at the posting limit.",
   "page-cap": "Stopped at the page limit.",
-  cap: "Stopped at the page limit.",
+  "response-too-large": "The answer was too large to read.",
   "rate-limited": "The site asked us to slow down.",
   "fetch-error": "A later page could not be loaded.",
-  "cap-or-fetch-error": "Stopped at the page limit, or a later page could not be loaded.",
-  response_too_large: "The answer was too large to read.",
+  "page-repeat": "The site sent the same page again.",
 };
 
 /** What happened to one source, in a sentence or two. Empty when everything went well. */
 export function sourceNote(source: RunSourceResult): string {
-  const reason = source.error_code ? REASON_TEXT[source.error_code] : undefined;
+  const reason = source.truncation_reason ? SHORT_READ[source.truncation_reason] : undefined;
   if (source.status === "blocked" && reason) return reason; // our own limit, not a refusal by the site
+  if (source.status === "reachable" && source.postings_recent === 0) return "All postings are too old to look at.";
   return [SOURCE_TEXT[source.status], reason].filter(Boolean).join(" ");
 }
 

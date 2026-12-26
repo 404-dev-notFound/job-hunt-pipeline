@@ -86,7 +86,8 @@ CREATE TABLE scan_cycles(id INTEGER PRIMARY KEY, run_id INTEGER, started_at TEXT
 -- owner WP2
 CREATE TABLE scan_source_results(id INTEGER PRIMARY KEY, scan_cycle_id INTEGER NOT NULL, run_id INTEGER, source_id INTEGER NOT NULL,
   source_name TEXT NOT NULL, provider TEXT, status TEXT NOT NULL, postings_found INTEGER NOT NULL DEFAULT 0,
-  postings_new INTEGER NOT NULL DEFAULT 0, pages_read INTEGER, truncated INTEGER NOT NULL DEFAULT 0, error_code TEXT,
+  postings_recent INTEGER NOT NULL DEFAULT 0, postings_new INTEGER NOT NULL DEFAULT 0, pages_read INTEGER NOT NULL DEFAULT 0,
+  truncated INTEGER NOT NULL DEFAULT 0, truncation_reason TEXT, error_code TEXT,
   http_status INTEGER, duration_ms INTEGER NOT NULL DEFAULT 0, at TEXT NOT NULL, UNIQUE(scan_cycle_id, source_id));
   -- what one source returned in one scan, for the Activity page; the newest 50 scans are kept. The name is copied, so the
   -- history stays readable when a source is renamed or removed

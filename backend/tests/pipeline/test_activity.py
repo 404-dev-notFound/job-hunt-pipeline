@@ -117,13 +117,13 @@ def test_a_live_run_shows_its_stage_and_the_sources_read_so_far(engine, activity
     add_step(engine, run, "read_user_edits", "skipped")
     add_step(engine, run, "scan", "running", start="09:59:00", end=None)
     add_result(engine, cycle, run, 7, "Beta", postings_found=4, postings_new=2, pages_read=1)
-    add_result(engine, cycle, run, 8, "Alpha", "partial", truncated=1, error_code="page-cap")
+    add_result(engine, cycle, run, 8, "Alpha", "partial", truncated=1, truncation_reason="page-cap")
     detail = activity.detail(run, NOW)
     assert detail.active and detail.summary == "Running now: read job sources."
     assert [s.name for s in detail.stages][:2] == ["scan", "alerts"] and len(detail.stages) == 11
     assert (stage(detail, "scan").status, stage(detail, "scan").duration_s, stage(detail, "ingest").status) == ("running", 60, "pending")
     assert detail.sources_total == 130 and [s.name for s in detail.sources] == ["Alpha", "Beta"]
-    assert detail.sources[0].truncated and detail.sources[0].error_code == "page-cap"
+    assert detail.sources[0].truncated and detail.sources[0].truncation_reason == "page-cap"
 
 
 def test_only_the_latest_scan_of_a_resumed_run_is_shown(engine, activity):

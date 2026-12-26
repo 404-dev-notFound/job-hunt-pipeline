@@ -15,8 +15,9 @@ function Row({ source }: { source: RunSourceResult }) {
       <Td className="font-medium">{source.name}</Td>
       <Td><StateBadge text={label} tone={tone} /></Td>
       <Td className="tabular">{source.postings_found}</Td>
+      <Td className="tabular">{source.postings_recent}</Td>
       <Td className="tabular">{source.postings_new}</Td>
-      <Td className="tabular">{source.pages_read ?? ""}</Td>
+      <Td className="tabular">{source.pages_read}</Td>
       <Td className="min-w-64 py-2 text-text-secondary">
         {sourceNote(source)}
         {source.error_code && groupOf(source) === "failed" ? <span className="ml-1 font-mono text-meta text-text-muted">({source.error_code})</span> : null}
@@ -42,7 +43,7 @@ export function SourcesTable({ run }: { run: RunDetail }) {
   }
   return (
     <>
-      <p className="mt-1 text-text-secondary">Only postings from the last few days are counted. Older ones on the same board are passed over.</p>
+      <p className="mt-1 text-text-secondary">Only recent postings, from the last few days, go on to the filters. New ones were not seen in an earlier scan.</p>
       <div className="my-3 flex flex-wrap items-center gap-3">
         <div role="group" aria-label="Show sources" className="flex flex-wrap gap-1 rounded-control bg-surface-2 p-1">
           {options.map(({ key, label }) => (
@@ -56,7 +57,7 @@ export function SourcesTable({ run }: { run: RunDetail }) {
       </div>
       {shown.length === 0 ? <p className="text-text-secondary">No source matches.</p> : (
         <Table aria-label="Sources in this run">
-          <thead><tr><Th>Source</Th><Th>Result</Th><Th>Postings</Th><Th>New</Th><Th>Pages</Th><Th>What happened</Th></tr></thead>
+          <thead><tr><Th>Source</Th><Th>Result</Th><Th>On the board</Th><Th>Recent</Th><Th>New</Th><Th>Pages</Th><Th>What happened</Th></tr></thead>
           <tbody>{shown.map((source) => <Row key={source.source_id} source={source} />)}</tbody>
         </Table>
       )}

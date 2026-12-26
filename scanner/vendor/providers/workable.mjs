@@ -40,7 +40,7 @@
 // uses it; scan-ats-full.mjs does, as its Workable source.
 
 import { decodeEntities } from './_html-entities.mjs';
-import { BROWSER_LIKE_USER_AGENT, fetchTextStream, isRetryableError, parseRetryAfterMs, sleep } from './_http.mjs';
+import { BROWSER_LIKE_USER_AGENT, fetchTextStream, isRetryableError, parseRetryAfterMs, sleep, WHOLE_BOARD_OPTS } from './_http.mjs';
 import { stripTags, removeActiveContent } from '../../lib/safe-html.mjs';
 
 const ALLOWED_WORKABLE_HOSTS = new Set(['apply.workable.com']);
@@ -170,6 +170,7 @@ export default {
       try {
         payload = await fetchWithRetry(ctx, () => ctx.fetchJson(apiUrl, {
           redirect: 'error',
+          ...WHOLE_BOARD_OPTS,
           headers: { ...WORKABLE_HEADERS, referer },
         }));
       } catch {
@@ -183,6 +184,7 @@ export default {
       const feedUrl = assertWorkableUrl(feedUrlFor(slug));
       const text = await fetchWithRetry(ctx, () => ctx.fetchText(feedUrl, {
         redirect: 'error',
+        ...WHOLE_BOARD_OPTS,
         headers: { ...WORKABLE_HEADERS, referer },
       }));
       return parseWorkableMarkdown(text, entry.name);

@@ -21,8 +21,9 @@ def job_line(source_id, url="https://jobs.example.com/acme/openings/1042"):
     return parse_scanner_line(json.dumps({**base, "source_id": source_id, "job": {**base["job"], "url": url}}))
 
 
-def result(source_id, status, count=1):
-    return parse_scanner_line(json.dumps({"type": "source_result", "source_id": source_id, "status": status, "count": count, "elapsed_ms": 10}))
+def result(source_id, status, count=1, **more):
+    return parse_scanner_line(json.dumps({"type": "source_result", "source_id": source_id, "status": status, "count": count,
+                                          "elapsed_ms": 10, **more}))
 
 
 def net(host="jobs.example.com"):
@@ -180,3 +181,35 @@ def test_sources_that_were_not_read_to_the_end_are_named(engine):
     summary = stage(engine, Scripted([result(i, "partial") for i in ids])).run(1)
     assert summary.notes == ("scan: 6 source(s) list more postings than were read (Employer 0, Employer 1, Employer 2, Employer 3 and 2 more)",)
     assert (summary.sources_ok, summary.sources_failed) == (6, 0)
+
+
+def named(name):
+    return json.dumps({"entry": {"name": name}, "location_policy": "standard"})
+
+
+def test_the_note_says_how_much_was_read_and_why_it_stopped(engine):
+    a = add_source(engine, "alpha", config=named("Alpha"))
+    line = result(a, "partial", 3, truncated=True, truncation_reason="request-budget", pages_read=150, postings_found=1500)
+    summary = stage(engine, Scripted([line])).run(1)
+    assert summary.notes == ("scan: 1 source(s) list more postings than were read (Alpha: 1500 read, request-budget)",)
+
+
+def test_a_source_the_scan_never_got_to_is_named_and_not_counted_as_broken(engine):
+    late = add_source(engine, "late", fail_count=AUTO_DISABLE_AFTER - 1, config=named("Late"))
+    slow = add_source(engine, "slow", config=named("Slow"))
+    lines = [result(late, "timeout", 0, truncated=True, truncation_reason="run-budget"),
+             result(slow, "timeout", 0, truncated=True, truncation_reason="time-budget")]
+    summary = stage(engine, Scripted(lines)).run(1)
+    assert "scan: ran out of time or requests before 1 source(s) (Late)" in summary.notes
+    assert any("(Slow: 0 read, time-budget)" in note for note in summary.notes)
+    assert summary.sources_failed == 1
+    store = SourcesStore(engine)
+    assert store.get(late).enabled and store.get(late).fail_count == AUTO_DISABLE_AFTER - 1
+    assert store.get(slow).fail_count == 1
+
+
+def test_whole_boards_are_asked_for(engine):
+    a = add_source(engine, "alpha")
+    scanner = Scripted([result(a, "empty", 0)])
+    stage(engine, scanner).run(1)
+    assert scanner.requests[0].sources[0].max_pages is None

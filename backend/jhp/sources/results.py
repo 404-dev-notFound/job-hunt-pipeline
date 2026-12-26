@@ -47,8 +47,10 @@ class ScanResultsStore:
         self._now = now
 
     def record(self, cycle_id: int, run_id: int, source: ScannedSource, line: SourceResultLine, new: int) -> None:
-        self._insert(cycle_id, run_id, source, status=line.status, postings_found=line.count, postings_new=new,
-                     pages_read=line.pages_read, truncated=int(line.status == TRUNCATED_STATUS), error_code=line.error_code,
+        self._insert(cycle_id, run_id, source, status=line.status, postings_found=max(line.postings_found, line.count),
+                     postings_recent=line.count, postings_new=new,
+                     pages_read=line.pages_read, truncated=int(line.truncated or line.status == TRUNCATED_STATUS),
+                     truncation_reason=line.truncation_reason, error_code=line.error_code,
                      http_status=line.http_status, duration_ms=line.elapsed_ms)
 
     def record_not_reached(self, cycle_id: int, run_id: int, sources: list[ScannedSource]) -> None:

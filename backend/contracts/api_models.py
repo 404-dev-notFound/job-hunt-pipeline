@@ -540,10 +540,12 @@ class RunSourceResult(Contract):
     name: str = Field(max_length=200)
     provider: str | None = None
     status: SourceStatus | Literal["not_reached"]  # not_reached: the scan ended before this source answered
-    postings_found: int = Field(ge=0)
-    postings_new: int = Field(ge=0)  # not seen in any earlier scan
-    pages_read: int | None = Field(None, ge=0)
-    truncated: bool = False
+    postings_found: int = Field(ge=0)  # on the board, of any age
+    postings_recent: int = Field(ge=0)  # of those, the ones young enough to be looked at
+    postings_new: int = Field(ge=0)  # of those, not seen in any earlier scan
+    pages_read: int = Field(ge=0)
+    truncated: bool = False  # the board lists more than was read
+    truncation_reason: str | None = Field(None, max_length=40)
     error_code: str | None = Field(None, max_length=60)
     http_status: int | None = None
     duration_ms: int = Field(ge=0)

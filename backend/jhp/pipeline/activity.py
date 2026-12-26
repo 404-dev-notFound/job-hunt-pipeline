@@ -195,7 +195,8 @@ def _sources(conn: Connection, run_id: int) -> list[RunSourceResult]:
     rows = conn.execute(select(r).where(r.c.scan_cycle_id == latest).order_by(r.c.source_name, r.c.id).limit(MAX_SOURCES)).all()
     return [RunSourceResult(
         source_id=row.source_id, name=row.source_name, provider=row.provider, status=row.status, postings_found=row.postings_found,
-        postings_new=row.postings_new, pages_read=row.pages_read, truncated=bool(row.truncated), error_code=row.error_code,
+        postings_recent=row.postings_recent, postings_new=row.postings_new, pages_read=row.pages_read, truncated=bool(row.truncated),
+        truncation_reason=row.truncation_reason, error_code=row.error_code,
         http_status=row.http_status, duration_ms=row.duration_ms, at=from_iso(row.at)) for row in rows]
 
 

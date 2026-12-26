@@ -30,12 +30,12 @@ def rows(engine):
 
 def test_each_source_gets_a_row_with_what_it_returned(engine):
     good, cut, down = (add_source(engine, n) for n in ("good", "cut", "down"))
-    scan(engine, [job_line(good), job_line(good, "https://jobs.example.com/2"), answer(good, "reachable", 2, pages_read=1, http_status=200),
-                  answer(cut, "partial", 30, pages_read=3, error_code="page-cap"), answer(down, "network", error_code="ENOTFOUND")], run_id=7)
+    scan(engine, [job_line(good), job_line(good, "https://jobs.example.com/2"), answer(good, "reachable", 2, pages_read=1, http_status=200, postings_found=9),
+                  answer(cut, "partial", 30, pages_read=3, truncated=True, truncation_reason="page-cap", postings_found=300), answer(down, "network", error_code="ENOTFOUND")], run_id=7)
     got = rows(engine)
-    assert (got[good].run_id, got[good].status, got[good].postings_found, got[good].postings_new, got[good].pages_read) == (7, "reachable", 2, 2, 1)
-    assert (got[good].http_status, got[good].duration_ms, got[good].truncated) == (200, 1200, 0)
-    assert (got[cut].truncated, got[cut].error_code, got[cut].postings_new) == (1, "page-cap", 0)
+    assert (got[good].run_id, got[good].status, got[good].postings_found, got[good].postings_recent, got[good].postings_new) == (7, "reachable", 9, 2, 2)
+    assert (got[good].http_status, got[good].duration_ms, got[good].truncated, got[good].pages_read) == (200, 1200, 0, 1)
+    assert (got[cut].truncated, got[cut].truncation_reason, got[cut].postings_found, got[cut].postings_new) == (1, "page-cap", 300, 0)
     assert got[down].source_name == "down"  # the name in the list, not the provider
     assert (got[down].status, got[down].error_code) == ("network", "ENOTFOUND")
 
@@ -85,3 +85,10 @@ def test_a_history_row_that_cannot_be_written_never_costs_the_scan(engine, caplo
         conn.exec_driver_sql("CREATE TRIGGER t BEFORE INSERT ON scan_source_results BEGIN SELECT RAISE(ABORT, 'no'); END")
     summary = scan(engine, [job_line(a), answer(a, "reachable", 1)])
     assert summary.postings == 1 and "scan result was not recorded" in caplog.text
+
+
+def test_a_source_the_scan_had_no_budget_left_for_is_listed_as_not_reached(engine):
+    a = add_source(engine, "alpha")
+    skipped = answer(a, "timeout", truncated=True, truncation_reason="run-budget")
+    summary = scan(engine, [skipped, answer(a, "reachable", 5)])  # only the first answer of a source counts
+    assert rows(engine)[a].status == "not_reached" and (summary.sources_ok, summary.skipped_lines) == (0, 1)

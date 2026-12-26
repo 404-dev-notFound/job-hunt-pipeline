@@ -827,7 +827,7 @@ class ScanSource(Contract):
     source_id: int
     provider: ScannerProvider
     entry: dict[str, Any]
-    max_pages: int = Field(3, ge=1, le=10)
+    max_pages: int | None = Field(None, ge=1, le=10)  # None: read the whole board; a number only for a quick probe
 
 
 class ScanRequest(Contract):
@@ -871,8 +871,11 @@ class SourceResultLine(Contract):
     count: int = Field(ge=0)
     elapsed_ms: int = Field(ge=0)
     http_status: int | None = Field(None, ge=100, le=599)
-    pages_read: int | None = Field(None, ge=0)  # successful requests for this source, robots.txt not counted
-    error_code: str | None = Field(None, pattern=r"^[A-Za-z0-9_-]{1,60}$")  # why it failed, or why a `partial` board was cut short
+    truncated: bool = False  # the board lists more than was read
+    truncation_reason: str | None = Field(None, pattern=r"^[a-z][a-z-]{0,39}$")  # scanner/README.md lists the values
+    pages_read: int = Field(0, ge=0)
+    postings_found: int = Field(0, ge=0)  # unique postings on the board, before the since_days filter (count is after it)
+    error_code: str | None = Field(None, pattern=r"^[A-Za-z0-9_-]{1,60}$")  # the cause of a failure, e.g. ENOTFOUND
 
 
 class ScannerNetLine(NetHit):

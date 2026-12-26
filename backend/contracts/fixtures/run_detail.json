@@ -62,28 +62,32 @@
       "name": "Acme Example Ltd",
       "provider": "greenhouse",
       "status": "reachable",
-      "postings_found": 20,
+      "postings_found": 45,
       "postings_new": 10,
       "pages_read": 1,
       "truncated": false,
       "error_code": null,
       "http_status": 200,
       "duration_ms": 812,
-      "at": "2026-12-09T05:30:04Z"
+      "at": "2026-12-09T05:30:04Z",
+      "postings_recent": 20,
+      "truncation_reason": null
     },
     {
       "source_id": 9,
       "name": "Initech Example",
       "provider": "lever",
       "status": "partial",
-      "postings_found": 100,
+      "postings_found": 300,
       "postings_new": 30,
       "pages_read": 3,
       "truncated": true,
-      "error_code": "page-cap",
+      "error_code": null,
       "http_status": 200,
       "duration_ms": 4100,
-      "at": "2026-12-09T05:30:08Z"
+      "at": "2026-12-09T05:30:08Z",
+      "postings_recent": 100,
+      "truncation_reason": "page-cap"
     },
     {
       "source_id": 11,
@@ -97,7 +101,9 @@
       "error_code": "ENOTFOUND",
       "http_status": null,
       "duration_ms": 90,
-      "at": "2026-12-09T05:30:09Z"
+      "at": "2026-12-09T05:30:09Z",
+      "postings_recent": 0,
+      "truncation_reason": null
     }
   ],
   "filtered_out": 31,

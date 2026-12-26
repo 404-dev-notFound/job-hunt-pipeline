@@ -648,13 +648,15 @@ export interface RunSourceResult {
   error_code?: string | null;
   http_status?: number | null;
   name: string;
-  pages_read?: number | null;
+  pages_read: number;
   postings_found: number;
   postings_new: number;
+  postings_recent: number;
   provider?: string | null;
   source_id: number;
   status: "reachable" | "empty" | "slug_gone" | "network" | "auth" | "server" | "blocked" | "robots_disallowed" | "timeout" | "partial" | "unverified_zero" | "rate_limited" | "not_reached";
   truncated?: boolean;
+  truncation_reason?: string | null;
 }
 
 export interface RunStage {

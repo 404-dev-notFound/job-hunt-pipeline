@@ -166,26 +166,12 @@ test("scan: a hostile page claiming gh_jid=123 cannot make the real Greenhouse p
   assert.equal(same.lines.filter((l) => l.type === "job").length, 1, "the same site still dedups against itself");
 });
 
-test("scan: source_result says how many pages were read and why a board failed or was cut short", async () => {
-  const { markTruncated } = await import("../vendor/lib/board-truncation.mjs");
-  const hit = (status) => ({ host: "jobs.example.com", status, bytes: 1 });
-  const reader = (statuses, finish) => ({ id: "r", async fetch() {
-    const { onHit } = scope.getStore();
-    onHit(hit("200"), { robots: true });
-    for (const s of statuses) onHit(hit(s));
-    return finish();
-  } });
+test("scan: a failed source says what caused it; one that was read has no error_code", async () => {
   const { lines } = await collect(
-    [{ source_id: 1, provider: "cut", entry: {} }, { source_id: 2, provider: "down", entry: {} }, { source_id: 3, provider: "fine", entry: {} }],
-    {
-      cut: reader(["200", "200", "503"], () => markTruncated([job(1)], "page cap!")),
-      down: reader([], () => { throw Object.assign(new Error("x"), { cause: { code: "ENOTFOUND" } }); }),
-      fine: reader(["200"], () => [job(2)]),
-    },
+    [{ source_id: 1, provider: "down", entry: {} }, { source_id: 2, provider: "odd", entry: {} }, { source_id: 3, provider: "fine", entry: {} }],
+    { down: failing(Object.assign(new Error("x"), { cause: { code: "ENOTFOUND" } })), odd: failing(Object.assign(new Error("x"), { code: "a b!" })), fine: ok([job(1)]) },
   );
   for (const l of lines) assert.deepEqual(validateLine(l), []);
-  const by = Object.fromEntries(lines.filter((l) => l.type === "source_result").map((l) => [l.source_id, l]));
-  assert.deepEqual([by[1].status, by[1].pages_read, by[1].error_code], ["partial", 2, "page-cap-"]);
-  assert.deepEqual([by[2].status, by[2].pages_read, by[2].error_code], ["network", 0, "ENOTFOUND"]);
-  assert.deepEqual([by[3].status, by[3].pages_read, by[3].error_code], ["reachable", 1, undefined]);
+  const codes = Object.fromEntries(lines.filter((l) => l.type === "source_result").map((l) => [l.source_id, l.error_code]));
+  assert.deepEqual(codes, { 1: "ENOTFOUND", 2: "a-b-", 3: undefined });
 });

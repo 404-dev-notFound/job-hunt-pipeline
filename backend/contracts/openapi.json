@@ -4339,16 +4339,9 @@
             "type": "string"
           },
           "pages_read": {
-            "anyOf": [
-              {
-                "minimum": 0.0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Pages Read"
+            "minimum": 0.0,
+            "title": "Pages Read",
+            "type": "integer"
           },
           "postings_found": {
             "minimum": 0.0,
@@ -4358,6 +4351,11 @@
           "postings_new": {
             "minimum": 0.0,
             "title": "Postings New",
+            "type": "integer"
+          },
+          "postings_recent": {
+            "minimum": 0.0,
+            "title": "Postings Recent",
             "type": "integer"
           },
           "provider": {
@@ -4405,6 +4403,18 @@
             "default": false,
             "title": "Truncated",
             "type": "boolean"
+          },
+          "truncation_reason": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Truncation Reason"
           }
         },
         "required": [
@@ -4412,7 +4422,9 @@
           "name",
           "status",
           "postings_found",
+          "postings_recent",
           "postings_new",
+          "pages_read",
           "duration_ms",
           "at"
         ],

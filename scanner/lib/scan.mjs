@@ -2,18 +2,17 @@
 //
 // Lines, in order of occurrence: `net` (every request, as it happens), `job`, one `source_result`
 // per source, and a final `summary`. A failing source never fails the scan: it becomes a
-// `source_result` with a failure status. A source that overruns its time slice or the scan budget
-// is aborted through the scope signal (the transport and retry helpers observe it).
+// `source_result` with a failure status. A board is read to its end within the bounds of lib/scan-limits.mjs;
+// a `source_result` says so (`truncated`, `truncation_reason`) when it was not. A source that still overruns its time
+// slice or the scan budget is aborted through the scope signal (the transport and retry helpers observe it).
 
-import { toScannerJob } from "./map-job.mjs";
+import { httpsUrl, toScannerJob } from "./map-job.mjs";
 import { fitJobLine, fitSmallLine } from "./ndjson.mjs";
 import { makeRobotsGate, BoundedPolicyCache } from "./robots.mjs";
-import { boardTruncation } from "../vendor/lib/board-truncation.mjs";
+import { LIMITS, createRunBudget, failureReason, meterContext, truncationReason } from "./scan-limits.mjs";
 import { canonicalJobKey } from "../vendor/lib/url-key.mjs";
 
 export const MAX_SOURCES = 1000;
-export const MAX_JOBS_PER_SOURCE = 2000;
-export const SOURCE_TIME_LIMIT_MS = 120_000;
 export const CONCURRENCY = 6;
 export const MAX_ENTRY_BYTES = 16 * 1024;
 
@@ -85,8 +84,8 @@ export function validateScanRequest(body) {
     if (typeof s.provider !== "string" || !PROVIDER_ID.test(s.provider)) fail(`sources[${i}].provider is invalid`);
     if (!s.entry || typeof s.entry !== "object" || Array.isArray(s.entry) || !isPlainData(s.entry)) fail(`sources[${i}].entry must be a plain object`);
     if (Buffer.byteLength(JSON.stringify(s.entry)) > MAX_ENTRY_BYTES) fail(`sources[${i}].entry is too large`);
-    const maxPages = s.max_pages ?? 3;
-    if (!Number.isInteger(maxPages) || maxPages < 1 || maxPages > 10) fail(`sources[${i}].max_pages out of range`);
+    const maxPages = s.max_pages ?? null; // null: read the whole board; a number is a probe that wants only so many pages
+    if (maxPages !== null && (!Number.isInteger(maxPages) || maxPages < 1 || maxPages > 10)) fail(`sources[${i}].max_pages out of range`);
     return { source_id: s.source_id, provider: s.provider, entry: structuredClone(s.entry), max_pages: maxPages };
   });
   return { scan_id: body.scan_id, budget_s: budget, since_days: since, sources };
@@ -127,13 +126,14 @@ export function classifyError(err) {
   if (status !== null && status >= 500) return { status: "server", http: status };
   if (status !== null && status >= 400) return { status: "blocked", http: status };
   if (err?.timedOut || err?.name === "AbortError" || err?.name === "TimeoutError" || code === "ABORT_ERR") return { status: "timeout", http: null };
+  if (code === "scan_limit") return { status: "timeout", http: null };
   if (["unknown_provider", "SCANNER_BLOCKED_ADDRESS", "response_too_large", "unsupported_content_type", "redirect_refused", "too_many_redirects"].includes(code)) return { status: "blocked", http: null };
   if (typeof code === "string" && /^(?:ENOTFOUND|EAI_|ECONN|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH|EPIPE|UND_ERR|ERR_TLS|ERR_SSL|CERT|DEPTH_ZERO|UNABLE_TO|SELF_SIGNED)/.test(code)) return { status: "network", http: null };
   if (err instanceof SyntaxError) return { status: "server", http: null };
   return { status: "network", http: null };
 }
 
-/** Short machine-readable cause (`ENOTFOUND`, `page-cap`) for `source_result.error_code`; undefined when there is none. */
+/** Short machine-readable cause (`ENOTFOUND`) for `source_result.error_code`; undefined when there is none. */
 export function reasonCode(value) {
   const text = typeof value === "string" ? value.replace(/[^A-Za-z0-9_-]+/g, "-").slice(0, 60) : "";
   return text === "" ? undefined : text;
@@ -147,45 +147,63 @@ const lastHttp = (hits) => {
   return null;
 };
 
+const OLDEST_REAL_DATE = Date.UTC(2000, 0, 1); // map-job.mjs drops an earlier date as unusable: the posting is undated
+
+/** Whether a posting is known to be older than the scan window. An undated one passes. */
+function isTooOld(raw, cutoff, now) {
+  if (typeof raw?.postedAt === "number" && raw.postedAt >= OLDEST_REAL_DATE) return raw.postedAt < cutoff;
+  return typeof raw?.olderThanDays === "number" && now - raw.olderThanDays * 86_400_000 <= cutoff;
+}
+
 /**
  * @param {ReturnType<typeof validateScanRequest>} request
  * @param {{ transport: any, providers: Map<string, any>, emit: (line: string) => (void | Promise<void>), now?: () => number,
- *           concurrency?: number, sourceTimeLimitMs?: number, log?: (msg: string) => void }} deps
+ *           concurrency?: number, sourceTimeLimitMs?: number, limits?: typeof LIMITS, log?: (msg: string) => void }} deps
  */
 export async function runScan(request, deps) {
-  const { transport, providers, emit, now = Date.now, concurrency = CONCURRENCY, sourceTimeLimitMs = SOURCE_TIME_LIMIT_MS, log = () => {}, signal: outerSignal } = deps;
+  const { transport, providers, emit, now = Date.now, concurrency = CONCURRENCY, limits = LIMITS, sourceTimeLimitMs = limits.sourceTimeMs, log = () => {}, signal: outerSignal } = deps;
   const started = now();
   const deadline = started + request.budget_s * 1000;
   const sinceCutoff = started - request.since_days * 86_400_000;
   const ctxBase = transport.makeContext();
   const gate = makeRobotsGate(ctxBase, { cache: new BoundedPolicyCache() });
+  const budget = createRunBudget(limits);
   const results = [];
   let cursor = 0;
 
   async function runSource(src) {
     const t0 = now();
     const hits = [];
-    let pages = 0;
     const controller = new AbortController();
     const remaining = deadline - t0;
-    const result = (status, count, http) => ({ source_id: src.source_id, status, count, elapsed_ms: Math.max(0, now() - t0), http_status: http ?? null, pages_read: pages });
-    if (remaining <= 0 || outerSignal?.aborted) return result("timeout", 0, null);
+    let stats = { requests: 0, pages: 0, refused: null, failure: null };
+    let count = 0;
+    let found = 0;
+    const result = (status, http, reason) => ({
+      source_id: src.source_id, status, count, elapsed_ms: Math.max(0, now() - t0), http_status: http ?? null,
+      truncated: reason !== null, truncation_reason: reason, pages_read: stats.pages, postings_found: found,
+    });
+    if (remaining <= 0 || outerSignal?.aborted) return result("timeout", null, "run-budget");
+    const timeLimit = Math.min(remaining, sourceTimeLimitMs);
+    const deadlineReason = remaining < sourceTimeLimitMs ? "run-budget" : "time-budget";
     const onOuterAbort = () => controller.abort();
     outerSignal?.addEventListener("abort", onOuterAbort, { once: true });
-    const timer = setTimeout(() => controller.abort(), Math.min(remaining, sourceTimeLimitMs));
+    const timer = setTimeout(() => controller.abort(), timeLimit);
     const pending = [];
-    const onHit = (hit, info) => {
+    const onHit = (hit) => {
       hits.push(hit);
-      if (!info?.robots && /^2\d\d$/.test(hit.status)) pages++;
       pending.push(Promise.resolve(emit(fitSmallLine({ type: "net", host: hit.host, purpose: "job_source", status: hit.status, bytes: hit.bytes }))));
     };
-    let count = 0;
     let outcome;
     try {
       const provider = providers.get(src.provider);
       if (!provider) throw Object.assign(new Error("unknown provider"), { code: "unknown_provider" });
       const entry = prepareEntry(src.provider, src.entry);
-      const ctx = { ...ctxBase, maxPages: src.max_pages };
+      const metered = meterContext(ctxBase, { run: budget, softDeadline: t0 + timeLimit * limits.softTimeShare, deadlineReason, now });
+      stats = metered.stats;
+      // sinceMs lets a newest-first board stop at the first page older than the window. includeUndated: undated postings
+      // are kept below. resolvePlaceholders: no extra request per "3 Locations" posting. maxPages only for a probe.
+      const ctx = { ...metered.ctx, sinceMs: sinceCutoff, includeUndated: true, resolvePlaceholders: false, ...(src.max_pages === null ? {} : { maxPages: src.max_pages }) };
       if (HTML_PROVIDERS.has(src.provider)) gateHtmlFetches(ctx, gate);
       // A provider that ignores the abort signal must not hold the scan hostage: race it against the abort.
       const aborted = new Promise((_, reject) => controller.signal.addEventListener("abort", () => reject(Object.assign(new Error("source aborted"), { name: "AbortError", timedOut: true })), { once: true }));
@@ -194,26 +212,28 @@ export async function runScan(request, deps) {
       const jobs = await Promise.race([run, aborted]);
       if (!Array.isArray(jobs)) throw new TypeError("provider returned a non-array");
       const seen = new Set();
-      for (const raw of jobs.slice(0, MAX_JOBS_PER_SOURCE)) {
-        const mapped = toScannerJob(raw, entry);
-        if (!mapped.job) continue;
-        const postedMs = mapped.job.postedAt ? Date.parse(mapped.job.postedAt) : null;
-        if (postedMs !== null && postedMs < sinceCutoff) continue;
+      for (const raw of jobs.slice(0, limits.postingsPerSource)) {
+        // An old posting is counted without mapping it: on a long board that is most of them, and mapping cleans the text.
+        const old = isTooOld(raw, sinceCutoff, started);
+        const mapped = old ? { job: { url: httpsUrl(raw.url) } } : toScannerJob(raw, entry);
+        if (!mapped.job?.url) continue;
         const dedupKey = canonicalJobKey(mapped.job.url) ?? mapped.job.url;
         if (seen.has(dedupKey)) continue;
         seen.add(dedupKey);
+        found++;
+        if (old) continue;
         const line = fitJobLine({ type: "job", source_id: src.source_id, job: mapped.job });
         if (!line) continue;
         await emit(line);
         count++;
       }
-      const truncated = boardTruncation(jobs);
-      outcome = result(truncated ? "partial" : count > 0 ? "reachable" : "empty", count, lastHttp(hits) ?? 200);
-      if (truncated) outcome.error_code = reasonCode(truncated.reason);
+      const reason = truncationReason(jobs, stats, limits);
+      // "empty" is a board that lists nothing; one whose postings are all older than the window is reachable with count 0.
+      outcome = result(reason ? "partial" : found > 0 ? "reachable" : "empty", lastHttp(hits) ?? 200, reason);
     } catch (err) {
       const c = classifyError(err);
       log(`source ${src.source_id} (${src.provider}): ${c.status}${err?.code ? ` ${err.code}` : ""}`);
-      outcome = result(c.status, count, c.http ?? lastHttp(hits));
+      outcome = result(c.status, c.http ?? lastHttp(hits), failureReason(stats, { aborted: controller.signal.aborted, deadlineReason }));
       outcome.error_code = reasonCode(err?.code ?? err?.cause?.code);
     } finally {
       clearTimeout(timer);
@@ -229,7 +249,11 @@ export async function runScan(request, deps) {
       if (i >= request.sources.length) return;
       const r = await runSource(request.sources[i]);
       results.push(r);
-      const line = { type: "source_result", source_id: r.source_id, status: r.status, count: r.count, elapsed_ms: r.elapsed_ms, pages_read: r.pages_read };
+      const line = {
+        type: "source_result", source_id: r.source_id, status: r.status, count: r.count, elapsed_ms: r.elapsed_ms,
+        truncated: r.truncated, pages_read: r.pages_read, postings_found: r.postings_found,
+      };
+      if (r.truncation_reason !== null) line.truncation_reason = r.truncation_reason;
       if (r.http_status !== null) line.http_status = r.http_status;
       if (r.error_code) line.error_code = r.error_code;
       await emit(fitSmallLine(line));
