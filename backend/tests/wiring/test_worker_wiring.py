@@ -175,6 +175,7 @@ def test_build_services_now_binds_every_port_so_the_worker_no_longer_waits(worke
     assert isinstance(built, Services) and isinstance(built.scorer, SqlScorer) and isinstance(built.ingest, SqlIngestService)
     assert isinstance(built.scorer.prompts, LibraryPrompts) and type(built.scorer.router).__name__ == "Router"
     assert built.scan is not None and built.cv is not None and built.drafts is not None and built.alerts is not None
+    assert built.refilter is not None and built.refilter.ingest is built.ingest
     assert worker_main.build_service(services.engine, wired.config.data_dir, built).runner is not None
 
 

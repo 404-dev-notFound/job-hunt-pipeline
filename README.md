@@ -151,6 +151,9 @@ Details: [docs/threat-model.md](docs/threat-model.md). To report a problem priva
   macros (`\resumeItem`, `\resumeSubheading`, `\cventry`, plain `\item`) are found without any marks in the file.
 - After an update that changes how CVs are made, `docker compose exec worker python -m jhp.cv.regenerate` makes the PDFs
   of prepared jobs again without an AI call; add `--tailor` to tailor them again (one call per job).
+- When you change the jobs you want (titles, words, places, work modes), the next run checks the stored postings again and
+  adds the ones that fit now. To do it at once: `docker compose exec worker python -m jhp.pipeline.refilter`. Jobs already in your
+  list stay there, also when a new exclude word matches them.
 - When a tailored CV does not pass the checks, the app gives you your base CV instead and says so.
 - Your CV, jobs and notes are not encrypted by the app. Turn on disk encryption (BitLocker, FileVault or LUKS).
 - One person per installation. There is no phone app and no sync between computers.

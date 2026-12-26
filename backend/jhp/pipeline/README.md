@@ -14,10 +14,15 @@ SSE bus and the run endpoints.
 | Scheduler, task queue, handler registry, service, main | `worker/scheduler.py`, `loop.py`, `registry.py`, `service.py`, `main.py` |
 | Maintenance (prune, VACUUM INTO backups) | `worker/maintenance.py` |
 
-Pipeline steps, in order: `read_user_edits`, `scan`, `alerts`, `ingest`, `liveness_sweep`, `describe`, `triage`, `evaluate`,
+Pipeline steps, in order: `read_user_edits`, `scan`, `alerts`, `ingest`, `refilter`, `liveness_sweep`, `describe`, `triage`, `evaluate`,
 `select_top`, then per job `prepare_folder`, `tailor_cv`, `answers`, `apollo_contacts`, `outreach`, `finalize_job`,
 then `export`. Each is a `run_steps` row keyed `(run_id, name, job_id)`; a finished step is never re-run, so a
 resumed run never double-spends. Nothing applies, sends, connects or submits: the pack only opens links.
+
+`refilter` (`pipeline/refilter.py`) applies the current profile to stored postings that have no job, once after each change of a
+profile field the filters read. Without it a posting rejected under an old profile would never be looked at again, because the
+scan skips known URLs. Existing jobs are never re-judged: a new exclude word only affects postings without a job. An empty title
+list accepts everything, so nothing is re-filtered then. By hand: `python -m jhp.pipeline.refilter`.
 
 `describe` reads the text of postings that were listed without one (through the scanner; at most 15 pages per host and 60 per
 run). A job without at least 300 characters of description is never evaluated: it stays `Needs scoring` and its summary starts

@@ -43,6 +43,10 @@ First version meant for people other than the author. Draft: the date is set whe
 - **One page for short careers.** A CV made from your facts now fits its page target: the layout gets tighter first, then the
   least important facts are left out, and the CV page names them. No wording is changed.
 
+- **A changed profile** now also applies to postings found earlier. Before, a posting rejected under the old titles, places or
+  work modes was never looked at again. The next run does this once per change; `docker compose exec worker python -m
+  jhp.pipeline.refilter` does it at once.
+
 ### Known limits
 
 See "Known limits" in the README.

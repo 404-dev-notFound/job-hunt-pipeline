@@ -1,6 +1,6 @@
 """The deterministic pipeline (runbook steps 1-8 as explicit, resumable run_steps).
 
-    read_user_edits, scan, alerts, ingest, liveness_sweep, describe, triage, evaluate, select_top,
+    read_user_edits, scan, alerts, ingest, refilter, liveness_sweep, describe, triage, evaluate, select_top,
     prepare (prepare_folder, tailor_cv, answers, apollo_contacts, outreach, finalize_job), export, finalize
 
 `execute` is safe to call again for a run that crashed: finished steps are skipped (run_steps is the idempotency
