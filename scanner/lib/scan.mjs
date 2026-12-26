@@ -19,7 +19,7 @@ export const MAX_ENTRY_BYTES = 16 * 1024;
 
 /**
  * How each shipped provider honours robots.txt. Every provider must be listed (a test enforces it):
- *   "gated": reads HTML pages through ctx.fetchText/fetchResponse; the scanner checks robots.txt before every page;
+ *   "gated": reads the careers site itself (pages, and any JSON it serves); the scanner checks robots.txt before every request;
  *   "self":  config-driven or community source that checks robots.txt itself before every request;
  *   "api":   reads a vendor's published JSON/XML API (no page scraping), so there is no page policy to check.
  */
@@ -103,23 +103,26 @@ export function prepareEntry(provider, entry) {
   return out;
 }
 
-/** Wrap the HTML-returning fetchers so a robots.txt refusal stops the source (error code robots_disallow). */
+/** Wrap the fetchers so a robots.txt refusal stops the source (error code robots_disallow, with the gate's own `robotsCode`). */
 export function gateHtmlFetches(ctx, gate) {
-  for (const name of ["fetchText", "fetchResponse"]) {
+  for (const name of ["fetchText", "fetchResponse", "fetchJson"].filter((n) => typeof ctx[n] === "function")) {
     const original = ctx[name];
     ctx[name] = async (url, opts) => {
       const verdict = await gate(url);
-      if (!verdict.allowed) throw Object.assign(new Error(`robots.txt ${verdict.reason}`), { code: "robots_disallow" });
+      if (!verdict.allowed) throw Object.assign(new Error(`robots.txt ${verdict.reason}`), { code: "robots_disallow", robotsCode: verdict.code });
       return original(url, opts);
     };
   }
 }
 
+/** robots.txt could not be read right now. We still do not fetch the page, but it is not the site saying no. */
+const ROBOTS_UNREACHABLE = new Set(["robots_timeout", "robots_fetch_error", "robots_unresolvable", "robots_http_error"]);
+
 /** Map a thrown error to a contract SourceStatus and optional HTTP status. */
 export function classifyError(err) {
   const status = Number.isInteger(err?.status) ? err.status : null;
   const code = err?.code ?? err?.cause?.code;
-  if (code === "robots_disallow") return { status: "robots_disallowed", http: null };
+  if (code === "robots_disallow") return { status: ROBOTS_UNREACHABLE.has(err.robotsCode) ? "network" : "robots_disallowed", http: null };
   if (status === 429) return { status: "rate_limited", http: 429 };
   if (status === 401) return { status: "auth", http: 401 };
   if (status === 403) return { status: "blocked", http: 403 };
@@ -172,6 +175,7 @@ export async function runScan(request, deps) {
       pending.push(Promise.resolve(emit(fitSmallLine({ type: "net", host: hit.host, purpose: "job_source", status: hit.status, bytes: hit.bytes }))));
     };
     let count = 0;
+    let old = 0;
     let outcome;
     try {
       const provider = providers.get(src.provider);
@@ -190,7 +194,7 @@ export async function runScan(request, deps) {
         const mapped = toScannerJob(raw, entry);
         if (!mapped.job) continue;
         const postedMs = mapped.job.postedAt ? Date.parse(mapped.job.postedAt) : null;
-        if (postedMs !== null && postedMs < sinceCutoff) continue;
+        if (postedMs !== null && postedMs < sinceCutoff) { old++; continue; }
         const dedupKey = canonicalJobKey(mapped.job.url) ?? mapped.job.url;
         if (seen.has(dedupKey)) continue;
         seen.add(dedupKey);
@@ -200,7 +204,7 @@ export async function runScan(request, deps) {
         count++;
       }
       const truncated = boardTruncation(jobs);
-      outcome = result(truncated ? "partial" : count > 0 ? "reachable" : "empty", count, lastHttp(hits) ?? 200);
+      outcome = result(truncated ? "partial" : count + old > 0 ? "reachable" : "empty", count, lastHttp(hits) ?? 200);
     } catch (err) {
       const c = classifyError(err);
       log(`source ${src.source_id} (${src.provider}): ${c.status}${err?.code ? ` ${err.code}` : ""}`);
