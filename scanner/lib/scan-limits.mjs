@@ -4,7 +4,7 @@
 // attempt (retries included) and refuses the next one once a budget is spent. A refusal is an ordinary failed page to
 // the provider, so it keeps the postings it already has; the reason ends up in the source's `truncation_reason`.
 
-import { paceKeyFor } from "./transport.mjs";
+import { paceKeyFor } from "./pace-key.mjs";
 import { boardTruncation } from "../vendor/lib/board-truncation.mjs";
 
 export const LIMITS = Object.freeze({

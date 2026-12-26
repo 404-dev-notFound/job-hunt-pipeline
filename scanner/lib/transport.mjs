@@ -20,6 +20,7 @@ import { Agent, fetch as undiciFetch } from "undici";
 import { blockedHostnameReason, blockedError, isBlockedAddress } from "./ip-guard.mjs";
 import { USER_AGENT } from "./user-agent.mjs";
 import { scope } from "./scope.mjs";
+import { paceKeyFor } from "./pace-key.mjs";
 import { parseRetryAfterMs } from "../vendor/providers/_http.mjs";
 
 export const DEFAULT_MAX_BODY_BYTES = 2 * 1024 * 1024;
@@ -79,23 +80,6 @@ function resolveTimeout(value) {
 export function netHost(hostname) {
   const host = String(hostname ?? "").toLowerCase().replace(/\.$/, "");
   return host.length <= 253 && HOST_LABEL.test(host) ? host : null;
-}
-
-/**
- * Multi-tenant ATS and career-site platforms: every tenant is a subdomain of one shared infrastructure, so they
- * are paced together (politeness: the platform sees one client, not one per tenant).
- */
-const SHARED_PLATFORM_SUFFIXES = [
-  "teamtailor.com", "recruitee.com", "pinpointhq.com", "oraclecloud.com", "myworkdayjobs.com", "myworkdaysite.com", "greenhouse.io",
-  "lever.co", "ashbyhq.com", "smartrecruiters.com", "workable.com", "successfactors.com", "successfactors.eu", "jobs2web.com",
-  "avature.net", "eightfold.ai",
-];
-
-/** The key one request is paced under: a shared platform's suffix, else the hostname itself. */
-export function paceKeyFor(hostname) {
-  const host = String(hostname).toLowerCase().replace(/\.$/, "");
-  for (const suffix of SHARED_PLATFORM_SUFFIXES) if (host === suffix || host.endsWith(`.${suffix}`)) return suffix;
-  return host;
 }
 
 /** Per-host serialiser: one request at a time per host, `minMs` apart (end of one to start of next). */
