@@ -388,7 +388,8 @@ export function chooseSplitFacet(facets, { exclude = [], locationHints } = {}) {
  */
 export function pageIsPastWindow(pageJobs, sinceMs) {
   if (typeof sinceMs !== 'number') return false;
-  const dated = pageJobs.map((j) => j.postedAt).filter((v) => typeof v === 'number');
+  // Scanner patch: a page of nothing but "30+ Days Ago" postings is past any window shorter than that.
+  const dated = pageJobs.map((j) => j.postedAt ?? (j.olderThanDays ? Date.now() - j.olderThanDays * 86_400_000 : undefined)).filter((v) => typeof v === 'number');
   if (dated.length === 0) return false;
   return Math.min(...dated) < sinceMs - EARLY_STOP_MARGIN_MS;
 }
@@ -851,6 +852,8 @@ export function parseWorkdayResponse(json, entry) {
       requisitionId: reqFromWorkday(j),
       location: withFullyRemote(j.locationsText || locationFromPath(j.externalPath), j.remoteType),
       postedAt: parsePostedOn(j.postedOn),
+      // Scanner patch: "30+ Days Ago" is no date, but it is a lower bound the scan window can use.
+      ...(/posted\s+30\+\s*day/i.test(String(j.postedOn ?? '')) ? { olderThanDays: 30 } : {}),
     });
   }
   return jobs;
@@ -1202,7 +1205,8 @@ export default {
     // need to know the board answers and how many postings page 0 has, and
     // charging a liveness check one GET per multi-location posting would make
     // the probe cost scale with the board instead of staying at one request.
-    if (ctxCap === Infinity) {
+    // Scanner patch: ctx.resolvePlaceholders === false skips it too (up to 200 requests per tenant on one shared platform).
+    if (ctxCap === Infinity && ctx?.resolvePlaceholders !== false) {
       const detailOpts = {
         redirect: 'error',
         ...tlsOpts(entry),

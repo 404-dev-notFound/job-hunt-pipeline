@@ -190,12 +190,20 @@ export default {
 
     const all = [];
     let total = null; // the API's totalFound, when it reports one
+    let pageFailed = false;
     let ended = false; // a short or empty page ended the walk before the cap
     for (let page = 0; page < pageLimit; page++) {
       if (page > 0) await sleep(SR_INTER_PAGE_DELAY_MS, ctx);
       const apiUrl = buildPostingsUrl(slug, page * SR_PAGE_SIZE);
       assertSmartRecruitersUrl(apiUrl);
-      const json = await fetchJsonWithRetry(ctx, apiUrl, { redirect: 'error' }, SR_RETRY_POLICY);
+      let json;
+      try {
+        json = await fetchJsonWithRetry(ctx, apiUrl, { redirect: 'error' }, SR_RETRY_POLICY);
+      } catch (err) {
+        if (page === 0) throw err;
+        pageFailed = true; // keep the pages already read
+        break;
+      }
       if (total === null && Number.isSafeInteger(json?.totalFound) && json.totalFound >= 0) total = json.totalFound;
       const parsed = parseSmartRecruitersResponse(json, entry.name, slug);
       all.push(...parsed);
@@ -207,7 +215,7 @@ export default {
     // The cap ended the walk with postings still unread, or with no sign the
     // board ended when the API reports no total. Said out loud: a silently
     // short board reads as a complete one.
-    const truncated = !ended && entryMaxPages < ctxCap
+    const truncated = !ended && !pageFailed && entryMaxPages < ctxCap
       && (total === null || pageLimit * SR_PAGE_SIZE < total);
     if (truncated) {
       const counts = total === null ? `${all.length} jobs fetched, total unknown` : `${all.length} of ${total} jobs`;
@@ -250,7 +258,9 @@ export default {
       const listingIdentity = smartRecruitersListingIdentity(slug, postingId);
       return listingIdentity ? { ...job, listingIdentity } : job;
     });
-    if (truncated) {
+    if (pageFailed) {
+      /** @type {any} */ (jobs).truncated = { reason: 'fetch-error', fetched: jobs.length, ...(total === null ? {} : { total }) };
+    } else if (truncated) {
       // Canonical shape read by lib/board-truncation.mjs, so scan.mjs logs the
       // board as `partial` instead of `reachable`.
       /** @type {any} */ (jobs).truncated = { reason: 'page-cap', fetched: jobs.length, ...(total === null ? {} : { total }) };

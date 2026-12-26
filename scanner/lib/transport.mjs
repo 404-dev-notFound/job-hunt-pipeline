@@ -12,6 +12,7 @@
 //  - content-type allowlist (json, xml, html, text);
 //  - per-request timeout plus a per-scope abort signal;
 //  - one request at a time per host, at least `minIntervalMs` apart (default 1 s);
+//  - after a 429 the host gets no request from anyone until its Retry-After has passed (5 s without the header);
 //  - every request is reported as a host-only `net` hit (never path, query or body).
 
 import { lookup as dnsLookup } from "node:dns/promises";
@@ -19,6 +20,7 @@ import { Agent, fetch as undiciFetch } from "undici";
 import { blockedHostnameReason, blockedError, isBlockedAddress } from "./ip-guard.mjs";
 import { USER_AGENT } from "./user-agent.mjs";
 import { scope } from "./scope.mjs";
+import { parseRetryAfterMs } from "../vendor/providers/_http.mjs";
 
 export const DEFAULT_MAX_BODY_BYTES = 2 * 1024 * 1024;
 export const HARD_MAX_BODY_BYTES = 16 * 1024 * 1024;
@@ -27,6 +29,9 @@ export const DEFAULT_TIMEOUT_MS = 15_000;
 export const MAX_TIMEOUT_MS = 60_000;
 export const MAX_REDIRECTS = 5;
 export const DEFAULT_MIN_INTERVAL_MS = 1_000;
+export const DEFAULT_COOLDOWN_MS = 5_000; // after a 429 without a usable Retry-After
+export const MAX_COOLDOWN_WAIT_MS = 60_000; // a longer cooldown is not waited out: requests to the host fail at once
+export const MAX_COOLDOWN_MS = 60 * 60 * 1000; // a hostile Retry-After cannot shut a host out for longer
 
 const ALLOWED_CONTENT_TYPE =
   /^(?:application\/(?:[a-z0-9.+-]*\+)?json|application\/(?:x-)?ndjson|application\/(?:[a-z0-9.+-]*\+)?xml|application\/rss\+xml|application\/atom\+xml|application\/xhtml\+xml|text\/[a-z0-9.+-]+)$/i;
@@ -187,6 +192,26 @@ export function buildTransport(options, policy) {
   const pace = options.pacer ?? makeHostPacer({ minMs: minIntervalMs, now, sleep });
   /** @type {Map<string, Agent>} */
   const agents = new Map();
+  /** Pace key -> time before which the host asked not to be called. @type {Map<string, number>} */
+  const cooldowns = new Map();
+
+  /** Runs inside the host's turn, so every queued request sees the cooldown set by the one before it. */
+  async function respectCooldown(key) {
+    const left = (cooldowns.get(key) ?? 0) - now();
+    if (left <= 0) {
+      cooldowns.delete(key);
+      return;
+    }
+    if (left > MAX_COOLDOWN_WAIT_MS) {
+      throw codedError("host_cooldown", "HTTP 429 (the host asked to be left alone for longer)", { status: 429, retryAfter: String(Math.ceil(left / 1000)) });
+    }
+    await sleep(left);
+  }
+
+  function startCooldown(key, retryAfter) {
+    const ms = parseRetryAfterMs(retryAfter) ?? DEFAULT_COOLDOWN_MS;
+    cooldowns.set(key, now() + Math.min(ms, MAX_COOLDOWN_MS));
+  }
 
   /**
    * Validate a resolved set and return the address to dial. Exported for the agent and tests.
@@ -263,7 +288,13 @@ export function buildTransport(options, policy) {
       throw new TypeError(`tlsMinVersion must be one of ${[...TLS_MIN_VERSIONS].join(", ")}`);
     }
     const url = checkUrl(rawUrl);
-    const { res, text, bytes } = await pace(paceKeyFor(url.hostname), () => singleRequest(url, { ...opts, method: opts.method ?? "GET", body: opts.body ?? null, maxBytes, timeoutMs }));
+    const key = paceKeyFor(url.hostname);
+    const { res, text, bytes } = await pace(key, async () => {
+      await respectCooldown(key);
+      const out = await singleRequest(url, { ...opts, method: opts.method ?? "GET", body: opts.body ?? null, maxBytes, timeoutMs });
+      if (out.res.status === 429) startCooldown(key, out.res.headers.get("retry-after"));
+      return out;
+    });
     const isRedirect = res.status >= 300 && res.status < 400 && res.headers.get("location");
     if (isRedirect && redirect === "error") {
       throw Object.assign(new TypeError("redirect refused"), { code: "redirect_refused", status: undefined, location: res.headers.get("location") });

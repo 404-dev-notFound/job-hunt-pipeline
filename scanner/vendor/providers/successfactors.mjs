@@ -3,6 +3,8 @@
 /** @typedef {import('./_types.js').Provider} Provider */
 import { decodeEntities } from './_html-entities.mjs';
 import { blocksBetween, normalizeMarkup, stripTags, openingTags, attrValue, innerUntil, asciiLower } from '../../lib/safe-html.mjs';
+import { fetchJsonWithRetry, fetchTextWithRetry } from './_http.mjs';
+import { boardTruncation, markTruncated } from '../lib/board-truncation.mjs';
 
 // SAP SuccessFactors provider — Recruiting Marketing (RMK, ex-jobs2web) career
 // sites (Career Site Builder's branded job boards). These are the portals big
@@ -55,8 +57,8 @@ import { blocksBetween, normalizeMarkup, stripTags, openingTags, attrValue, inne
 // otherwise the RMK tile path runs first and, only if it yields zero postings
 // (the empty-shell signature), we fall back to CSB automatically.
 
-const MAX_PAGES = 40; // default cap on request count (RMK tile pagination)
-const MAX_JOBS = 1000; // default cap on total postings pulled per site (both strategies)
+const MAX_PAGES = 150; // default cap on request count (RMK tile pagination)
+const MAX_JOBS = 5000; // default cap on total postings pulled per site (both strategies)
 // Opt-in ceilings. An entry may raise the defaults with `max_pages` / `max_jobs`
 // up to these bounds; without either key the defaults above apply unchanged.
 const RMK_MAX_PAGES_CEILING = 400;
@@ -381,7 +383,7 @@ async function fetchCsb(entry, cfg, ctx, { probe = false, quiet = false } = {}) 
   const maxJobs = quiet ? 1 : limits.maxJobs;
   let locales = CSB_DEFAULT_LOCALES;
   try {
-    const html = await ctx.fetchText(cfg.searchPage, { redirect: 'error', headers: { accept: 'text/html' } });
+    const html = await fetchTextWithRetry(ctx, cfg.searchPage, { redirect: 'error', headers: { accept: 'text/html' } });
     const discovered = extractLocales(html);
     if (discovered.length) locales = discovered;
   } catch {
@@ -390,6 +392,7 @@ async function fetchCsb(entry, cfg, ctx, { probe = false, quiet = false } = {}) 
 
   const jobs = [];
   const truncated = [];
+  let pageFailed = false; // a locale that was being read stopped on an error (a locale refused outright is not one)
   const seen = new Set();
   // When EVERY locale fails without a single successful request the board is
   // unreachable, not empty — THROW so scan/portal-health record a failure
@@ -404,7 +407,7 @@ async function fetchCsb(entry, cfg, ctx, { probe = false, quiet = false } = {}) 
       truncated.push(`locales not read: ${locales.slice(locales.indexOf(locale)).join(', ')}`);
       break;
     }
-    const fetchPage = (page) => ctx.fetchJson(cfg.jobsApi, {
+    const fetchPage = (page) => fetchJsonWithRetry(ctx, cfg.jobsApi, {
       method: 'POST',
       redirect: 'error',
       headers: { 'content-type': 'application/json', accept: 'application/json' },
@@ -432,6 +435,7 @@ async function fetchCsb(entry, cfg, ctx, { probe = false, quiet = false } = {}) 
           if (result.status === 'rejected') {
             firstErr ??= result.reason;
             failed = true;
+            if (localeIds.size > 0 || result.reason?.code === 'scan_limit') pageFailed = true;
             break pages; // this locale failed (e.g. 307 legacy redirect) — try the next
           }
           succeededOnce = true;
@@ -475,6 +479,8 @@ async function fetchCsb(entry, cfg, ctx, { probe = false, quiet = false } = {}) 
   }
   if (truncated.length && !quiet) warnTruncated(entry, truncated.join('; '), 'csb', maxPages, maxJobs);
   if (!probe && !succeededOnce && firstErr) throw firstErr;
+  if (truncated.length) markTruncated(jobs, 'page-cap', { fetched: jobs.length });
+  else if (pageFailed) markTruncated(jobs, 'fetch-error', { fetched: jobs.length });
   return jobs;
 }
 
@@ -504,11 +510,19 @@ async function fetchRmk(entry, cfg, ctx) {
   // no total, so the warning can only say "at least".
   let capped = false;
   let pageSize = 0;
+  let pageFailed = false;
   for (let page = 0; page < maxPages; page++) {
-    const htmlText = await ctx.fetchText(`${cfg.tileApi}?startrow=${startrow}`, {
-      redirect: 'error',
-      headers: { accept: 'text/html' },
-    });
+    let htmlText;
+    try {
+      htmlText = await fetchTextWithRetry(ctx, `${cfg.tileApi}?startrow=${startrow}`, {
+        redirect: 'error',
+        headers: { accept: 'text/html' },
+      });
+    } catch (err) {
+      if (page === 0) throw err;
+      pageFailed = true; // keep the pages already read
+      break;
+    }
     const tiles = parseTiles(htmlText, cfg.jobBase);
     // Pagination follows the rows the source returned, not the ones parseTiles kept:
     // a title-less tile must not end the walk or leave the next offset overlapping.
@@ -542,7 +556,10 @@ async function fetchRmk(entry, cfg, ctx) {
   }
   if (capped) warnTruncated(entry, `stopped at ${Math.min(jobs.length, maxJobs)} jobs, more were still being returned`, 'rmk', maxPages, maxJobs);
   // The cap is checked between pages, so the last page can overshoot it.
-  return jobs.slice(0, maxJobs);
+  const read = jobs.slice(0, maxJobs);
+  if (capped) markTruncated(read, 'page-cap', { fetched: read.length });
+  else if (pageFailed) markTruncated(read, 'fetch-error', { fetched: read.length });
+  return read;
 }
 
 /** @type {Provider} */
@@ -593,7 +610,8 @@ export default {
       const missing = probed.filter((j) => !have.has(idOf(j)));
       if (failure || missing.length > 0) {
         console.error(`⚠️  successfactors: ${entry.name} full read at the raised limits ${failure ? `failed (${failure.message})` : 'missed a posting the probe found'} — keeping the probed posting; the result may be partial`);
-        return [...full, ...missing];
+        const cut = boardTruncation(full);
+        return markTruncated([...full, ...missing], cut?.reason ?? 'fetch-error', { fetched: full.length + missing.length });
       }
       return full;
     }

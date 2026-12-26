@@ -3,7 +3,7 @@
 /** @typedef {import('./_types.js').Provider} Provider */
 import { coerceId } from './_ids.mjs';
 import { htmlToText } from './_html-to-text.mjs';
-import { fetchJsonWithRetry, sleep } from './_http.mjs';
+import { fetchJsonWithRetry, sleep, WHOLE_BOARD_OPTS } from './_http.mjs';
 import { workplaceField } from './_workplace-type.mjs';
 import { isWorkModelOnly } from './greenhouse.mjs';
 
@@ -213,11 +213,11 @@ export default {
       // large postings still fits once the page is small enough (60 KiB x 50 < 4 MiB).
       // The aggregate bytes buffered across pages are bounded separately below.
       const PAGE_BYTES = 4 * 1024 * 1024;
-      const MAX_TOTAL_BYTES = 64 * 1024 * 1024;
+      const MAX_TOTAL_BYTES = 32 * 1024 * 1024; // Scanner patch: 64 upstream; the scanner has 384 MiB in all
       let totalBytes = 0;
       const probing = ctx.maxPages === 1;
       // Bounded: at most 30 pages' worth (3,000 postings), each response
-      // capped at 4 MiB and the total at 64 MiB, so the fallback cannot buffer more however
+      // capped at 4 MiB and the total at 32 MiB, so the fallback cannot buffer more however
       // the server behaves. A page over the 4 MiB cap is retried with a smaller limit, so
       // `requests` also bounds those shrink retries.
       const maxPages = Math.min(30, ctx.maxPages ?? 30);
@@ -311,7 +311,7 @@ export default {
       json = await readPaged();
     } else {
       try {
-        json = await ctx.fetchJson(apiUrl, { redirect: 'error', timeoutMs: LEVER_TIMEOUT_MS });
+        json = await fetchJsonWithRetry(ctx, apiUrl, { redirect: 'error', ...WHOLE_BOARD_OPTS, timeoutMs: LEVER_TIMEOUT_MS });
       } catch (err) {
         if (/** @type {any} */ (err)?.code !== 'response_too_large') throw err;
         json = await readPaged();

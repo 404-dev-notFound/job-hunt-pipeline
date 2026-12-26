@@ -1,6 +1,7 @@
 // Derived from career-ops (c) Santiago Fernández de Valderrama, MIT. Adapted for the scanner sidecar; see vendor/VENDOR.md.
 // @ts-check
 /** @typedef {import('./_types.js').Provider} Provider */
+import { fetchJsonWithRetry, WHOLE_BOARD_OPTS } from './_http.mjs';
 
 // Pinpoint provider — hits the public per-tenant postings.json feed.
 // Auto-detects from careers_url pattern `https://<slug>.pinpointhq.com`.
@@ -65,7 +66,7 @@ export default {
     if (!apiUrl) throw new Error(`pinpoint: cannot derive API URL for ${entry.name}`);
     assertPinpointUrl(apiUrl);
     // redirect:'error' prevents SSRF via server-side redirects
-    const json = await ctx.fetchJson(apiUrl, { redirect: 'error' });
+    const json = await fetchJsonWithRetry(ctx, apiUrl, { redirect: 'error', ...WHOLE_BOARD_OPTS });
     return parsePinpointResponse(json, entry.name);
   },
 };

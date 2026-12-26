@@ -3,7 +3,8 @@
 /** @typedef {import('./_types.js').Provider} Provider */
 import { decodeEntities } from './_html-entities.mjs';
 import { blocksBetween, normalizeMarkup, stripTags, openingTags, attrValue, innerUntil, asciiLower } from '../../lib/safe-html.mjs';
-import { sleep } from './_http.mjs';
+import { fetchTextWithRetry, sleep } from './_http.mjs';
+import { markTruncated } from '../lib/board-truncation.mjs';
 
 // Avature provider — parses the public Avature career-site job list.
 // Auto-detects from a careers_url on `*.avature.net`; a branded custom domain
@@ -15,7 +16,7 @@ import { sleep } from './_http.mjs';
 // returns a server-rendered page of <article class="article--result"> blocks.
 // Avature hard-caps the page at 6 results (a jobRecordsPerPage override is
 // ignored), and paginates via jobOffset in steps of 6 — so this is request-
-// heavy for large boards; max_pages (default 50 → ~300 postings) bounds it and
+// heavy for large boards; max_pages (default 150 → ~900 postings) bounds it and
 // can be raised per entry.
 //
 // Pagination parameter name is `jobOffset` on classic tenants, but some branded
@@ -39,7 +40,7 @@ import { sleep } from './_http.mjs';
 // silently reads as an empty board — see `assertParsedSomething`.
 
 const PAGE_SIZE = 6; // Avature serves exactly 6 results per page
-const DEFAULT_MAX_PAGES = 50; // ~300 postings; override via entry.max_pages
+const DEFAULT_MAX_PAGES = 150; // ~900 postings; override via entry.max_pages
 const HARD_MAX_PAGES = 200;
 // Pause between successive page requests. Avature's 6-results-per-page cap makes
 // large boards request-heavy (a 999+ board is ~170 pages); firing those with no
@@ -290,7 +291,7 @@ export default {
       const usp = new URLSearchParams(cfg.extraParams);
       usp.set(param, String(page * PAGE_SIZE));
       const url = `${cfg.searchUrl}?${usp.toString()}`;
-      const htmlText = await ctx.fetchText(url, {
+      const htmlText = await fetchTextWithRetry(ctx, url, {
         redirect: 'error',
         headers: { accept: 'text/html' },
       });
@@ -321,7 +322,13 @@ export default {
 
     for (let page = 0; page < maxPages; page++) {
       if (page > 0) await sleep(INTER_PAGE_DELAY_MS, ctx);
-      let result = await getPage(offsetParam, page);
+      let result;
+      try {
+        result = await getPage(offsetParam, page);
+      } catch (err) {
+        if (page === 0) throw err;
+        return markTruncated(jobs, 'fetch-error', { fetched: jobs.length }); // keep the pages already read
+      }
       let fresh = absorb(result.articles);
 
       // Self-heal: the first paginated page didn't advance — either it repeated
@@ -335,7 +342,12 @@ export default {
       if (stalled(result, fresh) && canHeal && page === 1) {
         canHeal = false;
         await sleep(INTER_PAGE_DELAY_MS, ctx);
-        const altResult = await getPage(FALLBACK_OFFSET_PARAM, page);
+        let altResult;
+        try {
+          altResult = await getPage(FALLBACK_OFFSET_PARAM, page);
+        } catch {
+          return markTruncated(jobs, 'fetch-error', { fetched: jobs.length });
+        }
         const altFresh = absorb(altResult.articles);
         if (altFresh > 0) {
           offsetParam = FALLBACK_OFFSET_PARAM;
@@ -350,9 +362,9 @@ export default {
 
       // Stop only on an empty or repeated page. A full page whose links were all
       // dropped (non-http scheme, no title) still advanced, so the walk goes on.
-      if (stalled(result, fresh)) break; // empty page / looped / offset ignored / last page
-      if (result.cards < PAGE_SIZE) break; // last page (raw card count, not the parsed one)
+      if (stalled(result, fresh)) return jobs; // empty page / looped / offset ignored / last page
+      if (result.cards < PAGE_SIZE) return jobs; // last page (raw card count, not the parsed one)
     }
-    return jobs;
+    return markTruncated(jobs, 'page-cap', { fetched: jobs.length });
   },
 };
