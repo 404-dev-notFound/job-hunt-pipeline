@@ -4281,6 +4281,26 @@
       "Source": {
         "additionalProperties": false,
         "properties": {
+          "auto_disabled": {
+            "default": false,
+            "description": "Switched off by the app after repeated failures, not by the user (read-only)",
+            "title": "Auto Disabled",
+            "type": "boolean"
+          },
+          "careers_url": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "minLength": 9,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The careers page to open in a browser (read-only)",
+            "title": "Careers Url"
+          },
           "config": {
             "$ref": "#/components/schemas/SourceConfig"
           },

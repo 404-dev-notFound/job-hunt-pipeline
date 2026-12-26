@@ -58,3 +58,8 @@ refuses a posting whose page URL has no key (`rejected`, reason `invalid_url`) a
   `postings_found` is what the board lists. The reasons are listed in `scanner/README.md`.
 - `status` is `empty` only when the board lists nothing. A board with postings that are all older than `since_days` is now
   `reachable` with `count` 0.
+
+## Sources: who switched it off, and where to look
+
+`Source` gains two read-only fields with defaults: `auto_disabled` (the marker of row 8: off with five failures in a row, so
+switched off by the app and not by the user) and `careers_url` (https only, or null). Both are worked out when a row is read; no column was added.

@@ -367,17 +367,15 @@ describe("jobs, sources and options", () => {
     expect(getMockState().tasks.filter((t) => t.kind === "propose_template")).toHaveLength(2);
   });
 
-  it("switches regions, single employers and Y Combinator", async () => {
+  it("switches all companies, a single one and Y Combinator", async () => {
     almostDone();
     renderApp("/setup/6");
-    const region = await screen.findByRole("switch", { name: "United Arab Emirates" });
-    expect(region).toBeChecked();
-    await userEvent.click(region);
+    await click("Select none");
     await waitFor(() => expect(getMockState().sources.every((s) => !s.enabled)).toBe(true));
+    await waitFor(() => expect(screen.getByRole("switch", { name: "Y Combinator, remote jobs" })).toBeEnabled());
     await userEvent.click(screen.getByRole("switch", { name: "Y Combinator, remote jobs" }));
     await waitFor(() => expect(getMockState().sources.at(-1)).toMatchObject({ provider: "yc-jobs", enabled: true }));
-    await userEvent.click(screen.getByText("Choose single employers"));
-    await userEvent.type(screen.getByLabelText("Find an employer"), "Globex");
+    await userEvent.type(screen.getByLabelText("Find a company"), "Globex");
     await waitFor(() => expect(screen.getByRole("switch", { name: "Globex Example" })).toBeEnabled());
     await userEvent.click(screen.getByRole("switch", { name: "Globex Example" }));
     await waitFor(() => expect(getMockState().sources.find((s) => s.id === 8)?.enabled).toBe(true));

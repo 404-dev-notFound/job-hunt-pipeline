@@ -92,6 +92,9 @@ class FakeScheduleWriter:
     def apply(self, update: ScheduleUpdate) -> None:
         self.applied.append(update)
 
+    def enabled(self) -> bool:
+        return bool(self.applied and self.applied[-1].enabled)
+
 
 class FakeFacts:
     def __init__(self, confirmed: int = 0) -> None:

@@ -26,6 +26,7 @@ from contracts.models import ScanSource
 from jhp.db.engine import read_connection, write_transaction
 from jhp.pipeline.clock import from_iso, to_iso
 from jhp.sources.health import AUTO_DISABLE_AFTER, HEALTHY, PERMANENT, is_failure, reason_for, retry_delay
+from jhp.sources.links import careers_url
 
 MAX_LIST = 2000
 MAX_CUSTOM_SOURCES = 200
@@ -49,14 +50,17 @@ class RecordOutcome:
 
 def _source(row: Any) -> Source:
     config = json.loads(row.config or "{}")
+    entry, fails = config.get("entry", {}), row.fail_count or 0
+    # The marker of the health rules above: a choice of the user always starts from fail_count 0.
+    auto_disabled = not row.enabled and not row.retired and fails >= AUTO_DISABLE_AFTER
     return Source(
         id=row.id, seed_id=row.seed_id, seed_version=row.seed_version, scope=row.scope, region=row.region, name=row.name or "",
         sector=row.sector, tier=row.tier, is_agency=bool(row.is_agency), kind=row.kind, provider=row.provider,
-        config={"entry": config.get("entry", {}), "location_policy": config.get("location_policy", "standard")},
+        config={"entry": entry, "location_policy": config.get("location_policy", "standard")},
         evidence=row.evidence, scrape_status=row.scrape_status, verified_on=row.verified_on, enabled=bool(row.enabled),
         user_modified=bool(row.user_modified), retired=bool(row.retired), last_ok_at=from_iso(row.last_ok_at),
-        fail_count=row.fail_count or 0, job_family=row.job_family, status_reason=row.status_reason,
-        next_retry_at=from_iso(row.next_retry_at))
+        fail_count=fails, job_family=row.job_family, status_reason=row.status_reason, next_retry_at=from_iso(row.next_retry_at),
+        auto_disabled=auto_disabled, careers_url=careers_url(row.provider, entry, row.evidence))
 
 
 class SourcesStore:

@@ -46,7 +46,7 @@ export function ApolloStep() {
     <StepFrame
       number={STEP}
       intro="Optional. Apollo is a paid service that can find a recruiter or hiring manager for a job you prepared. Most people skip this."
-      skip={{ label: "Skip Apollo", onClick: () => void finish(STEP, { apollo: { skipped: true } }) }}
+      skip={{ label: "Skip Apollo", editLabel: settings.apollo?.enabled ? "Turn Apollo off" : undefined, onClick: () => void finish(STEP, { apollo: { skipped: true } }) }}
       primary={{ label: "Save and continue", disabled: !hasKey || !valid, onClick: () => void finish(STEP, { apollo: { skipped: false, credits_per_run: Number(perRun), max_per_company: Number(perCompany) } }) }}
       hint={hasKey ? null : "Save a key to use Apollo, or skip."}
     >

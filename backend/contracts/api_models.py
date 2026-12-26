@@ -267,6 +267,8 @@ class Source(Contract):
     job_family: str | None = Field(None, max_length=80)
     status_reason: SourceReason | None = Field(None, description="Why the source brings nothing or not everything (read-only)")
     next_retry_at: datetime | None = Field(None, description="A failing source is left alone until then (read-only)")
+    auto_disabled: bool = Field(False, description="Switched off by the app after repeated failures, not by the user (read-only)")
+    careers_url: HttpsUrl | None = Field(None, description="The careers page to open in a browser (read-only)")
 
 
 class SourcePatch(Contract):

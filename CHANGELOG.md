@@ -35,6 +35,12 @@ First version meant for people other than the author. Draft: the date is set whe
   zip file and "delete everything".
 - **Release workflow** that builds, scans, signs and publishes the images for `linux/amd64` and `linux/arm64`.
 
+- **Change your setup at any time.** A "Setup" entry in the menu, and the first section of Settings, list every part of the
+  setup with its current value. Open one, change it and save; the rest stays as it is.
+- **Job sources you can manage.** Search, filter by status, sector, region or job site type, select all or none (or only the
+  companies listed), undo, and turn companies on again that the app switched off after repeated failures. Every company
+  says in plain words what state it is in and links to its careers page.
+
 ### Fixed
 
 - **Job boards are read to the end.** Every scan stopped after three pages of a board, on most providers without saying
@@ -42,6 +48,7 @@ First version meant for people other than the author. Draft: the date is set whe
   board is still cut short, the run note names it with the number of postings read and the reason. A page that fails late no
   longer throws away the pages before it, a `429` pauses all requests to that host for as long as it asks, and a source
   the scan had no time for no longer counts as broken.
+- **Changing the AI provider with automatic runs on** no longer fails in the setup screens.
 - **CVs from a PDF or Word upload** now hold every confirmed fact, are tailored, and always come out as a PDF named after
   you and the job. Before, most fields were blank and no PDF was made. To repair jobs that are already prepared, run
   `docker compose exec worker python -m jhp.cv.regenerate` (add `--tailor` to use the AI again).

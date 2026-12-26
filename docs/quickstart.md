@@ -47,7 +47,7 @@ computer, so you can close the page and continue later.
 | Your CV | upload a PDF, Word or LaTeX file (or paste LaTeX), then confirm, edit or remove each fact | needed before the first run |
 | Jobs you want | job titles, locations, languages, keywords, work permit note | yes |
 | Schedule | choose the run times; nothing runs by itself until the last step | yes |
-| Job sources | switch regions or single employers on and off, add an employer's careers page | optional |
+| Job sources | switch all, some or single companies on and off, add an employer's careers page | optional |
 | Gmail alerts, Browser extension | connect them, or skip | optional |
 | Check and run | check everything, start the first run, switch the schedule on | |
 
@@ -72,7 +72,10 @@ Good to know:
   posting says it does not sponsor visas or is for citizens only. You find them on the Jobs page.
 - A posting that says nothing about visas or pay loses no points for it and can be prepared. The job page shows
   "Work authorisation: Check", so ask the employer before you apply. The app never applies for you.
-- You can open the wizard again at any time at `http://127.0.0.1:8765/#/setup`.
+- To change any of this later, open "Setup" in the menu (or Settings, first section). Each part shows its current value and is
+  saved on its own. The next run also checks postings it found earlier against changed job titles, places or keywords.
+- "Select all" in Job sources turns on every company the app can scan. Companies without a reader, or whose robots.txt
+  forbids scanning, stay off; use their careers page link.
 
 ## What runs
 

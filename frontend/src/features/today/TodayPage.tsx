@@ -5,12 +5,11 @@ import type { Job } from "@/api/generated/types";
 import { EmptyState, ErrorNotice, EvidenceLine, PageHeader, ScoreMeter, StatusPill } from "@/components/app/primitives";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, Skeleton } from "@/components/ui/misc";
-import { isFirstVisit } from "@/features/wizard/steps";
+import { isFinished, isFirstVisit } from "@/features/wizard/steps";
 import { useAnnouncer } from "@/lib/announcer";
 import { formatDateTime, formatUsd, jobTitle } from "@/lib/jobs";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
-const WIZARD_LAST_STEP = 9;
 const byScore = (a: Job, b: Job) => (b.score_5 ?? -1) - (a.score_5 ?? -1);
 
 function todayLabel(): string {
@@ -48,7 +47,7 @@ export default function TodayPage() {
   const appliedThisWeek = items.filter((j) => j.applied_at && new Date(j.applied_at).getTime() >= weekAgo).length;
   const interviews = items.filter((j) => j.status === "Interview").length;
   const followUps = items.filter((j) => j.follow_up_due && new Date(j.follow_up_due).getTime() <= Date.now()).length;
-  const wizardDone = (settings.data?.wizard?.completed_steps?.length ?? 0) > WIZARD_LAST_STEP;
+  const wizardDone = isFinished(settings.data?.wizard ?? {});
 
   const startRun = (dryRun: boolean) =>
     runNow.mutate(dryRun, {

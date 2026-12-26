@@ -8,7 +8,8 @@ import { friendlyError } from "@/lib/friendly-error";
 import { useWizardState } from "./api";
 import { WizardProvider } from "./controller";
 import { Stepper } from "./Stepper";
-import { completedSteps, furthestStep, LAST_STEP } from "./steps";
+import { SetupOverview } from "./SetupOverview";
+import { completedSteps, furthestStep, isFinished, LAST_STEP } from "./steps";
 import { AiStep } from "./steps/AiStep";
 import { ApolloStep } from "./steps/ApolloStep";
 import { BoardsStep } from "./steps/BoardsStep";
@@ -23,12 +24,18 @@ import { WelcomeStep } from "./steps/WelcomeStep";
 /** Indexed by step number. */
 const SCREENS: ReadonlyArray<() => ReactNode> = [WelcomeStep, AiStep, ApolloStep, CvStep, HuntStep, ScheduleStep, SourcesStep, GmailStep, BoardsStep, FinishStep];
 
-/** The first-run wizard, mounted at /setup/*. The rest of the path is the step number; without one it resumes where the user left. */
+/**
+ * Setup, mounted at /setup/*. The rest of the path is the step number. Without one it resumes where the user left, or, once
+ * setup is finished, shows the overview from which every single step can be changed.
+ */
 export default function WizardRoutes() {
   const wizard = useWizardState();
   const settings = useSettings();
   const path = useParams()["*"] ?? "";
-  const header = <PageHeader title="Set up your job search" description="About ten minutes. You can leave and come back: every step you finish is saved." />;
+  const editing = wizard.data !== undefined && isFinished(wizard.data);
+  const header = editing
+    ? <PageHeader title="Setup" description="Change what you chose when you set up the app." />
+    : <PageHeader title="Set up your job search" description="About ten minutes. You can leave and come back: every step you finish is saved." />;
   const error = wizard.error ?? settings.error;
 
   if (!wizard.data || !settings.data) {
@@ -45,15 +52,16 @@ export default function WizardRoutes() {
     );
   }
   const completed = completedSteps(wizard.data, settings.data);
-  const asked = /^\d$/.test(path) ? Number(path) : (wizard.data.step ?? 0);
-  // Never show a screen the API would refuse to save.
-  const current = Math.min(asked, furthestStep(completed), LAST_STEP);
+  const step = /^\d$/.test(path) ? Number(path) : null;
+  if (editing && step === null) return <>{header}<SetupOverview /></>;
+  // On the way through setup, never show a screen the API would refuse to save. Afterwards each step can be saved on its own.
+  const current = Math.min(step ?? wizard.data.step ?? 0, editing ? LAST_STEP : furthestStep(completed));
   const Screen = SCREENS[current]!;
   return (
     <WizardProvider state={wizard.data} settings={settings.data} completed={completed}>
       {header}
       <div className="grid gap-8 md:grid-cols-[16rem_1fr]">
-        <Stepper current={current} completed={completed} />
+        <Stepper current={current} completed={completed} editing={editing} />
         <div className="max-w-2xl min-w-0"><Screen key={current} /></div>
       </div>
     </WizardProvider>

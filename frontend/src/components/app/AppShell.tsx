@@ -1,4 +1,4 @@
-import { BarChart3, FileText, LayoutDashboard, Menu, Moon, PanelLeftClose, PanelLeftOpen, Settings, Sun, SunMoon, Kanban } from "lucide-react";
+import { BarChart3, FileText, LayoutDashboard, Menu, Moon, PanelLeftClose, PanelLeftOpen, Settings, SlidersHorizontal, Sun, SunMoon, Kanban } from "lucide-react";
 import { useState } from "react";
 import { NavLink, Outlet } from "react-router";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ const NAV = [
   { to: "/jobs", label: "Jobs", icon: Kanban, end: false },
   { to: "/cv", label: "CV", icon: FileText, end: false },
   { to: "/insights", label: "Insights", icon: BarChart3, end: false },
+  { to: "/setup", label: "Setup", icon: SlidersHorizontal, end: false },
   { to: "/settings", label: "Settings", icon: Settings, end: false },
 ] as const;
 

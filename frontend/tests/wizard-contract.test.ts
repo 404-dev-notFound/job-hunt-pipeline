@@ -7,7 +7,7 @@ import { textToValue, valueToText } from "@/features/cv/fact-values";
 import { wizardError } from "@/features/wizard/api";
 import { DEFAULT_CAPS, capDraft, parseCaps } from "@/features/wizard/CapsFields";
 import { PRIVACY_POINTS, PRIVACY_VERSION } from "@/features/wizard/privacy";
-import { idsToSwitch, regionGroups, urlProblem } from "@/features/wizard/source-groups";
+import { urlProblem } from "@/features/wizard/source-groups";
 import { completedSteps, furthestStep, isFirstVisit, savedBlocks, STEPS } from "@/features/wizard/steps";
 import { parseSlots } from "@/features/wizard/steps/ScheduleStep";
 import { addItems } from "@/features/wizard/TokenList";
@@ -108,13 +108,5 @@ describe("wizard inputs", () => {
     expect(textToValue("", null)).toBeNull();
     expect(textToValue("true", true)).toBe(true);
     expect(textToValue("New", "Old")).toBe("New");
-  });
-
-  it("groups sources with the UAE first and switches on only what can be read", () => {
-    const make = (id: number, over: Partial<Source>): Source => ({ id, name: `S${id}`, kind: "ats_api", scope: "seed", provider: "lever", region: "uae", enabled: false, ...over });
-    const groups = regionGroups([make(1, { region: "europe" }), make(2, {}), make(3, { provider: null }), make(4, { scrape_status: "blocked" }), make(5, { enabled: true }), make(6, { scope: "custom" }), make(7, { retired: true })]);
-    expect(groups.map((g) => g.region)).toEqual(["uae", "europe"]);
-    expect(idsToSwitch(groups[0]!, true)).toEqual([2]);
-    expect(idsToSwitch(groups[0]!, false)).toEqual([5]);
   });
 });

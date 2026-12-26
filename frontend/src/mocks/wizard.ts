@@ -60,7 +60,7 @@ export function putWizard(incoming: T.WizardState, addTask: AddTask) {
   const aiChanged = data.ai !== undefined && (data.ai.provider !== ai.provider || JSON.stringify(data.ai.models) !== JSON.stringify(ai.models));
   const aiStatus = aiChanged ? "untested" : ai.status;
   const acknowledged = data.privacy !== undefined || state.settings.privacy_ack_version === PRIVACY_VERSION;
-  if (data.enable?.enable_schedule) {
+  if (data.enable?.enable_schedule && !state.schedule.enabled) {
     const reasons = gateReasons(aiStatus);
     if (reasons.length) return blocked(...reasons);
   }
