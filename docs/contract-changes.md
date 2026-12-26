@@ -46,3 +46,12 @@ refuses a posting whose page URL has no key (`rejected`, reason `invalid_url`) a
   (decided in code), an optional `verification` block, and a `strengths` list that may be empty. The model still answers
   with `Evaluation`; rows stored before this change stay readable.
 - `rubric_v2` marks rows scored under these rules. Jobs whose latest evaluation is older are evaluated once more.
+
+## Run activity
+
+- New table `scan_source_results` (owner WP2, migration 0006): one row per source and scan, newest 50 scans kept.
+- `source_result` lines may carry `pages_read` (successful requests, robots.txt not counted) and `error_code` (why a source
+  failed, or why a `partial` board was cut short). Both are optional.
+- `GET /api/runs` returns `RunSummary` (`Run` plus `duration_s` and `summary`) and `GET /api/runs/{id}` returns `RunDetail`
+  (stages, sources, filter reasons, AI use). Every field of `Run` is still there. `POST /api/runs` still returns `Run`.
+- New `GET /api/runs/{id}/network`: outside connections of a run, per host. `GET /api/network-log` takes `outside_runs`.
