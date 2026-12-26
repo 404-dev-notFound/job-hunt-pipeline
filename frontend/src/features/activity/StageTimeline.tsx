@@ -15,7 +15,7 @@ function Stage({ stage, run }: { stage: RunStage; run: RunDetail }) {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span className={stage.status === "pending" ? "text-text-muted" : "font-medium"}>{stage.label}</span>
         <StateBadge {...STAGE_STATUS[stage.status]} busy={stage.status === "running"} />
-        <span className="tabular ml-auto text-meta text-text-muted">{formatDuration(stage.duration_s)}</span>
+        <span className="tabular ml-auto text-meta text-text-muted">{stage.status === "skipped" ? "" : formatDuration(stage.duration_s)}</span>
       </div>
       {stage.message ? <p className="text-text-secondary">{stage.message}</p> : null}
       {progress && stage.status !== "skipped" ? <p className="tabular text-meta text-text-muted">{progress.done} of {progress.total} {progress.unit}{failed}</p> : null}

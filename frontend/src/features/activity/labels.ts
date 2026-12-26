@@ -69,6 +69,7 @@ const REASON_TEXT: Record<string, string> = {
 /** What happened to one source, in a sentence or two. Empty when everything went well. */
 export function sourceNote(source: RunSourceResult): string {
   const reason = source.error_code ? REASON_TEXT[source.error_code] : undefined;
+  if (source.status === "blocked" && reason) return reason; // our own limit, not a refusal by the site
   return [SOURCE_TEXT[source.status], reason].filter(Boolean).join(" ");
 }
 

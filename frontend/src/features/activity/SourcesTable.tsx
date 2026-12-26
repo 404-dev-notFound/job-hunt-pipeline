@@ -42,6 +42,7 @@ export function SourcesTable({ run }: { run: RunDetail }) {
   }
   return (
     <>
+      <p className="mt-1 text-text-secondary">Only postings from the last few days are counted. Older ones on the same board are passed over.</p>
       <div className="my-3 flex flex-wrap items-center gap-3">
         <div role="group" aria-label="Show sources" className="flex flex-wrap gap-1 rounded-control bg-surface-2 p-1">
           {options.map(({ key, label }) => (

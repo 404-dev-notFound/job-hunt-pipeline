@@ -131,6 +131,7 @@ describe("Activity labels", () => {
     expect(groupOf({ ...source, status: "unverified_zero" })).toBe("empty");
     expect(groupOf({ ...source, status: "robots_disallowed" })).toBe("failed");
     expect(sourceNote(source)).toBe("");
+    expect(sourceNote({ ...source, status: "blocked", error_code: "response_too_large" })).toBe("The answer was too large to read.");
     expect(sourceNote({ ...source, status: "robots_disallowed" })).toMatch(/robots\.txt does not allow scanning/);
   });
   it("formats durations", () => {
