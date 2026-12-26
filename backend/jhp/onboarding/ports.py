@@ -49,6 +49,10 @@ class ScheduleWriter(Protocol):
 
     def apply(self, update: ScheduleUpdate) -> None: ...
 
+    def enabled(self) -> bool:
+        """Whether automatic runs are on right now (a read)."""
+        ...
+
 
 @runtime_checkable
 class FactsReader(Protocol):

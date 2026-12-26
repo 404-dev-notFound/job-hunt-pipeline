@@ -264,6 +264,8 @@ class Source(Contract):
     last_ok_at: datetime | None = None
     fail_count: int = Field(0, ge=0)
     job_family: str | None = Field(None, max_length=80)
+    auto_disabled: bool = Field(False, description="Switched off by the app after repeated failures, not by the user (read-only)")
+    careers_url: HttpsUrl | None = Field(None, description="The careers page to open in a browser (read-only)")
 
 
 class SourcePatch(Contract):

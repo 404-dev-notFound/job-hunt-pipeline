@@ -638,6 +638,8 @@ export interface SettingsUpdate {
 }
 
 export interface Source {
+  auto_disabled?: boolean;
+  careers_url?: string | null;
   config?: SourceConfig;
   enabled?: boolean;
   evidence?: string | null;

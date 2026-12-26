@@ -4,6 +4,7 @@ import json
 from sqlalchemy import insert, select
 
 from contracts import tables
+from jhp.sources.store import AUTO_DISABLE_AFTER, SourcesStore
 from tests.api_core.conftest import BASE
 
 
@@ -72,3 +73,21 @@ def test_source_ids_outside_the_database_range_are_refused(real_app):
         response = client.patch("/api/sources", json={"source_ids": [1, bad], "enabled": False}, headers=creds(app))
         assert response.status_code == 422, bad
     assert client.patch("/api/sources", json={"source_ids": [2**63 - 1], "enabled": False}, headers=creds(app)).json() == {"updated": 0}
+
+
+def test_a_source_switched_off_by_failures_is_told_apart_from_one_the_user_switched_off(real_app):
+    app, client, _ = real_app
+    seed_rows(app)
+    listed = {s["name"]: s for s in client.get("/api/sources", headers=creds(app)).json()}
+    broken, chosen = listed["Source 0"]["id"], listed["Source 2"]["id"]
+    store = SourcesStore(app.state.services.engine)
+    for _ in range(AUTO_DISABLE_AFTER):
+        store.record_result(broken, "network")
+    assert client.patch("/api/sources", json={"source_ids": [chosen], "enabled": False}, headers=creds(app)).json() == {"updated": 1}
+    after = {s["id"]: s for s in client.get("/api/sources", headers=creds(app)).json()}
+    assert (after[broken]["enabled"], after[broken]["auto_disabled"]) == (False, True)
+    assert (after[chosen]["enabled"], after[chosen]["auto_disabled"]) == (False, False)
+    assert after[broken]["careers_url"] == "https://job-boards.greenhouse.io/s0"
+    client.patch("/api/sources", json={"source_ids": [broken], "enabled": True}, headers=creds(app))
+    again = next(s for s in client.get("/api/sources", headers=creds(app)).json() if s["id"] == broken)
+    assert (again["enabled"], again["auto_disabled"], again["fail_count"]) == (True, False, 0)
