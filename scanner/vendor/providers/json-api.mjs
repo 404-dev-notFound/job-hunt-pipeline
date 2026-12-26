@@ -14,7 +14,7 @@
 //       url: https://www.example.com/api/jobs/search     # public https (required)
 //       method: POST                                      # GET (default) or POST
 //       body: { query: '', offset: 0, country: AE }       # POST JSON body template
-//       headers: { accept-language: en }                  # only accept, accept-language, content-type
+//       headers: { accept-language: en }                  # only accept, accept-language, content-type, tz
 //       list: results                                     # dot path to the array of postings ('' = root)
 //       title: '{job.title}'                              # templates over one posting (required)
 //       link: 'https://www.example.com/job/{job.slug}'    # required; a bare '{path}' may be relative;
@@ -50,7 +50,7 @@ import { markTruncated } from '../lib/board-truncation.mjs';
 
 const ID = 'json-api';
 const RETRY_POLICY = { retries: 2 };
-const ALLOWED_HEADERS = new Set(['accept', 'accept-language', 'content-type']);
+const ALLOWED_HEADERS = new Set(['accept', 'accept-language', 'content-type', 'tz']); // scanner patch: Taleo answers 500 without `tz`
 const FORBIDDEN_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
 
 function configError(entry, why) {

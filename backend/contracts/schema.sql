@@ -79,7 +79,9 @@ CREATE TABLE sources(id INTEGER PRIMARY KEY, seed_id TEXT UNIQUE, seed_version T
   kind TEXT CHECK(kind IN ('ats_api','careers_page','rss','json_api','posting_url','alerts_rss','gmail','extension','guest_cli','helper')),
   provider TEXT, config TEXT NOT NULL DEFAULT '{}' CHECK(json_valid(config)), evidence TEXT, scrape_status TEXT, verified_on TEXT,
   enabled INTEGER NOT NULL DEFAULT 1, user_modified INTEGER NOT NULL DEFAULT 0, retired INTEGER NOT NULL DEFAULT 0,
-  last_ok_at TEXT, fail_count INTEGER NOT NULL DEFAULT 0, job_family TEXT);
+  last_ok_at TEXT, fail_count INTEGER NOT NULL DEFAULT 0, job_family TEXT,
+  status_reason TEXT, next_retry_at TEXT);
+  -- status_reason = models.SourceReason; next_retry_at = not scanned before this time (failing for a passing reason)
 -- owner WP2
 CREATE TABLE scan_cycles(id INTEGER PRIMARY KEY, run_id INTEGER, started_at TEXT, finished_at TEXT, sources_total INTEGER,
   sources_ok INTEGER, sources_failed TEXT CHECK(sources_failed IS NULL OR json_valid(sources_failed)), postings_new INTEGER);

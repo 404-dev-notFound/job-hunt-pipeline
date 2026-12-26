@@ -4381,6 +4381,19 @@
             "title": "Name",
             "type": "string"
           },
+          "next_retry_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A failing source is left alone until then (read-only)",
+            "title": "Next Retry At"
+          },
           "provider": {
             "anyOf": [
               {
@@ -4479,6 +4492,37 @@
               }
             ],
             "title": "Seed Version"
+          },
+          "status_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "no_openings",
+                  "no_recent_postings",
+                  "more_than_read",
+                  "rate_limited",
+                  "retry_scheduled",
+                  "auto_disabled",
+                  "robots_disallowed",
+                  "js_rendered",
+                  "bot_protection",
+                  "login_required",
+                  "site_unreachable",
+                  "page_gone",
+                  "no_job_list",
+                  "no_adapter",
+                  "no_local_openings",
+                  "board_too_large",
+                  "stale_listings"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the source brings nothing or not everything (read-only)",
+            "title": "Status Reason"
           },
           "tier": {
             "anyOf": [
@@ -4666,6 +4710,48 @@
             "maxLength": 200,
             "title": "Name",
             "type": "string"
+          },
+          "next_retry_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Retry At"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "no_openings",
+                  "no_recent_postings",
+                  "more_than_read",
+                  "rate_limited",
+                  "retry_scheduled",
+                  "auto_disabled",
+                  "robots_disallowed",
+                  "js_rendered",
+                  "bot_protection",
+                  "login_required",
+                  "site_unreachable",
+                  "page_gone",
+                  "no_job_list",
+                  "no_adapter",
+                  "no_local_openings",
+                  "board_too_large",
+                  "stale_listings"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
           },
           "source_id": {
             "title": "Source Id",

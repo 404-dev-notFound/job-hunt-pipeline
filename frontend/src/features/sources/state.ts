@@ -1,5 +1,6 @@
 import type { Source } from "@/api/generated/types";
 import type { BadgeTone } from "@/components/ui/misc";
+import { formatDateTime } from "@/lib/jobs";
 
 export type SourceState = "working" | "empty" | "not_scanned" | "failing" | "turned_off" | "gone" | "robots" | "no_adapter" | "off";
 
@@ -27,12 +28,29 @@ const REASONS: Partial<Record<NonNullable<Source["scrape_status"]>, string>> = {
   rate_limited: "The site asked the app to slow down.",
 };
 
+type Reason = NonNullable<Source["status_reason"]>;
+/** Why the shipped list keeps a site off. */
+const CANNOT_SCAN: Partial<Record<Reason, string>> = {
+  js_rendered: "The site builds its job list with scripts, which the app does not run.",
+  bot_protection: "The site turns automated visitors away.",
+  login_required: "The site shows its jobs only after a login.",
+  site_unreachable: "The site did not answer when the list was checked.",
+  no_job_list: "The site has no public list of jobs.",
+  no_adapter: "The app has no reader for this site.",
+};
+const LEFT_OFF: Partial<Record<Reason, string>> = {
+  no_local_openings: "It had no openings in your region when the list was checked.",
+  board_too_large: "Its job board is too large to read in one run.",
+  stale_listings: "Its job list is out of date.",
+};
+
 /** The one state a person needs to know, worked out from the stored fields. The site's own limits come before on and off. */
 export function sourceState(source: Source): SourceState {
   const status = source.scrape_status;
-  if (!source.provider) return "no_adapter";
-  if (status === "robots_disallowed") return "robots";
-  if (status === "slug_gone") return "gone";
+  const reason = source.status_reason;
+  if (status === "robots_disallowed" || reason === "robots_disallowed") return "robots";
+  if (status === "slug_gone" || reason === "page_gone") return "gone";
+  if (!source.provider || (!source.enabled && reason && CANNOT_SCAN[reason])) return "no_adapter";
   if (source.auto_disabled) return "turned_off";
   if (!source.enabled) return "off";
   // No failure counted: a source that was just turned on again, or a note from the shipped list. The next run finds out.
@@ -45,23 +63,29 @@ export function sourceState(source: Source): SourceState {
 /** What the state means for the user, in one or two sentences; null when the label says it all. */
 export function stateHint(source: Source, state: SourceState): string | null {
   const reason = (source.scrape_status && REASONS[source.scrape_status]) ?? "";
+  const why = source.status_reason;
+  const retry = formatDateTime(source.next_retry_at);
   switch (state) {
-    case "working": return source.scrape_status === "partial" ? "The site lists more postings than the app reads in one run." : null;
+    case "working":
+      if (source.scrape_status === "partial") return "The site lists more postings than the app reads in one run.";
+      return why === "no_recent_postings" ? "It has openings, but none was posted recently." : null;
     case "empty": return "The site was read, but it lists nothing right now.";
     case "not_scanned": return "It is read in the next run.";
-    case "failing": return `${reason} The app tries again in the next run.`.trim();
+    case "failing": return `${reason} The app tries again ${retry ? `after ${retry}` : "in the next run"}.`.trim();
     case "turned_off": return `${reason} Turn it on again to retry.`.trim();
-    case "gone": return "The employer may have moved its job board. Open the careers page to check.";
+    case "gone": return `${source.auto_disabled ? "The app turned it off after several tries. " : ""}The employer may have moved its job board. Open the careers page to check.`;
     case "robots": return "Its robots.txt file does not allow it, and the app respects that. Open the careers page yourself.";
-    case "no_adapter": return "The app has no reader for this site. Open the careers page yourself.";
-    case "off": return null;
+    case "no_adapter": return `${(why && (CANNOT_SCAN[why] ?? LEFT_OFF[why])) ?? CANNOT_SCAN.no_adapter} Open the careers page yourself.`;
+    case "off": return (why && LEFT_OFF[why]) ?? null;
   }
 }
 
 /** A site the app has a reader for. */
 export const canScan = (source: Source): boolean => Boolean(source.provider) && !source.retired;
 /** What "Select all" turns on: a site that forbids scanning, or a board that is gone, would only fail again. */
-const worthSelecting = (source: Source): boolean => canScan(source) && !["robots", "gone"].includes(sourceState(source));
+const worthSelecting = (source: Source): boolean => canScan(source) && !["robots", "gone", "no_adapter"].includes(sourceState(source));
+/** Switched off by the app after repeated failures, and worth another try: robots.txt would only say no again. */
+export const canReEnable = (source: Source): boolean => Boolean(source.auto_disabled) && canScan(source) && sourceState(source) !== "robots";
 
 /** Ids whose switch really changes. Rows that stay as they are must not be sent: the API marks every row it gets as the user's own choice. */
 export const idsToSwitch = (sources: readonly Source[], on: boolean): number[] =>

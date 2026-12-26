@@ -82,7 +82,7 @@ def test_a_source_switched_off_by_failures_is_told_apart_from_one_the_user_switc
     broken, chosen = listed["Source 0"]["id"], listed["Source 2"]["id"]
     store = SourcesStore(app.state.services.engine)
     for _ in range(AUTO_DISABLE_AFTER):
-        store.record_result(broken, "network")
+        store.record_result(broken, "slug_gone")
     assert client.patch("/api/sources", json={"source_ids": [chosen], "enabled": False}, headers=creds(app)).json() == {"updated": 1}
     after = {s["id"]: s for s in client.get("/api/sources", headers=creds(app)).json()}
     assert (after[broken]["enabled"], after[broken]["auto_disabled"]) == (False, True)

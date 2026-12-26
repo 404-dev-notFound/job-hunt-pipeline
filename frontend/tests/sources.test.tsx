@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import type { Source } from "@/api/generated/types";
-import { applyFilters, countStates, facetOptions, idsToSwitch, NO_FILTERS, sourceState, stateHint } from "@/features/sources/state";
+import { applyFilters, canReEnable, countStates, facetOptions, idsToSwitch, NO_FILTERS, sourceState, stateHint } from "@/features/sources/state";
 import { server } from "@/mocks/server";
 import { getMockState } from "@/mocks/state";
 import { expectNoA11yViolations, renderApp } from "./helpers";
@@ -25,15 +25,34 @@ describe("the state of a source in plain words", () => {
     ["not_scanned", { scrape_status: "network", fail_count: 0 }],
     ["failing", { scrape_status: "timeout", fail_count: 2 }],
     ["failing", { scrape_status: "rate_limited" }],
-    ["turned_off", { scrape_status: "network", enabled: false, auto_disabled: true, fail_count: 5 }],
+    ["turned_off", { scrape_status: "auth", enabled: false, auto_disabled: true, fail_count: 5 }],
     ["robots", { scrape_status: "robots_disallowed", enabled: false, auto_disabled: true, fail_count: 5 }],
     ["gone", { scrape_status: "slug_gone", fail_count: 1 }],
     ["no_adapter", { provider: null, enabled: false }],
+    ["no_adapter", { provider: null, enabled: false, status_reason: "stale_listings" }],
+    ["no_adapter", { enabled: false, scrape_status: null, status_reason: "js_rendered" }],
+    ["not_scanned", { scrape_status: null, status_reason: "js_rendered", last_ok_at: null }],
+    ["robots", { provider: null, enabled: false, scrape_status: null, status_reason: "robots_disallowed" }],
+    ["gone", { provider: null, enabled: false, scrape_status: null, status_reason: "page_gone" }],
+    ["working", { status_reason: "no_recent_postings" }],
     ["off", { enabled: false }],
   ] as Array<[string, Partial<Source>]>)("%s for %o", (state, over) => {
     const source = make(1, over);
     expect(sourceState(source)).toBe(state);
     expect(stateHint(source, sourceState(source)) ?? "").not.toMatch(/_|null|undefined/);
+  });
+
+  it("uses the reason and the next try the app has stored", () => {
+    const hint = (over: Partial<Source>) => { const s = make(1, over); return stateHint(s, sourceState(s)); };
+    expect(hint({ status_reason: "no_recent_postings" })).toMatch(/none was posted recently/);
+    expect(hint({ scrape_status: "network", fail_count: 6, status_reason: "retry_scheduled", next_retry_at: "2026-12-27T06:00:00Z" })).toBe("The site could not be reached. The app tries again after 27 Dec 06:00 UTC.");
+    expect(hint({ provider: null, enabled: false, status_reason: "bot_protection" })).toMatch(/turns automated visitors away/);
+    expect(hint({ enabled: false, status_reason: "no_local_openings" })).toMatch(/no openings in your region/);
+  });
+
+  it("offers another try only for what the app turned off and robots.txt allows", () => {
+    const off = { enabled: false, auto_disabled: true, fail_count: 5 };
+    expect([make(1, { ...off, scrape_status: "auth" }), make(2, { ...off, scrape_status: "slug_gone" }), make(3, { ...off, scrape_status: "robots_disallowed" }), make(4, { enabled: false })].filter(canReEnable).map((s) => s.id)).toEqual([1, 2]);
   });
 
   it("counts, filters and groups", () => {
@@ -62,7 +81,7 @@ describe("Settings: job sources", () => {
     getMockState().sources = [
       make(1),
       make(2, { enabled: false }),
-      make(3, { enabled: false, auto_disabled: true, scrape_status: "network", fail_count: 5 }),
+      make(3, { enabled: false, auto_disabled: true, scrape_status: "auth", fail_count: 5 }),
       make(4, { enabled: false, provider: null, sector: "government", careers_url: "https://jobs.example.com/four" }),
       make(5, { enabled: false, auto_disabled: true, scrape_status: "robots_disallowed", fail_count: 5 }),
       make(6, { scrape_status: "empty", sector: "government" }),

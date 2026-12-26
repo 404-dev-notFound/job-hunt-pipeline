@@ -186,9 +186,10 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: sca.gov.ae redirects here
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Capital Market Authority (SCA / UAECMA)
+    status_reason: no_job_list
   - name: Central Bank of the UAE (CBUAE)
     sector: finance
     tier: 1
@@ -201,9 +202,10 @@ companies:
     evidence_confirmed: false
     scrape_status: js_only
     notes: vacancies tab is client-rendered on the careers page itself
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Central Bank of the UAE (CBUAE)
+    status_reason: bot_protection
   - name: Cerebras
     sector: internet-startups
     tier: 1
@@ -265,12 +267,13 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: Separate SF site from jobs.g42.ai; also careers.g42.ai/core42 (fallback page). Re-check on each scan.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Core42 (G42)
     scan:
       provider: successfactors
       sfVariant: csb
+    status_reason: robots_disallowed
   - name: Databricks
     sector: telecom-tech
     tier: 1
@@ -298,9 +301,10 @@ companies:
     evidence_confirmed: false
     scrape_status: js_only
     notes: www.dewa.gov.ae returns 403 to plain HTTP; Firecrawl reaches the page. Login (career-portal/login) only needed to apply.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - DEWA
+    status_reason: robots_disallowed
   - name: Dubai Financial Services Authority (DFSA)
     sector: finance
     tier: 1
@@ -313,9 +317,10 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: regulator; DIFC-based
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Dubai Financial Services Authority (DFSA)
+    status_reason: bot_protection
   - name: Dubai Future Foundation
     sector: government
     tier: 1
@@ -328,9 +333,15 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: Linked from dubaifuture.ae/about/join-our-team.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Dubai Future Foundation
+    scan_config:
+      provider: html-list
+      item: .latest_jobs_box
+      title: h2
+      location: h4
+      link_pattern: /uae/jobs/
   - name: Dubai Government Careers (jobs.dubaicareers.ae)
     covers:
       - Dubai Government entities
@@ -354,12 +365,45 @@ companies:
       works with tz headers. | Dubai Municipality: Link taken from dm.gov.ae. Shares board with the shared Dubai portal entry; scan once. | Digital Dubai (Smart
       Dubai): Shares the Dubai Government Taleo board; scan once. digitaldubai.ae/careers is 404. | Dubai Health: Careers page loads; applications via the
       shared Dubai Government Taleo board.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Dubai Government Careers portal (shared)
       - Dubai Municipality
       - Digital Dubai (Smart Dubai)
       - Dubai Health
+    scan_config:
+      provider: json-api
+      url: https://jobs.dubaicareers.ae/careersection/rest/jobboard/searchjobs?lang=en&portal=40505100456
+      method: POST
+      headers:
+        tz: GMT+04:00
+      body:
+        multilineEnabled: true
+        sortingSelection:
+          sortBySelectionParam: '3'
+          ascendingSortingOrder: 'false'
+        fieldData:
+          fields:
+            KEYWORD: ''
+            LOCATION: ''
+          valid: true
+        filterSelectionParam:
+          searchFilterSelections: []
+        advancedSearchFiltersSelectionParam:
+          searchFilterSelections: []
+        pageNo: 1
+      list: requisitionList
+      total: pagingData.totalCount
+      title: '{column.0}'
+      company: '{column.1}'
+      location: Dubai, United Arab Emirates
+      link: https://jobs.dubaicareers.ae/careersection/dubaicareers/jobdetail.ftl?job={contestNo}&lang=en
+      pages:
+        in: body
+        path: pageNo
+        start: 1
+        step: 1
+        size: 10
   - name: Dubai Holding
     sector: government, corporates
     tier: 1
@@ -427,9 +471,11 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: Nawah (operator) has careers.nawah.ae but its certificate fails verification.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Emirates Nuclear Energy Corporation (ENEC)
+    scan:
+      careers_url: https://careers.enec.ae/
   - name: G42 group (jobs.g42.ai)
     covers:
       - G42
@@ -515,7 +561,7 @@ companies:
       employer itself. | Hub71 job board (Abu Dhabi startups): Hub71's own aggregated board of portfolio startups. hub71.com/careers is 404/403. Many startup
       AI/data roles; server-rendered. | Add Value Machine: Hub71 GenAI/AWS company. Roles live on addvaluemachine.com/job-post/<slug> (no /careers page, 404)
       and on its Hub71 board page.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Hub71 Job Board (Abu Dhabi startup ecosystem)
       - Hub71 job board (Abu Dhabi startups)
@@ -524,6 +570,7 @@ companies:
       provider: getro
       careers_url: https://jobs.hub71.com/jobs
       getro_collection: 9266
+    status_reason: no_adapter
   - name: Khalifa University
     sector: government
     tier: 1
@@ -569,13 +616,14 @@ companies:
     evidence_confirmed: true
     scrape_status: js_only
     notes: Portal HTML shell is JS-rendered; iCIMS JSON endpoint did not return JSON. Covers Mubadala Health, G42 Healthcare, Biogenix, Abu Dhabi Biobank.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - M42 (Mubadala Health + G42 Healthcare)
     scan:
       careers_url: https://careers-m42.icims.com/jobs/search?ss=1
       public_api: true
       disabled_reason: 'trial_failed: iCIMS search page returns an empty shell to plain HTTP (Jibe front end), 0 postings read (2026-12-09)'
+    status_reason: site_unreachable
   - name: Masdar
     sector: government
     tier: 1
@@ -607,9 +655,17 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: Faculty/postdoc go via Interfolio (no public API used). Engineering/LLM roles are on the Lever board (see next entry).
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - MBZUAI (university)
+    scan_config:
+      provider: html-list
+      item: a[data-id]
+      title: span > span
+      link_pattern: apply.interfolio.com
+      allow_hosts:
+      - jobs.lever.co
+      - apply.interfolio.com
   - name: MBZUAI Institute of Foundation Models
     sector: government
     tier: 1
@@ -637,9 +693,23 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: Filter by Abu Dhabi/UAE location. mubadalaenergy.com/careers links here.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Mubadala Energy
+    scan_config:
+      provider: json-api
+      url: https://www.careers-page.com/api/v1.0/c/mubadalaenergy/jobs/?page=1
+      list: results
+      total: count
+      title: '{position_name}'
+      link: https://www.careers-page.com/mubadalaenergy/job/{hash}
+      location: '{city}, {country}'
+      pages:
+        in: query
+        path: page
+        start: 1
+        step: 1
+        size: 10
   - name: Mubadala Investment Company
     sector: government
     tier: 1
@@ -652,9 +722,10 @@ companies:
     evidence_confirmed: false
     scrape_status: js_only
     notes: No API found. Careers pages /professional, /student, /group-opportunities load fine.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Mubadala Investment Company
+    status_reason: robots_disallowed
   - name: OpenAI
     covers:
       - OpenAI
@@ -713,9 +784,42 @@ companies:
     evidence_confirmed: true
     scrape_status: ok
     notes: rta.ae careers redirects to this Taleo section. Same host as the shared Dubai portal.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Roads and Transport Authority (RTA)
+    scan_config:
+      provider: json-api
+      url: https://jobs.dubaicareers.ae/careersection/rest/jobboard/searchjobs?lang=en&portal=57005011891
+      method: POST
+      headers:
+        tz: GMT+04:00
+      body:
+        multilineEnabled: true
+        sortingSelection:
+          sortBySelectionParam: '3'
+          ascendingSortingOrder: 'false'
+        fieldData:
+          fields:
+            KEYWORD: ''
+            LOCATION: ''
+          valid: true
+        filterSelectionParam:
+          searchFilterSelections: []
+        advancedSearchFiltersSelectionParam:
+          searchFilterSelections: []
+        pageNo: 1
+      list: requisitionList
+      total: pagingData.totalCount
+      title: '{column.0}'
+      company: '{column.1}'
+      location: Dubai, United Arab Emirates
+      link: https://jobs.dubaicareers.ae/careersection/dubaicareers/jobdetail.ftl?job={contestNo}&lang=en
+      pages:
+        in: body
+        path: pageNo
+        start: 1
+        step: 1
+        size: 10
   - name: Ruya AI
     sector: internet-startups
     tier: 1
@@ -787,9 +891,10 @@ companies:
     evidence_confirmed: false
     scrape_status: blocked_captcha
     notes: Skipped per rules (no CAPTCHA solving). taqa.com/careers is JS-only with no job links.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - TAQA
+    status_reason: bot_protection
   - name: Tawazun Council
     sector: government
     tier: 1
@@ -802,9 +907,10 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: Public browsing without login; sign-in only to apply. tawazun.ae/careers redirects to tawazun.gov.ae.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Tawazun Council
+    status_reason: js_rendered
   - name: TDRA (Telecommunications and Digital Government Regulatory Authority)
     sector: government
     tier: 1
@@ -816,11 +922,17 @@ companies:
     ats_ref: Bayt.com-hosted careers site (b8cdn.com); login with UAE PASS
     evidence: 'unconfirmed: search results load dynamically; no role list readable without a browser'
     evidence_confirmed: false
-    scrape_status: js_only
+    scrape_status: ok
     notes: Job categories include IT and Research & Development. Dubai/Abu Dhabi presence.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - TDRA (Telecommunications and Digital Government Regulatory Authority)
+    scan_config:
+      provider: html-list
+      item: .latest_jobs_box
+      title: h2
+      location: h4
+      link_pattern: /uae/jobs/
   - name: Technology Innovation Institute (TII)
     sector: government
     tier: 1
@@ -848,9 +960,14 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: Synthetic AI agents for financial services, DIFC. Static custom jobs page (no ATS).
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - zypl.ai
+    scan_config:
+      provider: html-list
+      item: a[href*="jobs/"]
+      title: h6
+      link_pattern: ./jobs/
   - name: Abu Dhabi Islamic Bank (ADIB)
     sector: finance
     tier: 2
@@ -996,9 +1113,10 @@ companies:
     evidence_confirmed: false
     scrape_status: js_only
     notes: UAE spend-management fintech; roles load client-side from an unidentified source
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Alaan
+    status_reason: js_rendered
   - name: Amazon / AWS
     sector: telecom-tech
     tier: 2
@@ -1090,21 +1208,20 @@ companies:
     ats_ref: null
     evidence: 'unconfirmed: UAE-filtered search page loads (title ''Search Jobs - United Arab Emirates - Jobs at Apple (AE)''); roles not parsed'
     evidence_confirmed: false
-    scrape_status: js_only
+    scrape_status: ok
     notes: UAE filter param location=united-arab-emirates-ARE
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Apple
-    scan:
-      provider: apple
-      careers_url: https://jobs.apple.com/en-ae/search
-      apple:
-        location: united-arab-emirates-ARE
-        queries:
-          - machine learning
-          - data
-      public_api: true
-      location_scoped: true
+    scan_config:
+      provider: html-list
+      item: .job-list-item
+      title: .job-title-link h3 a
+      location: .table--advanced-search__location-sub
+      date: .job-posted-date
+      link_pattern: /details/
+      pages:
+        param: page
   - name: Axiom Recruit
     type: agency
     specialism: digital assets, fintech, AI and AI-security engineering (founded in Dubai)
@@ -1130,9 +1247,10 @@ companies:
       disabled_reason: >-
         js_only_token: the job list is rendered in the browser from a gateway that needs a short-lived Bearer token the page issues; no public listing, feed or
         API readable zero-token (2026-12-09)
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Axiom Recruit
+    status_reason: js_rendered
   - name: Bain & Company
     sector: telecom-tech
     tier: 2
@@ -1146,9 +1264,10 @@ companies:
     evidence_confirmed: false
     scrape_status: js_only
     notes: ''
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Bain & Company
+    status_reason: js_rendered
   - name: Binance
     sector: finance
     tier: 2
@@ -1179,9 +1298,12 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: careers.bloomberg.com returns a bot check (403); the Avature host works
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Bloomberg
+    scan:
+      provider: avature
+      careers_url: https://bloomberg.avature.net/careers/SearchJobs/Dubai
   - name: Boston Consulting Group (BCG)
     sector: telecom-tech
     tier: 2
@@ -1275,9 +1397,10 @@ companies:
         start: 1
         step: 1
         size: 50
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Capgemini
+    status_reason: js_rendered
   - name: Careem (incl. Careem Pay)
     covers:
       - Careem (incl. Careem Pay)
@@ -1408,13 +1531,9 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: CXS API POST /wday/cxs/cloudera/External_Career/jobs
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Cloudera
-    scan:
-      disabled_reason: >-
-        no_uae_postings_at_trial: Workday board readable since the TLS 1.3 transport fix, but no posting in the UAE location facet on 2026-12-09; re-enable
-        (delete this line) when one appears
   - name: Cognite (Abu Dhabi)
     sector: internet-startups
     tier: 2
@@ -1442,9 +1561,10 @@ companies:
     evidence_confirmed: false
     scrape_status: js_only
     notes: UAE filter param location=
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Cognizant
+    status_reason: bot_protection
   - name: Commercial Bank International (CBI)
     sector: finance
     tier: 2
@@ -1457,9 +1577,10 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: low confidence on ATS
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Commercial Bank International (CBI)
+    status_reason: robots_disallowed
   - name: Commercial Bank of Dubai (CBD)
     sector: finance
     tier: 2
@@ -1472,9 +1593,10 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: WebFetch got 403 on the cbd.ae page but plain curl with a browser UA returns 200
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Commercial Bank of Dubai (CBD)
+    status_reason: site_unreachable
   - name: ConnectedStaf
     type: staffing
     specialism: contract, permanent and offshore staffing (HQ Dubai), some AI and software roles
@@ -1496,9 +1618,10 @@ companies:
     scan_config:
       provider: wp-job-manager
       careers_url: https://www.connectedstaf.com/
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - ConnectedStaf
+    status_reason: stale_listings
   - name: CrowdStrike
     sector: telecom-tech
     tier: 2
@@ -1575,9 +1698,17 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: 'jobs.dell.com redirects here. REST API works: /hcmRestApi/resources/latest/recruitingCEJobRequisitions siteNumber=careers'
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Dell Technologies
+    scan_config:
+      provider: json-api
+      url: https://enterpriseplatform.dell.com/hcmRestApi/resources/latest/recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.workLocation,requisitionList.secondaryLocations&finder=findReqs;siteNumber=CX_1001,facetsList=LOCATIONS,limit=50,sortBy=POSTING_DATES_DESC,offset=0,keyword=%22United%20Arab%20Emirates%22
+      list: items.0.requisitionList
+      title: '{Title}'
+      link: https://enterpriseplatform.dell.com/hcmUI/CandidateExperience/en/sites/careers/job/{Id}
+      location: '{PrimaryLocation}'
+      date: '{PostedDate}'
   - name: Deloitte
     sector: telecom-tech
     tier: 2
@@ -1589,15 +1720,14 @@ companies:
     ats_ref: null
     evidence: 'unconfirmed: search page loads; results not parsed in static HTML'
     evidence_confirmed: false
-    scrape_status: js_only
+    scrape_status: ok
     notes: Avature-based careers site (apply.deloitte.com)
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Deloitte
     scan:
-      disabled_reason: >-
-        needs_config: readable through the avature provider (apply.deloitte.com SearchJobs, 304+ postings) but the board is global and one read took over 120 s
-        (2026-12-09); scope it before enabling
+      provider: successfactors
+      careers_url: https://applyglobal.deloitte.com/
   - name: Discovered (Discovered MENA)
     type: agency
     specialism: AI, data and machine learning, software engineering, cloud/DevOps, cyber, product (Dubai tech recruiter)
@@ -1642,9 +1772,10 @@ companies:
     evidence_confirmed: false
     scrape_status: js_only
     notes: careers.du.ae does not resolve. Application portal not discoverable without JS; scanner can only read landing page
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - du (Emirates Integrated Telecommunications)
+    status_reason: robots_disallowed
   - name: Dubai Financial Market (DFM)
     sector: finance
     tier: 2
@@ -1657,9 +1788,10 @@ companies:
     evidence_confirmed: false
     scrape_status: empty
     notes: no job list to scan
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Dubai Financial Market (DFM)
+    status_reason: no_job_list
   - name: Dubai Islamic Bank (DIB)
     sector: finance
     tier: 2
@@ -1674,9 +1806,15 @@ companies:
     notes: >-
       own career portal (page footer references careers.bayt.com, i.e. Bayt-hosted white-label); main site page https://www.dib.ae/work-with-us/dream-job links
       to it
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Dubai Islamic Bank (DIB)
+    scan_config:
+      provider: html-list
+      item: .latest_jobs_box
+      title: h2
+      location: h4
+      link_pattern: /uae/jobs/
   - name: Dubizzle Group (Bayut, dubizzle)
     sector: internet-startups
     tier: 2
@@ -1789,11 +1927,14 @@ companies:
     ats_ref: null
     evidence: 'unconfirmed: careers page loads; no UAE role seen'
     evidence_confirmed: false
-    scrape_status: js_only
+    scrape_status: ok
     notes: careers.endava.com/en/jobs redirects here
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Endava
+    scan:
+      provider: smartrecruiters
+      slug: Endava
   - name: EPAM Systems
     sector: telecom-tech
     tier: 2
@@ -1806,9 +1947,10 @@ companies:
     evidence_confirmed: false
     scrape_status: js_only
     notes: ''
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - EPAM Systems
+    status_reason: js_rendered
   - name: Ericsson
     sector: telecom-tech
     tier: 2
@@ -1841,9 +1983,11 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: SuccessFactors RMK search
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Eviden (Atos)
+    scan:
+      careers_url: https://jobs.atos.net/search/?q=&locationsearch=AE
   - name: EY
     sector: telecom-tech
     tier: 2
@@ -1857,9 +2001,11 @@ companies:
     evidence_confirmed: true
     scrape_status: ok
     notes: SuccessFactors RMK search (jobs2web); params q= and locationsearch= work and are server-rendered
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - EY
+    scan:
+      careers_url: https://careers.ey.com/search/?q=&locationsearch=AE
   - name: First Abu Dhabi Bank (FAB)
     sector: finance
     tier: 2
@@ -1968,9 +2114,10 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: gig-gulf.com/careers redirects to the /en/careers path
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - GIG Gulf
+    status_reason: page_gone
   - name: Globant
     sector: telecom-tech
     tier: 2
@@ -1983,9 +2130,10 @@ companies:
     evidence_confirmed: false
     scrape_status: js_only
     notes: www.globant.com/careers returns 403 to plain HTTP clients; career.globant.com opens
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Globant
+    status_reason: site_unreachable
   - name: Google (incl. Google Cloud)
     sector: telecom-tech
     tier: 2
@@ -2036,9 +2184,10 @@ companies:
       job_path: ^/job-detail/(?<slug>.+)_(?<posting_id>\d+)$
       fetchDetails: true
       detailLimit: 25
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Hays (Middle East)
+    status_reason: robots_disallowed
   - name: HCLTech
     sector: telecom-tech
     tier: 2
@@ -2051,11 +2200,12 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: SuccessFactors RMK search; www.hcltech.com/careers redirects here
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - HCLTech
     scan:
       disabled_reason: 'global_board_truncated: SuccessFactors board has 13,825 postings and no location filter; the scanner reads only the first 1,000 (2026-12-09)'
+    status_reason: robots_disallowed
   - name: Hewlett Packard Enterprise
     sector: telecom-tech
     tier: 2
@@ -2110,9 +2260,10 @@ companies:
     evidence_confirmed: false
     scrape_status: js_only
     notes: Global social-recruitment portal; UAE filter needs JS
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Huawei UAE
+    status_reason: robots_disallowed
   - name: IBM
     sector: telecom-tech
     tier: 2
@@ -2125,7 +2276,7 @@ companies:
     evidence_confirmed: false
     scrape_status: js_only
     notes: IBM Careers search UI loads (HTTP 200)
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - IBM
     scan:
@@ -2134,6 +2285,7 @@ companies:
         country: United Arab Emirates
       public_api: true
       location_scoped: true
+    status_reason: js_rendered
   - name: Infosys
     sector: telecom-tech
     tier: 2
@@ -2146,9 +2298,10 @@ companies:
     evidence_confirmed: false
     scrape_status: js_only
     notes: Plain HTTP client gets 403 on career.infosys.com; hosted fetcher returned the shell only
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Infosys
+    status_reason: robots_disallowed
   - name: InsuranceMarket.ae
     sector: finance
     tier: 2
@@ -2162,9 +2315,10 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: listing pages are WordPress; Abu Dhabi branch at Al Dana
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - InsuranceMarket.ae
+    status_reason: no_job_list
   - name: Kingston Stanley (Dubai)
     type: agency
     specialism: digital, tech, data & analytics, cyber, finance, marketing, UAE-national roles
@@ -2269,9 +2423,10 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: WebFetch got 403 here, curl with browser UA gets 200
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Mamo
+    status_reason: bot_protection
   - name: Manpower UAE (ManpowerGroup / Experis)
     type: staffing
     specialism: IT, engineering, workforce solutions (Experis tech brand)
@@ -2312,9 +2467,10 @@ companies:
       disabled_reason: >-
         robots_disallow: www.manpower.co.ae/robots.txt has a "User-agent: *" group with "Disallow: /" (the API itself answers publicly; not overridden,
         2026-12-09)
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Manpower UAE (ManpowerGroup / Experis)
+    status_reason: robots_disallowed
   - name: Mashreq
     sector: finance
     tier: 2
@@ -2364,9 +2520,10 @@ companies:
     evidence_confirmed: true
     scrape_status: ok
     notes: Direct curl timed out from this network; page read through a hosted fetcher. Office filter parameter not verified
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - McKinsey & Company
+    status_reason: site_unreachable
   - name: Michael Page (UAE)
     type: agency
     specialism: technology, data, digital, finance, executive search (also Page Personnel roles)
@@ -2494,9 +2651,10 @@ companies:
     evidence_confirmed: false
     scrape_status: js_only
     notes: 'RippleHire portal: https://mphasis.ripplehire.com/ripplehire/careers (not opened)'
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Mphasis
+    status_reason: no_adapter
   - name: NADIA Global (NADIA Middle East)
     type: agency
     specialism: broad GCC recruitment (sales, finance, engineering, some IT/software)
@@ -2541,9 +2699,10 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: SuccessFactors career site, company id national07 on career22.sapsf.com; HQ Fujairah, offices in Dubai and Abu Dhabi
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - National Bank of Fujairah (NBF)
+    status_reason: robots_disallowed
   - name: Nokia
     sector: telecom-tech
     tier: 2
@@ -2573,9 +2732,10 @@ companies:
     notes: >-
       Custom careers site, server-rendered list (165 positions, filters by country/city/team); detail panel needs JavaScript. No ATS API found; scrape the list
       HTML with search= and country= query params. noon.com/uae-en/careers is a shop category, not the careers site.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - noon
+    status_reason: robots_disallowed
   - name: NTT DATA
     sector: telecom-tech
     tier: 2
@@ -2735,9 +2895,10 @@ companies:
     evidence_confirmed: true
     scrape_status: forbidden
     notes: 'Plain HTTP client gets 403 Access Denied; a browser-like fetch works. Job detail URLs: .../experienced-jobs/description.html?wdjobreqid=N'
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - PwC Middle East
+    status_reason: js_rendered
   - name: Qashio
     sector: internet-startups
     tier: 2
@@ -2813,9 +2974,10 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: low expected yield
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Salama Islamic Arab Insurance
+    status_reason: no_job_list
   - name: Salesforce (incl. Informatica, Tableau, MuleSoft)
     sector: telecom-tech
     tier: 2
@@ -2875,9 +3037,10 @@ companies:
     evidence_confirmed: false
     scrape_status: js_only
     notes: Old SuccessFactors search URL (/search/?q=&locationsearch=) now redirects to /en/jobs/. SAP now owns SmartRecruiters; do not assume ATS
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - SAP
+    status_reason: bot_protection
   - name: Sarwa
     sector: internet-startups
     tier: 2
@@ -2886,7 +3049,7 @@ companies:
       - Dubai
     careers_url: https://careers.sarwa.co
     ats: teamtailor
-    ats_ref: sarwa
+    ats_ref: careers.sarwa.co
     evidence: >-
       https://careers.sarwa.co/jobs/8704018-senior-backend-engineer-ai-workflows-internal-tooling — Senior Backend Engineer, AI Workflows & Internal Tooling
       (location not tagged in feed; Sarwa is ADGM/Abu Dhabi)
@@ -2923,9 +3086,10 @@ companies:
     evidence_confirmed: false
     scrape_status: js_only
     notes: Avature talent community links; UAE filter param location= accepted in URL
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - ServiceNow
+    status_reason: bot_protection
   - name: Smartworld
     sector: telecom-tech
     tier: 2
@@ -2938,9 +3102,10 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: Dubai-based smart-city and technology services company
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Smartworld
+    status_reason: no_job_list
   - name: Snowflake
     sector: telecom-tech
     tier: 2
@@ -2968,9 +3133,10 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: company id not captured, check the jobs search URL pattern /search/?q=&locationsearch= when integrating
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Standard Chartered UAE
+    status_reason: robots_disallowed
   - name: Sukoon Insurance (Oman Insurance)
     sector: finance
     tier: 2
@@ -2983,9 +3149,10 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: Oracle EBS iRecruitment, HTML forms
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Sukoon Insurance (Oman Insurance)
+    status_reason: no_adapter
   - name: Tabby
     sector: finance
     tier: 2
@@ -3015,9 +3182,10 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: low expected yield
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Takaful Emarat
+    status_reason: no_job_list
   - name: talabat (Delivery Hero)
     covers:
       - talabat
@@ -3108,9 +3276,10 @@ companies:
     evidence_confirmed: false
     scrape_status: forbidden
     notes: Plain HTTP client gets 403 Access Denied; hosted fetcher returned the page
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Tata Consultancy Services (TCS)
+    status_reason: robots_disallowed
   - name: Tech Mahindra
     sector: telecom-tech
     tier: 2
@@ -3123,9 +3292,10 @@ companies:
     evidence_confirmed: false
     scrape_status: js_only
     notes: Sign-in/registration oriented portal
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Tech Mahindra
+    status_reason: no_job_list
   - name: Tether
     sector: internet-startups
     tier: 2
@@ -3167,9 +3337,10 @@ companies:
       job_path: ^/jobs/(?<posting_id>\d+)-(?<slug>[^/]+)/?$
       fetchDetails: true
       detailLimit: 25
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - UMATR (Software, Data & AI recruiters)
+    status_reason: no_adapter
   - name: Virgin Mobile UAE (Beyond ONE)
     sector: telecom-tech
     tier: 2
@@ -3186,9 +3357,10 @@ companies:
     notes: >-
       virginmobile.ae/careers 404s; hiring runs through Beyond ONE group board on the EU Greenhouse instance (job-boards.eu.greenhouse.io). Public API host
       boards-api.eu.greenhouse.io did not resolve; parse HTML board
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Virgin Mobile UAE (Beyond ONE)
+    status_reason: page_gone
   - name: Visa
     sector: finance
     tier: 2
@@ -3216,11 +3388,12 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: SuccessFactors RMK search; old /careers-home/jobs path 404s
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Wipro
     scan:
       disabled_reason: 'global_board_truncated: SuccessFactors board has 6,877 postings and no location filter; the scanner reads only the first 1,000 (2026-12-09)'
+    status_reason: robots_disallowed
   - name: Yallacompare
     sector: finance
     tier: 2
@@ -3233,9 +3406,10 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: low expected yield
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Yallacompare
+    status_reason: no_job_list
   - name: Ziina
     sector: finance, internet-startups
     tier: 2
@@ -3288,9 +3462,18 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: ''
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Accor
+    scan_config:
+      provider: html-list
+      careers_url: https://careers.accor.com/global/en/jobs?page=1&ln=Dubai&la=25.2048&lo=55.2708&lr=100&li=AE
+      item: .attrax-vacancy-tile
+      title: a.attrax-vacancy-tile__title
+      location: .attrax-vacancy-tile__location-freetext .attrax-vacancy-tile__item-value
+      link_pattern: /en/job/
+      pages:
+        param: page
   - name: Air Arabia
     sector: corporates
     tier: 3
@@ -3318,13 +3501,9 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: ''
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Airbus
-    scan:
-      disabled_reason: >-
-        no_uae_postings_at_trial: Workday board readable since the TLS 1.3 transport fix, but no posting in the UAE location facet on 2026-12-09; re-enable
-        (delete this line) when one appears
   - name: Al-Futtaim Group
     sector: corporates
     tier: 3
@@ -3337,9 +3516,10 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: Includes Al-Futtaim Automotive (Toyota, Lexus, Honda); careers.alfuttaim.com does not resolve.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Al-Futtaim Group
+    status_reason: no_job_list
   - name: Alef Education
     sector: internet-startups
     tier: 3
@@ -3352,9 +3532,10 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: Applications go to alef.darwinbox.com (Darwinbox). Edtech with Abu Dhabi HQ; page is heavy (650KB), JS filter UI.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Alef Education
+    status_reason: no_adapter
   - name: Alshaya Group
     sector: corporates
     tier: 3
@@ -3369,9 +3550,18 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: /cau/ = UAE listing. www.alshaya.com returns 403.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Alshaya Group
+    scan_config:
+      provider: html-list
+      careers_url: https://jobsearch.alshaya.com/cau/en/filter/?location=uae
+      item: '#search-results-content tr'
+      title: a.job-link
+      location: .location
+      link_pattern: /en/job/
+      pages:
+        param: page
   - name: Americana Restaurants
     sector: corporates
     tier: 3
@@ -3400,9 +3590,10 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: Hosted on Zenats ATS (no known public API); page is server-rendered table with title/location/department. anghami.com/careers returns 403 to bots.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Anghami (incl. OSN+)
+    status_reason: robots_disallowed
   - name: Apparel Group
     sector: corporates
     tier: 3
@@ -3449,9 +3640,10 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: SuccessFactors/jobs2web career site (/search/?q=...&locationsearch=). www.aramex.com/ae/en/careers returns 403 to scripted fetch.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Aramex
+    status_reason: robots_disallowed
   - name: Aster DM Healthcare
     sector: corporates
     tier: 3
@@ -3479,9 +3671,10 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: Zoho Recruit careers site (accounts.zoho.com references).
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Binghatti
+    status_reason: no_adapter
   - name: Boeing
     sector: corporates
     tier: 3
@@ -3524,13 +3717,9 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: ''
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - BP
-    scan:
-      disabled_reason: >-
-        no_uae_postings_at_trial: Workday board readable since the TLS 1.3 transport fix, but no posting in the UAE location facet on 2026-12-09; re-enable
-        (delete this line) when one appears
   - name: Burjeel Holdings
     sector: corporates
     tier: 3
@@ -3543,9 +3732,10 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: Likely related to PureHealth TalentOne portal; unverified.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Burjeel Holdings
+    status_reason: robots_disallowed
   - name: Chalhoub Group
     sector: corporates
     tier: 3
@@ -3573,9 +3763,10 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: Check jobs.clevelandclinic.org filter for Abu Dhabi.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Cleveland Clinic Abu Dhabi
+    status_reason: no_job_list
   - name: Damac Properties
     sector: corporates
     tier: 3
@@ -3603,9 +3794,10 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: WordPress-style job archive; low scan value.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Danube Properties
+    status_reason: stale_listings
   - name: Dentsu
     sector: corporates
     tier: 3
@@ -3655,9 +3847,10 @@ companies:
     evidence_confirmed: false
     scrape_status: js_only
     notes: Linked from dubaiairports.ae/corporate/careers.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Dubai Airports
+    status_reason: robots_disallowed
   - name: Emaar Properties
     sector: corporates
     tier: 3
@@ -3708,12 +3901,13 @@ companies:
     notes: >-
       Avature careers marketplace (emiratesjobs.avature.net); UAE filter via ?location=United Arab Emirates. Covers Emirates, dnata, SkyCargo. | dnata: No ATS
       markers in HTML; likely routed to Emirates Group Avature portal.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Emirates Group
       - dnata
     scan:
       disabled_reason: 'js_only_no_api: avature tenant not reachable over plain HTTP (emiratesjobs SearchJobs 404, 2026-12-08)'
+    status_reason: js_rendered
   - name: Etihad Airways
     sector: corporates
     tier: 3
@@ -3743,9 +3937,10 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: ADNOC subsidiary; may overlap government list.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Fertiglobe
+    status_reason: robots_disallowed
   - name: flydubai
     sector: corporates
     tier: 3
@@ -3758,12 +3953,13 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: iCIMS portal careers-flydubai.icims.com; official site flydubai.com/en/careers timed out.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - flydubai
     scan:
       api: https://careers-flydubai.icims.com/jobs/search?ss=1
       disabled_reason: 'trial_failed: iCIMS search page returns an empty shell to plain HTTP (Jibe front end), 0 postings read (2026-12-09)'
+    status_reason: site_unreachable
   - name: GEMS Education
     sector: corporates
     tier: 3
@@ -3776,9 +3972,15 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: ''
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - GEMS Education
+    scan_config:
+      provider: html-list
+      item: .latest_jobs_box
+      title: h2
+      location: h4
+      link_pattern: /uae/jobs/
   - name: Halliburton
     sector: corporates
     tier: 3
@@ -3791,9 +3993,11 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: Radancy front end over SuccessFactors.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Halliburton
+    scan:
+      careers_url: https://jobs.halliburton.com/search/?q=&locationsearch=AE
   - name: Hilton
     sector: corporates
     tier: 3
@@ -3836,9 +4040,10 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: ''
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Jumeirah Group
+    status_reason: robots_disallowed
   - name: Kitopi
     sector: internet-startups
     tier: 3
@@ -3853,9 +4058,10 @@ companies:
     notes: >-
       Careers page loads, but its 'Join the team' link https://jobs.lever.co/kitopi/ returns 404 (stale Lever board), so there is no working job source today.
       Re-check later.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Kitopi
+    status_reason: no_job_list
   - name: L'Oreal
     sector: corporates
     tier: 3
@@ -3868,7 +4074,8 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: ''
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
+    status_reason: robots_disallowed
     source_names:
       - L'Oreal
     scan:
@@ -3885,9 +4092,10 @@ companies:
     evidence_confirmed: false
     scrape_status: js_only
     notes: ''
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Landmark Group
+    status_reason: js_rendered
   - name: Leonardo
     sector: corporates
     tier: 3
@@ -3900,9 +4108,10 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: ''
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Leonardo
+    status_reason: no_adapter
   - name: Lockheed Martin
     sector: corporates
     tier: 3
@@ -3915,11 +4124,12 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: Redirected to lockheedmartin.com/en-us/careers.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Lockheed Martin
     scan:
       disabled_reason: 'forbidden: lockheedmartin.eightfold.ai API answers 403 to scripted requests (2026-12-08)'
+    status_reason: bot_protection
   - name: Majid Al Futtaim
     sector: corporates
     tier: 3
@@ -4029,9 +4239,10 @@ companies:
     evidence_confirmed: false
     scrape_status: js_only
     notes: ''
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Mondelez International
+    status_reason: js_rendered
   - name: Namshi
     sector: internet-startups
     tier: 3
@@ -4059,9 +4270,10 @@ companies:
     evidence_confirmed: false
     scrape_status: forbidden
     notes: Scripted fetch to nestle.com/jobs returned 403; only a fetch tool read it.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Nestle
+    status_reason: robots_disallowed
   - name: NMC Healthcare
     sector: corporates
     tier: 3
@@ -4090,9 +4302,10 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: Faculty and staff via NYU job systems.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - NYU Abu Dhabi
+    status_reason: robots_disallowed
   - name: PepsiCo
     sector: corporates
     tier: 3
@@ -4105,11 +4318,12 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: Also references Avature sandbox.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - PepsiCo
     scan:
       disabled_reason: 'blocked_login: pepjobs-pepsico.icims.com search redirects to a login page; public tenant is US-only (2026-12-08)'
+    status_reason: login_required
   - name: Procter & Gamble
     sector: corporates
     tier: 3
@@ -4144,9 +4358,10 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: ''
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Publicis Groupe
+    status_reason: site_unreachable
   - name: Rolls-Royce
     sector: corporates
     tier: 3
@@ -4159,9 +4374,10 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: ''
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Rolls-Royce
+    status_reason: robots_disallowed
   - name: Schneider Electric
     sector: corporates
     tier: 3
@@ -4174,12 +4390,13 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: Both iCIMS (careers-se.icims.com) and Taleo (schneiderele) hostnames seen; confirm active one.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Schneider Electric
     scan:
       api: https://careers-se.icims.com/jobs/search?ss=1
       disabled_reason: 'trial_failed: iCIMS search page returns an empty shell to plain HTTP (Jibe front end), 0 postings read (2026-12-09)'
+    status_reason: site_unreachable
   - name: Shell
     sector: corporates
     tier: 3
@@ -4192,13 +4409,9 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: 'Workday API verified live: POST https://shell.wd3.myworkdayjobs.com/wday/cxs/shell/ShellCareers/jobs.'
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Shell
-    scan:
-      disabled_reason: >-
-        no_uae_postings_at_trial: Workday board readable since the TLS 1.3 transport fix, but no posting in the UAE location facet on 2026-12-09; re-enable
-        (delete this line) when one appears
   - name: Siemens
     sector: corporates
     tier: 3
@@ -4211,9 +4424,12 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: Redirects to /en_US/externaljobs; filter country.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Siemens
+    scan:
+      provider: avature
+      careers_url: https://jobs.siemens.com/en_US/externaljobs/SearchJobs/United%20Arab%20Emirates
   - name: Siemens Energy
     sector: corporates
     tier: 3
@@ -4226,9 +4442,16 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: Redirect target observed; confirm brand before enabling.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Siemens Energy
+    scan_config:
+      provider: html-list
+      careers_url: https://jobs.omterra.com/en_US/jobs/Jobs/United%20Arab%20Emirates
+      item: article
+      title: h3 a
+      location: .article__header__text__location
+      link_pattern: /FolderDetail/
   - name: SLB
     sector: corporates
     tier: 3
@@ -4241,9 +4464,10 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: Own ASP job site; /job-categories pages.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - SLB
+    status_reason: js_rendered
   - name: Sobha Realty
     sector: corporates
     tier: 3
@@ -4256,9 +4480,10 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: Direct fetch returned 403; Firecrawl scrape rendered it. PeopleStrong ATS.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Sobha Realty
+    status_reason: bot_protection
   - name: Sorbonne University Abu Dhabi
     sector: corporates
     tier: 3
@@ -4271,9 +4496,19 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: ''
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Sorbonne University Abu Dhabi
+    scan_config:
+      provider: html-list
+      urls:
+      - https://www.sorbonne.ae/careers/administrative-vacancies
+      - https://www.sorbonne.ae/careers/research-vacancies
+      - https://www.sorbonne.ae/careers/faculty-vacancies
+      item: .col-6 > a
+      title: h3
+      location: p:last-of-type
+      link_pattern: /vacancies/
   - name: Taaleem
     sector: corporates
     tier: 3
@@ -4286,9 +4521,15 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: ''
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Taaleem
+    scan_config:
+      provider: html-list
+      item: .latest_jobs_box
+      title: h2
+      location: h4
+      link_pattern: /uae/jobs/
   - name: Thales
     sector: corporates
     tier: 3
@@ -4324,13 +4565,9 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: Al Ahlia Beverages hires via board/other channels; WORKDAY probe not completed (429).
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - The Coca-Cola Company (Middle East / Al Ahlia)
-    scan:
-      disabled_reason: >-
-        no_uae_postings_at_trial: Workday board readable since the TLS 1.3 transport fix, but no posting in the UAE location facet on 2026-12-09; re-enable
-        (delete this line) when one appears
   - name: TotalEnergies
     sector: corporates
     tier: 3
@@ -4343,11 +4580,12 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: Older jobs.totalenergies.com also loads.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - TotalEnergies
     scan:
       disabled_reason: 'needs_config: avature SearchJobs path not found on careers.totalenergies.com (404, 2026-12-08)'
+    status_reason: no_adapter
   - name: UAE University
     sector: corporates
     tier: 3
@@ -4362,9 +4600,10 @@ companies:
     evidence_confirmed: true
     scrape_status: ok
     notes: Al Ain. Academic postings mostly; may overlap government list.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - UAE University
+    status_reason: site_unreachable
   - name: Unilever
     sector: corporates
     tier: 3
@@ -4377,13 +4616,9 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: Use Workday cxs with UAE location facet.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - Unilever
-    scan:
-      disabled_reason: >-
-        no_uae_postings_at_trial: Workday board readable since the TLS 1.3 transport fix, but no posting in the UAE location facet on 2026-12-09; re-enable
-        (delete this line) when one appears
   - name: University of Dubai
     sector: corporates
     tier: 3
@@ -4396,9 +4631,17 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: ''
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - University of Dubai
+    scan_config:
+      provider: html-list
+      item: a.udc-job
+      title: b
+      location: .row:last-of-type span:first-of-type
+      link_pattern: /jobs/
+      pages:
+        param: page
   - name: Warner Bros. Discovery
     sector: corporates
     tier: 3
@@ -4432,9 +4675,10 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: careers.wpp.com does not resolve.
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
     source_names:
       - WPP
+    status_reason: js_rendered
 unreachable:
   - name: 6 Degrees Recruitment, EMP GoWIN Global
     sector: recruiters

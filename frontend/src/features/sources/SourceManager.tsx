@@ -10,7 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { useAnnouncer } from "@/lib/announcer";
 import { friendlyError } from "@/lib/friendly-error";
 import { formatDateTime } from "@/lib/jobs";
-import { ALL, applyFilters, canScan, countStates, facetName, facetOptions, idsToSwitch, NO_FILTERS, SOURCE_STATES, sourceState, stateHint, type Facet, type Filters } from "./state";
+import { ALL, applyFilters, canReEnable, canScan, countStates, facetName, facetOptions, idsToSwitch, NO_FILTERS, SOURCE_STATES, sourceState, stateHint, type Facet, type Filters } from "./state";
 
 const PAGE = 25;
 const FACETS: ReadonlyArray<{ facet: Facet; label: string }> = [{ facet: "sector", label: "Sector" }, { facet: "region", label: "Region" }, { facet: "provider", label: "Job site type" }];
@@ -36,7 +36,6 @@ function SourceRow({ source, busy, onSwitch }: { source: Source; busy: boolean; 
   const { label, tone } = SOURCE_STATES[state];
   const hint = stateHint(source, state);
   const read = formatDateTime(source.last_ok_at);
-  const failed = !source.enabled && Boolean(source.auto_disabled) && canScan(source);
   return (
     <li className="flex items-start gap-3 py-3">
       <Switch id={`source-${source.id}`} checked={source.enabled ?? false} disabled={busy || (!canScan(source) && !source.enabled)} aria-describedby={`source-${source.id}-state`} onCheckedChange={(on) => onSwitch([source.id], on)} />
@@ -54,7 +53,7 @@ function SourceRow({ source, busy, onSwitch }: { source: Source; busy: boolean; 
               Careers page<ExternalLink className="size-3" aria-hidden />
             </a>
           ) : null}
-          {failed ? <Button size="sm" variant="secondary" disabled={busy} aria-label={`Re-enable ${source.name}`} onClick={() => onSwitch([source.id], true)}>Re-enable</Button> : null}
+          {canReEnable(source) ? <Button size="sm" variant="secondary" disabled={busy} aria-label={`Re-enable ${source.name}`} onClick={() => onSwitch([source.id], true)}>Re-enable</Button> : null}
         </div>
       </div>
     </li>
@@ -76,7 +75,7 @@ export function SourceManager({ sources: all, disabled = false }: { sources: rea
   const filtered = matches.length !== sources.length;
   const toOn = idsToSwitch(matches, true);
   const toOff = idsToSwitch(matches, false);
-  const failed = sources.filter((s) => sourceState(s) === "turned_off").map((s) => s.id);
+  const failed = sources.filter(canReEnable).map((s) => s.id);
   const busy = disabled || patch.isPending;
   const unread = matches.filter((s) => !s.enabled).length - toOn.length;
 
@@ -95,7 +94,7 @@ export function SourceManager({ sources: all, disabled = false }: { sources: rea
       </div>
       {failed.length ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-card border border-warning p-3">
-          <p>{failed.length === 1 ? "1 company was" : `${failed.length} companies were`} turned off by the app after repeated failures, for example while your internet was down.</p>
+          <p>{failed.length === 1 ? "1 company was" : `${failed.length} companies were`} turned off by the app after failing five times in a row.</p>
           <Button size="sm" variant="secondary" disabled={busy} onClick={() => change(failed, true, true)}>Re-enable all {failed.length}</Button>
         </div>
       ) : null}
