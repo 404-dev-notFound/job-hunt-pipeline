@@ -6522,15 +6522,15 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: careers site loads (Radancy front end, apply at careers-apply.loreal.com), UAE roles not enumerated",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
-   "enabled": true,
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
+   "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
    "job_family": null,
-   "status_reason": null
+   "status_reason": "robots_disallowed"
   },
   {
    "seed_id": "landmark-group",

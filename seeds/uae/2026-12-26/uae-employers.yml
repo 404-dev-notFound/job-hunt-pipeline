@@ -4088,7 +4088,8 @@ companies:
     evidence_confirmed: false
     scrape_status: ok
     notes: ''
-    verified_on: '2026-12-08'
+    verified_on: '2026-12-26'
+    status_reason: robots_disallowed
     source_names:
       - L'Oreal
     scan:

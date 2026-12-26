@@ -143,7 +143,7 @@ Details: [docs/threat-model.md](docs/threat-model.md). To report a problem priva
 ## Known limits
 
 - The full automated test uses a pretend AI and a pretend job scanner. Real providers and real job sites can behave differently.
-- The included employer list covers the United Arab Emirates only (241 entries; 147 are switched on, the rest cannot be read automatically or safely).
+- The included employer list covers the United Arab Emirates only (241 entries; 162 are switched on, the rest cannot be read automatically or safely).
   Elsewhere, add careers pages, RSS feeds or single links yourself.
 - LinkedIn, Indeed and similar sites are not scanned. The optional tools for them can break those sites' rules; read
   their warnings in [extension/README.md](extension/README.md) and [contrib/README.md](contrib/README.md).
