@@ -15,6 +15,7 @@ from sqlalchemy import Engine, update
 from contracts import tables
 from contracts.ports import SettingsRepo
 from jhp.onboarding.ports import SeedEntry
+from jhp.sources.recover import recover
 from jhp.sources.seed_import import ImportResult, import_seed, load_seed_file
 
 log = logging.getLogger("jhp.sources")
@@ -52,6 +53,9 @@ def import_default_seed(engine: Engine, path: Path | None = None) -> ImportResul
     if seed is None:
         log.info("no seed file found; no seed sources imported")
         return None
+    recovered = recover(engine)
+    if recovered.enabled:
+        log.info("%d source(s) an older version had switched off for a passing problem are on again", len(recovered.enabled))
     raw = engine.raw_connection()
     db = raw.driver_connection
     try:

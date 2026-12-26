@@ -10,7 +10,7 @@ import { fetchJsonWithRetry } from "../vendor/providers/_http.mjs";
 import { providers, routedContext, runProvider } from "./helpers/provider-harness.mjs";
 import { validateLine } from "./helpers/schema.mjs";
 
-const SEED = JSON.parse(readFileSync(new URL("../../seeds/uae/2026-12-08/sources.json", import.meta.url), "utf8")).sources;
+const SEED = JSON.parse(readFileSync(new URL("../../seeds/uae/2026-12-26/sources.json", import.meta.url), "utf8")).sources;
 const seedEntry = (name) => SEED.find((row) => row.name.startsWith(name)).config.entry;
 const range = (from, to) => Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i);
 const httpError = (status, extra = {}) => Object.assign(new Error(`HTTP ${status}`), { status, ...extra });

@@ -51,6 +51,18 @@ First version meant for people other than the author. Draft: the date is set whe
 - **A changed profile** now also applies to postings found earlier. Before, a posting rejected under the old titles, places or
   work modes was never looked at again. The next run does this once per change; `docker compose exec worker python -m
   jhp.pipeline.refilter` does it at once.
+- **Job sources are not switched off for a passing problem any more.** A network error, a timeout or a server error only makes
+  the app wait longer before the next try (6 hours up to 3 days). Only a board that is gone, a site that asks for a login or a
+  robots.txt that says no switches a source off after five times. When many sources fail together, the app takes it for a
+  problem with your own connection, counts nothing and says so in the run. Sources that an older version switched off for a
+  passing problem come back at the next start; `docker compose exec worker python -m jhp.sources.recover --dry-run` lists them.
+- **"Empty" now means that a board has no openings.** A board whose openings are all older than the scan window is shown as
+  reachable with the reason "no recent postings", and every source that is not scanned has a reason.
+- **More of the included UAE sources work**: 162 of 241 are scanned (147 before), among them the Dubai government job portal,
+  RTA, ENEC, Borouge, Alshaya, Accor, Apple, Siemens, Arada and Chalhoub.
+- **robots.txt is checked before the JSON requests to a careers site too**, not only before its pages. Boards that can only be
+  read through an address their robots.txt closes (National Bank of Fujairah, Aramex, Fertiglobe, Core42, Standard Chartered, L'Oréal)
+  are therefore not scanned any more; open them in your browser.
 
 ### Known limits
 

@@ -1,8 +1,10 @@
 """Import a generated seed document (seeds/<region>/<version>/sources.json) into the `sources` table.
 
 Rules: idempotent (keyed by `seed_id`); the user's choices win (a row with `user_modified = 1` keeps its
-`enabled` flag and its `config`); health columns (`scrape_status`, `last_ok_at`, `fail_count`) are never
-overwritten; seed rows that disappear from a newer seed are marked `retired` and disabled, never deleted;
+`enabled` flag and its `config`, except that a row without a provider, which nobody could scan, takes the seed's new
+provider and config). A source the app switched off itself (`fail_count` at the limit, not `user_modified`) stays off until
+the seed corrects its entry; then it starts afresh. Health columns written by a scan (`scrape_status`, `status_reason`,
+`last_ok_at`, `fail_count`) are otherwise never overwritten; seed rows that disappear from a newer seed are marked `retired` and disabled, never deleted;
 custom sources and other regions are never touched. The whole import is one transaction and every row
 is validated before the first write.
 """
@@ -13,7 +15,10 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Protocol, get_args
+
+from contracts.models import SourceReason
+from jhp.sources.health import AUTO_DISABLE_AFTER
 
 SEED_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,119}$")
 PROVIDER = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
@@ -23,7 +28,9 @@ KINDS = frozenset({"ats_api", "careers_page", "rss", "json_api"})
 ROW_KEYS = frozenset({
     "seed_id", "seed_version", "scope", "region", "name", "sector", "tier", "is_agency", "kind", "provider", "config", "evidence",
     "scrape_status", "verified_on", "enabled", "user_modified", "retired", "last_ok_at", "fail_count", "job_family",
+    "status_reason",
 })
+REASONS = frozenset(get_args(SourceReason))
 DESCRIPTIVE = ("seed_version", "name", "sector", "tier", "is_agency", "evidence", "verified_on")
 SEED_OWNED = ("kind", "provider", "config", "enabled")
 
@@ -73,6 +80,8 @@ def _validate(doc: Any) -> tuple[str, str, list[dict[str, Any]]]:
         name = row.get("name")
         if not isinstance(name, str) or not 1 <= len(name) <= 200:
             raise ValueError(f"{sid}: name is required (max 200 chars)")
+        if row.get("status_reason") is not None and row["status_reason"] not in REASONS:
+            raise ValueError(f"{sid}: unknown status_reason")
         tier = row.get("tier")
         if tier is not None and not (isinstance(tier, int) and 0 <= tier <= 4):
             raise ValueError(f"{sid}: tier must be 0-4")
@@ -86,6 +95,17 @@ def _bool(value: Any) -> int:
     return 1 if value else 0
 
 
+def _wanted_owned(current: tuple[Any, ...], seed: tuple[Any, ...], *, user_modified: bool, fails: int) -> tuple[Any, ...]:
+    """(kind, provider, config, enabled) after the import."""
+    enabled = current[3]
+    if user_modified:
+        return (*seed[:3], enabled) if current[1] is None and seed[1] is not None else current
+    switched_off_by_app = not enabled and fails >= AUTO_DISABLE_AFTER
+    if switched_off_by_app and seed[3] and seed[:3] == current[:3]:
+        return current
+    return seed
+
+
 def import_seed(conn: Connection, doc: Any, log: Callable[[str], None] = lambda _m: None) -> ImportResult:
     version, region, rows = _validate(doc)
     inserted = updated = unchanged = reactivated = 0
@@ -96,33 +116,44 @@ def import_seed(conn: Connection, doc: Any, log: Callable[[str], None] = lambda 
             if row["provider"] is None:
                 log(f"seed {sid}: no provider, imported disabled")
             existing = conn.execute(
-                "SELECT seed_version, name, sector, tier, is_agency, evidence, verified_on, kind, provider, config, enabled, user_modified, retired "
+                "SELECT seed_version, name, sector, tier, is_agency, evidence, verified_on, kind, provider, config, enabled, user_modified, retired, "
+                "scrape_status, status_reason, last_ok_at, fail_count "
                 "FROM sources WHERE seed_id = ?", (sid,),
             ).fetchone()
             if existing is None:
                 conn.execute(
                     "INSERT INTO sources(seed_id, seed_version, scope, region, name, sector, tier, is_agency, kind, provider, config, evidence, "
-                    "scrape_status, verified_on, enabled, user_modified, retired, fail_count, job_family) "
-                    "VALUES (?, ?, 'seed', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, ?)",
+                    "scrape_status, verified_on, enabled, user_modified, retired, fail_count, job_family, status_reason) "
+                    "VALUES (?, ?, 'seed', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, ?, ?)",
                     (sid, version, region, row["name"], row["sector"], row["tier"], _bool(row["is_agency"]), row["kind"], row["provider"], config,
-                     row["evidence"], row["scrape_status"], row["verified_on"], _bool(row["enabled"]), row["job_family"]),
+                     row["evidence"], row["scrape_status"], row["verified_on"], _bool(row["enabled"]), row["job_family"],
+                     row["status_reason"]),
                 )
                 inserted += 1
                 continue
-            (old_version, name, sector, tier, agency, evidence, verified, kind, provider, old_config, enabled, user_modified, retired) = existing
+            (old_version, name, sector, tier, agency, evidence, verified, kind, provider, old_config, enabled, user_modified, retired,
+             old_status, old_reason, last_ok_at, fails) = existing
             wanted_descriptive = (version, row["name"], row["sector"], row["tier"], _bool(row["is_agency"]), row["evidence"], row["verified_on"])
             current_descriptive = (old_version, name, sector, tier, agency, evidence, verified)
             seed_owned = (row["kind"], row["provider"], config, _bool(row["enabled"]))
-            keeps_user_choice = bool(user_modified)
-            wanted_owned = (kind, provider, old_config, enabled) if keeps_user_choice else seed_owned
-            if wanted_descriptive == current_descriptive and wanted_owned == (kind, provider, old_config, enabled) and not retired:
+            current_owned = (kind, provider, old_config, enabled)
+            wanted_owned = _wanted_owned(current_owned, seed_owned, user_modified=bool(user_modified), fails=fails or 0)
+            starts_afresh = wanted_owned[:3] != current_owned[:3]
+            never_scanned = last_ok_at is None and not fails
+            kept_off_by_seed = not row["enabled"] and not wanted_owned[3] and not user_modified
+            health = (old_status, old_reason, fails)
+            if starts_afresh or never_scanned or kept_off_by_seed:
+                health = (row["scrape_status"], row["status_reason"], 0)
+            if (wanted_descriptive, wanted_owned, health) == (current_descriptive, current_owned, (old_status, old_reason, fails)) and not retired:
                 unchanged += 1
                 continue
             conn.execute(
                 "UPDATE sources SET seed_version = ?, name = ?, sector = ?, tier = ?, is_agency = ?, evidence = ?, verified_on = ?, "
-                "kind = ?, provider = ?, config = ?, enabled = ?, retired = 0 WHERE seed_id = ?",
-                (*wanted_descriptive, *wanted_owned, sid),
+                "kind = ?, provider = ?, config = ?, enabled = ?, scrape_status = ?, status_reason = ?, fail_count = ?, retired = 0 WHERE seed_id = ?",
+                (*wanted_descriptive, *wanted_owned, *health, sid),
             )
+            if starts_afresh:
+                conn.execute("UPDATE sources SET next_retry_at = NULL WHERE seed_id = ?", (sid,))
             if retired:
                 reactivated += 1
             updated += 1

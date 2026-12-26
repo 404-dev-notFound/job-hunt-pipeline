@@ -200,11 +200,15 @@ export function cityFromSlug(dataUrl, title) {
 // Each posting renders three responsive copies (desktop/tablet/mobile) inside
 // one <li>; a single <li> per id means the top-level dedup already collapses
 // them, and within a block the first match of each field wins.
+// A tile holds three copies of the posting; on some tenants that is 9 KB, over the shared 8 KB block limit (seen live: a board
+// of 65 read as empty).
+const TILE_MAX_CHARS = 24 * 1024;
+const PAGE_MAX_CHARS = 1536 * 1024;
 /** @param {string} htmlText @param {string} jobBase */
 export function parseTiles(htmlText, jobBase) {
   const out = [];
   // Scanner patch: linear block walk (the upstream lazy regex rescanned the page from every unclosed opener).
-  for (const { text: block } of blocksBetween(normalizeMarkup(String(htmlText ?? '')), /<li class="job-tile job-id-\d+\b/g, '</li>')) {
+  for (const { text: block } of blocksBetween(normalizeMarkup(String(htmlText ?? '')), /<li class="job-tile job-id-\d+\b/g, '</li>', TILE_MAX_CHARS, { totalBudget: PAGE_MAX_CHARS })) {
     const id = /job-id-(\d+)/.exec(block)[1];
     const urlM = block.match(/data-url="([^"]+)"/);
     if (!urlM) continue;
@@ -478,7 +482,8 @@ async function fetchCsb(entry, cfg, ctx, { probe = false, quiet = false } = {}) 
     if (capHit) truncated.push(total !== null ? `${locale} ${localeIds.size} of ${total} jobs` : `${locale} ${localeIds.size} jobs, total unknown`);
   }
   if (truncated.length && !quiet) warnTruncated(entry, truncated.join('; '), 'csb', maxPages, maxJobs);
-  if (!probe && !succeededOnce && firstErr) throw firstErr;
+  // Scanner patch: a robots.txt refusal is an answer about this board even in a probe, never "no openings".
+  if ((!probe || firstErr?.code === 'robots_disallow') && !succeededOnce && firstErr) throw firstErr;
   if (truncated.length) markTruncated(jobs, 'page-cap', { fetched: jobs.length });
   else if (pageFailed) markTruncated(jobs, 'fetch-error', { fetched: jobs.length });
   return jobs;
@@ -562,6 +567,83 @@ async function fetchRmk(entry, cfg, ctx) {
   return read;
 }
 
+// ── Search page (scanner patch) ──────────────────────────────────────────────
+// Many tenants answer the tile fragment with an empty shell although their public /search/ page lists the postings in the
+// HTML: as <tr class="data-row"> rows, or as the same job tiles. That page is what robots.txt allows (the JSON API under
+// /services/ is disallowed on the platform's default robots.txt), and it takes a `locationsearch`, so a source that names
+// one in its careers_url is read for that place only instead of paging through a global board.
+const SEARCH_MAX_PAGES = 40;
+const CSB_PAGE = /searchResultsUnify/i; // the page has no postings of its own: a script asks the JSON API for them
+
+/** `Dec 21, 2026` as a UTC day. @param {string} text */
+function parseRowDate(text) {
+  const ms = Date.parse(`${text} UTC`);
+  return Number.isNaN(ms) ? undefined : ms;
+}
+
+/** Rows of the /search/ table. @param {string} htmlText @param {string} jobBase */
+export function parseSearchRows(htmlText, jobBase) {
+  const out = [];
+  for (const { text: block } of blocksBetween(normalizeMarkup(String(htmlText ?? '')), /<tr class="data-row\b/g, '</tr>')) {
+    const blockLower = asciiLower(block);
+    const tags = openingTags(block);
+    const text = (cls) => {
+      const tag = tags.find((t) => (attrValue(t.attrs, 'class') ?? '') === cls);
+      return tag ? clean(innerUntil(block, blockLower, tag.end + 1, ['</span>']) ?? '') : '';
+    };
+    const link = tags.find((t) => (attrValue(t.attrs, 'class') ?? '').startsWith('jobTitle-link'));
+    const path = link ? decodeEntities(attrValue(link.attrs, 'href') ?? '') : '';
+    const id = /\/(\d+)\/?$/.exec(path)?.[1];
+    const title = link ? clean(innerUntil(block, blockLower, link.end + 1, ['</a>']) ?? '') : '';
+    if (!id || !title || !path.startsWith('/') || path.startsWith('//')) continue;
+    out.push({ id, title, url: jobBase + path, location: text('jobLocation'), postedAt: parseRowDate(text('jobDate')) });
+  }
+  return out;
+}
+
+/** The place a careers_url asks for (`?locationsearch=...`). @param {any} entry */
+function locationSearch(entry) {
+  try {
+    return new URL(entry.api || entry.careers_url || '').searchParams.get('locationsearch')?.trim() ?? '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * @param {import('./_types.js').PortalEntry} entry @param {any} cfg @param {import('./_types.js').Context} ctx @param {string} place
+ * @returns {Promise<{ jobs: any[], scripted: boolean }>} `scripted`: nothing listed because the browser fills the list in
+ */
+async function fetchSearchPage(entry, cfg, ctx, place) {
+  const maxPages = Math.min(posInt(entry?.max_pages) ?? posInt(ctx.maxPages) ?? SEARCH_MAX_PAGES, SEARCH_MAX_PAGES);
+  const jobs = [];
+  const seen = new Set();
+  for (let page = 0, startrow = 0; page < maxPages; page++) {
+    // Only the parameters that say something: with an empty locationsearch or startrow=0 some tenants list nothing.
+    const query = new URLSearchParams({ q: '', ...(place ? { locationsearch: place } : {}), ...(startrow ? { startrow: String(startrow) } : {}) });
+    let htmlText;
+    try {
+      htmlText = await fetchTextWithRetry(ctx, `${cfg.searchPage}?${query}`, { redirect: 'error', headers: { accept: 'text/html' } });
+    } catch (err) {
+      if (page === 0) throw err;
+      return { jobs: markTruncated(jobs, 'fetch-error', { fetched: jobs.length }), scripted: false }; // keep the pages already read
+    }
+    const rows = [...parseSearchRows(htmlText, cfg.jobBase), ...parseTiles(htmlText, cfg.jobBase)];
+    const fresh = rows.filter((row) => !seen.has(row.id));
+    if (fresh.length === 0) return { jobs, scripted: jobs.length === 0 && CSB_PAGE.test(htmlText) };
+    for (const row of fresh) {
+      if (seen.has(row.id)) continue;
+      seen.add(row.id);
+      const job = { title: row.title, url: row.url, company: entry.name, location: row.location };
+      if (row.postedAt !== undefined) job.postedAt = row.postedAt;
+      jobs.push(job);
+    }
+    startrow += fresh.length;
+    if (page > 0 && fresh.length < startrow / (page + 1)) return { jobs, scripted: false }; // a short page is the last one
+  }
+  return { jobs: markTruncated(jobs, 'page-cap', { fetched: jobs.length }), scripted: false };
+}
+
 /** @type {Provider} */
 export default {
   id: 'successfactors',
@@ -583,8 +665,14 @@ export default {
     if (String(entry.sfVariant || '').toLowerCase() === 'csb') {
       return fetchCsb(entry, cfg, ctx);
     }
+    // A named place is asked for on the search page, and its answer stands (no posting there is a real answer).
+    const place = locationSearch(entry);
+    const local = place ? await fetchSearchPage(entry, cfg, ctx, place) : null;
+    if (local && !local.scripted) return local.jobs;
     const rmkJobs = await fetchRmk(entry, cfg, ctx);
     if (rmkJobs.length > 0) return rmkJobs;
+    const listed = local ?? await fetchSearchPage(entry, cfg, ctx, '');
+    if (!listed.scripted) return listed.jobs;
     // RMK answered (healthy, possibly legitimately empty) — the CSB call here
     // is only a probe for the empty-shell signature, so it must not turn a
     // failing/absent CSB endpoint into a dead-board throw.

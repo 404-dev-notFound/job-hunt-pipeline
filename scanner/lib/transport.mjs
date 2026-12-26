@@ -57,7 +57,7 @@ function codedError(code, message, extra = {}) {
 
 export function contentTypeAllowed(header) {
   if (header === null || header === undefined || header === "") return true; // body is only ever parsed as text
-  const mime = String(header).split(";")[0].trim();
+  const mime = String(header).split(/[;,]/)[0].trim(); // "text/plain, text/plain": a header the site sent twice
   return ALLOWED_CONTENT_TYPE.test(mime);
 }
 

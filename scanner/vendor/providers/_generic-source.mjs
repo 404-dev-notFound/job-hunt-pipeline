@@ -284,6 +284,7 @@ export async function assertRobotsAllowed(url, gate) {
   if (verdict?.allowed) return;
   const err = new Error(`robots_disallow: robots.txt ${verdict?.reason || 'does not permit'} (${verdict?.code || 'unknown'}); not fetching ${url}`);
   err.code = 'robots_disallow';
+  err.robotsCode = verdict?.code;
   throw err;
 }
 
