@@ -37,6 +37,11 @@ First version meant for people other than the author. Draft: the date is set whe
 
 ### Fixed
 
+- **Job boards are read to the end.** Every scan stopped after three pages of a board, on most providers without saying
+  so. Boards are now read whole, within fixed limits on requests, time and size (`scanner/README.md` lists them). If a
+  board is still cut short, the run note names it with the number of postings read and the reason. A page that fails late no
+  longer throws away the pages before it, a `429` pauses all requests to that host for as long as it asks, and a source
+  the scan had no time for no longer counts as broken.
 - **CVs from a PDF or Word upload** now hold every confirmed fact, are tailored, and always come out as a PDF named after
   you and the job. Before, most fields were blank and no PDF was made. To repair jobs that are already prepared, run
   `docker compose exec worker python -m jhp.cv.regenerate` (add `--tailor` to use the AI again).

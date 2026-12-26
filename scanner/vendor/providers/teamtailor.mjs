@@ -2,6 +2,8 @@
 // @ts-check
 import { decodeEntities } from './_html-entities.mjs';
 import { firstElement, elementBlocks } from '../../lib/safe-html.mjs';
+import { fetchTextWithRetry, WHOLE_BOARD_OPTS } from './_http.mjs';
+import { markTruncated } from '../lib/board-truncation.mjs';
 /** @typedef {import('./_types.js').Provider} Provider */
 
 // Teamtailor provider — per-tenant public RSS feed.
@@ -17,12 +19,19 @@ import { firstElement, elementBlocks } from '../../lib/safe-html.mjs';
 // /jobs.rss), so an entry with an explicit `provider: teamtailor` may point its
 // `careers_url` (or `api:`) at that branded host and it will be used directly.
 //
+// The feed lists 100 jobs unless told otherwise and pages with `offset` and
+// `per_page` (support.teamtailor.com, "RSS feed: how-to guide"), so a full
+// first page is followed by the next ones.
+//
 // SSRF stance mirrors the other providers: auto-detection stays pinned to
 // `*.teamtailor.com` so untrusted careers URLs can never steer the fetch at an
 // arbitrary host; a branded host is honored only when the user opted in with an
 // explicit `provider: teamtailor`. Either way the fetch is HTTPS-only with
 // `redirect: 'error'`. Job `<link>`s (branded domains) are emitted as-is and
 // never fetched.
+
+const FEED_PAGE_SIZE = 100;
+const MAX_PAGES = 50;
 
 const TEAMTAILOR_HOST_RE = /^([a-z0-9](?:[a-z0-9-]*[a-z0-9])?)\.teamtailor\.com$/i;
 
@@ -91,8 +100,28 @@ export default {
     // redirect:'error' prevents SSRF via server-side redirects; combined with
     // assertFeedUrl above it keeps the request pinned to the trusted host
     // (*.teamtailor.com, or the branded host the user explicitly configured).
-    const text = await ctx.fetchText(feedUrl, { redirect: 'error' });
-    return parseTeamtailorFeed(text, fallbackCompany(entry));
+    const probing = Number.isInteger(ctx?.maxPages) && ctx.maxPages > 0;
+    const maxPages = probing ? Math.min(ctx.maxPages, MAX_PAGES) : MAX_PAGES;
+    const jobs = [];
+    const seen = new Set();
+    for (let page = 0; page < maxPages; page++) {
+      const url = page === 0 ? feedUrl : `${feedUrl}?offset=${page * FEED_PAGE_SIZE}&per_page=${FEED_PAGE_SIZE}`;
+      let text;
+      try {
+        text = await fetchTextWithRetry(ctx, url, { redirect: 'error', ...WHOLE_BOARD_OPTS });
+      } catch (err) {
+        if (page === 0) throw err;
+        return markTruncated(jobs, 'fetch-error', { fetched: jobs.length });
+      }
+      const before = seen.size;
+      for (const job of parseTeamtailorFeed(text, fallbackCompany(entry))) {
+        if (seen.has(job.url)) continue;
+        seen.add(job.url);
+        jobs.push(job);
+      }
+      if (seen.size === before || elementBlocks(text, 'item').length < FEED_PAGE_SIZE) return jobs;
+    }
+    return probing ? jobs : markTruncated(jobs, 'page-cap', { fetched: jobs.length });
   },
 };
 

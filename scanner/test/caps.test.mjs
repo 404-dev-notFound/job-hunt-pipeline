@@ -136,7 +136,7 @@ test("pacing: one request at a time per host, spaced by the minimum interval", a
   assert.ok(waits[0] > 0 && waits[0] <= 1000);
 });
 
-import { paceKeyFor } from "../lib/transport.mjs";
+import { paceKeyFor } from "../lib/pace-key.mjs";
 
 test("pacing: tenants of one multi-tenant platform share a key; other hosts keep their own", () => {
   assert.equal(paceKeyFor("acme.teamtailor.com"), "teamtailor.com");

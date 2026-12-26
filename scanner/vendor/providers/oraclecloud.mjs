@@ -266,10 +266,17 @@ export default {
       assertOracleUrl(apiUrl); // SSRF guard before every fetch
       if (page > 0) await sleep(INTER_PAGE_DELAY_MS, ctx);
 
-      const json = await fetchJsonWithRetry(ctx, apiUrl, {
-        redirect: 'error',
-        headers: { 'User-Agent': BROWSER_LIKE_USER_AGENT, Accept: 'application/json' },
-      }, RETRY_POLICY);
+      let json;
+      try {
+        json = await fetchJsonWithRetry(ctx, apiUrl, {
+          redirect: 'error',
+          headers: { 'User-Agent': BROWSER_LIKE_USER_AGENT, Accept: 'application/json' },
+        }, RETRY_POLICY);
+      } catch (err) {
+        if (page === 0) throw err;
+        /** @type {any} */ (all).truncated = { reason: 'fetch-error', fetched: all.length, ...(total === null ? {} : { total }) };
+        return all; // keep the pages already read
+      }
 
       const parsed = parseOracleResponse(json, site, entry.name);
       all.push(...parsed);

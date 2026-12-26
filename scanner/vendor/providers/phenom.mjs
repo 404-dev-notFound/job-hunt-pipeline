@@ -58,7 +58,7 @@ const PAGE_SIZE = 100; // max the widget serves per page (verified)
 // `totalHits`, so a misbehaving API can't drive this into fetching an
 // unbounded number of pages. Override with `max_pages` on the portal entry
 // for a tenant that genuinely exceeds it (mirrors providers/workday.mjs).
-const DEFAULT_MAX_PAGES = 20; // 20*100 = 2,000 postings
+const DEFAULT_MAX_PAGES = 50; // 50*100 = 5,000 postings
 // Hard ceiling even for an explicit override. 300 pages (30,000 postings) is
 // an arbitrary 15x default headroom multiplier, NOT verified against any
 // confirmed large Phenom tenant — unlike workday.mjs's identical 30,000
@@ -271,7 +271,9 @@ export default {
 
     // A page cap or a failed page leaves the board partial; tag it (the workdayTruncated convention)
     // so a caller can tell without reading stderr.
-    if (stopReason === 'cap' || stopReason === 'fetch-error') /** @type {any} */ (jobs).phenomTruncated = true;
+    if (stopReason === 'cap' || stopReason === 'fetch-error') {
+      /** @type {any} */ (jobs).truncated = { reason: stopReason === 'cap' ? 'page-cap' : 'fetch-error', fetched: jobs.length, ...(total === null ? {} : { total }) };
+    }
 
     return jobs;
   },
