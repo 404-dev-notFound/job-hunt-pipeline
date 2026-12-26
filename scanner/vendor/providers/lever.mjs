@@ -3,7 +3,7 @@
 /** @typedef {import('./_types.js').Provider} Provider */
 import { coerceId } from './_ids.mjs';
 import { htmlToText } from './_html-to-text.mjs';
-import { fetchJsonWithRetry, sleep } from './_http.mjs';
+import { fetchJsonWithRetry, sleep, WHOLE_BOARD_OPTS } from './_http.mjs';
 import { workplaceField } from './_workplace-type.mjs';
 import { isWorkModelOnly } from './greenhouse.mjs';
 
@@ -182,6 +182,18 @@ export function leverSalary(j) {
   };
 }
 
+/**
+ * Scanner patch: one posting of a sliced board, without its texts when it is older than the scan window (it is only
+ * counted then). A long board is mostly old postings, and holding all their texts at once exhausted the container.
+ * @param {any} posting
+ * @param {unknown} sinceMs
+ */
+function withoutOldText(posting, sinceMs) {
+  if (typeof sinceMs !== 'number' || typeof posting?.createdAt !== 'number' || posting.createdAt >= sinceMs) return posting;
+  const { id, text, hostedUrl, categories, createdAt, country, workplaceType, salaryRange } = posting;
+  return { id, text, hostedUrl, categories, createdAt, country, workplaceType, salaryRange };
+}
+
 /** @type {Provider} */
 export default {
   id: 'lever',
@@ -213,11 +225,11 @@ export default {
       // large postings still fits once the page is small enough (60 KiB x 50 < 4 MiB).
       // The aggregate bytes buffered across pages are bounded separately below.
       const PAGE_BYTES = 4 * 1024 * 1024;
-      const MAX_TOTAL_BYTES = 64 * 1024 * 1024;
+      const MAX_TOTAL_BYTES = 12 * 1024 * 1024; // Scanner patch: 64 upstream; six sources share 384 MiB
       let totalBytes = 0;
       const probing = ctx.maxPages === 1;
       // Bounded: at most 30 pages' worth (3,000 postings), each response
-      // capped at 4 MiB and the total at 64 MiB, so the fallback cannot buffer more however
+      // capped at 4 MiB and the total kept at 12 MiB, so the fallback cannot buffer more however
       // the server behaves. A page over the 4 MiB cap is retried with a smaller limit, so
       // `requests` also bounds those shrink retries.
       const maxPages = Math.min(30, ctx.maxPages ?? 30);
@@ -267,14 +279,15 @@ export default {
         if (page.length > limit) throw new Error(`lever: ${entry.name} returned ${page.length} postings for limit=${limit}`);
         // UTF-8 bytes of the serialized page, checked before the page is retained, so the
         // aggregate bound is never exceeded by the page that crosses it.
-        const pageBytes = Buffer.byteLength(JSON.stringify(page), 'utf8');
+        const kept = page.map((posting) => withoutOldText(posting, ctx.sinceMs));
+        const pageBytes = Buffer.byteLength(JSON.stringify(kept), 'utf8');
         if (totalBytes + pageBytes > MAX_TOTAL_BYTES) {
           console.warn(`[lever] ${entry.name}: stopped at the ${MAX_TOTAL_BYTES / (1024 * 1024)} MiB aggregate size bound (${all.length} postings); the board may have more.`);
           truncated = 'cap';
           lastPageFull = false;
           break;
         }
-        for (const posting of page) all.push(posting);
+        for (const posting of kept) all.push(posting);
         totalBytes += pageBytes;
         lastPageFull = page.length === limit;
         if (!lastPageFull) { ended = true; break; }
@@ -311,7 +324,7 @@ export default {
       json = await readPaged();
     } else {
       try {
-        json = await ctx.fetchJson(apiUrl, { redirect: 'error', timeoutMs: LEVER_TIMEOUT_MS });
+        json = await fetchJsonWithRetry(ctx, apiUrl, { redirect: 'error', ...WHOLE_BOARD_OPTS, timeoutMs: LEVER_TIMEOUT_MS });
       } catch (err) {
         if (/** @type {any} */ (err)?.code !== 'response_too_large') throw err;
         json = await readPaged();

@@ -18,6 +18,9 @@ export async function fetchTextStream(url, opts, onText) {
   return streamImpl(url, opts, onText);
 }
 
+/** Scanner patch: limits for a board that arrives whole in one response. The scanner runs in 384 MiB. */
+export const WHOLE_BOARD_OPTS = Object.freeze({ maxBytes: 8 * 1024 * 1024, timeoutMs: 30_000 });
+
 /** Jitter added to a backoff so concurrent retries don't re-collide in lockstep. */
 const JITTER_MS = 250;
 
@@ -136,7 +139,7 @@ export function isRefusedRedirectError(err) {
  * @param {any} err - A thrown value: an Error with an optional `.status`, or anything else.
  * @returns {boolean}
  */
-const NON_RETRYABLE_CODES = new Set(['SCANNER_BLOCKED_ADDRESS', 'unsupported_content_type', 'invalid_url', 'too_many_redirects', 'redirect_refused']);
+const NON_RETRYABLE_CODES = new Set(['SCANNER_BLOCKED_ADDRESS', 'unsupported_content_type', 'invalid_url', 'too_many_redirects', 'redirect_refused', 'scan_limit']);
 
 export function isRetryableError(err) {
   const status = err?.status;
@@ -161,9 +164,9 @@ export function isRetryableError(err) {
  * Shared by every provider that retries a fetch (a16z-speedrun-talent.mjs,
  * workday.mjs, oraclecloud.mjs, each via its own `policy` override — see
  * RETRY_DEFAULTS above) so all of them get the same mature semantics —
- * exponential backoff, jitter, and a Retry-After that is honoured but
- * CLAMPED so a hostile or misconfigured `Retry-After: 86400` cannot stall a
- * sweep — instead of each one re-deriving them independently.
+ * exponential backoff, jitter, and a Retry-After that is honoured, except that
+ * a hostile or misconfigured `Retry-After: 86400` ends the retries instead of
+ * stalling a sweep — instead of each one re-deriving them independently.
  *
  * Deliberately does NOT decide what happens when retries are exhausted: it
  * rethrows, and the caller chooses. That policy genuinely differs per provider
@@ -213,8 +216,10 @@ async function withRetry(request, ctx, policy = {}) {
       const ceiling = Math.max(0, maxDelayMs - jitterMs);
       const backoff = Math.min(baseDelayMs * 2 ** attempt, ceiling);
       const retryAfterMs = parseRetryAfterMs(err?.retryAfter);
+      // Scanner patch: a longer Retry-After is obeyed by giving up, not by retrying before it has passed.
+      if (retryAfterMs !== null && retryAfterMs > maxDelayMs * 4) throw err;
       const delayMs = retryAfterMs !== null
-        ? Math.min(retryAfterMs, maxDelayMs * 4)
+        ? retryAfterMs
         : backoff + Math.random() * jitterMs;
       // Interruptible: if the board's watchdog fires during the backoff, stop
       // waiting and give up rather than sleeping out the delay and then issuing

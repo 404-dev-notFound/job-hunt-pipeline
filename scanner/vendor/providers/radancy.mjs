@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { decodeEntities } from './_html-entities.mjs';
 import { normalizeMarkup, stripTags, openingTags, attrValue, innerUntil, asciiLower, removeElements } from '../../lib/safe-html.mjs';
 import { fetchJsonWithRetry, fetchTextWithRetry, sleep } from './_http.mjs';
+import { markTruncated } from '../lib/board-truncation.mjs';
 
 // Radancy (TalentBrew) provider — the career sites Radancy hosts for large
 // employers (careers.munichre.com and its ERGO brands, plus many others). The
@@ -106,7 +107,7 @@ import { fetchJsonWithRetry, fetchTextWithRetry, sleep } from './_http.mjs';
 // (15/page, hard-coded by the site), ~20,000 via the preferred JSON fragment
 // transport (100/page — see MAX_JOBS_CAP, the more generous of the two).
 const MAX_PAGES = 200;
-const DEFAULT_MAX_JOBS = 2000; // default cap on total postings pulled
+const DEFAULT_MAX_JOBS = 5000; // default cap on total postings pulled
 const PAGE_DELAY_MS = 150; // polite pacing — full walks are >100 sequential requests
 
 // Page size for the JSON fragment transport. 100 is honored live by both known
@@ -532,7 +533,9 @@ export default {
               + ` (max_pages/max_jobs reached) — raise max_jobs/max_pages on this entry for more`,
             );
           }
-          return jobs.slice(0, maxJobs);
+          const read = jobs.slice(0, maxJobs);
+          if (probing || stopReason === 'complete') return read;
+          return markTruncated(read, stopReason === 'cap' ? 'page-cap' : 'fetch-error', { fetched: read.length });
         }
       } catch (err) {
         // succeededOnce can only still be false here (the one JSON request
@@ -550,6 +553,7 @@ export default {
     // THROW so scan/portal-health record a failure instead of "live but empty"
     // (meituan/tencent idiom). A resolved fragment request above, or a mid-scan
     // failure here, keeps partials instead.
+    let htmlStop = 'page-cap'; // overwritten by every other way out of the loop
     for (let page = 1; page <= effectiveMaxPages; page++) {
       if (page > 1) await sleep(PAGE_DELAY_MS, ctx);
       let rows;
@@ -559,10 +563,11 @@ export default {
       } catch (err) {
         if (probing) throw err; // propagate ProbePageBudgetReached (or any rejection) unwrapped
         if (!succeededOnce) throw err;
+        htmlStop = 'fetch-error';
         break; // keep jobs collected so far — a transient mid-scan failure shouldn't discard earlier pages
       }
       succeededOnce = true;
-      if (rows.length === 0) break; // past the last page
+      if (rows.length === 0) { htmlStop = ''; break; } // past the last page
 
       let fresh = 0;
       for (const row of rows) {
@@ -572,9 +577,10 @@ export default {
         jobs.push({ title: row.title, url: row.url, company: entry.name, location: row.location });
       }
       // No new ids → the server clamped ?p= to the last page (or looped). Stop.
-      if (fresh === 0) break;
+      if (fresh === 0) { htmlStop = ''; break; }
       if (jobs.length >= maxJobs) break;
     }
-    return jobs.slice(0, maxJobs);
+    const read = jobs.slice(0, maxJobs);
+    return probing || !htmlStop ? read : markTruncated(read, htmlStop, { fetched: read.length });
   },
 };

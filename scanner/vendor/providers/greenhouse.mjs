@@ -11,7 +11,7 @@
 
 import { htmlToText } from './_html-to-text.mjs';
 import { coerceId } from './_ids.mjs';
-import { fetchJsonWithRetry, sleep } from './_http.mjs';
+import { fetchJsonWithRetry, sleep, WHOLE_BOARD_OPTS } from './_http.mjs';
 import { intInRange } from './_config-utils.mjs';
 import { markTruncated } from '../lib/board-truncation.mjs';
 
@@ -296,7 +296,7 @@ export default {
     let json;
     let bodiesInline = true;
     try {
-      json = await ctx.fetchJson(listHref, { redirect: 'error' });
+      json = await fetchJsonWithRetry(ctx, listHref, { redirect: 'error', ...WHOLE_BOARD_OPTS });
     } catch (err) {
       // A board with thousands of postings (SpaceX, Anduril) exceeds the body cap
       // once every posting body is embedded. Fall back to titles, URLs and dates:
@@ -305,7 +305,7 @@ export default {
       if (/** @type {any} */ (err)?.code !== 'response_too_large') throw err;
       const bare = new URL(apiUrl);
       bare.searchParams.delete('content');
-      json = await ctx.fetchJson(assertGreenhouseUrl(bare.href), { redirect: 'error' });
+      json = await fetchJsonWithRetry(ctx, assertGreenhouseUrl(bare.href), { redirect: 'error', ...WHOLE_BOARD_OPTS });
       bodiesInline = false;
     }
     const jobs = boardJobs(json, entry);

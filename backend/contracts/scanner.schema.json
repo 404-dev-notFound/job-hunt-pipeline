@@ -428,11 +428,18 @@
           "type": "object"
         },
         "max_pages": {
-          "default": 3,
-          "maximum": 10,
-          "minimum": 1,
-          "title": "Max Pages",
-          "type": "integer"
+          "anyOf": [
+            {
+              "maximum": 10,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Pages"
         },
         "provider": {
           "pattern": "^[a-z0-9][a-z0-9-]{0,39}$",
@@ -773,6 +780,18 @@
           "default": null,
           "title": "Http Status"
         },
+        "pages_read": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Pages Read",
+          "type": "integer"
+        },
+        "postings_found": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Postings Found",
+          "type": "integer"
+        },
         "source_id": {
           "title": "Source Id",
           "type": "integer"
@@ -794,6 +813,24 @@
           ],
           "title": "Status",
           "type": "string"
+        },
+        "truncated": {
+          "default": false,
+          "title": "Truncated",
+          "type": "boolean"
+        },
+        "truncation_reason": {
+          "anyOf": [
+            {
+              "pattern": "^[a-z][a-z-]{0,39}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Truncation Reason"
         },
         "type": {
           "const": "source_result",
