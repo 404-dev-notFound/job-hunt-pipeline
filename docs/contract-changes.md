@@ -46,3 +46,8 @@ refuses a posting whose page URL has no key (`rejected`, reason `invalid_url`) a
   (decided in code), an optional `verification` block, and a `strengths` list that may be empty. The model still answers
   with `Evaluation`; rows stored before this change stay readable.
 - `rubric_v2` marks rows scored under these rules. Jobs whose latest evaluation is older are evaluated once more.
+
+## Sources: who switched it off, and where to look
+
+`Source` gains two read-only fields with defaults: `auto_disabled` (switched off by the app after repeated failures, not by
+the user) and `careers_url` (https only, or null). Both are worked out when a row is read; no column was added.

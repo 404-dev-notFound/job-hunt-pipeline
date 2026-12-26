@@ -28,6 +28,8 @@ react-router (hash routes, so any static server can host it).
 - `src/mocks`: MSW handlers and an in-memory state built from the contract fixtures (never in production builds).
 - `src/features/*`: one folder per screen. `features/wizard` is the first-run wizard, mounted at `/setup/*`: `steps.ts`
   (order and rules, compared with the backend in `tests/wizard-contract.test.ts`), `api.ts` (saving), `steps/` (screens).
+  Once setup is finished, `/setup` shows `SetupOverview.tsx` and each screen saves and returns there. `features/sources` is
+  the list of companies used by both the wizard and Settings; `state.ts` turns the stored fields into plain words.
 - `src/components/ui`: shadcn-style base components. `src/components/charts`: Bklit UI funnel (MIT, see `third_party/bklit-ui/LICENSE`).
 
 ## Rules this code keeps

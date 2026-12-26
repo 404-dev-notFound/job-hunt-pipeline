@@ -13,7 +13,7 @@ export default function SettingsPage() {
     <>
       <PageHeader title="Settings" />
       <Tabs defaultValue="setup">
-        <TabsList aria-label="Settings sections" className="flex-wrap">
+        <TabsList aria-label="Settings sections" className="h-auto min-h-9 flex-wrap">
           <TabsTrigger value="setup">Setup</TabsTrigger>
           <TabsTrigger value="ai">AI</TabsTrigger>
           <TabsTrigger value="schedule">Schedule</TabsTrigger>
