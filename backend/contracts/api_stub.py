@@ -85,8 +85,9 @@ MODELS: dict[tuple[str, str], tuple[Any, Any, int]] = {
     ("GET", "/api/schedule"): (None, api.Schedule, 200),
     ("PUT", "/api/schedule"): (api.ScheduleUpdate, api.Schedule, 200),
     ("POST", "/api/runs"): (models.RunCreate, models.Run, 202),
-    ("GET", "/api/runs"): (None, list[models.Run], 200),
-    ("GET", "/api/runs/{id}"): (None, models.Run, 200),
+    ("GET", "/api/runs"): (None, list[api.RunSummary], 200),
+    ("GET", "/api/runs/{id}"): (None, api.RunDetail, 200),
+    ("GET", "/api/runs/{id}/network"): (None, list[api.RunNetworkHost], 200),
     ("GET", "/api/events"): (None, None, 200),
     ("GET", "/api/tasks/{id}"): (None, models.Task, 200),
     ("GET", "/api/usage"): (None, models.UsageSummary, 200),
@@ -236,6 +237,7 @@ QUERY_PARAMETERS: dict[tuple[str, str], list[inspect.Parameter]] = {
     ("GET", "/api/network-log"): [
         _query("limit", Annotated[int, Query(ge=1, le=1000)], 200),
         _query("before", Annotated[datetime | None, Query()]),
+        _query("outside_runs", Annotated[bool, Query()], False),
     ],
     ("GET", "/api/runs"): [
         _query("page", Annotated[int, Query(ge=1)], 1),

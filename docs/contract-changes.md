@@ -28,7 +28,7 @@ package that has to adapt. Packages whose PR is still open: WP2 scanner, WP3 ing
   fail a task. The old per-package `handle_x(payload)` shapes must be wrapped.
 - **`BudgetPort`** is `jhp.pipeline.ports.BudgetPort` (WP6's view of WP4's spend guard: `check(run_id)`, `usage(run_id)`).
   The router's per-run cap is per router instance; WP11 builds one router per run.
-- **Migrations**: `contracts/schema.sql` is the state at Alembic head, and revisions 0002 to 0005 change what 0001 created.
+- **Migrations**: `contracts/schema.sql` is the state at Alembic head, and revisions 0002 to 0006 change what 0001 created.
   A new table or column needs a schema.sql edit, a revision and an owner row in `contracts/tables.py`.
 
 ## URL contract (this PR, WP3 follow-up)

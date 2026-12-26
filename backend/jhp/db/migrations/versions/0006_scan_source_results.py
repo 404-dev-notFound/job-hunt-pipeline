@@ -1,0 +1,26 @@
+"""scan_source_results: what each source returned in each scan (the Activity page).
+
+Revision ID: 0006
+Revises: 0005
+"""
+from __future__ import annotations
+
+from alembic import op
+
+revision = "0006"
+down_revision = "0005"
+branch_labels = None
+depends_on = None
+
+CREATE_SCAN_SOURCE_RESULTS = """CREATE TABLE scan_source_results(id INTEGER PRIMARY KEY, scan_cycle_id INTEGER NOT NULL, run_id INTEGER, source_id INTEGER NOT NULL,
+  source_name TEXT NOT NULL, provider TEXT, status TEXT NOT NULL, postings_found INTEGER NOT NULL DEFAULT 0,
+  postings_new INTEGER NOT NULL DEFAULT 0, pages_read INTEGER, truncated INTEGER NOT NULL DEFAULT 0, error_code TEXT,
+  http_status INTEGER, duration_ms INTEGER NOT NULL DEFAULT 0, at TEXT NOT NULL, UNIQUE(scan_cycle_id, source_id))"""
+
+
+def upgrade() -> None:
+    op.execute(CREATE_SCAN_SOURCE_RESULTS)
+
+
+def downgrade() -> None:
+    op.execute("DROP TABLE IF EXISTS scan_source_results")

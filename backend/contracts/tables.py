@@ -33,6 +33,7 @@ TABLE_OWNERS: dict[str, str] = {
     "tasks": "WP6",
     "sources": "WP2",
     "scan_cycles": "WP2",
+    "scan_source_results": "WP2",
     "inbox": "WP3",
     "postings": "WP3",
     "posting_sightings": "WP2",
@@ -131,6 +132,7 @@ WRITE_PATHS: tuple[WritePath, ...] = (
     WritePath("WP8", "tasks", "insert", "test-ai, test-apollo, propose_template, dry run"),
     WritePath("WP9", "tasks", "insert", "fetch_url, gmail_exchange, gmail_revoke"),
     WritePath("WP6", "tasks", "owner", "task runner sets status/result"),
+    WritePath("WP2", "scan_source_results", "owner", "scan_step: one row per source and scan, newest 50 scans kept"),
 )
 
 # Value of run_steps.job_id for steps that belong to the whole run, not to one job.
@@ -195,6 +197,7 @@ event_log: Table = metadata.tables["event_log"]
 tasks: Table = metadata.tables["tasks"]
 sources: Table = metadata.tables["sources"]
 scan_cycles: Table = metadata.tables["scan_cycles"]
+scan_source_results: Table = metadata.tables["scan_source_results"]
 inbox: Table = metadata.tables["inbox"]
 postings: Table = metadata.tables["postings"]
 posting_sightings: Table = metadata.tables["posting_sightings"]

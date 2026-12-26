@@ -759,6 +759,19 @@
           "title": "Elapsed Ms",
           "type": "integer"
         },
+        "error_code": {
+          "anyOf": [
+            {
+              "pattern": "^[A-Za-z0-9_-]{1,60}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error Code"
+        },
         "http_status": {
           "anyOf": [
             {
@@ -772,6 +785,19 @@
           ],
           "default": null,
           "title": "Http Status"
+        },
+        "pages_read": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pages Read"
         },
         "source_id": {
           "title": "Source Id",

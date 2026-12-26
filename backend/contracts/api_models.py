@@ -25,6 +25,7 @@ from contracts.models import (
     NetComponent,
     NetPurpose,
     PlainText,
+    Run,
     RunStatus,
     ScannerProvider,
     SourceConfig,
@@ -506,6 +507,95 @@ class ApolloRevealRequest(Contract):
         if value is not True:  # not 1, "true" or "yes": a credit is spent only by an explicit boolean
             raise ValueError("confirm must be the boolean true")
         return value
+
+
+# --------------------------------------------------------------------------- run activity (GET /api/runs, /api/runs/{id})
+
+class RunSummary(Run):
+    """GET /api/runs item: the run plus what a person wants to know at a glance."""
+
+    duration_s: int | None = Field(None, ge=0)  # None: not started; still counting while the run is active
+    summary: str = Field(max_length=1000)  # plain English, built from counts by code
+
+
+class RunStage(Contract):
+    """One stage of a run in the order it happens. Per-job stages (scoring, documents) are added up."""
+
+    name: str = Field(max_length=40)
+    label: str = Field(max_length=80)
+    status: Literal["pending", "running", "succeeded", "partial", "failed", "skipped", "budget_stopped"]
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    duration_s: int | None = Field(None, ge=0)
+    message: str | None = Field(None, max_length=500)  # plain English: what came out, or why it was skipped or failed
+    error_code: str | None = Field(None, max_length=60)
+    error_detail: str | None = Field(None, max_length=2000)  # redacted before it was stored
+    jobs_total: int | None = Field(None, ge=0)  # None: the stage does not work job by job
+    jobs_done: int | None = Field(None, ge=0)
+    jobs_failed: int | None = Field(None, ge=0)
+
+
+class RunSourceResult(Contract):
+    source_id: int
+    name: str = Field(max_length=200)
+    provider: str | None = None
+    status: SourceStatus | Literal["not_reached"]  # not_reached: the scan ended before this source answered
+    postings_found: int = Field(ge=0)
+    postings_new: int = Field(ge=0)  # not seen in any earlier scan
+    pages_read: int | None = Field(None, ge=0)
+    truncated: bool = False
+    error_code: str | None = Field(None, max_length=60)
+    http_status: int | None = None
+    duration_ms: int = Field(ge=0)
+    at: datetime
+
+
+class RunRejectReason(Contract):
+    code: str = Field(max_length=60)
+    label: str = Field(max_length=80)
+    count: int = Field(ge=1)
+
+
+class RunModelUsage(Contract):
+    provider: str
+    model: str
+    tier: str | None = None
+    calls: int = Field(ge=0)
+    tokens_in: int = Field(ge=0)
+    tokens_out: int = Field(ge=0)
+    est_cost_usd: float = Field(ge=0)
+
+
+class RunAiUsage(Contract):
+    calls: int = Field(0, ge=0)
+    tokens_in: int = Field(0, ge=0)
+    tokens_out: int = Field(0, ge=0)
+    est_cost_usd: float = Field(0.0, ge=0)
+    models: list[RunModelUsage] = Field(default_factory=list)
+
+
+class RunDetail(RunSummary):
+    """GET /api/runs/{id}: everything the Activity page shows. Ids, counts and our own texts only, never posting or CV text."""
+
+    active: bool
+    stages: list[RunStage] = Field(default_factory=list)
+    sources_total: int = Field(0, ge=0)  # sources the scan was asked to read; sources holds the ones that answered so far
+    sources: list[RunSourceResult] = Field(default_factory=list)
+    filtered_out: int = Field(0, ge=0)  # postings rejected by the free filters in this run
+    reject_reasons: list[RunRejectReason] = Field(default_factory=list)  # most common first; a posting can have several
+    ai: RunAiUsage = Field(default_factory=RunAiUsage)
+
+
+class RunNetworkHost(Contract):
+    """GET /api/runs/{id}/network item: outside connections made during the run, added up per host."""
+
+    component: NetComponent
+    host: Hostname
+    purpose: NetPurpose
+    requests: int = Field(ge=1)
+    failed: int = Field(ge=0)
+    bytes: int = Field(ge=0)
+    last_at: datetime
 
 
 # --------------------------------------------------------------------------- server-sent events (GET /api/events)

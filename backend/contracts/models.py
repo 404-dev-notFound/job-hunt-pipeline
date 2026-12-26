@@ -871,6 +871,8 @@ class SourceResultLine(Contract):
     count: int = Field(ge=0)
     elapsed_ms: int = Field(ge=0)
     http_status: int | None = Field(None, ge=100, le=599)
+    pages_read: int | None = Field(None, ge=0)  # successful requests for this source, robots.txt not counted
+    error_code: str | None = Field(None, pattern=r"^[A-Za-z0-9_-]{1,60}$")  # why it failed, or why a `partial` board was cut short
 
 
 class ScannerNetLine(NetHit):

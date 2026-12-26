@@ -245,7 +245,7 @@ export function buildTransport(options, policy) {
   function report(url, status, bytes) {
     const store = scope.getStore();
     const host = netHost(url.hostname);
-    if (store?.onHit && host) store.onHit({ host, status: String(status).slice(0, 40), bytes: Math.max(0, bytes | 0) });
+    if (store?.onHit && host) store.onHit({ host, status: String(status).slice(0, 40), bytes: Math.max(0, bytes | 0) }, { robots: url.pathname === "/robots.txt" });
   }
 
   /**

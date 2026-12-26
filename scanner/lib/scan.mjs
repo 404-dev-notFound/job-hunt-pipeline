@@ -133,6 +133,12 @@ export function classifyError(err) {
   return { status: "network", http: null };
 }
 
+/** Short machine-readable cause (`ENOTFOUND`, `page-cap`) for `source_result.error_code`; undefined when there is none. */
+export function reasonCode(value) {
+  const text = typeof value === "string" ? value.replace(/[^A-Za-z0-9_-]+/g, "-").slice(0, 60) : "";
+  return text === "" ? undefined : text;
+}
+
 const lastHttp = (hits) => {
   for (let i = hits.length - 1; i >= 0; i--) {
     const n = Number(hits[i].status);
@@ -159,16 +165,18 @@ export async function runScan(request, deps) {
   async function runSource(src) {
     const t0 = now();
     const hits = [];
+    let pages = 0;
     const controller = new AbortController();
     const remaining = deadline - t0;
-    const result = (status, count, http) => ({ source_id: src.source_id, status, count, elapsed_ms: Math.max(0, now() - t0), http_status: http ?? null });
+    const result = (status, count, http) => ({ source_id: src.source_id, status, count, elapsed_ms: Math.max(0, now() - t0), http_status: http ?? null, pages_read: pages });
     if (remaining <= 0 || outerSignal?.aborted) return result("timeout", 0, null);
     const onOuterAbort = () => controller.abort();
     outerSignal?.addEventListener("abort", onOuterAbort, { once: true });
     const timer = setTimeout(() => controller.abort(), Math.min(remaining, sourceTimeLimitMs));
     const pending = [];
-    const onHit = (hit) => {
+    const onHit = (hit, info) => {
       hits.push(hit);
+      if (!info?.robots && /^2\d\d$/.test(hit.status)) pages++;
       pending.push(Promise.resolve(emit(fitSmallLine({ type: "net", host: hit.host, purpose: "job_source", status: hit.status, bytes: hit.bytes }))));
     };
     let count = 0;
@@ -201,10 +209,12 @@ export async function runScan(request, deps) {
       }
       const truncated = boardTruncation(jobs);
       outcome = result(truncated ? "partial" : count > 0 ? "reachable" : "empty", count, lastHttp(hits) ?? 200);
+      if (truncated) outcome.error_code = reasonCode(truncated.reason);
     } catch (err) {
       const c = classifyError(err);
       log(`source ${src.source_id} (${src.provider}): ${c.status}${err?.code ? ` ${err.code}` : ""}`);
       outcome = result(c.status, count, c.http ?? lastHttp(hits));
+      outcome.error_code = reasonCode(err?.code ?? err?.cause?.code);
     } finally {
       clearTimeout(timer);
       outerSignal?.removeEventListener("abort", onOuterAbort);
@@ -219,8 +229,9 @@ export async function runScan(request, deps) {
       if (i >= request.sources.length) return;
       const r = await runSource(request.sources[i]);
       results.push(r);
-      const line = { type: "source_result", source_id: r.source_id, status: r.status, count: r.count, elapsed_ms: r.elapsed_ms };
+      const line = { type: "source_result", source_id: r.source_id, status: r.status, count: r.count, elapsed_ms: r.elapsed_ms, pages_read: r.pages_read };
       if (r.http_status !== null) line.http_status = r.http_status;
+      if (r.error_code) line.error_code = r.error_code;
       await emit(fitSmallLine(line));
     }
   }
