@@ -2,16 +2,25 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { cn } from "./utils";
 
 export type ToastTone = "info" | "success" | "error";
+/** An address in this app, as `#/path`: notifications are shown outside the router. */
+export interface ToastLink {
+  href: `#/${string}`;
+  label: string;
+}
 interface Toast {
   id: number;
   tone: ToastTone;
   text: string;
+  link?: ToastLink;
 }
+const TOAST_MS = 6000;
+const LINK_TOAST_MS = 12_000; // time to reach the link
+
 interface Announcer {
   /** Polite live-region message that is not shown visually (board moves, scan results). */
   announce: (text: string) => void;
   /** Visible toast, also announced through the live region (WCAG 4.1.3). */
-  toast: (text: string, tone?: ToastTone) => void;
+  toast: (text: string, tone?: ToastTone, link?: ToastLink) => void;
 }
 
 const AnnouncerContext = createContext<Announcer | null>(null);
@@ -40,12 +49,12 @@ export function AnnouncerProvider({ children }: { children: ReactNode }) {
     later(() => setMessage(text), 20);
   }, [later]);
   const toast = useCallback(
-    (text: string, tone: ToastTone = "info") => {
+    (text: string, tone: ToastTone = "info", link?: ToastLink) => {
       counter.current += 1;
       const id = counter.current;
-      setToasts((current) => [...current.slice(-2), { id, tone, text }]);
+      setToasts((current) => [...current.slice(-2), { id, tone, text, link }]);
       announce(text);
-      later(() => setToasts((current) => current.filter((t) => t.id !== id)), 6000);
+      later(() => setToasts((current) => current.filter((t) => t.id !== id)), link ? LINK_TOAST_MS : TOAST_MS);
     },
     [announce, later],
   );
@@ -67,6 +76,7 @@ export function AnnouncerProvider({ children }: { children: ReactNode }) {
             )}
           >
             {t.text}
+            {t.link ? <a className="ml-2 font-medium underline" href={t.link.href}>{t.link.label}</a> : null}
           </li>
         ))}
       </ul>

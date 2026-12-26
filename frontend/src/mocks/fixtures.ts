@@ -16,6 +16,9 @@ import job from "../../../backend/contracts/fixtures/job.json";
 import jobTemplate from "../../../backend/contracts/fixtures/job_type_template.json";
 import networkLog from "../../../backend/contracts/fixtures/network_log_entry.json";
 import profile from "../../../backend/contracts/fixtures/profile.json";
+import runDetail from "../../../backend/contracts/fixtures/run_detail.json";
+import runNetworkHost from "../../../backend/contracts/fixtures/run_network_host.json";
+import runSummary from "../../../backend/contracts/fixtures/run_summary.json";
 import run from "../../../backend/contracts/fixtures/run.json";
 import schedule from "../../../backend/contracts/fixtures/schedule.json";
 import jobScore from "../../../backend/contracts/fixtures/job_score.json";
@@ -47,6 +50,9 @@ export const fixtures = {
   networkLog: networkLog as T.NetworkLogEntry,
   profile: profile as T.Profile,
   run: run as T.Run,
+  runSummary: runSummary as T.RunSummary,
+  runDetail: runDetail as T.RunDetail,
+  runNetworkHost: runNetworkHost as T.RunNetworkHost,
   schedule: schedule as T.Schedule,
   score: jobScore as T.JobScore,
   secret: secretInfo as T.SecretInfo,

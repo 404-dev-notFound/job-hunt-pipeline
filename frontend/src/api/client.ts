@@ -18,7 +18,7 @@ export class ApiError extends Error {
 /** A queued task did not finish while the UI was waiting; it may still finish later. */
 export class TaskTimeoutError extends Error {
   constructor() {
-    super("The task is taking longer than expected. Check the Runs screen.");
+    super("The task is taking longer than expected. Check the Activity page.");
     this.name = "TaskTimeoutError";
   }
 }

@@ -223,13 +223,17 @@ export const handlers: HttpHandler[] = [
   http.post("/api/runs", async ({ request }) => {
     const state = getMockState();
     const body = (await request.json()) as T.RunCreate;
-    const run: T.Run = { ...fixtures.run, id: state.runs.length + 20, trigger: "manual", dry_run: body.dry_run ?? false, status: "queued", started_at: null, finished_at: null };
+    const run: T.RunSummary = { ...fixtures.runSummary, duration_s: null, counts: {}, summary: "Waiting to start.", id: state.runs.length + 20, trigger: "manual", dry_run: body.dry_run ?? false, status: "queued", started_at: null, finished_at: null };
     state.runs = [run, ...state.runs];
     return json(run, 202);
   }),
+  http.get("/api/runs/:id/network", () => json([fixtures.runNetworkHost])),
   http.get("/api/runs/:id", ({ params }) => {
     const run = getMockState().runs.find((r) => r.id === Number(params.id));
-    return run ? json(run) : notFound();
+    if (!run) return notFound();
+    const active = run.status === "queued" || run.status === "running";
+    const detail: T.RunDetail = { ...fixtures.runDetail, ...run, active };
+    return json(run.status === "queued" ? { ...detail, stages: [], sources: [], sources_total: 0, reject_reasons: [], filtered_out: 0, ai: {} } : detail);
   }),
   http.get("/api/tasks/:id", ({ params }) => {
     const task = getMockState().tasks.find((t) => t.id === Number(params.id));

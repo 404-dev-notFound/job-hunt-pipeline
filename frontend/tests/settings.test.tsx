@@ -71,9 +71,26 @@ describe("Settings: schedule, sources, appearance", () => {
 });
 
 describe("Settings: privacy and data", () => {
-  it("lists the network log by host only", async () => {
+  it("groups the log by run, by host only, and links to the run", async () => {
+    const { container } = renderApp("/settings");
+    await userEvent.click(await screen.findByRole("tab", { name: "Privacy and data" }));
+    const group = await screen.findByRole("button", { name: /^Run 12/ });
+    expect(group).toHaveAttribute("aria-expanded", "false");
+    expect(getMockState().requests.some((r) => r.path.includes("/network"))).toBe(false); // loaded only when opened
+    await userEvent.click(group);
+    const table = await screen.findByRole("table", { name: "Connections of run 12" });
+    expect(within(table).getByText("boards.example.com")).toBeInTheDocument();
+    expect(screen.getByText("14 connections, 1 host")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open run 12" })).toHaveAttribute("href", "/activity/12");
+    await expectNoA11yViolations(container);
+    await userEvent.click(group);
+    expect(screen.queryByRole("table", { name: "Connections of run 12" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the connections made outside of runs", async () => {
     renderApp("/settings");
     await userEvent.click(await screen.findByRole("tab", { name: "Privacy and data" }));
+    await userEvent.click(await screen.findByRole("button", { name: /^Outside of runs/ }));
     const table = await screen.findByRole("table", { name: "Outbound connections" });
     expect(within(table).getByText("boards.example.com")).toBeInTheDocument();
   });
