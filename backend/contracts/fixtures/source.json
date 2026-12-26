@@ -24,5 +24,7 @@
   "retired": false,
   "last_ok_at": "2026-12-09T09:00:00Z",
   "fail_count": 0,
-  "job_family": "AI/ML"
+  "job_family": "AI/ML",
+  "auto_disabled": false,
+  "careers_url": "https://jobs.example.com/acme"
 }

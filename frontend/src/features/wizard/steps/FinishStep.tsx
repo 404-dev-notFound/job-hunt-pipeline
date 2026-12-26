@@ -123,8 +123,8 @@ export function FinishStep() {
     <StepFrame
       number={STEP}
       intro="Check your choices, set your spend limits and start the first run."
-      skip={{ label: "Finish without a run", onClick: () => void finishOnly() }}
-      primary={{ label: "Finish and run now", disabled: !ready || !parsedCaps || runNow.isPending || runId !== null, onClick: () => void finishAndRun() }}
+      skip={{ label: "Finish without a run", editLabel: "Save without a run", onClick: () => void finishOnly() }}
+      primary={{ label: "Finish and run now", editLabel: "Save and run now", disabled: !ready || !parsedCaps || runNow.isPending || runId !== null, onClick: () => void finishAndRun() }}
       hint={runId === null && ready ? "The run uses your AI account, up to the limits above." : null}
     >
       <Card aria-labelledby="summary-heading">

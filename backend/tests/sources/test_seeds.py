@@ -17,9 +17,9 @@ def count(engine, *where):
 
 def test_the_shipped_seed_is_found_and_has_the_documented_shape():
     path = find_seed_file()
-    assert path is not None and path.parts[-3:-1] == ("uae", "2026-12-08")
+    assert path is not None and path.parts[-3:-1] == ("uae", "2026-12-26")
     rows = json.loads(path.read_text(encoding="utf-8"))["sources"]
-    assert len(rows) == 241 and sum(1 for r in rows if r["enabled"]) == 147
+    assert len(rows) == 241 and sum(1 for r in rows if r["enabled"]) == 162
     assert len({r["seed_id"] for r in rows}) == 241 and all(r["config"]["entry"] is not None for r in rows)
 
 
@@ -39,7 +39,7 @@ def test_no_seed_means_an_empty_list_and_no_import(engine, tmp_path):
 def test_import_on_first_run_is_complete_and_idempotent(engine):
     first = import_default_seed(engine)
     assert (first.inserted, first.unchanged) == (241, 0)
-    assert count(engine) == 241 and count(engine, tables.sources.c.enabled == 1) == 147
+    assert count(engine) == 241 and count(engine, tables.sources.c.enabled == 1) == 162
     second = import_default_seed(engine)
     assert (second.inserted, second.updated, second.unchanged) == (0, 0, 241)
 
@@ -49,7 +49,7 @@ def test_a_users_choice_survives_a_reimport(engine):
     ids = [s.id for s in SourcesStore(engine).list() if s.enabled][:3]
     SourcesStore(engine).set_enabled(ids, False)
     import_default_seed(engine)
-    assert count(engine, tables.sources.c.enabled == 1) == 144
+    assert count(engine, tables.sources.c.enabled == 1) == 159
 
 
 def test_a_broken_seed_file_is_refused_without_touching_the_table(engine, tmp_path):
@@ -88,7 +88,7 @@ def test_an_auto_disabled_source_stays_off_across_restarts(engine):
     store = SourcesStore(engine)
     target = next(s for s in store.list() if s.enabled and s.provider)
     for _ in range(AUTO_DISABLE_AFTER):
-        store.record_result(target.id, "network")
+        store.record_result(target.id, "slug_gone")
     assert not store.get(target.id).enabled
     before = _events(engine)
     for _ in range(3):  # every api and worker start imports the seed again

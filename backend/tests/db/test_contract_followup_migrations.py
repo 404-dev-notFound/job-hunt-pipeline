@@ -211,3 +211,18 @@ def test_job_scores_evaluation_holds_the_contract_evaluation_json_only_when_vali
     assert Evaluation.model_validate_json(raw) == load_fixture("evaluation.json")
     with pytest.raises(IntegrityError), write_transaction(engine) as conn:
         conn.exec_driver_sql("INSERT INTO job_scores(job_id, scorer, evaluation, created_at) VALUES ('J-0001', 'evaluate', '{not json', 't')")
+
+
+def test_0006_adds_the_source_health_columns_keeps_the_rows_and_can_be_undone(tmp_path):
+    eng = _database_at(tmp_path, "0005")
+    with write_transaction(eng) as conn:
+        conn.exec_driver_sql("INSERT INTO sources(id, scope, name, kind, enabled, fail_count) VALUES (56, 'seed', 'Acme', 'ats_api', 0, 5)")
+    _upgrade(eng, tmp_path)
+    with write_transaction(eng) as conn:
+        assert conn.exec_driver_sql("SELECT enabled, fail_count, status_reason, next_retry_at FROM sources").one() == (0, 5, None, None)
+        conn.exec_driver_sql("UPDATE sources SET status_reason='auto_disabled'")
+        migrate.command.downgrade(migrate._alembic_config(conn), "0005")
+        columns = {r[1] for r in conn.exec_driver_sql("PRAGMA table_info(sources)")}
+        assert not columns & {"status_reason", "next_retry_at"}
+        assert conn.exec_driver_sql("SELECT id, enabled, fail_count FROM sources").one() == (56, 0, 5)
+    eng.dispose()

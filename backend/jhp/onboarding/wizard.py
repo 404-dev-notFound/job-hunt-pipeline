@@ -5,7 +5,7 @@ Rules enforced here, each with a test in backend/tests/onboarding:
   * nothing but step 0 is reachable until the current privacy notice is acknowledged;
   * a step may be claimed completed only when its data validates and its precondition holds (the AI step needs a
     successful key test; Apollo needs a saved key unless skipped; 'Other' needs a confirmed proposal; ...);
-  * the schedule is applied enabled only when `gate.schedule_blockers` is empty;
+  * the schedule is switched on only when `gate.schedule_blockers` is empty (one that is already on stays on);
   * the wizard never receives an API key (unknown fields are rejected, errors never echo values);
   * outbound work (key tests, propose_template) is queued as a task, and only after the privacy acknowledgement.
 """
@@ -170,7 +170,9 @@ class WizardService:
 
     def _check_enable_gate(self, blocks: dict[str, BaseModel], effective: Settings, profile: Profile) -> None:
         enable = blocks.get("enable")
-        if isinstance(enable, EnableStep) and enable.enable_schedule:
+        # Every save sends all answers, so a schedule that is already on comes back with each of them. Only switching it on is
+        # gated: otherwise nobody with automatic runs could change the AI provider, or repair a key that stopped working.
+        if isinstance(enable, EnableStep) and enable.enable_schedule and not self.schedule.enabled():
             blockers = schedule_blockers(effective, profile, self.facts.confirmed_count())
             if blockers:
                 raise WizardBlocked(blockers)

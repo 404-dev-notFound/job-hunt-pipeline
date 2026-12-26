@@ -110,11 +110,13 @@ export function parseHtml(html) {
     // Find the tag end, respecting quoted attribute values.
     let j = lt + (close ? 2 : 1) + nameMatch[0].length;
     let quote = '';
+    let before = ''; // scanner patch: a quote opens a value only right after "="; a stray one (`href="x""`) used to swallow the rest of the page
     for (; j < src.length; j++) {
       const ch = src[j];
-      if (quote) { if (ch === quote) quote = ''; continue; }
-      if (ch === '"' || ch === "'") { quote = ch; continue; }
+      if (quote) { if (ch === quote) { quote = ''; before = ch; } continue; }
+      if ((ch === '"' || ch === "'") && before === '=') { quote = ch; continue; }
       if (ch === '>') break;
+      if (ch !== ' ' && ch !== '\t' && ch !== '\n' && ch !== '\r') before = ch;
     }
     const inner = src.slice(lt + (close ? 2 : 1) + nameMatch[0].length, j);
     i = j + 1;

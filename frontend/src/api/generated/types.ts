@@ -753,6 +753,8 @@ export interface SettingsUpdate {
 }
 
 export interface Source {
+  auto_disabled?: boolean;
+  careers_url?: string | null;
   config?: SourceConfig;
   enabled?: boolean;
   evidence?: string | null;
@@ -763,6 +765,7 @@ export interface Source {
   kind: "ats_api" | "careers_page" | "rss" | "json_api" | "posting_url" | "alerts_rss" | "gmail" | "extension" | "guest_cli" | "helper";
   last_ok_at?: string | null;
   name: string;
+  next_retry_at?: string | null;
   provider?: string | null;
   region?: string | null;
   retired?: boolean;
@@ -771,6 +774,7 @@ export interface Source {
   sector?: string | null;
   seed_id?: string | null;
   seed_version?: string | null;
+  status_reason?: "no_openings" | "no_recent_postings" | "more_than_read" | "rate_limited" | "retry_scheduled" | "auto_disabled" | "robots_disallowed" | "js_rendered" | "bot_protection" | "login_required" | "site_unreachable" | "page_gone" | "no_job_list" | "no_adapter" | "no_local_openings" | "board_too_large" | "stale_listings" | null;
   tier?: number | null;
   user_modified?: boolean;
   verified_on?: string | null;
@@ -798,6 +802,8 @@ export interface SourceHealth {
   last_elapsed_ms?: number | null;
   last_ok_at: string | null;
   name: string;
+  next_retry_at?: string | null;
+  reason?: "no_openings" | "no_recent_postings" | "more_than_read" | "rate_limited" | "retry_scheduled" | "auto_disabled" | "robots_disallowed" | "js_rendered" | "bot_protection" | "login_required" | "site_unreachable" | "page_gone" | "no_job_list" | "no_adapter" | "no_local_openings" | "board_too_large" | "stale_listings" | null;
   source_id: number;
   status: "reachable" | "empty" | "slug_gone" | "network" | "auth" | "server" | "blocked" | "robots_disallowed" | "timeout" | "partial" | "unverified_zero" | "rate_limited" | null;
 }

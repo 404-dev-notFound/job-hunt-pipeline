@@ -21,6 +21,7 @@ package that has to adapt. Packages whose PR is still open: WP2 scanner, WP3 ing
 | 7a | `JobsRepo.find_by_url_keys(keys) -> {url_key: Job}` (at most 50 keys) and `jobs_for_company(company_key, limit=100) -> list[Job]` (newest first, any status, limit 1..200). Implemented in `SqlJobsRepo`. | `tests/db/test_jobs_repo.py` | WP3 keeps `SqlJobIndex` (matching also needs `role_key`, `city_key` and the posting's requisition id, which the contract `Job` does not carry); `tests/domain/test_job_index_parity.py` pins that both paths return the same jobs. |
 | 7b | `JobsRepo.create_or_merge` into a job whose status is in `USER_OWNED` writes **only** new url keys and a `job_sources` row (no fills, no `possible_duplicate_of`); result `merged` when something was added, else `duplicate`. Implemented in `SqlJobsRepo`; its old test, which merged into an `Applied` job and expected fills, now uses a `Queued` one. | `test_merge_into_a_user_owned_job_writes_only_url_keys_and_a_source_row` | WP3 already sends no `JobUpsert` for a user-owned match (`test_user_owned_matches_never_reach_the_repo`). |
 | 7c | `PromptRenderPort` (WP4 implements, others call): the renderer must escape the untrusted delimiter inside `untrusted_text` and tag each request with an id the text cannot know. Docstring only; `PromptLibrary.build_request` already does this. | `test_prompt_render_port_documents_that_the_untrusted_delimiter_must_be_escaped` | **WP3/WP5/WP8**: never write `system` text yourself and never remove WP4's escaping as redundant. |
+| 8 | `sources.status_reason` and `sources.next_retry_at` (migration 0006); `SourceReason` (closed list); `Source.status_reason`, `Source.next_retry_at`, `SourceHealth.reason`, `SourceHealth.next_retry_at`. A source is switched off by the app exactly when `enabled = 0` and `fail_count >= 5`; `user_modified` now only means the user's own choice. | `tests/sources/test_store.py`, `test_recover.py`, `test_0006_adds_the_source_health_columns_keeps_the_rows_and_can_be_undone` | **WP7** shows the reason next to the careers page. |
 
 ## Conventions that were already decided (no contract change)
 
@@ -28,7 +29,7 @@ package that has to adapt. Packages whose PR is still open: WP2 scanner, WP3 ing
   fail a task. The old per-package `handle_x(payload)` shapes must be wrapped.
 - **`BudgetPort`** is `jhp.pipeline.ports.BudgetPort` (WP6's view of WP4's spend guard: `check(run_id)`, `usage(run_id)`).
   The router's per-run cap is per router instance; WP11 builds one router per run.
-- **Migrations**: `contracts/schema.sql` is the state at Alembic head, and revisions 0002 to 0006 change what 0001 created.
+- **Migrations**: `contracts/schema.sql` is the state at Alembic head, and revisions 0002 to 0007 change what 0001 created.
   A new table or column needs a schema.sql edit, a revision and an owner row in `contracts/tables.py`.
 
 ## URL contract (this PR, WP3 follow-up)
@@ -58,9 +59,14 @@ refuses a posting whose page URL has no key (`rejected`, reason `invalid_url`) a
 - `status` is `empty` only when the board lists nothing. A board with postings that are all older than `since_days` is now
   `reachable` with `count` 0.
 
+## Sources: who switched it off, and where to look
+
+`Source` gains two read-only fields with defaults: `auto_disabled` (the marker of row 8: off with five failures in a row, so
+switched off by the app and not by the user) and `careers_url` (https only, or null). Both are worked out when a row is read; no column was added.
+
 ## Run activity
 
-- New table `scan_source_results` (owner WP2, migration 0006): one row per source and scan, newest 50 scans kept.
+- New table `scan_source_results` (owner WP2, migration 0007): one row per source and scan, newest 50 scans kept.
 - `source_result` lines may carry `error_code`, the cause of a failure (`ENOTFOUND`, `robots_disallow`). It is optional.
 - `GET /api/runs` returns `RunSummary` (`Run` plus `duration_s` and `summary`) and `GET /api/runs/{id}` returns `RunDetail`
   (stages, sources, filter reasons, AI use). Every field of `Run` is still there. `POST /api/runs` still returns `Run`.

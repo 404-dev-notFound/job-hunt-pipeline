@@ -23,6 +23,7 @@ export const STEPS: readonly StepInfo[] = [
 ];
 export const LAST_STEP = STEPS.length - 1;
 export const STEP_KEYS: readonly string[] = STEPS.map((s) => s.key);
+const AI_STEP = 1;
 const REQUIRED = STEPS.filter((s) => !s.optional).map((s) => s.number);
 
 export type Block = Record<string, unknown>;
@@ -32,10 +33,15 @@ export const asBlock = (value: unknown): Block => (value && typeof value === "ob
 export const savedBlocks = (state: WizardState): Record<string, Block> =>
   Object.fromEntries(Object.entries(state.data ?? {}).filter(([key]) => STEP_KEYS.includes(key)).map(([key, value]) => [key, asBlock(value)]));
 
+/** Setup was finished once: from then on /setup is the place to change single answers, in any order. */
+export const isFinished = (state: Pick<WizardState, "completed_steps">): boolean => state.completed_steps?.includes(LAST_STEP) ?? false;
+
 /** Steps that still count as done: the API re-checks every claim on each save, so a stale one would block all saving. */
 export function completedSteps(state: WizardState, settings: Settings): number[] {
   const blocks = savedBlocks(state);
-  return (state.completed_steps ?? []).filter((number) => {
+  // A key test started from the AI screen re-opens that step. After setup is finished a passed test is enough to close it again.
+  const claimed = isFinished(state) ? [...new Set([...(state.completed_steps ?? []), AI_STEP])].sort((a, b) => a - b) : (state.completed_steps ?? []);
+  return claimed.filter((number) => {
     const key = STEP_KEYS[number];
     if (!key || !blocks[key]) return false;
     if (key === "privacy") return settings.privacy_ack_version === PRIVACY_VERSION;

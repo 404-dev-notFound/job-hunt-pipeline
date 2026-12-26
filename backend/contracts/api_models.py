@@ -29,6 +29,7 @@ from contracts.models import (
     RunStatus,
     ScannerProvider,
     SourceConfig,
+    SourceReason,
     SourceStatus,
     SourceTiers,
     StepStatus,
@@ -265,6 +266,10 @@ class Source(Contract):
     last_ok_at: datetime | None = None
     fail_count: int = Field(0, ge=0)
     job_family: str | None = Field(None, max_length=80)
+    status_reason: SourceReason | None = Field(None, description="Why the source brings nothing or not everything (read-only)")
+    next_retry_at: datetime | None = Field(None, description="A failing source is left alone until then (read-only)")
+    auto_disabled: bool = Field(False, description="Switched off by the app after repeated failures, not by the user (read-only)")
+    careers_url: HttpsUrl | None = Field(None, description="The careers page to open in a browser (read-only)")
 
 
 class SourcePatch(Contract):
@@ -306,6 +311,8 @@ class SourceHealth(Contract):
     fail_count: int = Field(ge=0)
     last_count: int | None = Field(None, ge=0)
     last_elapsed_ms: int | None = Field(None, ge=0)
+    reason: SourceReason | None = None
+    next_retry_at: datetime | None = None
 
 
 # --------------------------------------------------------------------------- integrations (discriminated by name)

@@ -48,17 +48,58 @@ def test_rate_limited_never_counts_as_a_failure_and_never_resets_one(engine, sto
     assert got.fail_count == 2 and got.enabled == 1 and got.scrape_status == "rate_limited" and got.last_ok_at is None
 
 
-@pytest.mark.parametrize("status", ["network", "slug_gone", "server", "blocked", "robots_disallowed", "timeout", "auth"])
-def test_consecutive_failures_disable_the_source_and_record_why(engine, store, status):
+@pytest.mark.parametrize("status", ["slug_gone", "robots_disallowed", "auth"])
+def test_consecutive_permanent_failures_disable_the_source_and_record_why(engine, store, status):
     sid = add(engine)
     for n in range(1, AUTO_DISABLE_AFTER):
         assert store.record_result(sid, status).fail_count == n and row(engine, sid).enabled == 1
     last = store.record_result(sid, status)
     assert last.auto_disabled and last.fail_count == AUTO_DISABLE_AFTER
-    assert row(engine, sid).enabled == 0
+    got = row(engine, sid)
+    assert (got.enabled, got.user_modified) == (0, 0), "switched off by the app, which is not a choice of the user"
+    assert got.status_reason == ("robots_disallowed" if status == "robots_disallowed" else "auto_disabled") and got.next_retry_at is None
     with engine.connect() as conn:
         event = conn.execute(select(tables.event_log).where(tables.event_log.c.action == "source.auto_disabled")).one()
     assert json.loads(event.meta) == {"status": status, "fail_count": AUTO_DISABLE_AFTER} and event.object_id == str(sid)
+
+
+@pytest.mark.parametrize("status", ["network", "timeout", "server", "blocked"])
+def test_a_passing_failure_never_disables_but_is_retried_less_and_less_often(engine, status):
+    clock = [NOW]
+    store = SourcesStore(engine, now=lambda: clock[0])
+    sid = add(engine)
+    waits = []
+    for n in range(1, 13):
+        outcome = store.record_result(sid, status)
+        got = row(engine, sid)
+        assert (outcome.fail_count, outcome.auto_disabled, got.enabled) == (n, False, 1)
+        if got.next_retry_at:
+            until = datetime.fromisoformat(got.next_retry_at)
+            waits.append(int((until - clock[0]).total_seconds() // 3600))
+            assert store.scannable() == [] and got.status_reason == "retry_scheduled"
+            clock[0] = until
+        assert [s.source_id for s in store.scannable()] == [sid]
+    assert waits == [6, 12, 24, 48, 72, 72, 72, 72]
+    store.record_result(sid, "reachable", 3)
+    got = row(engine, sid)
+    assert (got.fail_count, got.next_retry_at, got.status_reason, got.scrape_status) == (0, None, None, "reachable")
+
+
+def test_a_failure_during_an_outage_changes_nothing(engine, store):
+    sid = add(engine, fail_count=4, scrape_status="reachable")
+    outcome = store.record_result(sid, "slug_gone", counted=False)
+    got = row(engine, sid)
+    assert (outcome.fail_count, outcome.auto_disabled) == (4, False)
+    assert (got.fail_count, got.enabled, got.scrape_status) == (4, 1, "reachable")
+
+
+@pytest.mark.parametrize(("status", "count", "reason"), [
+    ("reachable", 4, None), ("reachable", 0, "no_recent_postings"), ("empty", 0, "no_openings"), ("partial", 30, "more_than_read"),
+    ("rate_limited", 0, "rate_limited")])
+def test_a_result_says_why_a_source_brought_nothing_or_not_everything(engine, store, status, count, reason):
+    sid = add(engine, status_reason="retry_scheduled")
+    store.record_result(sid, status, count)
+    assert store.get(sid).status_reason == reason and store.health()[0].reason == reason
 
 
 def test_a_success_in_between_restarts_the_count(engine, store):
@@ -81,6 +122,20 @@ def test_enabling_is_a_user_choice_that_forgives_failures_and_skips_retired_rows
     assert (row(engine, a).enabled, row(engine, a).fail_count, row(engine, a).user_modified) == (1, 0, 1)
     assert row(engine, gone).enabled == 0
     assert store.set_enabled([b], False) == 1 and row(engine, b).enabled == 0
+
+
+def test_switching_off_clears_the_streak_so_it_never_looks_like_an_automatic_switch_off(engine, store):
+    sid = add(engine, fail_count=7, next_retry_at="2027-01-01T00:00:00Z")
+    store.set_enabled([sid], False)
+    got = row(engine, sid)
+    assert (got.enabled, got.user_modified, got.fail_count, got.next_retry_at) == (0, 1, 0, None)
+
+
+def test_selecting_a_source_that_is_already_on_does_not_cut_it_off_from_seed_fixes(engine, store):
+    sid = add(engine, fail_count=6, next_retry_at="2027-01-01T00:00:00Z")
+    assert store.set_enabled([sid], True) == 1
+    got = row(engine, sid)
+    assert (got.enabled, got.user_modified, got.fail_count, got.next_retry_at) == (1, 0, 0, None)
 
 
 def test_scannable_lists_enabled_non_retired_sources_with_a_provider_in_tier_order(engine, store):

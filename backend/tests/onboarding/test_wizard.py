@@ -332,6 +332,19 @@ def test_schedule_enabled_through_the_port_when_every_condition_holds(h):
     assert 9 in saved.completed_steps
 
 
+def test_a_schedule_that_is_already_on_does_not_block_changing_the_ai_provider(h):
+    base = _upto_schedule(h)
+    gemini, on = {**base, "ai": {"provider": "gemini"}}, {"enable_schedule": True}
+    h.service.put_state(state(9, [0, 1, 2, 3, 4, 5, 6, 9], **base, enable=on))
+    h.service.put_state(state(1, [0, 2, 3, 4, 5, 6, 9], **gemini, enable=on))
+    assert h.settings.get().ai.provider == "gemini" and h.settings.get().ai.status == "untested"
+    assert h.schedule.applied[-1].enabled is True
+    # Once it is off, switching it on again goes through the gate.
+    h.service.put_state(state(1, [0, 2, 3, 4, 5, 6, 9], **gemini, enable={"enable_schedule": False}))
+    with pytest.raises(WizardBlocked):
+        h.service.put_state(state(1, [0, 2, 3, 4, 5, 6, 9], **gemini, enable=on))
+
+
 def test_schedule_can_be_left_off_and_is_then_applied_disabled(h):
     base = _upto_schedule(h)
     h.service.put_state(state(9, [0, 1, 2, 3, 4, 5, 6], **base, enable={"enable_schedule": False}))

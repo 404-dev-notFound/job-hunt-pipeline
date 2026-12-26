@@ -55,7 +55,7 @@ export function GmailStep() {
       number={STEP}
       intro="Optional. If you get job alert emails, the app can read them and pick out the postings. It asks Google for read-only access and only looks at the senders you list."
       skip={{ label: "Skip Gmail", onClick: () => void finish(STEP, { gmail: { choice: "skipped" } }) }}
-      primary={{ label: "Continue", disabled: gmail.data?.status !== "ok", onClick: () => void finish(STEP, { gmail: { choice: "guide_read" } }) }}
+      primary={{ label: "Continue", editLabel: "Done", disabled: gmail.data?.status !== "ok", onClick: () => void finish(STEP, { gmail: { choice: "guide_read" } }) }}
       hint={gmail.data?.status === "ok" ? null : "Connect Gmail, or skip. You can come back to this step at any time."}
     >
       {gmail.isError ? <p role="alert" className="text-danger">{friendlyError(gmail.error)}</p> : null}

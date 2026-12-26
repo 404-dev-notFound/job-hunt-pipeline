@@ -7,7 +7,7 @@ import { validateSeedDoc, buildSources, resolveProvider, seedIdOf, buildFolder, 
 import { validateScanRequest } from "../lib/scan.mjs";
 import { providers } from "./helpers/provider-harness.mjs";
 
-const DIR = fileURLToPath(new URL("../../seeds/uae/2026-12-08/", import.meta.url));
+const DIR = fileURLToPath(new URL("../../seeds/uae/2026-12-26/", import.meta.url));
 const read = (f) => parse(readFileSync(DIR + f, "utf8"));
 
 test("seed: the shipped UAE seed files validate with no errors", () => {
@@ -21,9 +21,9 @@ test("seed: import is idempotent and the committed sources.json is current", asy
   const a = await buildFolder(DIR);
   const b = await buildFolder(DIR);
   assert.equal(serialize(a), serialize(b));
-  assert.equal(readFileSync(DIR + "sources.json", "utf8"), serialize(a), "run: node tools/seeds.mjs build ../seeds/uae/2026-12-08 > ../seeds/uae/2026-12-08/sources.json");
+  assert.equal(readFileSync(DIR + "sources.json", "utf8"), serialize(a), "run: node tools/seeds.mjs build ../seeds/uae/2026-12-26 > ../seeds/uae/2026-12-26/sources.json");
   assert.equal(a.sources.length, 241);
-  assert.equal(a.version, "2026-12-08");
+  assert.equal(a.version, "2026-12-26");
   assert.equal(a.region, "uae");
 });
 
@@ -108,4 +108,45 @@ test("seed: the folder loader reports validation errors instead of importing bad
   assert.deepEqual(errors, []);
   assert.equal(companies.length, 241);
   assert.ok(typeof loadSeedFolder === "function");
+});
+
+test("seed: every source says why it is not scanned, or is scanned; none claims a status it never had", async () => {
+  const { sources } = await buildFolder(DIR);
+  for (const s of sources) {
+    assert.equal(s.status_reason === null, s.enabled, s.seed_id);
+    if (!s.enabled) assert.equal(s.scrape_status, null, s.seed_id);
+  }
+  assert.ok(sources.filter((s) => s.enabled).length >= 160);
+});
+
+test("seed: a recipe's own listing page wins over the page people use, and its disabled_reason keeps the source off", () => {
+  const base = { ats: "custom", careers_url: "https://jobs.example.com/all?c=1" };
+  const recipe = { provider: "html-list", careers_url: "https://jobs.example.com/uae", item: "li" };
+  const { sources } = buildSources([
+    { ...base, name: "Works", scan_config: recipe },
+    { ...base, name: "Token", scrape_status: "js_only", scan_config: { ...recipe, disabled_reason: "js_only_token: x" } },
+    { ...base, name: "Robots", scan_config: { ...recipe, disabled_reason: "robots_disallow: x" } },
+  ], { version: "2026-12-26", region: "uae" });
+  const [works, token, robots] = sources;
+  assert.deepEqual(works.config.entry, { name: "Works", careers_url: "https://jobs.example.com/uae", html_list: { item: "li" } });
+  assert.deepEqual([works.enabled, works.status_reason], [true, null]);
+  assert.deepEqual([token.enabled, token.status_reason], [false, "js_rendered"]);
+  assert.deepEqual([robots.enabled, robots.status_reason], [false, "robots_disallowed"]);
+});
+
+test("seed: status_reason switches a source off, a wrong one is refused, the others follow from the research", () => {
+  const board = { ats: "greenhouse", ats_ref: "acme", careers_url: "https://jobs.example.com/" };
+  const reasonOf = (c) => buildSources([{ name: "Acme", ...c }], { version: "2026-12-26", region: "uae" }).sources[0].status_reason;
+  assert.equal(reasonOf({ ...board, status_reason: "page_gone" }), "page_gone");
+  assert.equal(reasonOf({ ...board, scrape_status: "blocked_login" }), "login_required");
+  assert.equal(reasonOf({ ...board, scrape_status: "blocked_captcha" }), "bot_protection");
+  assert.equal(reasonOf({ ats: "unknown", scrape_status: "js_only" }), "js_rendered");
+  assert.equal(reasonOf({ ats: "unknown" }), "no_adapter");
+  assert.equal(reasonOf(board), null);
+  assert.match(validateSeedDoc({ companies: [{ name: "Acme", status_reason: "because" }] }).errors.join(), /status_reason/);
+});
+
+test("seed: a Teamtailor site on its own domain is read there; a slug can be given next to another ats", () => {
+  assert.deepEqual(resolveProvider({ ats: "teamtailor", ats_ref: "careers.example.com" }), { provider: "teamtailor", entry: { careers_url: "https://careers.example.com/" } });
+  assert.deepEqual(resolveProvider({ ats: "custom", scan: { provider: "smartrecruiters", slug: "Acme" } }), { provider: "smartrecruiters", entry: { slug: "Acme" } });
 });

@@ -1,10 +1,12 @@
-import { usePatchSources, useSetTiers, useSettings, useSourceHealth, useSources } from "@/api/hooks";
+import { useSetTiers, useSettings, useSources } from "@/api/hooks";
 import type { SourceTiers } from "@/api/generated/types";
-import { Badge, Card, Table, Td, Th } from "@/components/ui/misc";
+import { ErrorNotice } from "@/components/app/primitives";
+import { Card, Skeleton } from "@/components/ui/misc";
 import { Label } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { SourceManager } from "@/features/sources/SourceManager";
+import { AddSource } from "@/features/wizard/AddSource";
 import { useAnnouncer } from "@/lib/announcer";
-import { formatDateTime } from "@/lib/jobs";
 
 const TIERS: Array<{ key: keyof SourceTiers; name: string; text: string; warning?: string }> = [
   { key: "t0", name: "Paste, URL and file import", text: "Postings you add yourself." },
@@ -18,8 +20,6 @@ export function SourcesSettings() {
   const settings = useSettings();
   const setTiers = useSetTiers();
   const sources = useSources();
-  const health = useSourceHealth();
-  const patch = usePatchSources();
   const { toast } = useAnnouncer();
   const tiers = settings.data?.sources_tiers;
 
@@ -46,24 +46,12 @@ export function SourcesSettings() {
         </ul>
       </Card>
       <Card aria-labelledby="sources-heading">
-        <h2 id="sources-heading" className="text-base font-medium">Sources</h2>
-        <Table aria-label="Sources">
-          <thead><tr><Th>On</Th><Th>Name</Th><Th>Status</Th><Th>Last success</Th></tr></thead>
-          <tbody>
-            {(sources.data ?? []).map((source) => {
-              const h = health.data?.find((x) => x.source_id === source.id);
-              return (
-                <tr key={source.id}>
-                  <Td><Switch aria-label={`Scan ${source.name}`} checked={source.enabled ?? false} onCheckedChange={(enabled) => patch.mutate({ source_ids: [source.id], enabled }, { onError: (e) => toast(e.message, "error") })} /></Td>
-                  <Td>{source.name}</Td>
-                  <Td><Badge tone={h?.status === "reachable" ? "success" : h?.status ? "warning" : "neutral"}>{h?.status ?? "not scanned"}</Badge></Td>
-                  <Td className="tabular">{formatDateTime(source.last_ok_at) || "never"}</Td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </Table>
+        <h2 id="sources-heading" className="mb-3 text-base font-medium">Job sources</h2>
+        {sources.isError ? <ErrorNotice error={sources.error} retry={() => void sources.refetch()} /> : null}
+        {sources.isPending ? <div role="status" aria-label="Loading sources"><Skeleton className="h-40 w-full" /></div> : null}
+        {sources.data ? <SourceManager sources={sources.data} /> : null}
       </Card>
+      <AddSource />
     </div>
   );
 }

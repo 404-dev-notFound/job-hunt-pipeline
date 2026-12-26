@@ -36,6 +36,9 @@ class SqlScheduleWriter:
     def apply(self, update: ScheduleUpdate) -> None:
         self._store.save_schedule(update, self._clock.now())
 
+    def enabled(self) -> bool:
+        return bool(self._store.get_schedule().enabled)
+
 
 class SqlFactsReader:
     """How many fact cards the user has confirmed: the only thing the schedule gate reads from `fact_base`."""
