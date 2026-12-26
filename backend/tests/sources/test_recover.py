@@ -62,11 +62,11 @@ def test_a_later_bulk_off_by_the_user_is_respected_but_an_earlier_one_or_a_bulk_
 
 
 def test_a_source_only_the_user_can_have_switched_on_keeps_being_the_users(engine):
-    event(engine, add(engine, "shipped-off", **OFF))
+    event(engine, add(engine, "airbus", **OFF))
     event(engine, add(engine, "mine", **{**OFF, "scope": "custom", "seed_id": None}))
     event(engine, add(engine, "mine-gone", **{**OFF, "scope": "custom", "seed_id": None}), "slug_gone")
-    recover(engine, {"shipped-off": False})
-    assert state(engine) == {"shipped-off": (1, 1, 0), "mine": (1, 1, 0), "mine-gone": (0, 1, 5)}
+    recover(engine)
+    assert state(engine) == {"airbus": (1, 1, 0), "mine": (1, 1, 0), "mine-gone": (0, 1, 5)}
 
 
 def test_an_unreadable_event_is_ignored(engine):
@@ -93,14 +93,6 @@ def test_the_command_reports_and_a_dry_run_writes_nothing(engine, capsys):
     assert "switched on again: 1 (dns)" in capsys.readouterr().out
     assert main([], engine) == 0 and state(engine)["dns"] == (1, 0, 0)
     assert main(["--force"], engine) == 2
-
-
-def test_a_missing_seed_does_not_stop_the_repair(engine, tmp_path):
-    from jhp.sources.seeds import shipped_enabled
-
-    broken = tmp_path / "sources.json"
-    broken.write_text("{}", encoding="utf-8")
-    assert shipped_enabled(broken) == {} and shipped_enabled(tmp_path / "none.json") == {}
 
 
 @pytest.mark.parametrize("meta", [None, "not json"])

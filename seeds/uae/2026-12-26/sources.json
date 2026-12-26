@@ -1,10 +1,10 @@
 {
- "seed_version": "2026-12-08",
+ "seed_version": "2026-12-26",
  "region": "uae",
  "sources": [
   {
    "seed_id": "abu-dhabi-investment-council-adic",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Abu Dhabi Investment Council (ADIC)",
@@ -28,11 +28,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "ad-ports-group",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "AD Ports Group",
@@ -56,11 +57,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "adgm",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "ADGM",
@@ -84,11 +86,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "adia",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "ADIA",
@@ -112,11 +115,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "adnoc-group-jobs-adnoc-ae",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "ADNOC Group (jobs.adnoc.ae)",
@@ -140,11 +144,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "ai71",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "ai71",
@@ -168,11 +173,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "aldar",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Aldar",
@@ -196,11 +202,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "aleroy",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Aleroy",
@@ -224,11 +231,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "brain-co",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Brain Co.",
@@ -252,11 +260,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "capital-market-authority-sca-uaecma",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Capital Market Authority (SCA / UAECMA)",
@@ -273,18 +282,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: careers page loads (title 'Careers | Capital Market Authority'); listings not extracted",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "no_job_list"
   },
   {
    "seed_id": "central-bank-of-the-uae-cbuae",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Central Bank of the UAE (CBUAE)",
@@ -302,17 +312,18 @@
    },
    "evidence": "unconfirmed: page has a 'Current Vacancies' tab (graduate and experienced professional) rendered by JS; titles not extracted",
    "scrape_status": null,
-   "verified_on": "2026-12-08",
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "bot_protection"
   },
   {
    "seed_id": "cerebras",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Cerebras",
@@ -336,11 +347,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "cognition-devin",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Cognition (Devin)",
@@ -364,11 +376,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "cohere",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Cohere",
@@ -392,11 +405,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "core42-g42",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Core42 (G42)",
@@ -414,18 +428,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: portal loads but shows 'No open positions found' on 2026-12-08; Core42 runs sovereign AI cloud and data platform teams",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
-   "enabled": true,
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
+   "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "robots_disallowed"
   },
   {
    "seed_id": "databricks",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Databricks",
@@ -449,11 +464,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "dewa",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "DEWA",
@@ -471,17 +487,18 @@
    },
    "evidence": "unconfirmed: job search is a keyword/functional-area form with no listing visible without submitting; DEWA runs smart-grid/AI teams",
    "scrape_status": null,
-   "verified_on": "2026-12-08",
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "robots_disallowed"
   },
   {
    "seed_id": "dubai-financial-services-authority-dfsa",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Dubai Financial Services Authority (DFSA)",
@@ -498,18 +515,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: careers page loads with sub-pages /career/experienced-professionals and /career/uae-national-graduates; no listings extracted",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "bot_protection"
   },
   {
    "seed_id": "dubai-future-foundation",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Dubai Future Foundation",
@@ -517,55 +535,105 @@
    "tier": 1,
    "is_agency": false,
    "kind": "careers_page",
-   "provider": null,
+   "provider": "html-list",
    "config": {
     "entry": {
      "name": "Dubai Future Foundation",
-     "careers_url": "https://careers.dubaifuture.gov.ae/"
+     "careers_url": "https://careers.dubaifuture.gov.ae/",
+     "html_list": {
+      "item": ".latest_jobs_box",
+      "title": "h2",
+      "location": "h4",
+      "link_pattern": "/uae/jobs/"
+     }
     },
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: 5 roles listed (strategy, FP&A, graphic design intern); none data/AI",
    "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
-   "enabled": false,
+   "verified_on": "2026-12-26",
+   "enabled": true,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "dubai-government-careers-jobs-dubaicareers-ae",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Dubai Government Careers (jobs.dubaicareers.ae)",
    "sector": "government",
    "tier": 1,
    "is_agency": false,
-   "kind": "careers_page",
-   "provider": null,
+   "kind": "json_api",
+   "provider": "json-api",
    "config": {
     "entry": {
      "name": "Dubai Government Careers (jobs.dubaicareers.ae)",
-     "careers_url": "https://jobs.dubaicareers.ae/careersection/dubaicareers/jobsearch.ftl?lang=en"
+     "careers_url": "https://jobs.dubaicareers.ae/careersection/dubaicareers/jobsearch.ftl?lang=en",
+     "json_api": {
+      "url": "https://jobs.dubaicareers.ae/careersection/rest/jobboard/searchjobs?lang=en&portal=40505100456",
+      "method": "POST",
+      "headers": {
+       "tz": "GMT+04:00"
+      },
+      "body": {
+       "multilineEnabled": true,
+       "sortingSelection": {
+        "sortBySelectionParam": "3",
+        "ascendingSortingOrder": "false"
+       },
+       "fieldData": {
+        "fields": {
+         "KEYWORD": "",
+         "LOCATION": ""
+        },
+        "valid": true
+       },
+       "filterSelectionParam": {
+        "searchFilterSelections": []
+       },
+       "advancedSearchFiltersSelectionParam": {
+        "searchFilterSelections": []
+       },
+       "pageNo": 1
+      },
+      "list": "requisitionList",
+      "total": "pagingData.totalCount",
+      "title": "{column.0}",
+      "company": "{column.1}",
+      "location": "Dubai, United Arab Emirates",
+      "link": "https://jobs.dubaicareers.ae/careersection/dubaicareers/jobdetail.ftl?job={contestNo}&lang=en",
+      "pages": {
+       "in": "body",
+       "path": "pageNo",
+       "start": 1,
+       "step": 1,
+       "size": 10,
+       "max": 12
+      }
+     }
     },
     "location_policy": "standard"
    },
    "evidence": "https://jobs.dubaicareers.ae/careersection/dubaicareers/jobsearch.ftl?lang=en — AI Executive (posted 01/12/2026); also Senior Infrastructure Analyst- IT Infrastructure & Services (Taleo REST search, keyword 'intelligence')",
    "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
-   "enabled": false,
+   "verified_on": "2026-12-26",
+   "enabled": true,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "dubai-holding",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Dubai Holding",
@@ -590,11 +658,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "edge-group",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "EDGE Group",
@@ -618,11 +687,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "emirates-development-bank",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Emirates Development Bank",
@@ -646,11 +716,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "emirates-nuclear-energy-corporation-enec",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Emirates Nuclear Energy Corporation (ENEC)",
@@ -662,23 +733,24 @@
    "config": {
     "entry": {
      "name": "Emirates Nuclear Energy Corporation (ENEC)",
-     "careers_url": "https://careers.enec.ae/content/Careers/"
+     "careers_url": "https://careers.enec.ae/"
     },
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: 55 postings in sitemap, none data/AI-titled at check",
    "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "verified_on": "2026-12-26",
    "enabled": true,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "g42-group-jobs-g42-ai",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "G42 group (jobs.g42.ai)",
@@ -702,11 +774,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "harmattan-ai",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Harmattan AI",
@@ -730,11 +803,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "hub71-job-board",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Hub71 Job Board",
@@ -751,18 +825,19 @@
     "location_policy": "standard"
    },
    "evidence": "https://jobs.hub71.com/jobs — 706 jobs across Hub71 portfolio, incl. Lean Technologies Senior Data Scientist and DoBrain Data Scientist | Hub71 job board (Abu Dhabi startups): https://jobs.hub71.com/companies/lean-technologies-2-16bbfe41-4aa4-4262-919f-f8331e016df0/jobs/100240132-senior-data-scientist — Senior Data Scientist | Add Value Machine: https://www.addvaluemachine.com/job-post/senior-generative-ai-specialist-solutions-architect — Senior Generative AI Specialist Solutions Architect (also",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "no_adapter"
   },
   {
    "seed_id": "khalifa-university",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Khalifa University",
@@ -786,11 +861,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "khazna-data-centers",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Khazna Data Centers",
@@ -814,11 +890,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "m42-mubadala-health-g42-healthcare",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "M42 (Mubadala Health + G42 Healthcare)",
@@ -836,17 +913,18 @@
    },
    "evidence": "https://careers-m42.icims.com/jobs/4667/senior-environmental-data-scientist/job — Senior Environmental Data Scientist (seen in search index; now 410 Gone); also Manager, Cloud Operations",
    "scrape_status": null,
-   "verified_on": "2026-12-08",
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "site_unreachable"
   },
   {
    "seed_id": "masdar",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Masdar",
@@ -870,11 +948,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "mbzuai-university",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "MBZUAI (university)",
@@ -882,27 +961,37 @@
    "tier": 1,
    "is_agency": false,
    "kind": "careers_page",
-   "provider": null,
+   "provider": "html-list",
    "config": {
     "entry": {
      "name": "MBZUAI (university)",
-     "careers_url": "https://careers.mbzuai.ac.ae/vacancies/"
+     "careers_url": "https://careers.mbzuai.ac.ae/vacancies/",
+     "html_list": {
+      "item": "a[data-id]",
+      "title": "span > span",
+      "link_pattern": "apply.interfolio.com",
+      "allow_hosts": [
+       "jobs.lever.co",
+       "apply.interfolio.com"
+      ]
+     }
     },
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: vacancy sections (Faculty, Postdoc and Research Support, Institute of Foundation Models, Administrative) all link out; Interfolio titles not read",
    "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
-   "enabled": false,
+   "verified_on": "2026-12-26",
+   "enabled": true,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "mbzuai-institute-of-foundation-models",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "MBZUAI Institute of Foundation Models",
@@ -926,39 +1015,57 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "mubadala-energy",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Mubadala Energy",
    "sector": "government",
    "tier": 1,
    "is_agency": false,
-   "kind": "careers_page",
-   "provider": null,
+   "kind": "json_api",
+   "provider": "json-api",
    "config": {
     "entry": {
      "name": "Mubadala Energy",
-     "careers_url": "https://www.careers-page.com/mubadalaenergy"
+     "careers_url": "https://www.careers-page.com/mubadalaenergy",
+     "json_api": {
+      "url": "https://www.careers-page.com/api/v1.0/c/mubadalaenergy/jobs/?page=1",
+      "list": "results",
+      "total": "count",
+      "title": "{position_name}",
+      "link": "https://www.careers-page.com/mubadalaenergy/job/{hash}",
+      "location": "{city}, {country}",
+      "pages": {
+       "in": "query",
+       "path": "page",
+       "start": 1,
+       "step": 1,
+       "size": 10,
+       "max": 8
+      }
+     }
     },
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: 55 open positions seen (e.g. Analyst, IT Application); mostly energy/engineering, global locations incl. Jakarta",
    "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
-   "enabled": false,
+   "verified_on": "2026-12-26",
+   "enabled": true,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "mubadala-investment-company",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Mubadala Investment Company",
@@ -976,17 +1083,18 @@
    },
    "evidence": "unconfirmed: apply flow is a JS-only Takafo SPA (empty HTML shell); Mubadala runs data/digital teams",
    "scrape_status": null,
-   "verified_on": "2026-12-08",
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "robots_disallowed"
   },
   {
    "seed_id": "openai",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "OpenAI",
@@ -1010,11 +1118,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "palantir",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Palantir",
@@ -1038,39 +1147,83 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "roads-and-transport-authority-rta",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Roads and Transport Authority (RTA)",
    "sector": "government",
    "tier": 1,
    "is_agency": false,
-   "kind": "careers_page",
-   "provider": null,
+   "kind": "json_api",
+   "provider": "json-api",
    "config": {
     "entry": {
      "name": "Roads and Transport Authority (RTA)",
-     "careers_url": "https://jobs.dubaicareers.ae/careersection/eyov4z5qhfjnsykw9q149t4es7/jobsearch.ftl?lang=en"
+     "careers_url": "https://jobs.dubaicareers.ae/careersection/eyov4z5qhfjnsykw9q149t4es7/jobsearch.ftl?lang=en",
+     "json_api": {
+      "url": "https://jobs.dubaicareers.ae/careersection/rest/jobboard/searchjobs?lang=en&portal=57005011891",
+      "method": "POST",
+      "headers": {
+       "tz": "GMT+04:00"
+      },
+      "body": {
+       "multilineEnabled": true,
+       "sortingSelection": {
+        "sortBySelectionParam": "3",
+        "ascendingSortingOrder": "false"
+       },
+       "fieldData": {
+        "fields": {
+         "KEYWORD": "",
+         "LOCATION": ""
+        },
+        "valid": true
+       },
+       "filterSelectionParam": {
+        "searchFilterSelections": []
+       },
+       "advancedSearchFiltersSelectionParam": {
+        "searchFilterSelections": []
+       },
+       "pageNo": 1
+      },
+      "list": "requisitionList",
+      "total": "pagingData.totalCount",
+      "title": "{column.0}",
+      "company": "{column.1}",
+      "location": "Dubai, United Arab Emirates",
+      "link": "https://jobs.dubaicareers.ae/careersection/dubaicareers/jobdetail.ftl?job={contestNo}&lang=en",
+      "pages": {
+       "in": "body",
+       "path": "pageNo",
+       "start": 1,
+       "step": 1,
+       "size": 10,
+       "max": 12
+      }
+     }
     },
     "location_policy": "standard"
    },
    "evidence": "https://jobs.dubaicareers.ae/careersection/eyov4z5qhfjnsykw9q149t4es7/jobsearch.ftl?lang=en — Senior System Engineer- IT Solutions Design and Development; Chief Specialist - Innovation",
    "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
-   "enabled": false,
+   "verified_on": "2026-12-26",
+   "enabled": true,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "ruya-ai",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Ruya AI",
@@ -1094,11 +1247,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "scale-ai",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Scale AI",
@@ -1122,11 +1276,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "spidersilk",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "spiderSilk",
@@ -1150,11 +1305,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "taqa",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "TAQA",
@@ -1171,18 +1327,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: portal serves a human-verification challenge ('What code is in the image?')",
-   "scrape_status": "blocked",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "bot_protection"
   },
   {
    "seed_id": "tawazun-council",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Tawazun Council",
@@ -1199,18 +1356,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: 3 open roles (Strategy Affairs, Contract & Supplier Management); none data/AI",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "js_rendered"
   },
   {
    "seed_id": "tdra-telecommunications-and-digital-government-regulatory-authority",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "TDRA (Telecommunications and Digital Government Regulatory Authority)",
@@ -1218,27 +1376,34 @@
    "tier": 1,
    "is_agency": false,
    "kind": "careers_page",
-   "provider": null,
+   "provider": "html-list",
    "config": {
     "entry": {
      "name": "TDRA (Telecommunications and Digital Government Regulatory Authority)",
-     "careers_url": "https://careers.tdra.gov.ae/"
+     "careers_url": "https://careers.tdra.gov.ae/",
+     "html_list": {
+      "item": ".latest_jobs_box",
+      "title": "h2",
+      "location": "h4",
+      "link_pattern": "/uae/jobs/"
+     }
     },
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: search results load dynamically; no role list readable without a browser",
-   "scrape_status": null,
-   "verified_on": "2026-12-08",
-   "enabled": false,
+   "scrape_status": "reachable",
+   "verified_on": "2026-12-26",
+   "enabled": true,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "technology-innovation-institute-tii",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Technology Innovation Institute (TII)",
@@ -1262,11 +1427,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "zypl-ai",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "zypl.ai",
@@ -1274,27 +1440,33 @@
    "tier": 1,
    "is_agency": false,
    "kind": "careers_page",
-   "provider": null,
+   "provider": "html-list",
    "config": {
     "entry": {
      "name": "zypl.ai",
-     "careers_url": "https://zypl.ai/jobs"
+     "careers_url": "https://zypl.ai/jobs",
+     "html_list": {
+      "item": "a[href*=\"jobs/\"]",
+      "title": "h6",
+      "link_pattern": "./jobs/"
+     }
     },
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: page shows VP of Operations (Dubai, DIFC) and CFO (Worldwide); no data/ML title seen",
    "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
-   "enabled": false,
+   "verified_on": "2026-12-26",
+   "enabled": true,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "abu-dhabi-islamic-bank-adib",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Abu Dhabi Islamic Bank (ADIB)",
@@ -1318,11 +1490,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "accenture",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Accenture",
@@ -1352,11 +1525,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "adecco-uae-middle-east",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Adecco (UAE / Middle East)",
@@ -1370,7 +1544,6 @@
      "name": "Adecco (UAE / Middle East)",
      "careers_url": "https://www.adecco.com/en-ae/middle-east-jobs",
      "json_api": {
-      "careers_url": "https://www.adecco.com/en-ae/middle-east-jobs",
       "url": "https://www.adecco.com/api/data/jobs/summarized",
       "method": "POST",
       "body": {
@@ -1410,11 +1583,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "adnic-abu-dhabi-national-insurance",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "ADNIC (Abu Dhabi National Insurance)",
@@ -1438,11 +1612,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "airswift-uae",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Airswift (UAE)",
@@ -1454,9 +1629,8 @@
    "config": {
     "entry": {
      "name": "Airswift (UAE)",
-     "careers_url": "https://www.airswift.com/jobs?search=data&location=United+Arab+Emirates",
+     "careers_url": "https://www.airswift.com/jobs?location=United+Arab+Emirates",
      "html_list": {
-      "careers_url": "https://www.airswift.com/jobs?location=United+Arab+Emirates",
       "item": "article.c-card-job-item",
       "title": ".c-card-job-item__title a",
       "location": ".c-card-job-item__location",
@@ -1474,11 +1648,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "alaan",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Alaan",
@@ -1496,17 +1671,18 @@
    },
    "evidence": "unconfirmed: page shows 'Loading open roles...'; speculative applications via [contact address on site]",
    "scrape_status": null,
-   "verified_on": "2026-12-08",
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "js_rendered"
   },
   {
    "seed_id": "amazon-aws",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Amazon / AWS",
@@ -1534,11 +1710,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "antal-international-uae",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Antal International (UAE)",
@@ -1552,7 +1729,6 @@
      "name": "Antal International (UAE)",
      "careers_url": "https://www.antal.com/job-search",
      "json_api": {
-      "careers_url": "https://www.antal.com/job-search",
       "url": "https://www.antal.com/_sf/api/v1/jobs/search.json",
       "method": "POST",
       "body": {
@@ -1600,11 +1776,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "apple",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Apple",
@@ -1612,27 +1789,39 @@
    "tier": 2,
    "is_agency": false,
    "kind": "careers_page",
-   "provider": null,
+   "provider": "html-list",
    "config": {
     "entry": {
      "name": "Apple",
-     "careers_url": "https://jobs.apple.com/en-ae/search?location=united-arab-emirates-ARE"
+     "careers_url": "https://jobs.apple.com/en-ae/search?location=united-arab-emirates-ARE",
+     "html_list": {
+      "item": ".job-list-item",
+      "title": ".job-title-link h3 a",
+      "location": ".table--advanced-search__location-sub",
+      "date": ".job-posted-date",
+      "link_pattern": "/details/",
+      "pages": {
+       "param": "page",
+       "max": 5
+      }
+     }
     },
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: UAE-filtered search page loads (title 'Search Jobs - United Arab Emirates - Jobs at Apple (AE)'); roles not parsed",
-   "scrape_status": null,
-   "verified_on": "2026-12-08",
-   "enabled": false,
+   "scrape_status": "reachable",
+   "verified_on": "2026-12-26",
+   "enabled": true,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "axiom-recruit",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Axiom Recruit",
@@ -1645,25 +1834,24 @@
     "entry": {
      "name": "Axiom Recruit",
      "careers_url": "https://www.axiomrecruit.com/job-search/",
-     "html_list": {
-      "disabled_reason": "js_only_token: the job list is rendered in the browser from a gateway that needs a short-lived Bearer token the page issues; no public listing, feed or API readable zero-token (2026-12-09)"
-     }
+     "html_list": {}
     },
     "location_policy": "standard"
    },
    "evidence": "https://www.axiomrecruit.com/job-search/ - Staff AI Security Engineer, Architecture & Application Security (UAE, hybrid, ref 829625); Staff Offensive AI Security Engineer (UAE, hybrid); 8 roles total",
    "scrape_status": null,
-   "verified_on": "2026-12-08",
-   "enabled": true,
+   "verified_on": "2026-12-26",
+   "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "js_rendered"
   },
   {
    "seed_id": "bain-and-company",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Bain & Company",
@@ -1681,17 +1869,18 @@
    },
    "evidence": "unconfirmed: find-a-role page loads and references Dubai/Abu Dhabi offices; no role seen",
    "scrape_status": null,
-   "verified_on": "2026-12-08",
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "js_rendered"
   },
   {
    "seed_id": "binance",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Binance",
@@ -1715,11 +1904,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "bloomberg",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Bloomberg",
@@ -1731,23 +1921,24 @@
    "config": {
     "entry": {
      "name": "Bloomberg",
-     "careers_url": "https://bloomberg.avature.net/careers"
+     "careers_url": "https://bloomberg.avature.net/careers/SearchJobs/Dubai"
     },
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: Avature job list loads server-side; no Dubai data role seen in the first page",
    "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "verified_on": "2026-12-26",
    "enabled": true,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "boston-consulting-group-bcg",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Boston Consulting Group (BCG)",
@@ -1778,11 +1969,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "broadcom-incl-vmware",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Broadcom (incl. VMware)",
@@ -1812,11 +2004,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "bybit",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Bybit",
@@ -1840,11 +2033,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "capgemini",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Capgemini",
@@ -1878,18 +2072,19 @@
     "location_policy": "standard"
    },
    "evidence": "https://www.capgemini.com/careers/join-capgemini/job-search/?country_code=en-ae - Senior Agentic AI Solutions Specialist (Dubai); Microsoft and Databricks Practice Lead (Dubai)",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
-   "enabled": true,
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
+   "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "js_rendered"
   },
   {
    "seed_id": "careem-incl-careem-pay",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Careem (incl. Careem Pay)",
@@ -1913,11 +2108,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "charterhouse-middle-east",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Charterhouse (Middle East)",
@@ -1931,7 +2127,6 @@
      "name": "Charterhouse (Middle East)",
      "careers_url": "https://www.charterhouseme.ae/jobs",
      "html_list": {
-      "careers_url": "https://www.charterhouseme.ae/jobs",
       "item": "li.job-result-item",
       "title": ".job-title a",
       "location": ".results-job-location",
@@ -1949,11 +2144,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "check-point-software",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Check Point Software",
@@ -1977,11 +2173,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "checkout-com",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Checkout.com",
@@ -2005,11 +2202,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "cisco-incl-splunk",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Cisco (incl. Splunk)",
@@ -2039,11 +2237,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "citi-uae",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Citi UAE",
@@ -2067,11 +2266,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "cloudera",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Cloudera",
@@ -2095,17 +2295,18 @@
    },
    "evidence": "unconfirmed: tenant valid, 0 matches for 'United Arab Emirates' at check time",
    "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
-   "enabled": false,
+   "verified_on": "2026-12-26",
+   "enabled": true,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "cognite-abu-dhabi",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Cognite (Abu Dhabi)",
@@ -2129,11 +2330,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "cognizant",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Cognizant",
@@ -2151,17 +2353,18 @@
    },
    "evidence": "unconfirmed: search page loads; no UAE role parsed",
    "scrape_status": null,
-   "verified_on": "2026-12-08",
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "bot_protection"
   },
   {
    "seed_id": "commercial-bank-international-cbi",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Commercial Bank International (CBI)",
@@ -2178,18 +2381,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: careers page loads (title 'Careers | Commercial Bank International'), ATS and listings not identified",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "robots_disallowed"
   },
   {
    "seed_id": "commercial-bank-of-dubai-cbd",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Commercial Bank of Dubai (CBD)",
@@ -2206,18 +2410,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: apply page links to https://www.comeet.co/jobs/cbd/14.007 (loads, HTTP 200); did not enumerate titles (Comeet needs a token for its JSON API)",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "site_unreachable"
   },
   {
    "seed_id": "connectedstaf",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "ConnectedStaf",
@@ -2234,18 +2439,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: 16 jobs listed (AI Gen Engineer, AI Data Tester, Software Engineer) but all posted March 2026 (9 months old) and no location stated on the job pages",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "stale_listings"
   },
   {
    "seed_id": "crowdstrike",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "CrowdStrike",
@@ -2275,11 +2481,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "crypto-com",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Crypto.com",
@@ -2303,11 +2510,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "datadog",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Datadog",
@@ -2331,11 +2539,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "deliveroo-uae",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Deliveroo UAE",
@@ -2359,67 +2568,78 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "dell-technologies",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Dell Technologies",
    "sector": "telecom-tech",
    "tier": 2,
    "is_agency": false,
-   "kind": "ats_api",
-   "provider": "oraclecloud",
+   "kind": "json_api",
+   "provider": "json-api",
    "config": {
     "entry": {
      "name": "Dell Technologies",
-     "careers_url": "https://enterpriseplatform.dell.com/hcmUI/CandidateExperience/en/sites/careers"
+     "careers_url": "https://enterpriseplatform.dell.com/hcmUI/CandidateExperience/en/sites/careers",
+     "json_api": {
+      "url": "https://enterpriseplatform.dell.com/hcmRestApi/resources/latest/recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.workLocation,requisitionList.secondaryLocations&finder=findReqs;siteNumber=CX_1001,facetsList=LOCATIONS,limit=50,sortBy=POSTING_DATES_DESC,offset=0,keyword=%22United%20Arab%20Emirates%22",
+      "list": "items.0.requisitionList",
+      "title": "{Title}",
+      "link": "https://enterpriseplatform.dell.com/hcmUI/CandidateExperience/en/sites/careers/job/{Id}",
+      "location": "{PrimaryLocation}",
+      "date": "{PostedDate}"
+     }
     },
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: REST keyword 'Dubai' and 'United Arab Emirates' returned 0 at check time (475 total roles for keyword 'Data', mostly India)",
    "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "verified_on": "2026-12-26",
    "enabled": true,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "deloitte",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Deloitte",
    "sector": "telecom-tech",
    "tier": 2,
    "is_agency": false,
-   "kind": "careers_page",
-   "provider": null,
+   "kind": "ats_api",
+   "provider": "successfactors",
    "config": {
     "entry": {
      "name": "Deloitte",
-     "careers_url": "https://apply.deloitte.com/en_US/careers/SearchJobs?location=United+Arab+Emirates&sort=relevancy"
+     "careers_url": "https://applyglobal.deloitte.com/"
     },
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: search page loads; results not parsed in static HTML",
-   "scrape_status": null,
-   "verified_on": "2026-12-08",
-   "enabled": false,
+   "scrape_status": "reachable",
+   "verified_on": "2026-12-26",
+   "enabled": true,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "discovered-discovered-mena",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Discovered (Discovered MENA)",
@@ -2433,7 +2653,6 @@
      "name": "Discovered (Discovered MENA)",
      "careers_url": "https://www.discovered.ae/jobs",
      "html_list": {
-      "careers_url": "https://www.discovered.ae/jobs",
       "item": "li.job-result-item",
       "title": ".job-title a",
       "location": ".results-job-location",
@@ -2451,11 +2670,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "du-emirates-integrated-telecommunications",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "du (Emirates Integrated Telecommunications)",
@@ -2473,17 +2693,18 @@
    },
    "evidence": "unconfirmed: careers landing page opens but no job-search link or ATS exposed in static HTML; no role page seen",
    "scrape_status": null,
-   "verified_on": "2026-12-08",
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "robots_disallowed"
   },
   {
    "seed_id": "dubai-financial-market-dfm",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Dubai Financial Market (DFM)",
@@ -2500,18 +2721,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: page is a CV-submission form with no listed roles (areas named: Operations, Marketing, Administration)",
-   "scrape_status": "empty",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "no_job_list"
   },
   {
    "seed_id": "dubai-islamic-bank-dib",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Dubai Islamic Bank (DIB)",
@@ -2519,27 +2741,34 @@
    "tier": 2,
    "is_agency": false,
    "kind": "careers_page",
-   "provider": null,
+   "provider": "html-list",
    "config": {
     "entry": {
      "name": "Dubai Islamic Bank (DIB)",
-     "careers_url": "https://careers.dib.ae/"
+     "careers_url": "https://careers.dib.ae/",
+     "html_list": {
+      "item": ".latest_jobs_box",
+      "title": "h2",
+      "location": "h4",
+      "link_pattern": "/uae/jobs/"
+     }
     },
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: portal loads and lists UAE roles (e.g. 'Banking Operations Officer (UAE National)'); no data/AI title seen. Large bank with data functions",
    "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
-   "enabled": false,
+   "verified_on": "2026-12-26",
+   "enabled": true,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "dubizzle-group-bayut-dubizzle",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Dubizzle Group (Bayut, dubizzle)",
@@ -2563,11 +2792,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "dxc-technology",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "DXC Technology",
@@ -2597,11 +2827,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "e-and-etisalat",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "e& (Etisalat)",
@@ -2625,11 +2856,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "elastic",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Elastic",
@@ -2653,11 +2885,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "emirates-islamic",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Emirates Islamic",
@@ -2681,11 +2914,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "emirates-nbd",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Emirates NBD",
@@ -2709,39 +2943,41 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "endava",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Endava",
    "sector": "telecom-tech",
    "tier": 2,
    "is_agency": false,
-   "kind": "careers_page",
-   "provider": null,
+   "kind": "ats_api",
+   "provider": "smartrecruiters",
    "config": {
     "entry": {
      "name": "Endava",
-     "careers_url": "https://www.endava.com/careers"
+     "slug": "Endava"
     },
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: careers page loads; no UAE role seen",
-   "scrape_status": null,
-   "verified_on": "2026-12-08",
-   "enabled": false,
+   "scrape_status": "reachable",
+   "verified_on": "2026-12-26",
+   "enabled": true,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "epam-systems",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "EPAM Systems",
@@ -2759,17 +2995,18 @@
    },
    "evidence": "unconfirmed: jobs page loads (large HTML); one Dubai/UAE mention, no role parsed",
    "scrape_status": null,
-   "verified_on": "2026-12-08",
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "js_rendered"
   },
   {
    "seed_id": "ericsson",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Ericsson",
@@ -2794,11 +3031,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "eviden-atos",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Eviden (Atos)",
@@ -2810,23 +3048,24 @@
    "config": {
     "entry": {
      "name": "Eviden (Atos)",
-     "careers_url": "https://jobs.atos.net/search/?q=&locationsearch=United+Arab+Emirates"
+     "careers_url": "https://jobs.atos.net/search/?q=&locationsearch=AE"
     },
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: search page loads; location param may be ignored, no UAE role confirmed",
    "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "verified_on": "2026-12-26",
    "enabled": true,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "ey",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "EY",
@@ -2838,23 +3077,24 @@
    "config": {
     "entry": {
      "name": "EY",
-     "careers_url": "https://careers.ey.com/ey/search/?q=&locationsearch=United+Arab+Emirates"
+     "careers_url": "https://careers.ey.com/search/?q=&locationsearch=AE"
     },
     "location_policy": "standard"
    },
    "evidence": "https://careers.ey.com/ey/search/?q=data&locationsearch=United+Arab+Emirates - Data Engineer and Analytics Platform Manager - Assistant Director",
    "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "verified_on": "2026-12-26",
    "enabled": true,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "first-abu-dhabi-bank-fab",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "First Abu Dhabi Bank (FAB)",
@@ -2878,11 +3118,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "forsyth-barnes",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Forsyth Barnes",
@@ -2896,7 +3137,6 @@
      "name": "Forsyth Barnes",
      "careers_url": "https://www.forsythbarnes.com/jobs",
      "html_list": {
-      "careers_url": "https://www.forsythbarnes.com/jobs",
       "item": "li.job-card",
       "title": ".job-card__title",
       "link": "a.job-card__link",
@@ -2914,11 +3154,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "fortinet",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Fortinet",
@@ -2942,11 +3183,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "fuse-energy",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Fuse Energy",
@@ -2970,11 +3212,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "geidea",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Geidea",
@@ -2998,11 +3241,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "gig-gulf",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "GIG Gulf",
@@ -3019,18 +3263,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: Liferay careers page loads; no listings extracted",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "page_gone"
   },
   {
    "seed_id": "globant",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Globant",
@@ -3048,17 +3293,18 @@
    },
    "evidence": "unconfirmed: career portal loads ('Join our team'); no UAE role seen",
    "scrape_status": null,
-   "verified_on": "2026-12-08",
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "site_unreachable"
   },
   {
    "seed_id": "google-incl-google-cloud",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Google (incl. Google Cloud)",
@@ -3090,11 +3336,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "hays-middle-east",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Hays (Middle East)",
@@ -3111,18 +3358,19 @@
     "location_policy": "standard"
    },
    "evidence": "https://www.hays.ae/job-detail/head-of-ml-abu-dhabi_1027819 - Head of ML (Abu Dhabi)",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "robots_disallowed"
   },
   {
    "seed_id": "hcltech",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "HCLTech",
@@ -3139,18 +3387,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: search page loads (HTTP 200); no UAE role title parsed",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "robots_disallowed"
   },
   {
    "seed_id": "hewlett-packard-enterprise",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Hewlett Packard Enterprise",
@@ -3181,11 +3430,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "hsbc-uae",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "HSBC UAE",
@@ -3209,11 +3459,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "huawei-uae",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Huawei UAE",
@@ -3231,17 +3482,18 @@
    },
    "evidence": "unconfirmed: portal is a JS app (Chinese-language shell); no UAE role seen",
    "scrape_status": null,
-   "verified_on": "2026-12-08",
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "robots_disallowed"
   },
   {
    "seed_id": "ibm",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "IBM",
@@ -3259,17 +3511,18 @@
    },
    "evidence": "unconfirmed: search app is JS-rendered; UAE filter query string (field_keyword_05) not verifiable without JS",
    "scrape_status": null,
-   "verified_on": "2026-12-08",
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "js_rendered"
   },
   {
    "seed_id": "infosys",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Infosys",
@@ -3287,17 +3540,18 @@
    },
    "evidence": "unconfirmed: Angular SPA shell, no roles in static HTML",
    "scrape_status": null,
-   "verified_on": "2026-12-08",
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "robots_disallowed"
   },
   {
    "seed_id": "insurancemarket-ae",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "InsuranceMarket.ae",
@@ -3314,18 +3568,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: careers page loads, links to /careers/work-from-office/ (Dubai Motor City) and /careers/work-from-home/; insurtech with a tech team",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "no_job_list"
   },
   {
    "seed_id": "kingston-stanley-dubai",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Kingston Stanley (Dubai)",
@@ -3339,7 +3594,6 @@
      "name": "Kingston Stanley (Dubai)",
      "careers_url": "https://kingstonstanley.com/job-search/",
      "html_list": {
-      "careers_url": "https://kingstonstanley.com/job-search/",
       "item": ".bh-job-list > div > div",
       "title": "h2 a",
       "location": "> div > div:last-of-type",
@@ -3361,11 +3615,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "kpmg-lower-gulf",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "KPMG Lower Gulf",
@@ -3389,11 +3644,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "kraken",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Kraken",
@@ -3417,11 +3673,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "lean-technologies",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Lean Technologies",
@@ -3445,11 +3702,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "mamo",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Mamo",
@@ -3466,18 +3724,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: page loads ('Careers at Mamo'); roles and ATS not extracted",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "bot_protection"
   },
   {
    "seed_id": "manpower-uae-manpowergroup-experis",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Manpower UAE (ManpowerGroup / Experis)",
@@ -3491,7 +3750,6 @@
      "name": "Manpower UAE (ManpowerGroup / Experis)",
      "careers_url": "https://www.manpower.co.ae/en/search",
      "json_api": {
-      "careers_url": "https://www.manpower.co.ae/en/search",
       "url": "https://www.manpower.co.ae/api/services/SLJobs/searchjobs",
       "method": "POST",
       "body": {
@@ -3508,25 +3766,25 @@
       "title": "{jobTitle}",
       "link": "{jobURL}",
       "location": "{jobLocation}",
-      "date": "{publishfromDate}",
-      "disabled_reason": "robots_disallow: www.manpower.co.ae/robots.txt has a \"User-agent: *\" group with \"Disallow: /\" (the API itself answers publicly; not overridden, 2026-12-09)"
+      "date": "{publishfromDate}"
      }
     },
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: search page and API both opened and returned 0 jobs (Zero Results) at check time",
-   "scrape_status": "empty",
-   "verified_on": "2026-12-08",
-   "enabled": true,
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
+   "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "robots_disallowed"
   },
   {
    "seed_id": "mashreq",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Mashreq",
@@ -3550,11 +3808,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "mastercard",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Mastercard",
@@ -3584,11 +3843,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "mckinsey-and-company",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "McKinsey & Company",
@@ -3605,18 +3865,19 @@
     "location_policy": "standard"
    },
    "evidence": "https://www.mckinsey.com/careers/search-jobs - AI Solutions Analyst (Panorama) role page and Analytics Graduate Program seen in listing; office not verified as UAE",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "site_unreachable"
   },
   {
    "seed_id": "michael-page-uae",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Michael Page (UAE)",
@@ -3628,9 +3889,8 @@
    "config": {
     "entry": {
      "name": "Michael Page (UAE)",
-     "careers_url": "https://www.michaelpage.ae/jobs/technology/dubai",
+     "careers_url": "https://www.michaelpage.ae/jobs/technology/united-arab-emirates",
      "html_list": {
-      "careers_url": "https://www.michaelpage.ae/jobs/technology/united-arab-emirates",
       "item": "li.views-row",
       "title": ".job-title a",
       "location": ".job-location",
@@ -3652,11 +3912,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "microsoft",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Microsoft",
@@ -3681,11 +3942,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "mindfield-resources",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Mindfield Resources",
@@ -3718,11 +3980,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "mongodb",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "MongoDB",
@@ -3746,11 +4009,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "moody-s",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Moody's",
@@ -3774,11 +4038,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "mphasis",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Mphasis",
@@ -3796,17 +4061,18 @@
    },
    "evidence": "unconfirmed: careers home loads; applications go via RippleHire; no UAE role seen",
    "scrape_status": null,
-   "verified_on": "2026-12-08",
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "no_adapter"
   },
   {
    "seed_id": "nadia-global-nadia-middle-east",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "NADIA Global (NADIA Middle East)",
@@ -3820,7 +4086,6 @@
      "name": "NADIA Global (NADIA Middle East)",
      "careers_url": "https://nadia-me.com/public/search-jobs",
      "html_list": {
-      "careers_url": "https://nadia-me.com/public/search-jobs",
       "item": ".job-scroll-tmb",
       "title": "h5",
       "link": "a.secondary-btn",
@@ -3838,11 +4103,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "national-bank-of-fujairah-nbf",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "National Bank of Fujairah (NBF)",
@@ -3859,18 +4125,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: 'View all jobs' page loads with 4 category filters (Corporate Banking, Retail Banking, Operations, Head office support); no titles extracted",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
-   "enabled": true,
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
+   "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "robots_disallowed"
   },
   {
    "seed_id": "nokia",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Nokia",
@@ -3894,11 +4161,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "noon",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "noon",
@@ -3915,18 +4183,19 @@
     "location_policy": "standard"
    },
    "evidence": "https://joinnoon.com/jobs?search=machine+learning — Staff Machine Learning Engineer, Dubai, UAE (also ML Engineer 1 - UAE National listed by aggregators)",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "robots_disallowed"
   },
   {
    "seed_id": "ntt-data",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "NTT DATA",
@@ -3957,11 +4226,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "nvidia",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "NVIDIA",
@@ -3991,11 +4261,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "okx",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "OKX",
@@ -4019,11 +4290,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "oliver-wyman",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Oliver Wyman",
@@ -4054,11 +4326,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "oracle",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Oracle",
@@ -4082,11 +4355,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "palo-alto-networks",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Palo Alto Networks",
@@ -4116,11 +4390,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "property-finder",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Property Finder",
@@ -4144,11 +4419,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "purehealth-talentone",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "PureHealth (TalentOne)",
@@ -4172,11 +4448,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "pwc-middle-east",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "PwC Middle East",
@@ -4193,18 +4470,19 @@
     "location_policy": "standard"
    },
    "evidence": "https://www.pwc.com/m1/en/careers/experienced-jobs.html - AI Innovation & Venture - Manager - Dubai; AI Engineer Associate, Deals",
-   "scrape_status": "blocked",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "js_rendered"
   },
   {
    "seed_id": "qashio",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Qashio",
@@ -4228,11 +4506,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "rakbank",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "RAKBANK",
@@ -4256,11 +4535,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "red-hat",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Red Hat",
@@ -4290,11 +4570,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "s-and-p-global",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "S&P Global",
@@ -4324,11 +4605,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "salama-islamic-arab-insurance",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Salama Islamic Arab Insurance",
@@ -4345,18 +4627,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: careers page loads ('Careers | Salama Insurance'); no listings extracted",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "no_job_list"
   },
   {
    "seed_id": "salesforce-incl-informatica-tableau-mulesoft",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Salesforce (incl. Informatica, Tableau, MuleSoft)",
@@ -4386,11 +4669,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "salt-salt-recruitment",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Salt (Salt Recruitment)",
@@ -4402,9 +4686,8 @@
    "config": {
     "entry": {
      "name": "Salt (Salt Recruitment)",
-     "careers_url": "https://welovesalt.com/jobs?c=796",
+     "careers_url": "https://welovesalt.com/job-category/united-arab-emirates",
      "html_list": {
-      "careers_url": "https://welovesalt.com/job-category/united-arab-emirates",
       "item": "li.job-item",
       "title": ".job-item__title a",
       "location": ".highlights__item:first-of-type span",
@@ -4426,11 +4709,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "sap",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "SAP",
@@ -4448,17 +4732,18 @@
    },
    "evidence": "unconfirmed: new Next.js careers site; UAE filter parameter not verified; no role seen",
    "scrape_status": null,
-   "verified_on": "2026-12-08",
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "bot_protection"
   },
   {
    "seed_id": "sarwa",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Sarwa",
@@ -4470,7 +4755,7 @@
    "config": {
     "entry": {
      "name": "Sarwa",
-     "slug": "sarwa"
+     "careers_url": "https://careers.sarwa.co/"
     },
     "location_policy": "standard"
    },
@@ -4482,11 +4767,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "seha-abu-dhabi-health-services",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "SEHA (Abu Dhabi Health Services)",
@@ -4510,11 +4796,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "servicenow",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "ServiceNow",
@@ -4532,17 +4819,18 @@
    },
    "evidence": "unconfirmed: page loads (Avature-backed careers site); role list not parsed",
    "scrape_status": null,
-   "verified_on": "2026-12-08",
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "bot_protection"
   },
   {
    "seed_id": "smartworld",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Smartworld",
@@ -4559,18 +4847,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: careers page loads (WordPress); no data/AI role seen",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "no_job_list"
   },
   {
    "seed_id": "snowflake",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Snowflake",
@@ -4594,11 +4883,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "standard-chartered-uae",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Standard Chartered UAE",
@@ -4615,18 +4905,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: SuccessFactors job site loads (title 'Home Page'); UAE search result list not extracted. Bank runs large data/AI teams",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
-   "enabled": true,
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
+   "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "robots_disallowed"
   },
   {
    "seed_id": "sukoon-insurance-oman-insurance",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Sukoon Insurance (Oman Insurance)",
@@ -4643,18 +4934,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: iRecruitment visitor home loads ('iRecruitment Visitor Home Page'); no data titles extracted",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "no_adapter"
   },
   {
    "seed_id": "tabby",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Tabby",
@@ -4678,11 +4970,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "takaful-emarat",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Takaful Emarat",
@@ -4699,18 +4992,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: careers page loads ('Careers at Takaful Emarat | Jobs & Opportunities UAE')",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "no_job_list"
   },
   {
    "seed_id": "talabat-delivery-hero",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "talabat (Delivery Hero)",
@@ -4734,11 +5028,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "tamara",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Tamara",
@@ -4762,11 +5057,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "tasc-outsourcing-uae",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "TASC Outsourcing (UAE)",
@@ -4780,7 +5076,6 @@
      "name": "TASC Outsourcing (UAE)",
      "careers_url": "https://www.tascoutsourcing.com/en-ae/vacancies/",
      "json_api": {
-      "careers_url": "https://www.tascoutsourcing.com/en-ae/vacancies/",
       "url": "https://wp.tascoutsourcing.com/wp-json/tasc-jobs/v1/jobs?page=1&per_page=50&board=tasc_uae",
       "list": "jobs",
       "title": "{job_title}",
@@ -4808,11 +5103,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "tata-consultancy-services-tcs",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Tata Consultancy Services (TCS)",
@@ -4829,18 +5125,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: careers landing page only; job search lives on a separate iBegin portal not opened",
-   "scrape_status": "blocked",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "robots_disallowed"
   },
   {
    "seed_id": "tech-mahindra",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Tech Mahindra",
@@ -4858,17 +5155,18 @@
    },
    "evidence": "unconfirmed: portal home loads; no role seen",
    "scrape_status": null,
-   "verified_on": "2026-12-08",
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "no_job_list"
   },
   {
    "seed_id": "tether",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Tether",
@@ -4892,11 +5190,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "umatr-software-data-and-ai-recruiters",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "UMATR (Software, Data & AI recruiters)",
@@ -4913,18 +5212,19 @@
     "location_policy": "standard"
    },
    "evidence": "https://www.umatr.io/jobs/19-deployment-strategist-enterprise-ai/ - Deployment Strategist | Enterprise AI (Dubai, United Arab Emirates, permanent)",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "no_adapter"
   },
   {
    "seed_id": "virgin-mobile-uae-beyond-one",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Virgin Mobile UAE (Beyond ONE)",
@@ -4941,18 +5241,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: board lists 1 job at check time (Senior Manager Digital Acquisition, Mexico City); Virgin Mobile UAE roles (e.g. CVM Loyalty & Retention Manager, Dubai) appeared on this board in search results",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
-   "enabled": true,
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
+   "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "page_gone"
   },
   {
    "seed_id": "visa",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Visa",
@@ -4982,11 +5283,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "wipro",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Wipro",
@@ -5003,18 +5305,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: search page loads (HTTP 200); no UAE role title parsed",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "robots_disallowed"
   },
   {
    "seed_id": "yallacompare",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Yallacompare",
@@ -5031,18 +5334,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: careers page loads; fintech comparison platform, roles not extracted",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "no_job_list"
   },
   {
    "seed_id": "ziina",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Ziina",
@@ -5066,11 +5370,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "abb",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "ABB",
@@ -5101,11 +5406,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "accor",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Accor",
@@ -5113,27 +5419,38 @@
    "tier": 3,
    "is_agency": false,
    "kind": "careers_page",
-   "provider": null,
+   "provider": "html-list",
    "config": {
     "entry": {
      "name": "Accor",
-     "careers_url": "https://careers.accor.com/global/en"
+     "careers_url": "https://careers.accor.com/global/en/jobs?page=1&ln=Dubai&la=25.2048&lo=55.2708&lr=100&li=AE",
+     "html_list": {
+      "item": ".attrax-vacancy-tile",
+      "title": "a.attrax-vacancy-tile__title",
+      "location": ".attrax-vacancy-tile__location-freetext .attrax-vacancy-tile__item-value",
+      "link_pattern": "/en/job/",
+      "pages": {
+       "param": "page",
+       "max": 10
+      }
+     }
     },
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: careers site loads, roles not enumerated",
    "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
-   "enabled": false,
+   "verified_on": "2026-12-26",
+   "enabled": true,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "air-arabia",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Air Arabia",
@@ -5157,11 +5474,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "airbus",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Airbus",
@@ -5185,17 +5503,18 @@
    },
    "evidence": "unconfirmed: Workday cxs ag.wd3/Airbus answered; 'Dubai' search gave 1 hit 'Satair - Process & Performance Manager (Logistics)'",
    "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
-   "enabled": false,
+   "verified_on": "2026-12-26",
+   "enabled": true,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "al-futtaim-group",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Al-Futtaim Group",
@@ -5212,18 +5531,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: careers landing page only, no ATS markers or role titles",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "no_job_list"
   },
   {
    "seed_id": "alef-education",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Alef Education",
@@ -5240,18 +5560,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: page showed 0 openings, but department filters include Machine Learning Engineering and Product: Data Science",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "no_adapter"
   },
   {
    "seed_id": "alshaya-group",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Alshaya Group",
@@ -5259,27 +5580,38 @@
    "tier": 3,
    "is_agency": false,
    "kind": "careers_page",
-   "provider": null,
+   "provider": "html-list",
    "config": {
     "entry": {
      "name": "Alshaya Group",
-     "careers_url": "https://jobsearch.alshaya.com/cau/en/listing"
+     "careers_url": "https://jobsearch.alshaya.com/cau/en/filter/?location=uae",
+     "html_list": {
+      "item": "#search-results-content tr",
+      "title": "a.job-link",
+      "location": ".location",
+      "link_pattern": "/en/job/",
+      "pages": {
+       "param": "page",
+       "max": 10
+      }
+     }
     },
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: UAE listing loads (PageUp); IT/technology roles exist per search snippet 'Senior Proposition Manager Customer Technology UAE' on internaljobs.alshaya.com, no data title seen",
    "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
-   "enabled": false,
+   "verified_on": "2026-12-26",
+   "enabled": true,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "americana-restaurants",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Americana Restaurants",
@@ -5303,11 +5635,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "anghami-incl-osn",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Anghami (incl. OSN+)",
@@ -5324,18 +5657,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: 4 openings listed, only Dubai one is Senior Artist Partnerships & A&R Manager",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "robots_disallowed"
   },
   {
    "seed_id": "apparel-group",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Apparel Group",
@@ -5359,11 +5693,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "arada",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Arada",
@@ -5375,7 +5710,7 @@
    "config": {
     "entry": {
      "name": "Arada",
-     "slug": "careers.arada.com"
+     "careers_url": "https://careers.arada.com/"
     },
     "location_policy": "standard"
    },
@@ -5387,11 +5722,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "aramex",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Aramex",
@@ -5408,18 +5744,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: saw job category 'Digital & IT Jobs' at https://careers.aramex.com/ but search results not rendered in fetch",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
-   "enabled": true,
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
+   "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "robots_disallowed"
   },
   {
    "seed_id": "aster-dm-healthcare",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Aster DM Healthcare",
@@ -5443,11 +5780,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "binghatti",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Binghatti",
@@ -5464,18 +5802,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: page loads, no data/AI role seen",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "no_adapter"
   },
   {
    "seed_id": "boeing",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Boeing",
@@ -5505,11 +5844,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "borouge",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Borouge",
@@ -5533,11 +5873,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "bp",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "BP",
@@ -5561,17 +5902,18 @@
    },
    "evidence": "unconfirmed: Workday board linked from careers.bp.com; 'Dubai' probe returned 0 hits",
    "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
-   "enabled": false,
+   "verified_on": "2026-12-26",
+   "enabled": true,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "burjeel-holdings",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Burjeel Holdings",
@@ -5588,18 +5930,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: careers page loads, no ATS markers or roles",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "robots_disallowed"
   },
   {
    "seed_id": "chalhoub-group",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Chalhoub Group",
@@ -5611,7 +5954,7 @@
    "config": {
     "entry": {
      "name": "Chalhoub Group",
-     "slug": "careers.chalhoubgroup.com"
+     "careers_url": "https://careers.chalhoubgroup.com/"
     },
     "location_policy": "standard"
    },
@@ -5623,11 +5966,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "cleveland-clinic-abu-dhabi",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Cleveland Clinic Abu Dhabi",
@@ -5644,18 +5988,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: careers page loads; job search links to jobs.clevelandclinic.org; no data role seen",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "no_job_list"
   },
   {
    "seed_id": "damac-properties",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Damac Properties",
@@ -5679,11 +6024,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "danube-properties",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Danube Properties",
@@ -5700,18 +6046,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: job archive shows engineering/surveying roles, no data roles, listings appear years old",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "stale_listings"
   },
   {
    "seed_id": "dentsu",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Dentsu",
@@ -5741,11 +6088,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "dp-world",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "DP World",
@@ -5769,11 +6117,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "dubai-airports",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Dubai Airports",
@@ -5791,17 +6140,18 @@
    },
    "evidence": "unconfirmed: page loads (title 'Home | Dubai Airports') but no ATS markers or role titles in HTML",
    "scrape_status": null,
-   "verified_on": "2026-12-08",
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "robots_disallowed"
   },
   {
    "seed_id": "emaar-properties",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Emaar Properties",
@@ -5825,11 +6175,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "emirates-global-aluminium-ega",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Emirates Global Aluminium (EGA)",
@@ -5853,11 +6204,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "emirates-group",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Emirates Group",
@@ -5874,18 +6226,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: search results load via JS; saw job category filter 'Information Technology' at https://www.emiratesgroupcareers.com/search-and-apply/?jobcategory=Information%20Technology but no role titles",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "js_rendered"
   },
   {
    "seed_id": "etihad-airways",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Etihad Airways",
@@ -5909,11 +6262,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "fertiglobe",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Fertiglobe",
@@ -5930,18 +6284,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: SuccessFactors site loads, roles not enumerated",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
-   "enabled": true,
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
+   "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "robots_disallowed"
   },
   {
    "seed_id": "flydubai",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "flydubai",
@@ -5958,18 +6313,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: careers site loads (iCIMS) but no role titles retrieved",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "site_unreachable"
   },
   {
    "seed_id": "gems-education",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "GEMS Education",
@@ -5977,27 +6333,34 @@
    "tier": 3,
    "is_agency": false,
    "kind": "careers_page",
-   "provider": null,
+   "provider": "html-list",
    "config": {
     "entry": {
      "name": "GEMS Education",
-     "careers_url": "https://careers.gemseducation.com/"
+     "careers_url": "https://careers.gemseducation.com/",
+     "html_list": {
+      "item": ".latest_jobs_box",
+      "title": "h2",
+      "location": "h4",
+      "link_pattern": "/uae/jobs/"
+     }
     },
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: careers site loads, mostly teaching roles",
    "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
-   "enabled": false,
+   "verified_on": "2026-12-26",
+   "enabled": true,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "halliburton",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Halliburton",
@@ -6009,23 +6372,24 @@
    "config": {
     "entry": {
      "name": "Halliburton",
-     "careers_url": "https://jobs.halliburton.com/"
+     "careers_url": "https://jobs.halliburton.com/search/?q=&locationsearch=AE"
     },
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: jobs site loads (SuccessFactors apply), roles not enumerated",
    "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "verified_on": "2026-12-26",
    "enabled": true,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "hilton",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Hilton",
@@ -6049,11 +6413,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "honeywell",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Honeywell",
@@ -6077,11 +6442,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "jumeirah-group",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Jumeirah Group",
@@ -6098,18 +6464,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: careers page loads, no ATS markers or roles",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "robots_disallowed"
   },
   {
    "seed_id": "kitopi",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Kitopi",
@@ -6126,18 +6493,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: careers page lists departments only (Product and Tech, Growth, Supply Chain...), no job titles",
-   "scrape_status": "empty",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "no_job_list"
   },
   {
    "seed_id": "l-oreal",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "L'Oreal",
@@ -6161,11 +6529,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "landmark-group",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Landmark Group",
@@ -6183,17 +6552,18 @@
    },
    "evidence": "unconfirmed: page loads but title is generic and no role titles in HTML",
    "scrape_status": null,
-   "verified_on": "2026-12-08",
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "js_rendered"
   },
   {
    "seed_id": "leonardo",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Leonardo",
@@ -6210,18 +6580,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: careers page loads, no ATS markers or roles",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "no_adapter"
   },
   {
    "seed_id": "lockheed-martin",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Lockheed Martin",
@@ -6238,18 +6609,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: redirects via ext_redir.pl; Eightfold markers seen; roles not enumerated",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "bot_protection"
   },
   {
    "seed_id": "majid-al-futtaim",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Majid Al Futtaim",
@@ -6273,11 +6645,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "marriott-international",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Marriott International",
@@ -6301,11 +6674,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "mars",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Mars",
@@ -6336,11 +6710,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "mbc-group",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "MBC Group",
@@ -6364,11 +6739,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "mediclinic-middle-east",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Mediclinic Middle East",
@@ -6392,11 +6768,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "miral",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Miral",
@@ -6420,11 +6797,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "mondelez-international",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Mondelez International",
@@ -6442,17 +6820,18 @@
    },
    "evidence": "unconfirmed: page loads, no ATS markers or roles in HTML",
    "scrape_status": null,
-   "verified_on": "2026-12-08",
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "js_rendered"
   },
   {
    "seed_id": "namshi",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Namshi",
@@ -6476,11 +6855,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "nestle",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Nestle",
@@ -6497,18 +6877,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: careers landing page loads, job search page https://www.nestle.com/jobs/search-jobs returned 403",
-   "scrape_status": "blocked",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "robots_disallowed"
   },
   {
    "seed_id": "nmc-healthcare",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "NMC Healthcare",
@@ -6532,11 +6913,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "nyu-abu-dhabi",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "NYU Abu Dhabi",
@@ -6553,18 +6935,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: careers page loads, no role titles",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "robots_disallowed"
   },
   {
    "seed_id": "pepsico",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "PepsiCo",
@@ -6581,18 +6964,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: iCIMS portal loads, role titles not enumerated",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "login_required"
   },
   {
    "seed_id": "procter-and-gamble",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Procter & Gamble",
@@ -6623,11 +7007,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "publicis-groupe",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Publicis Groupe",
@@ -6644,18 +7029,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: iCIMS portal loads, roles not enumerated",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "site_unreachable"
   },
   {
    "seed_id": "rolls-royce",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Rolls-Royce",
@@ -6672,18 +7058,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: careers site loads, no ATS markers or roles",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "robots_disallowed"
   },
   {
    "seed_id": "schneider-electric",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Schneider Electric",
@@ -6700,18 +7087,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: careers site loads; page also references Taleo tenant schneiderele; roles not enumerated",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "site_unreachable"
   },
   {
    "seed_id": "shell",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Shell",
@@ -6735,45 +7123,47 @@
    },
    "evidence": "unconfirmed: Workday cxs shell.wd3/ShellCareers answers (3 hits for 'Dubai', none data)",
    "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
-   "enabled": false,
+   "verified_on": "2026-12-26",
+   "enabled": true,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "siemens",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Siemens",
    "sector": "corporates",
    "tier": 3,
    "is_agency": false,
-   "kind": "careers_page",
-   "provider": null,
+   "kind": "ats_api",
+   "provider": "avature",
    "config": {
     "entry": {
      "name": "Siemens",
-     "careers_url": "https://jobs.siemens.com/careers"
+     "careers_url": "https://jobs.siemens.com/en_US/externaljobs/SearchJobs/United%20Arab%20Emirates"
     },
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: careers marketplace loads, roles not enumerated",
    "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
-   "enabled": false,
+   "verified_on": "2026-12-26",
+   "enabled": true,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "siemens-energy",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Siemens Energy",
@@ -6781,27 +7171,34 @@
    "tier": 3,
    "is_agency": false,
    "kind": "careers_page",
-   "provider": null,
+   "provider": "html-list",
    "config": {
     "entry": {
      "name": "Siemens Energy",
-     "careers_url": "https://jobs.siemens-energy.com/"
+     "careers_url": "https://jobs.omterra.com/en_US/jobs/Jobs/United%20Arab%20Emirates",
+     "html_list": {
+      "item": "article",
+      "title": "h3 a",
+      "location": ".article__header__text__location",
+      "link_pattern": "/FolderDetail/"
+     }
     },
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: URL redirects to https://jobs.omterra.com/en_US/jobs titled 'Omterra - Careers Marketplace'; roles not enumerated",
    "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
-   "enabled": false,
+   "verified_on": "2026-12-26",
+   "enabled": true,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "slb",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "SLB",
@@ -6818,18 +7215,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: careers site loads, roles not enumerated",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "js_rendered"
   },
   {
    "seed_id": "sobha-realty",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Sobha Realty",
@@ -6846,18 +7244,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: page links https://sobharealty-careers.peoplestrong.com/job/detail/Req860 (non-data role)",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "bot_protection"
   },
   {
    "seed_id": "sorbonne-university-abu-dhabi",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Sorbonne University Abu Dhabi",
@@ -6865,27 +7264,39 @@
    "tier": 3,
    "is_agency": false,
    "kind": "careers_page",
-   "provider": null,
+   "provider": "html-list",
    "config": {
     "entry": {
      "name": "Sorbonne University Abu Dhabi",
-     "careers_url": "https://www.sorbonne.ae/careers"
+     "careers_url": "https://www.sorbonne.ae/careers",
+     "html_list": {
+      "urls": [
+       "https://www.sorbonne.ae/careers/administrative-vacancies",
+       "https://www.sorbonne.ae/careers/research-vacancies",
+       "https://www.sorbonne.ae/careers/faculty-vacancies"
+      ],
+      "item": ".col-6 > a",
+      "title": "h3",
+      "location": "p:last-of-type",
+      "link_pattern": "/vacancies/"
+     }
     },
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: careers page loads, no role titles",
    "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
-   "enabled": false,
+   "verified_on": "2026-12-26",
+   "enabled": true,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "taaleem",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Taaleem",
@@ -6893,27 +7304,34 @@
    "tier": 3,
    "is_agency": false,
    "kind": "careers_page",
-   "provider": null,
+   "provider": "html-list",
    "config": {
     "entry": {
      "name": "Taaleem",
-     "careers_url": "https://careers.taaleem.ae/"
+     "careers_url": "https://careers.taaleem.ae/",
+     "html_list": {
+      "item": ".latest_jobs_box",
+      "title": "h2",
+      "location": "h4",
+      "link_pattern": "/uae/jobs/"
+     }
     },
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: Talentera-hosted careers site loads, mostly school roles",
    "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
-   "enabled": false,
+   "verified_on": "2026-12-26",
+   "enabled": true,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "thales",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Thales",
@@ -6944,11 +7362,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "the-coca-cola-company-middle-east-al-ahlia",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "The Coca-Cola Company (Middle East / Al Ahlia)",
@@ -6972,17 +7391,18 @@
    },
    "evidence": "unconfirmed: careers.coca-colacompany.com redirects to Workday board; Dubai role 'Manager Quality and Food Safety Middle East' seen only in a search snippet",
    "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
-   "enabled": false,
+   "verified_on": "2026-12-26",
+   "enabled": true,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "totalenergies",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "TotalEnergies",
@@ -6999,18 +7419,19 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: Avature portal (totalenergies.avature.net) referenced, roles not enumerated",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "no_adapter"
   },
   {
    "seed_id": "uae-university",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "UAE University",
@@ -7027,18 +7448,19 @@
     "location_policy": "standard"
    },
    "evidence": "https://jobs.uaeu.ac.ae/Postings/PostingDetails/4839 — 'Assistant/Associate/Full Professor in Bioinformatics and Health Data Science' (from search snippet; portal home page fetched OK)",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "site_unreachable"
   },
   {
    "seed_id": "unilever",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Unilever",
@@ -7062,17 +7484,18 @@
    },
    "evidence": "unconfirmed: Workday site confirmed from page; probe for 'Dubai' returned 0",
    "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
-   "enabled": false,
+   "verified_on": "2026-12-26",
+   "enabled": true,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "university-of-dubai",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "University of Dubai",
@@ -7080,27 +7503,38 @@
    "tier": 3,
    "is_agency": false,
    "kind": "careers_page",
-   "provider": null,
+   "provider": "html-list",
    "config": {
     "entry": {
      "name": "University of Dubai",
-     "careers_url": "https://career.ud.ac.ae/jobs"
+     "careers_url": "https://career.ud.ac.ae/jobs",
+     "html_list": {
+      "item": "a.udc-job",
+      "title": "b",
+      "location": ".row:last-of-type span:first-of-type",
+      "link_pattern": "/jobs/",
+      "pages": {
+       "param": "page",
+       "max": 3
+      }
+     }
     },
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: portal loads; search snippet mentioned an AI/machine learning faculty posting at Dubai Business School, not seen in fetched HTML",
    "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
-   "enabled": false,
+   "verified_on": "2026-12-26",
+   "enabled": true,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "warner-bros-discovery",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "Warner Bros. Discovery",
@@ -7131,11 +7565,12 @@
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": null
   },
   {
    "seed_id": "wpp",
-   "seed_version": "2026-12-08",
+   "seed_version": "2026-12-26",
    "scope": "seed",
    "region": "uae",
    "name": "WPP",
@@ -7152,14 +7587,15 @@
     "location_policy": "standard"
    },
    "evidence": "unconfirmed: careers page loads, no ATS markers or roles",
-   "scrape_status": "reachable",
-   "verified_on": "2026-12-08",
+   "scrape_status": null,
+   "verified_on": "2026-12-26",
    "enabled": false,
    "user_modified": false,
    "retired": false,
    "last_ok_at": null,
    "fail_count": 0,
-   "job_family": null
+   "job_family": null,
+   "status_reason": "js_rendered"
   }
  ]
 }

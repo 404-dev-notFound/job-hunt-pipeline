@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from jhp.sources.seed_import import ImportResult, import_seed, load_seed_file
 
-SEEDS = Path(__file__).resolve().parents[3] / "seeds" / "uae" / "2026-12-08" / "sources.json"
+SEEDS = Path(__file__).resolve().parents[3] / "seeds" / "uae" / "2026-12-26" / "sources.json"
 
 
 def _row(seed_id: str, **over: Any) -> dict[str, Any]:
@@ -180,3 +180,14 @@ def test_the_seeds_reason_reaches_a_source_that_was_never_scanned_but_not_a_scan
 def test_an_unknown_reason_is_rejected(sqlite_db: Any) -> None:
     with pytest.raises(ValueError, match="status_reason"):
         import_seed(sqlite_db, _doc(_row("acme", status_reason="because")))
+
+
+def test_a_source_the_seed_switches_off_says_why_instead_of_its_last_scan(sqlite_db: Any) -> None:
+    import_seed(sqlite_db, _doc(_row("acme"), _row("mine")))
+    for seed_id, chosen in (("acme", 0), ("mine", 1)):
+        _set(sqlite_db, seed_id, last_ok_at="2026-12-26T07:00:00Z", scrape_status="reachable", user_modified=chosen)
+    off = dict(enabled=False, scrape_status=None, status_reason="robots_disallowed")
+    import_seed(sqlite_db, _doc(_row("acme", **off), _row("mine", **off)))
+    rows = _all(sqlite_db)
+    assert [rows["acme"][k] for k in ("enabled", "scrape_status", "status_reason")] == [0, None, "robots_disallowed"]
+    assert [rows["mine"][k] for k in ("enabled", "scrape_status", "status_reason")] == [1, "reachable", None], "the user switched it on"

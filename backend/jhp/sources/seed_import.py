@@ -101,7 +101,7 @@ def _wanted_owned(current: tuple[Any, ...], seed: tuple[Any, ...], *, user_modif
     if user_modified:
         return (*seed[:3], enabled) if current[1] is None and seed[1] is not None else current
     switched_off_by_app = not enabled and fails >= AUTO_DISABLE_AFTER
-    if switched_off_by_app and seed[:3] == current[:3]:
+    if switched_off_by_app and seed[3] and seed[:3] == current[:3]:
         return current
     return seed
 
@@ -140,8 +140,9 @@ def import_seed(conn: Connection, doc: Any, log: Callable[[str], None] = lambda 
             wanted_owned = _wanted_owned(current_owned, seed_owned, user_modified=bool(user_modified), fails=fails or 0)
             starts_afresh = wanted_owned[:3] != current_owned[:3]
             never_scanned = last_ok_at is None and not fails
+            kept_off_by_seed = not row["enabled"] and not wanted_owned[3] and not user_modified
             health = (old_status, old_reason, fails)
-            if starts_afresh or never_scanned:
+            if starts_afresh or never_scanned or kept_off_by_seed:
                 health = (row["scrape_status"], row["status_reason"], 0)
             if (wanted_descriptive, wanted_owned, health) == (current_descriptive, current_owned, (old_status, old_reason, fails)) and not retired:
                 unchanged += 1

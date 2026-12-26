@@ -47,24 +47,13 @@ class JsonSeedLoader:
                           ats=r.get("provider"), is_agency=bool(r.get("is_agency"))) for r in rows]
 
 
-def shipped_enabled(path: Path | None = None) -> dict[str, bool]:
-    """{seed id: switched on in the shipped seed?}; empty without a readable seed."""
-    seed = path if path is not None else find_seed_file()
-    if seed is None:
-        return {}
-    try:
-        return {row["seed_id"]: bool(row["enabled"]) for row in load_seed_file(seed)["sources"]}
-    except (OSError, ValueError, KeyError, TypeError):
-        return {}
-
-
 def import_default_seed(engine: Engine, path: Path | None = None) -> ImportResult | None:
     """Import the shipped seed (idempotent; the user's choices win). None when there is no seed or it is unreadable."""
     seed = path if path is not None else find_seed_file()
     if seed is None:
         log.info("no seed file found; no seed sources imported")
         return None
-    recovered = recover(engine, shipped_enabled(seed))
+    recovered = recover(engine)
     if recovered.enabled:
         log.info("%d source(s) an older version had switched off for a passing problem are on again", len(recovered.enabled))
     raw = engine.raw_connection()
