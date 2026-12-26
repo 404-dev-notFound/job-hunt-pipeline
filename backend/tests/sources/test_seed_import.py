@@ -18,6 +18,7 @@ def _row(seed_id: str, **over: Any) -> dict[str, Any]:
         "tier": 2, "is_agency": False, "kind": "ats_api", "provider": "greenhouse", "config": {"entry": {"name": seed_id, "slug": seed_id}, "location_policy": "standard"},
         "evidence": "https://jobs.example.com", "scrape_status": "reachable", "verified_on": "2026-12-08", "enabled": True,
         "user_modified": False, "retired": False, "last_ok_at": None, "fail_count": 0, "job_family": None,
+        "status_reason": None,
     }
     return {**base, **over}
 
@@ -125,3 +126,57 @@ def test_an_unversioned_or_mismatched_doc_is_rejected(sqlite_db: Any) -> None:
     for broken in ({**doc, "seed_version": "latest"}, {**doc, "region": "UAE!"}, {"sources": []}, {**copy.deepcopy(doc), "sources": "x"}):
         with pytest.raises(ValueError):
             import_seed(sqlite_db, broken)
+
+
+OTHER = {"entry": {"name": "acme", "slug": "acme-new"}, "location_policy": "standard"}
+
+
+def _set(db: Any, seed_id: str, **values: Any) -> None:
+    db.execute(f"UPDATE sources SET {', '.join(f'{k} = ?' for k in values)} WHERE seed_id = ?", (*values.values(), seed_id))
+
+
+def test_a_source_the_app_switched_off_stays_off_until_the_seed_corrects_it(sqlite_db: Any) -> None:
+    import_seed(sqlite_db, _doc(_row("acme")))
+    off = dict(enabled=0, fail_count=5, scrape_status="slug_gone", status_reason="auto_disabled")
+    _set(sqlite_db, "acme", **off)
+    assert import_seed(sqlite_db, _doc(_row("acme"))).unchanged == 1
+    import_seed(sqlite_db, _doc(_row("acme", evidence="https://new.example.com")))
+    got = _all(sqlite_db)["acme"]
+    assert {k: got[k] for k in off} == off and got["evidence"] == "https://new.example.com"
+    import_seed(sqlite_db, _doc(_row("acme", config=OTHER)))
+    got = _all(sqlite_db)["acme"]
+    assert (got["enabled"], got["fail_count"], got["scrape_status"], got["status_reason"]) == (1, 0, "reachable", None)
+    assert json.loads(got["config"]) == OTHER
+
+
+def test_a_corrected_entry_is_tried_at_once_even_if_the_old_one_was_waiting_for_a_retry(sqlite_db: Any) -> None:
+    import_seed(sqlite_db, _doc(_row("acme")))
+    _set(sqlite_db, "acme", fail_count=7, scrape_status="timeout", status_reason="retry_scheduled", next_retry_at="2099-01-01T00:00:00Z")
+    import_seed(sqlite_db, _doc(_row("acme", config=OTHER)))
+    got = _all(sqlite_db)["acme"]
+    assert (got["enabled"], got["fail_count"], got["next_retry_at"], got["status_reason"]) == (1, 0, None, None)
+
+
+@pytest.mark.parametrize("enabled", [0, 1])
+def test_a_source_without_an_adapter_gets_one_and_the_users_switch_still_wins(sqlite_db: Any, enabled: int) -> None:
+    old = {"entry": {"name": "acme", "careers_url": "https://jobs.example.com/"}, "location_policy": "standard"}
+    import_seed(sqlite_db, _doc(_row("acme", provider=None, kind="careers_page", enabled=False, config=old, status_reason="no_adapter")))
+    _set(sqlite_db, "acme", enabled=enabled, user_modified=1)
+    import_seed(sqlite_db, _doc(_row("acme", config=OTHER)))
+    got = _all(sqlite_db)["acme"]
+    assert (got["provider"], got["enabled"], got["user_modified"], got["status_reason"]) == ("greenhouse", enabled, 1, None)
+
+
+def test_the_seeds_reason_reaches_a_source_that_was_never_scanned_but_not_a_scanned_one(sqlite_db: Any) -> None:
+    import_seed(sqlite_db, _doc(_row("acme"), _row("beta")))
+    _set(sqlite_db, "beta", last_ok_at="2026-12-09T09:00:00Z", scrape_status="empty", status_reason="no_openings")
+    changed = dict(scrape_status=None, status_reason="js_rendered")
+    import_seed(sqlite_db, _doc(_row("acme", **changed), _row("beta", **changed)))
+    rows = _all(sqlite_db)
+    assert (rows["acme"]["scrape_status"], rows["acme"]["status_reason"]) == (None, "js_rendered")
+    assert (rows["beta"]["scrape_status"], rows["beta"]["status_reason"]) == ("empty", "no_openings")
+
+
+def test_an_unknown_reason_is_rejected(sqlite_db: Any) -> None:
+    with pytest.raises(ValueError, match="status_reason"):
+        import_seed(sqlite_db, _doc(_row("acme", status_reason="because")))

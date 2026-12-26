@@ -10,7 +10,8 @@ from contracts.models import parse_scanner_line
 from jhp.sources.scan_step import SourceScanStage
 from jhp.sources.scanner_client import ScannerError
 from jhp.sources.sinks import InboxSink, NetworkLogSink
-from jhp.sources.store import AUTO_DISABLE_AFTER, SourcesStore
+from jhp.sources.health import AUTO_DISABLE_AFTER, is_outage
+from jhp.sources.store import SourcesStore
 
 FIXTURE_LINES = [json.loads(line) for line in
                  (Path(__file__).resolve().parents[2] / "contracts" / "fixtures" / "scanner_stream.ndjson").read_text("utf-8").splitlines() if line.strip()]
@@ -21,8 +22,8 @@ def job_line(source_id, url="https://jobs.example.com/acme/openings/1042"):
     return parse_scanner_line(json.dumps({**base, "source_id": source_id, "job": {**base["job"], "url": url}}))
 
 
-def result(source_id, status, count=1):
-    return parse_scanner_line(json.dumps({"type": "source_result", "source_id": source_id, "status": status, "count": count, "elapsed_ms": 10}))
+def result(source_id, status, count=1, elapsed_ms=900):
+    return parse_scanner_line(json.dumps({"type": "source_result", "source_id": source_id, "status": status, "count": count, "elapsed_ms": elapsed_ms}))
 
 
 def net(host="jobs.example.com"):
@@ -100,11 +101,11 @@ def test_rate_limited_sources_are_not_failures_but_broken_ones_are_counted_and_l
 def test_a_source_that_keeps_failing_is_switched_off_with_the_reason_in_the_event_log(engine):
     bad = add_source(engine, "bad")
     for run in range(AUTO_DISABLE_AFTER):
-        stage(engine, Scripted([result(bad, "server", 0)])).run(run)
+        stage(engine, Scripted([result(bad, "slug_gone", 0)])).run(run)
     with engine.connect() as conn:
         assert conn.execute(select(tables.sources.c.enabled).where(tables.sources.c.id == bad)).scalar() == 0
         meta = conn.execute(select(tables.event_log.c.meta).where(tables.event_log.c.action == "source.auto_disabled")).scalar()
-    assert json.loads(meta)["status"] == "server"
+    assert json.loads(meta)["status"] == "slug_gone"
     quiet = Scripted([])
     assert stage(engine, quiet).run(99).notes == ("scan: no enabled sources",) and quiet.requests == []
 
@@ -180,3 +181,56 @@ def test_sources_that_were_not_read_to_the_end_are_named(engine):
     summary = stage(engine, Scripted([result(i, "partial") for i in ids])).run(1)
     assert summary.notes == ("scan: 6 source(s) list more postings than were read (Employer 0, Employer 1, Employer 2, Employer 3 and 2 more)",)
     assert (summary.sources_ok, summary.sources_failed) == (6, 0)
+
+
+def fail_counts(engine):
+    with engine.connect() as conn:
+        return dict(conn.execute(select(tables.sources.c.name, tables.sources.c.fail_count)).all())
+
+
+def test_an_outage_is_not_held_against_any_source_and_is_named_in_the_run_note(engine):
+    """The shape of a real night: 148 sources, 62 answered, 78 timeouts, 4 network errors, 3 unreadable robots.txt, 1 gone."""
+    ids = [add_source(engine, f"s{n}", fail_count=4 if n >= 140 else 0) for n in range(148)]
+    statuses = ["reachable"] * 62 + ["timeout"] * 78 + ["network"] * 4 + ["robots_disallowed"] * 3 + ["slug_gone"]
+    summary = stage(engine, Scripted([result(i, s) for i, s in zip(ids, statuses, strict=True)])).run(4)
+    assert (summary.sources_ok, summary.sources_failed) == (62, 86)
+    assert any("86 source(s) failed together" in note for note in summary.notes)
+    counts = fail_counts(engine)
+    assert all(counts[f"s{n}"] == (4 if n >= 140 else 0) for n in range(148))
+    with engine.connect() as conn:
+        assert conn.execute(select(func.count()).select_from(tables.sources).where(tables.sources.c.enabled == 0)).scalar() == 0
+        assert len(json.loads(conn.execute(select(tables.scan_cycles.c.sources_failed)).scalar())) == 86, "the cycle still tells"
+
+
+def test_the_usual_dozen_of_broken_sources_is_not_an_outage(engine):
+    ids = [add_source(engine, f"s{n}") for n in range(148)]
+    statuses = ["reachable"] * 136 + ["timeout"] * 2 + ["network"] * 2 + ["robots_disallowed"] * 4 + ["slug_gone"] * 3 + ["blocked"]
+    summary = stage(engine, Scripted([result(i, s) for i, s in zip(ids, statuses, strict=True)])).run(5)
+    assert not any("failed together" in note for note in summary.notes) and sum(fail_counts(engine).values()) == 12
+
+
+@pytest.mark.parametrize(("statuses", "outage"), [
+    ([], False), (["network"], False), (["network"] * 2, False), (["network"] * 3, True), (["timeout"] * 3 + ["reachable"] * 7, True),
+    (["timeout"] * 3 + ["reachable"] * 8, False), (["server"] * 9, False), (["slug_gone"] * 9, False)])
+def test_what_counts_as_an_outage(statuses, outage):
+    assert is_outage(statuses) is outage
+
+
+def test_a_source_the_budget_never_reached_did_not_fail(engine):
+    ids = [add_source(engine, f"s{n}", fail_count=2) for n in range(4)]
+    lines = [result(ids[0], "reachable")] + [result(i, "timeout", 0, elapsed_ms=0) for i in ids[1:]]
+    summary = stage(engine, Scripted(lines)).run(6)
+    assert fail_counts(engine) == {"s0": 0, "s1": 2, "s2": 2, "s3": 2} and summary.sources_failed == 3
+    assert summary.notes == ("scan: no time left for 3 source(s), they are read in the next run",)
+
+
+def test_failures_seen_before_the_scanner_died_are_still_recorded(engine):
+    a, b = add_source(engine, "a"), add_source(engine, "b")
+    with pytest.raises(ScannerError):
+        stage(engine, Scripted([result(a, "slug_gone"), result(b, "reachable")], ScannerError("gone"))).run(7)
+    assert fail_counts(engine) == {"a": 1, "b": 0}
+
+
+def test_a_permanent_switch_off_is_named_in_the_run_note(engine):
+    bad = add_source(engine, "bad", fail_count=AUTO_DISABLE_AFTER - 1)
+    assert any("1 source(s) switched off" in note for note in stage(engine, Scripted([result(bad, "slug_gone")])).run(8).notes)

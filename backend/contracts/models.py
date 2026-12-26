@@ -812,6 +812,15 @@ SourceStatus = Literal[
 ]
 
 
+# Why a source brings nothing (or not everything). The first group is written by the scan step, the second comes with the
+# seed for sources that are not scanned; `robots_disallowed` can be both.
+SourceReason = Literal[
+    "no_openings", "no_recent_postings", "more_than_read", "rate_limited", "retry_scheduled", "auto_disabled",
+    "robots_disallowed", "js_rendered", "bot_protection", "login_required", "site_unreachable", "page_gone", "no_job_list",
+    "no_adapter", "no_local_openings", "board_too_large", "stale_listings",
+]
+
+
 LocationPolicy = Literal["standard", "remote_ok_if_region_allows"]
 
 

@@ -88,7 +88,7 @@ def test_an_auto_disabled_source_stays_off_across_restarts(engine):
     store = SourcesStore(engine)
     target = next(s for s in store.list() if s.enabled and s.provider)
     for _ in range(AUTO_DISABLE_AFTER):
-        store.record_result(target.id, "network")
+        store.record_result(target.id, "slug_gone")
     assert not store.get(target.id).enabled
     before = _events(engine)
     for _ in range(3):  # every api and worker start imports the seed again
