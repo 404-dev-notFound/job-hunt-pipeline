@@ -14,7 +14,7 @@
 //     rss:
 //       url: https://www.example.com/careers/feed/   # default careers_url
 //       location_regex: 'Location:\s*([A-Za-z ,]+)'  # optional, over the item text
-//       pages: { param: paged, start: 2, max: 5 }     # optional
+//       pages: { param: paged, start: 2 }     # optional; `max` lowers the page cap
 //       allow_hosts: [ats.example.org]
 //       budget_ms: 60000
 //       min_host_interval_ms: 1000
@@ -33,13 +33,11 @@ import { stripTags, firstElement, elementBlocks, unwrapCdata, asciiLower } from 
 import { htmlToText } from './_html-to-text.mjs';
 import {
   assertSourceUrl, resolveJobUrl, requestOpts, allowHostsOf, buildJob, parseDateLoose, pacedCtx,
-  sharedHostPacer, hostIntervalMs, createBudget, budgetMs, assertRobotsAllowed, MAX_JOBS_PER_SOURCE,
+  sharedHostPacer, hostIntervalMs, createBudget, budgetMs, assertRobotsAllowed, MAX_JOBS_PER_SOURCE, MAX_PAGES_CAP,
 } from './_generic-source.mjs';
 import { markTruncated } from '../lib/board-truncation.mjs';
 
 const ID = 'rss';
-const DEFAULT_MAX_PAGES = 5;
-const MAX_PAGES_CAP = 20;
 const RETRY_POLICY = { retries: 2 };
 const MAX_ITEMS_PER_PAGE = 2_000;
 
@@ -64,7 +62,7 @@ export function resolveRssConfig(entry) {
     paging = {
       param: p.param,
       start: Number.isInteger(p.start) && p.start >= 0 ? p.start : 2,
-      max: Math.min(Number.isInteger(p.max) && p.max > 0 ? p.max : DEFAULT_MAX_PAGES, MAX_PAGES_CAP),
+      max: Math.min(Number.isInteger(p.max) && p.max > 0 ? p.max : MAX_PAGES_CAP, MAX_PAGES_CAP),
     };
   }
   return {

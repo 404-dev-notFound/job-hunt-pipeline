@@ -10,6 +10,7 @@
 // allowlist.
 
 import { htmlToText } from './_html-to-text.mjs';
+import { fetchJsonWithRetry, WHOLE_BOARD_OPTS } from './_http.mjs';
 
 const RECRUITEE_HOST_RE = /^[a-z0-9][a-z0-9-]*\.recruitee\.com$/;
 
@@ -61,9 +62,6 @@ function entryLanguage(entry) {
   return LANGUAGE_RE.test(language) ? language : null;
 }
 
-// Scanner patch: the feed carries every description in one answer, which passes the default 2 MB on larger boards.
-const MAX_FEED_BYTES = 8 * 1024 * 1024;
-
 /** @type {Provider} */
 export default {
   id: 'recruitee',
@@ -77,7 +75,7 @@ export default {
     const apiUrl = resolveApiUrl(entry);
     if (!apiUrl) throw new Error(`recruitee: cannot derive API URL for ${entry.name}`);
     assertRecruiteeUrl(apiUrl);
-    const json = await ctx.fetchJson(apiUrl, { redirect: 'error', maxBytes: MAX_FEED_BYTES });
+    const json = await fetchJsonWithRetry(ctx, apiUrl, { redirect: 'error', ...WHOLE_BOARD_OPTS });
     return parseRecruiteeResponse(json, entry.name, {
       allLanguages: ctx?.dedupIncludeLanguage === true,
       preferredLanguageRank: typeof ctx?.preferredLanguageRank === 'function' ? ctx.preferredLanguageRank : null,

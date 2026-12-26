@@ -7,9 +7,9 @@ the NDJSON stream:
   * `net` lines are relayed to `network_log` (host only) through the NetLogSink;
   * `source_result` lines update the source's health (`jhp.sources.health`: 429 is not a failure, a passing problem is
     retried later, only a permanent one switches the source off). Failures are held back until the scan is over: when many
-    sources failed together it was our own connection, and none is counted. A source the scan had no time left for is not a
-    failure of that source either. Only the first result of a source that was in the request counts: the scanner handles
-    hostile pages, so it must not be able to switch off other sources;
+    sources failed together it was our own connection, and none is counted. A source the scan never got to is left alone.
+    Only the first result of a source that was in the request counts: the scanner handles hostile pages, so it must not be
+    able to switch off other sources;
   * the cycle (sources total/ok/failed, postings not seen in an earlier scan) is written to `scan_cycles`.
 The scanner being unreachable raises; the pipeline records the step as failed and the run goes on.
 Posting text from the scanner is hostile data: nothing here reads it, WP3's ingest guard does.
@@ -32,12 +32,13 @@ from jhp.sources.store import SourcesStore
 log = logging.getLogger("jhp.sources")
 MAX_SOURCES_PER_SCAN = 1000
 NAMED_SOURCES = 4
-NOT_STARTED_MS = 50  # a "timeout" this fast, without any answer: the scan budget was used up before the source was asked
+SCAN_BUDGET_S = 1200  # whole boards at one request per second and host: long enough for every seeded source
+NOT_REACHED = frozenset({"run-budget", "host-budget"})  # the scan ran out before the source: nothing is known about it
 
 
 class SourceScanStage:
     def __init__(self, scanner: ScannerClient, store: SourcesStore, sink: PostingSink, netlog: NetLogSink | None = None,
-                 budget_s: int = 600, since_days: int = 3, prepare: Callable[[], object] | None = None) -> None:
+                 budget_s: int = SCAN_BUDGET_S, since_days: int = 3, prepare: Callable[[], object] | None = None) -> None:
         self.scanner, self.store, self.sink, self.netlog = scanner, store, sink, netlog
         self.prepare = prepare  # runs before each scan (e.g. apply the wizard's source choices)
         self.budget_s, self.since_days = budget_s, since_days
@@ -55,7 +56,8 @@ class SourceScanStage:
         postings = new = skipped = ok = rate_limited = 0
         awaited = set(labels)
         failures: list[SourceResultLine] = []
-        cut_short: list[int] = []
+        cut_short: list[SourceResultLine] = []
+        not_reached: list[int] = []
         health_notes: tuple[str, ...] = ()
         try:
             for line in self.scanner.scan(request):
@@ -69,53 +71,61 @@ class SourceScanStage:
                         skipped += 1
                         continue
                     awaited.remove(line.source_id)
+                    if line.pages_read == 0 and line.truncation_reason in NOT_REACHED:
+                        not_reached.append(line.source_id)
+                        continue
+                    if line.status == "partial" or line.truncated:
+                        cut_short.append(line)
                     if is_failure(line.status):
                         failures.append(line)
                         continue
                     self.store.record_result(line.source_id, line.status, line.count)
                     ok, rate_limited = ok + (line.status not in NOT_A_FAILURE), rate_limited + (line.status in NOT_A_FAILURE)
-                    if line.status == "partial":
-                        cut_short.append(line.source_id)
         finally:
             health_notes = self._record_failures(failures, ok + rate_limited)
             failed = [{"source_id": str(line.source_id), "status": line.status} for line in failures]
             self.store.finish_cycle(cycle, ok + rate_limited, failed, new)
-        notes = health_notes + self._notes(rate_limited, [names[source_id] for source_id in cut_short], new)
+        notes = health_notes + self._notes(rate_limited, [self._cut_label(names[line.source_id], line) for line in cut_short],
+                                           [names[source_id][:40] for source_id in not_reached], new)
         return ScanSummary(sources_ok=ok + rate_limited, sources_failed=len(failures), postings=postings, skipped_lines=skipped, notes=notes)
 
     def _record_failures(self, failures: list[SourceResultLine], answered: int) -> tuple[str, ...]:
         """Apply the failures of a finished scan to the sources, unless they were ours. Returns what to say about it."""
-        asked = [line for line in failures if not self._not_started(line)]
-        outage = is_outage(["reachable"] * answered + [line.status for line in asked])
+        outage = is_outage(["reachable"] * answered + [line.status for line in failures])
         switched_off = 0
-        for line in asked:
+        for line in failures:
             outcome = self.store.record_result(line.source_id, line.status, counted=not outage)
             if outcome is not None and outcome.auto_disabled:
                 switched_off += 1
                 log.warning("source disabled after repeated failures", extra={"source_id": line.source_id, "status": line.status})
         notes = []
         if outage:
-            notes.append(f"scan: {len(asked)} source(s) failed together, which looks like a problem with the internet connection here; "
+            notes.append(f"scan: {len(failures)} source(s) failed together, which looks like a problem with the internet connection here; "
                          "not counted against them")
-        if len(asked) < len(failures):
-            notes.append(f"scan: no time left for {len(failures) - len(asked)} source(s), they are read in the next run")
         if switched_off:
             notes.append(f"scan: {switched_off} source(s) switched off after repeated failures (see Sources for the reason)")
         return tuple(notes)
 
     @staticmethod
-    def _not_started(line: SourceResultLine) -> bool:
-        return line.status == "timeout" and line.http_status is None and line.elapsed_ms < NOT_STARTED_MS
+    def _cut_label(name: str, line: SourceResultLine) -> str:
+        if line.truncation_reason is None:
+            return name[:40]
+        return f"{name[:40]}: {line.postings_found} read, {line.truncation_reason}"
 
     @staticmethod
-    def _notes(rate_limited: int, cut_short: list[str], new: int) -> tuple[str, ...]:
+    def _named(labels: list[str]) -> str:
+        more = f" and {len(labels) - NAMED_SOURCES} more" if len(labels) > NAMED_SOURCES else ""
+        return ", ".join(labels[:NAMED_SOURCES]) + more
+
+    @classmethod
+    def _notes(cls, rate_limited: int, cut_short: list[str], not_reached: list[str], new: int) -> tuple[str, ...]:
         notes = []
         if rate_limited:
             notes.append(f"scan: {rate_limited} source(s) rate limited, will retry next run")
         if cut_short:
-            named = ", ".join(name[:40] for name in cut_short[:NAMED_SOURCES])
-            more = f" and {len(cut_short) - NAMED_SOURCES} more" if len(cut_short) > NAMED_SOURCES else ""
-            notes.append(f"scan: {len(cut_short)} source(s) list more postings than were read ({named}{more})")
+            notes.append(f"scan: {len(cut_short)} source(s) list more postings than were read ({cls._named(cut_short)})")
+        if not_reached:
+            notes.append(f"scan: ran out of time or requests before {len(not_reached)} source(s) ({cls._named(not_reached)})")
         if new >= MAX_POSTINGS_PER_SCAN:
             notes.append(f"scan: stopped at {MAX_POSTINGS_PER_SCAN} new postings, the rest is read in the next run")
         return tuple(notes)

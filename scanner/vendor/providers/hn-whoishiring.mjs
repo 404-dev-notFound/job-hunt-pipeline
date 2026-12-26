@@ -276,6 +276,7 @@ export function createHnProvider({ robotsGate = robotsAllows, pacer = sharedHost
       const jobs = [];
       const seenUrl = new Set();
       let stop = 'complete';
+      let longThread = false;
       for (let n = 0; n < threads.length && stop === 'complete'; n++) {
         if (n > 0 && budget.exceeded()) { stop = 'budget'; break; }
         let item;
@@ -287,6 +288,7 @@ export function createHnProvider({ robotsGate = robotsAllows, pacer = sharedHost
           stop = 'fetch-error';
           break;
         }
+        if (Array.isArray(item?.children) && item.children.length > MAX_COMMENTS_PER_THREAD) longThread = true;
         const children = Array.isArray(item?.children) ? item.children.slice(0, MAX_COMMENTS_PER_THREAD) : [];
         for (const child of children) {
           const job = parseHnPost(child, { roleFocus: cfg.roleFocus, entryName: cfg.name });
@@ -302,6 +304,7 @@ export function createHnProvider({ robotsGate = robotsAllows, pacer = sharedHost
           if (jobs.length >= MAX_JOBS_PER_SOURCE) { stop = 'cap'; break; }
         }
       }
+      if (stop === 'complete' && longThread) stop = 'cap';
       if (stop !== 'complete') markTruncated(jobs, stop, { fetched: jobs.length });
       return jobs;
     },

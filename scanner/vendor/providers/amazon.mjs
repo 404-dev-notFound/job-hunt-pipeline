@@ -1,6 +1,8 @@
 // Derived from career-ops (c) Santiago Fernández de Valderrama, MIT. Adapted for the scanner sidecar; see vendor/VENDOR.md.
 // @ts-check
 /** @typedef {import('./_types.js').Provider} Provider */
+import { fetchJsonWithRetry } from './_http.mjs';
+import { markTruncated } from '../lib/board-truncation.mjs';
 
 // Amazon / AWS provider — hits the public amazon.jobs search JSON API.
 // Auto-detects from a careers_url on `amazon.jobs`; the whole board is one
@@ -124,7 +126,14 @@ export default {
     let ended = false; // set only by a natural end of the board
     for (let page = 0; page < maxPages; page++) {
       const url = buildQuery(entry, page * PAGE_SIZE);
-      const json = /** @type {any} */ (await ctx.fetchJson(url, { redirect: 'error' }));
+      /** @type {any} */
+      let json;
+      try {
+        json = await fetchJsonWithRetry(ctx, url, { redirect: 'error' });
+      } catch (err) {
+        if (page === 0) throw err;
+        return markTruncated(jobs, 'fetch-error', { fetched: jobs.length }); // keep the pages already read
+      }
       // amazon.jobs refuses a request in-band: HTTP 200 with an `error` string and
       // `jobs: null` ("Result limit cannot be greater than 100, ..."). Read as an
       // empty page, that ended the walk as if the board had run out. A page is

@@ -47,3 +47,14 @@ refuses a posting whose page URL has no key (`rejected`, reason `invalid_url`) a
   (decided in code), an optional `verification` block, and a `strengths` list that may be empty. The model still answers
   with `Evaluation`; rows stored before this change stay readable.
 - `rubric_v2` marks rows scored under these rules. Jobs whose latest evaluation is older are evaluated once more.
+
+## Reading whole boards (scanner)
+
+- `ScanSource.max_pages` is optional and defaults to null: read the whole board. It used to default to 3, and most
+  providers take a page limit as a quick probe, so every paged board was cut at three pages, mostly without a word. Only
+  `detect_source` still sends a number.
+- `SourceResultLine` gains `truncated` (bool), `truncation_reason` (string or null), `pages_read` and `postings_found`.
+  All have defaults, so an older line still parses. `count` is unchanged: the postings sent, after the `since_days` filter.
+  `postings_found` is what the board lists. The reasons are listed in `scanner/README.md`.
+- `status` is `empty` only when the board lists nothing. A board with postings that are all older than `since_days` is now
+  `reachable` with `count` 0.

@@ -13,7 +13,7 @@
 //     so a 3xx can never move a request onto a private address.
 //   - Per request: 15 s timeout and a 5 MB body cap (an entry's own
 //     `timeout_ms` / `max_response_mb` still win, lib/entry-*.mjs).
-//   - Per source: a time budget (default 60 s) checked between requests, and
+//   - Per source: a time budget (default 180 s) checked between requests, and
 //     an absolute page ceiling in each provider.
 //   - Per host: one request at a time and at least `min_host_interval_ms`
 //     (default 1000 ms) between two requests to the same host, across every
@@ -34,14 +34,16 @@ import { sleep } from './_http.mjs';
 
 export const SOURCE_TIMEOUT_MS = 15_000;
 export const SOURCE_MAX_BYTES = 5 * 1024 * 1024;
-export const DEFAULT_BUDGET_MS = 60_000;
+export const DEFAULT_BUDGET_MS = 180_000;
 export const MAX_BUDGET_MS = 180_000;
 export const DEFAULT_HOST_INTERVAL_MS = 1_000;
 export const MAX_HOST_INTERVAL_MS = 10_000;
 export const TITLE_MAX = 200;
 export const LOCATION_MAX = 160;
 export const COMPANY_MAX = 120;
-export const MAX_JOBS_PER_SOURCE = 2_000;
+export const MAX_JOBS_PER_SOURCE = 5_000;
+// Pages one listing may be walked. An entry's own `pages.max` can only lower it; the scan's request budget still applies.
+export const MAX_PAGES_CAP = 100;
 
 const INVISIBLE_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f­​-‏‪-‮⁠-⁤⁦-⁩﻿]/g;
 

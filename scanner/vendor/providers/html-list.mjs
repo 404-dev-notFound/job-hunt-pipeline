@@ -21,9 +21,9 @@
 //       link_pattern: /job-detail/    # posting-link signal (empty vs broken)
 //       empty_text: Found 0 jobs      # optional "no jobs" marker
 //       urls: [...]                   # optional, max 5; default [careers_url]
-//       pages: { param: page, start: 2, max: 5 }       # or { template: https://.../page/{page} }
+//       pages: { param: page, start: 2 }   # or { template: https://.../page/{page} }; optional `max` lowers the page cap
 //       allow_hosts: [ats.example.org]  # extra hosts a job link may point to
-//       budget_ms: 60000              # per-source time budget (max 180000)
+//       budget_ms: 180000             # per-source time budget (max 180000)
 //       min_host_interval_ms: 1000    # per-host politeness (>= 1000)
 //
 // Selectors are the subset providers/_html-select.mjs supports (no new HTML
@@ -47,14 +47,13 @@ import { fetchTextWithRetry } from './_http.mjs';
 import { parseHtml, parseSelector, selectAll, selectOne, textOf, attrOf } from './_html-select.mjs';
 import {
   assertSourceUrl, resolveJobUrl, requestOpts, allowHostsOf, buildJob, parseDateLoose, pacedCtx,
-  sharedHostPacer, hostIntervalMs, createBudget, budgetMs, assertRobotsAllowed, MAX_JOBS_PER_SOURCE,
+  sharedHostPacer, hostIntervalMs, createBudget, budgetMs, assertRobotsAllowed, MAX_JOBS_PER_SOURCE, MAX_PAGES_CAP,
 } from './_generic-source.mjs';
 import { markTruncated } from '../lib/board-truncation.mjs';
 
 const ID = 'html-list';
 const MAX_URLS = 5;
-const DEFAULT_MAX_PAGES = 5;
-const MAX_PAGES_CAP = 20;
+const MAX_CARDS_PER_PAGE = 1_000;
 const RETRY_POLICY = { retries: 2 };
 
 function configError(entry, why) {
@@ -91,7 +90,7 @@ export function resolveHtmlListConfig(entry) {
   const pages = cfg.pages && typeof cfg.pages === 'object' ? cfg.pages : null;
   let paging = null;
   if (pages) {
-    const max = Number.isInteger(pages.max) && pages.max > 0 ? Math.min(pages.max, MAX_PAGES_CAP) : DEFAULT_MAX_PAGES;
+    const max = Number.isInteger(pages.max) && pages.max > 0 ? Math.min(pages.max, MAX_PAGES_CAP) : MAX_PAGES_CAP;
     const start = Number.isInteger(pages.start) && pages.start >= 0 ? pages.start : 2;
     if (typeof pages.template === 'string') {
       if (!pages.template.includes('{page}')) throw configError(entry, 'html_list.pages.template must contain {page}');
@@ -147,7 +146,7 @@ export function parseListingPage(html, cfg, pageUrl = cfg.base) {
   const items = [];
   // Scanner patch: at most 1000 cards (a listing page shows tens; nested unclosed cards would otherwise be quadratic).
   const allCards = selectAll(root, cfg.item);
-  const cards = allCards.slice(0, 1000);
+  const cards = allCards.slice(0, MAX_CARDS_PER_PAGE);
   for (const card of cards) {
     const titleEl = selectOne(card, cfg.title);
     const linkEl = selectOne(card, cfg.link) ?? titleEl;
@@ -206,6 +205,7 @@ export function createHtmlListProvider({ robotsGate = robotsAllows, pacer = shar
       outer:
       for (const base of cfg.urls) {
         const maxPages = Math.min(pageCap, cfg.paging ? cfg.paging.max : 1);
+        const seenInWalk = new Set(); // a second listing URL may start with postings the first one already gave
         for (let n = 0; n < maxPages; n++) {
           if (n > 0 || jobs.length > 0 || base !== cfg.urls[0]) {
             if (budget.exceeded()) { stop = 'budget'; break outer; }
@@ -229,20 +229,21 @@ export function createHtmlListProvider({ robotsGate = robotsAllows, pacer = shar
             if (cfg.linkPattern && !page.hasPostingLinks) continue outer;
             throw new Error(`${ID}: ${cfg.name}: item selector matched no item on ${url} (${page.cardCount} cards, posting links ${page.hasPostingLinks ? 'present' : 'absent'}); the page markup changed or the config is wrong`);
           }
-          let fresh = 0;
+          if (page.cardCount > MAX_CARDS_PER_PAGE) stop = 'cap';
+          const before = seenInWalk.size;
           for (const job of page.items) {
+            seenInWalk.add(job.url);
             if (seen.has(job.url)) continue;
             seen.add(job.url);
             jobs.push(job);
-            fresh++;
             if (jobs.length >= MAX_JOBS_PER_SOURCE) { stop = 'cap'; break outer; }
           }
-          if (fresh === 0) break; // the site served a page we already read
+          if (seenInWalk.size === before) break; // the site served a page we already read
           if (cfg.paging && n === maxPages - 1 && !probing && maxPages > 1) stop = 'cap';
         }
       }
       if (stop !== 'complete') {
-        if (stop === 'cap') console.error(`⚠️  ${ID}: ${cfg.name}: stopped at the page cap with ${jobs.length} postings; raise html_list.pages.max if the board is longer`);
+        if (stop === 'cap') console.error(`⚠️  ${ID}: ${cfg.name}: stopped at its page limit with ${jobs.length} postings; the board may have more`);
         if (stop === 'budget') console.error(`⚠️  ${ID}: ${cfg.name}: per-source time budget (${cfg.budgetMs} ms) spent; kept ${jobs.length} postings`);
         markTruncated(jobs, stop, { fetched: jobs.length });
       }

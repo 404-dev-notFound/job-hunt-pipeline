@@ -404,7 +404,6 @@ companies:
         start: 1
         step: 1
         size: 10
-        max: 12
   - name: Dubai Holding
     sector: government, corporates
     tier: 1
@@ -711,7 +710,6 @@ companies:
         start: 1
         step: 1
         size: 10
-        max: 8
   - name: Mubadala Investment Company
     sector: government
     tier: 1
@@ -822,7 +820,6 @@ companies:
         start: 1
         step: 1
         size: 10
-        max: 12
   - name: Ruya AI
     sector: internet-startups
     tier: 1
@@ -1055,7 +1052,6 @@ companies:
         start: 0
         step: 10
         size: 10
-        max: 15
     verified_on: '2026-12-08'
     source_names:
       - Adecco (UAE / Middle East)
@@ -1199,7 +1195,6 @@ companies:
         start: 0
         step: 50
         size: 50
-        max: 4
     verified_on: '2026-12-08'
     source_names:
       - Antal International (UAE)
@@ -1227,7 +1222,6 @@ companies:
       link_pattern: /details/
       pages:
         param: page
-        max: 5
   - name: Axiom Recruit
     type: agency
     specialism: digital assets, fintech, AI and AI-security engineering (founded in Dubai)
@@ -1403,7 +1397,6 @@ companies:
         start: 1
         step: 1
         size: 50
-        max: 4
     verified_on: '2026-12-26'
     source_names:
       - Capgemini
@@ -2355,7 +2348,6 @@ companies:
       pages:
         param: sf_paged
         start: 2
-        max: 10
     verified_on: '2026-12-08'
     source_names:
       - Kingston Stanley (Dubai)
@@ -2561,7 +2553,6 @@ companies:
       pages:
         param: page
         start: 1
-        max: 5
     verified_on: '2026-12-08'
     source_names:
       - Michael Page (UAE)
@@ -2613,7 +2604,6 @@ companies:
       pages:
         param: paged
         start: 2
-        max: 5
     verified_on: '2026-12-08'
     source_names:
       - Mindfield Resources
@@ -3032,7 +3022,6 @@ companies:
       pages:
         template: https://welovesalt.com/job-category/united-arab-emirates/page/{page}
         start: 2
-        max: 10
     verified_on: '2026-12-08'
     source_names:
       - Salt (Salt Recruitment)
@@ -3272,7 +3261,6 @@ companies:
         start: 1
         step: 1
         size: 50
-        max: 6
     verified_on: '2026-12-08'
     source_names:
       - TASC Outsourcing (UAE)
@@ -3486,7 +3474,6 @@ companies:
       link_pattern: /en/job/
       pages:
         param: page
-        max: 10
   - name: Air Arabia
     sector: corporates
     tier: 3
@@ -3575,7 +3562,6 @@ companies:
       link_pattern: /en/job/
       pages:
         param: page
-        max: 10
   - name: Americana Restaurants
     sector: corporates
     tier: 3
@@ -4656,7 +4642,6 @@ companies:
       link_pattern: /jobs/
       pages:
         param: page
-        max: 3
   - name: Warner Bros. Discovery
     sector: corporates
     tier: 3

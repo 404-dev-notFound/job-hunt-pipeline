@@ -613,8 +613,7 @@
        "path": "pageNo",
        "start": 1,
        "step": 1,
-       "size": 10,
-       "max": 12
+       "size": 10
       }
      }
     },
@@ -1045,8 +1044,7 @@
        "path": "page",
        "start": 1,
        "step": 1,
-       "size": 10,
-       "max": 8
+       "size": 10
       }
      }
     },
@@ -1203,8 +1201,7 @@
        "path": "pageNo",
        "start": 1,
        "step": 1,
-       "size": 10,
-       "max": 12
+       "size": 10
       }
      }
     },
@@ -1568,8 +1565,7 @@
        "path": "range",
        "start": 0,
        "step": 10,
-       "size": 10,
-       "max": 15
+       "size": 10
       }
      }
     },
@@ -1761,8 +1757,7 @@
        "path": "job_search.offset",
        "start": 0,
        "step": 50,
-       "size": 50,
-       "max": 4
+       "size": 50
       }
      }
     },
@@ -1801,8 +1796,7 @@
       "date": ".job-posted-date",
       "link_pattern": "/details/",
       "pages": {
-       "param": "page",
-       "max": 5
+       "param": "page"
       }
      }
     },
@@ -2064,8 +2058,7 @@
        "path": "page",
        "start": 1,
        "step": 1,
-       "size": 50,
-       "max": 4
+       "size": 50
       }
      }
     },
@@ -3600,8 +3593,7 @@
       "link_pattern": "/jobs/",
       "pages": {
        "param": "sf_paged",
-       "start": 2,
-       "max": 10
+       "start": 2
       }
      }
     },
@@ -3897,8 +3889,7 @@
       "link_pattern": "/job-detail/",
       "pages": {
        "param": "page",
-       "start": 1,
-       "max": 5
+       "start": 1
       }
      }
     },
@@ -3965,8 +3956,7 @@
       "location_regex": "Location:\\s*([A-Za-z][A-Za-z ,/-]{1,40}?)(?:\\s+(?:Our|The|About|Your|Role|Client)\\b|[.|]|$)",
       "pages": {
        "param": "paged",
-       "start": 2,
-       "max": 5
+       "start": 2
       }
      }
     },
@@ -4694,8 +4684,7 @@
       "link_pattern": "/jobs/",
       "pages": {
        "template": "https://welovesalt.com/job-category/united-arab-emirates/page/{page}",
-       "start": 2,
-       "max": 10
+       "start": 2
       }
      }
     },
@@ -5088,8 +5077,7 @@
        "path": "page",
        "start": 1,
        "step": 1,
-       "size": 50,
-       "max": 6
+       "size": 50
       }
      }
     },
@@ -5430,8 +5418,7 @@
       "location": ".attrax-vacancy-tile__location-freetext .attrax-vacancy-tile__item-value",
       "link_pattern": "/en/job/",
       "pages": {
-       "param": "page",
-       "max": 10
+       "param": "page"
       }
      }
     },
@@ -5591,8 +5578,7 @@
       "location": ".location",
       "link_pattern": "/en/job/",
       "pages": {
-       "param": "page",
-       "max": 10
+       "param": "page"
       }
      }
     },
@@ -7514,8 +7500,7 @@
       "location": ".row:last-of-type span:first-of-type",
       "link_pattern": "/jobs/",
       "pages": {
-       "param": "page",
-       "max": 3
+       "param": "page"
       }
      }
     },

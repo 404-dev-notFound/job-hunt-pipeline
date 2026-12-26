@@ -145,6 +145,8 @@ Details: [docs/threat-model.md](docs/threat-model.md). To report a problem priva
 - The full automated test uses a pretend AI and a pretend job scanner. Real providers and real job sites can behave differently.
 - The included employer list covers the United Arab Emirates only (241 entries; 162 are switched on, the rest cannot be read automatically or safely).
   Elsewhere, add careers pages, RSS feeds or single links yourself.
+- A run reads each job board to its end and adds the postings of the last 3 days (and those without a date). It asks a site at
+  most once per second and stops after 20 minutes, so a very long board can be cut short. The run note then names it.
 - LinkedIn, Indeed and similar sites are not scanned. The optional tools for them can break those sites' rules; read
   their warnings in [extension/README.md](extension/README.md) and [contrib/README.md](contrib/README.md).
 - A PDF or Word CV is rebuilt with a simple built-in layout. Only a LaTeX CV keeps your own design. The usual resume

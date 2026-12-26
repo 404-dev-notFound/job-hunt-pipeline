@@ -419,6 +419,8 @@ export default {
     // endpoints' orderings together (duplicated or skipped postings).
     let api = 'v2';
     let rateLimited = false;
+    let pageFailed = false;
+    let ended = false; // the board ran out on its own
 
     for (let page = 0; page < maxPages; page++) {
       const start = page * PAGE_SIZE;
@@ -484,6 +486,9 @@ export default {
           // already collected and say the board is partial — never silently.
           rateLimited = true;
           break;
+        } else if (all.length > 0) {
+          pageFailed = true; // keep the pages already read
+          break;
         } else {
           throw err;
         }
@@ -511,11 +516,13 @@ export default {
       //   - once we have paged past `count` there is nothing left to ask for.
       // `count` alone is not enough: it is the pre-filter total on some
       // tenants, so a short page has to win.
-      if (positions.length === 0 || positions.length < PAGE_SIZE) break;
-      if (total !== null && start + PAGE_SIZE >= total) break;
+      if (positions.length === 0 || positions.length < PAGE_SIZE) { ended = true; break; }
+      if (total !== null && start + PAGE_SIZE >= total) { ended = true; break; }
     }
 
-    if (rateLimited) {
+    if (pageFailed) {
+      /** @type {any} */ (all).truncated = { reason: 'fetch-error', fetched: all.length, ...(total === null ? {} : { total }) };
+    } else if (rateLimited) {
       console.error(`⚠️  eightfold: ${entry.name} stopped early on HTTP 429 (${all.length}${total === null ? '' : ` of ${total}`} jobs) — the board is partial, not empty`);
       // Tagged on the array, as workday.mjs (workdayTruncated) and
       // adp-workforcenow.mjs (adpTruncated) do, so a caller can tell this
@@ -527,6 +534,8 @@ export default {
       // as a rate limit does (2,000 of 2,083 on a real tenant), and a caller
       // that cannot see the stderr line must still be able to tell.
       /** @type {any} */ (all).eightfoldTruncated = true;
+    } else if (!probeLimited && !ended) {
+      /** @type {any} */ (all).truncated = { reason: 'page-cap', fetched: all.length };
     }
 
     return all;

@@ -24,16 +24,18 @@
 //       company: '{client}'                               # optional; default the entry name
 //       base_url: https://www.example.com/                # resolves relative links (default careers_url)
 //       total: pagination.total                           # optional dot path to the source's count
-//       pages: { in: body, path: offset, start: 0, step: 50, size: 50, max: 5 }   # or in: query
+//       pages: { in: body, path: offset, start: 0, step: 50, size: 50 }   # or in: query; optional `max` lowers the page cap
+//       #  cursor APIs: pages: { in: query, path: cursor, next: meta.next_cursor }   # `next`: dot path to the next token
 //       allow_hosts: [ats.example.org]
 //       budget_ms: 60000
 //       min_host_interval_ms: 1000
 //
 // Templates insert values from the posting (`{a.b.0.c}`); inside a URL a
 // value is percent-encoded, so a host-controlled slug cannot add a path or a
-// query. The page count never comes from the source alone: `pages.max` is
-// capped at MAX_PAGES_CAP whatever `total` says, and a short or empty page
-// ends the walk. Safety envelope (public https source, SSRF guard, no
+// query. The walk ends at the source's `total`, at an empty page, at a page
+// that repeats, at a missing or repeated cursor or, when the source gives no
+// total, at a short page. The page count never comes from the source alone:
+// MAX_PAGES_CAP holds whatever `total` says. Safety envelope (public https source, SSRF guard, no
 // redirects, 15 s / 5 MB per request, per-source budget, per-host pacing,
 // robots.txt, same-site job links, sanitised text): providers/_generic-source.mjs.
 
@@ -42,13 +44,11 @@ import { fetchJsonWithRetry } from './_http.mjs';
 import {
   assertSourceUrl, resolveJobUrl, requestOpts, allowHostsOf, buildJob, parseDateLoose, pacedCtx,
   sharedHostPacer, hostIntervalMs, createBudget, budgetMs, assertRobotsAllowed, getPath, renderTemplate,
-  MAX_JOBS_PER_SOURCE,
+  MAX_JOBS_PER_SOURCE, MAX_PAGES_CAP,
 } from './_generic-source.mjs';
 import { markTruncated } from '../lib/board-truncation.mjs';
 
 const ID = 'json-api';
-const DEFAULT_MAX_PAGES = 5;
-const MAX_PAGES_CAP = 20;
 const RETRY_POLICY = { retries: 2 };
 const ALLOWED_HEADERS = new Set(['accept', 'accept-language', 'content-type', 'tz']); // scanner patch: Taleo answers 500 without `tz`
 const FORBIDDEN_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
@@ -113,7 +113,8 @@ export function resolveJsonApiConfig(entry) {
     const int = (v, d) => (Number.isInteger(v) && v >= 0 ? v : d);
     paging = {
       in: p.in, path: p.path, start: int(p.start, 0), step: Math.max(1, int(p.step, 1)), size: int(p.size, 0),
-      max: Math.min(Number.isInteger(p.max) && p.max > 0 ? p.max : DEFAULT_MAX_PAGES, MAX_PAGES_CAP),
+      next: typeof p.next === 'string' && p.next ? p.next : null,
+      max: Math.min(Number.isInteger(p.max) && p.max > 0 ? p.max : MAX_PAGES_CAP, MAX_PAGES_CAP),
     };
   }
   return {
@@ -144,12 +145,20 @@ function setPath(obj, path, value) {
   }
 }
 
-function requestFor(cfg, n) {
-  const value = cfg.paging ? cfg.paging.start + n * cfg.paging.step : null;
+/** The paging value of request `n`, or null when the request carries none (no paging, or the first cursor page). */
+function pagingValue(cfg, n, rawSeen, cursor) {
+  if (!cfg.paging) return null;
+  const { start, step, size, next } = cfg.paging;
+  if (next) return cursor;
+  // An offset follows the rows received: a source that serves smaller pages than asked must not have rows skipped.
+  return size > 1 && step === size ? start + rawSeen : start + n * step;
+}
+
+function requestFor(cfg, value) {
   const url = new URL(cfg.url.href);
   let body = cfg.body ? JSON.parse(JSON.stringify(cfg.body)) : null;
-  if (cfg.paging?.in === 'query') url.searchParams.set(cfg.paging.path, String(value));
-  if (cfg.paging?.in === 'body') { body = body ?? {}; setPath(body, cfg.paging.path, value); }
+  if (cfg.paging?.in === 'query' && value !== null) url.searchParams.set(cfg.paging.path, String(value));
+  if (cfg.paging?.in === 'body' && value !== null) { body = body ?? {}; setPath(body, cfg.paging.path, value); }
   const opts = requestOpts({ method: cfg.method, headers: { ...cfg.headers } });
   if (cfg.method === 'POST') opts.body = JSON.stringify(body ?? {});
   return { url: url.href, opts };
@@ -180,7 +189,9 @@ export function parseJsonApiPage(json, cfg) {
     if (job) items.push(job);
   }
   const totalRaw = cfg.total ? Number(getPath(json, cfg.total)) : NaN;
-  return { items, rawCount: rows.length, total: Number.isFinite(totalRaw) ? totalRaw : null };
+  const nextRaw = cfg.paging?.next ? getPath(json, cfg.paging.next) : null;
+  const next = (typeof nextRaw === 'string' && nextRaw.length <= 2048) || typeof nextRaw === 'number' ? nextRaw : '';
+  return { items, rawCount: rows.length, total: Number.isFinite(totalRaw) && totalRaw > 0 ? totalRaw : null, next };
 }
 
 /**
@@ -211,9 +222,11 @@ export function createJsonApiProvider({ robotsGate = robotsAllows, pacer = share
       const jobs = [];
       let stop = 'complete';
       let rawSeen = 0;
+      let cursor = null;
+      const cursors = new Set();
       for (let n = 0; n < maxPages; n++) {
         if (n > 0 && budget.exceeded()) { stop = 'budget'; break; }
-        const { url, opts } = requestFor(cfg, n);
+        const { url, opts } = requestFor(cfg, pagingValue(cfg, n, rawSeen, cursor));
         let json;
         try {
           json = probing ? await ctx.fetchJson(url, opts) : await fetchJsonWithRetry(ctx, url, opts, RETRY_POLICY);
@@ -235,13 +248,22 @@ export function createJsonApiProvider({ robotsGate = robotsAllows, pacer = share
         }
         if (stop === 'cap') break;
         if (!cfg.paging || page.rawCount === 0) break;
-        if (cfg.paging.size && page.rawCount < cfg.paging.size) break;
         if (page.total !== null && rawSeen >= page.total) break;
-        if (fresh === 0 && page.items.length > 0) break; // the source ignored the page parameter
+        if (fresh === 0 && page.items.length > 0) { // the source ignored the page parameter, or is past its end
+          if (page.total !== null) stop = 'page-repeat'; // it says there is more than it serves
+          break;
+        }
+        if (cfg.paging.next) {
+          if (page.next === '' || cursors.has(page.next)) break;
+          cursors.add(page.next);
+          cursor = page.next;
+        } else if (page.total === null && cfg.paging.size && page.rawCount < cfg.paging.size) {
+          break;
+        }
         if (n === maxPages - 1 && !probing) stop = 'cap';
       }
       if (stop !== 'complete') {
-        if (stop === 'cap') console.error(`⚠️  ${ID}: ${cfg.name}: stopped at the page cap with ${jobs.length} postings; raise json_api.pages.max (cap ${MAX_PAGES_CAP})`);
+        if (stop === 'cap') console.error(`⚠️  ${ID}: ${cfg.name}: stopped at its limit of ${maxPages} pages with ${jobs.length} postings; the board may have more`);
         if (stop === 'budget') console.error(`⚠️  ${ID}: ${cfg.name}: per-source time budget (${cfg.budgetMs} ms) spent; kept ${jobs.length} postings`);
         markTruncated(jobs, stop, { fetched: jobs.length });
       }
