@@ -38,12 +38,13 @@ class DbSecretStore:
         self._require_name(name)
         if not plaintext:
             raise ValueError("secret value must not be empty")
-        register_secret(plaintext, pinned=True)
+        key = plaintext.partition("\n")[2] if name == "ai:openai_compatible" else plaintext
+        register_secret(key, pinned=True)
         with write_transaction(self._engine) as conn:
             sealed = crypto.encrypt(self._master_key, name, plaintext.encode("utf-8"), self._version_for_write(conn))
             values = {
                 "ciphertext": sealed.ciphertext, "nonce": sealed.nonce, "key_version": sealed.key_version,
-                "last4": _last4(plaintext), "status": "untested", "last_tested_at": None, "last_error_code": None,
+                "last4": _last4(key), "status": "untested", "last_tested_at": None, "last_error_code": None,
             }
             exists = conn.execute(select(tables.secrets.c.name).where(tables.secrets.c.name == name)).first()
             if exists:
@@ -58,7 +59,8 @@ class DbSecretStore:
             return None
         sealed = crypto.Sealed(bytes(row.ciphertext), bytes(row.nonce), row.key_version)
         plaintext = crypto.decrypt(self._master_key, name, sealed).decode("utf-8")
-        register_secret(plaintext, pinned=True)
+        key = plaintext.partition("\n")[2] if name == "ai:openai_compatible" else plaintext
+        register_secret(key, pinned=True)
         return plaintext
 
     def delete(self, name: str) -> None:

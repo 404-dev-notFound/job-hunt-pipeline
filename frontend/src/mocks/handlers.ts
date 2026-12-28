@@ -123,6 +123,29 @@ export const handlers: HttpHandler[] = [
   http.get("/api/jobs/:id/events", ({ params }) =>
     json([{ ...fixtures.statusEvent, job_id: params.id }]),
   ),
+  http.get("/api/jobs/:id/activity", () => json([])),
+  http.get("/api/jobs/:id/follow-up", ({ params }) => json(getMockState().followups[String(params.id)] ?? null)),
+  http.put("/api/jobs/:id/follow-up", async ({ params, request }) => {
+    const { contact_id, channel, due_at } = (await request.json()) as T.FollowUpSchedule;
+    const id = String(params.id);
+    const followup: T.FollowUp = { job_id: id, contact_id, channel, due_at, status: "scheduled", updated_at: new Date().toISOString() };
+    getMockState().followups[id] = followup;
+    return json(followup);
+  }),
+  http.patch("/api/jobs/:id/follow-up", async ({ params, request }) => {
+    const id = String(params.id);
+    const followup = getMockState().followups[id];
+    if (!followup) return notFound();
+    const { action } = (await request.json()) as T.FollowUpAction;
+    const updated = { ...followup, status: action, updated_at: new Date().toISOString() };
+    getMockState().followups[id] = updated;
+    return json(updated);
+  }),
+  http.get("/api/sources/job-boards", () => json([{
+    name: "Y Combinator Work at a Startup", group: "Worldwide", url: "https://example.test/jobs",
+    scan: { name: "Y Combinator remote jobs", provider: "yc-jobs", kind: "careers_page",
+      entry: { name: "Y Combinator remote jobs" }, location_policy: "remote_ok_if_region_allows" },
+  }])),
   http.get("/api/jobs/:id/documents", () => json(getMockState().documents)),
   http.get("/api/documents/:id/download", ({ params }) => {
     const text = getMockState().documentText[Number(params.id)];

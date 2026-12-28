@@ -184,15 +184,15 @@ const NOW_SLACK_MS = 2 * 86_400_000;
 /**
  * A posting date from the forms listings use. Undefined when absent,
  * unparseable, relative ("2 days ago") or in the future.
- * @param {unknown} value @returns {number | undefined}
+ * @param {unknown} value @param {number} [maxFutureMs] @returns {number | undefined}
  */
-export function parseDateLoose(value) {
+export function parseDateLoose(value, maxFutureMs = NOW_SLACK_MS) {
   let ms;
   if (typeof value === 'number' && Number.isFinite(value)) {
     ms = value < 1e12 ? value * 1000 : value;
   } else if (typeof value === 'string' && value.trim()) {
     const s = value.trim();
-    if (/^\d{9,13}$/.test(s)) return parseDateLoose(Number(s));
+    if (/^\d{9,13}$/.test(s)) return parseDateLoose(Number(s), maxFutureMs);
     if (/\bago\b/i.test(s)) return undefined;
     const parsed = Date.parse(s);
     if (Number.isNaN(parsed)) return undefined;
@@ -201,7 +201,7 @@ export function parseDateLoose(value) {
     return undefined;
   }
   if (!Number.isFinite(ms) || ms <= 0) return undefined;
-  if (ms > Date.now() + NOW_SLACK_MS) return undefined;
+  if (ms > Date.now() + maxFutureMs) return undefined;
   return ms;
 }
 

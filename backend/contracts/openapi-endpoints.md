@@ -58,6 +58,10 @@ GET    /api/jobs/{id}/events        WP1  Status history of a job
 GET    /api/jobs/{id}/documents     WP1  Documents of a job
 GET    /api/documents/{id}/download WP1  Download a document as an attachment
 GET    /api/jobs/{id}/contacts      WP1  Contacts of a job [planned]
+GET    /api/jobs/{id}/activity      WP1  Timestamped application activity
+GET    /api/jobs/{id}/follow-up     WP1  Read a job follow-up
+PUT    /api/jobs/{id}/follow-up     WP1  Schedule a job follow-up
+PATCH  /api/jobs/{id}/follow-up     WP1  Record a follow-up outcome
 POST   /api/jobs/{id}/contacts      WP1  Add a contact
 DELETE /api/contacts/{id}           WP1  Delete a contact
 GET    /api/jobs/{id}/scores        WP3  Score history of a job
@@ -88,6 +92,7 @@ GET    /api/runs/{id}/network       WP6  Outside connections of a run, per host
 GET    /api/events                  WP6  Server-sent events
 GET    /api/tasks/{id}              WP6  Read a task
 GET    /api/usage                   WP4  Estimated AI spend today and this month
+GET    /api/sources/job-boards      WP2  Job board directory and public scanner presets
 GET    /api/sources                 WP2  List sources
 PATCH  /api/sources                 WP2  Bulk enable or disable sources
 POST   /api/sources/custom          WP2  Add a custom source

@@ -113,7 +113,7 @@ def build_service(engine: Engine, data_dir: Path, services: Services | None = No
     return WorkerService(
         store=store, clock=clock, scheduler=Scheduler(store, clock, settings), queue=queue,
         runner=PipelineRunner(services, store) if services is not None else None,
-        maintenance=Maintenance(engine, clock.now, data_dir))
+        maintenance=Maintenance(engine, clock.now, data_dir), followups=services.followups if services else None)
 
 
 class _SettingsUnavailable:

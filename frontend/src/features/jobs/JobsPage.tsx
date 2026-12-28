@@ -9,9 +9,11 @@ import { Input, Label } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/misc";
 import { useAnnouncer } from "@/lib/announcer";
+import { BoardAttribution } from "@/features/sources/BoardAttribution";
 import { BOARD_STATUSES, jobTitle, needsDescription, type JobStatus } from "@/lib/jobs";
 import { Board } from "./Board";
 import { JobsTable } from "./JobsTable";
+import { ImportPosting } from "./ImportPosting";
 
 const SEARCH_DEBOUNCE_MS = 250;
 const NAMED_WAITING = 5;
@@ -66,6 +68,7 @@ export default function JobsPage() {
           </div>
         }
       />
+      <ImportPosting />
       <div role="search" className="mb-4 flex flex-wrap items-end gap-4">
         <div className="relative">
           <Label htmlFor="job-search" className="sr-only">Search jobs</Label>
@@ -110,6 +113,7 @@ export default function JobsPage() {
           {waiting.length > NAMED_WAITING ? <p className="mt-1 text-text-secondary">All of them are under Needs scoring (Show pipeline stages).</p> : null}
         </section>
       ) : null}
+      {jobs.data ? <BoardAttribution jobs={jobs.data.items} /> : null}
       {jobs.data && view === "board" ? <Board jobs={jobs.data.items} showSystem={showSystem} mobileStatus={mobileStatus} onMove={move} /> : null}
       {jobs.data && view === "table" ? <JobsTable jobs={jobs.data.items} onMove={move} /> : null}
     </>

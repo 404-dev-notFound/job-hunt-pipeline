@@ -67,8 +67,13 @@ def _put_gmail(services: IntegrationServices, config: GmailConfig) -> None:
     was = store.get("gmail")
     was_enabled = bool(was and was.config.get("enabled"))
     allow = [a.lower() for a in config.sender_allowlist]
-    store.put("gmail", {"name": "gmail", "enabled": config.enabled, "sender_allowlist": allow},
-              status=(was.status if was and config.enabled else "off"))
+    send = config.enabled and config.send_followups
+    changed = send != bool(was and was.config.get("send_followups"))
+    status = (("needs_reconnect" if changed else was.status) if was and config.enabled else "off")
+    store.put("gmail", {"name": "gmail", "enabled": config.enabled, "sender_allowlist": allow,
+                        "send_followups": send}, status=status)
+    if not send:
+        services.secrets.delete("gmail:followup_refresh_token")
     if was_enabled and not config.enabled:
         TaskQueue(services.engine, services.clock).enqueue(TaskKind.GMAIL_REVOKE.value, {})
 

@@ -13,6 +13,8 @@ from enum import StrEnum
 from typing import Annotated, Any, Literal, Union
 from uuid import UUID
 
+from contracts.compatible import normalize_api_base
+
 from pydantic import (
     AfterValidator,
     BaseModel,
@@ -152,16 +154,16 @@ FlagCode = Literal[
 # InternalSecretName: rows the app writes for itself; the secrets API never names, lists or accepts them.
 # SecretStore (A9) and contracts.env.secrets_aad take every StoredSecretName.
 SecretName = Literal[
-    "ai:anthropic", "ai:gemini", "apollo", "gmail:client_id", "gmail:client_secret", "gmail:refresh_token",
+    "ai:anthropic", "ai:gemini", "ai:openai_compatible", "apollo", "gmail:client_id", "gmail:client_secret", "gmail:refresh_token",
     "claude_bridge_token",  # WP12: authenticates the app to the user-run Claude CLI bridge (provider `claude_cli`)
 ]
-InternalSecretName = Literal["gmail:oauth_pending"]  # WP9: PKCE verifier + one-time OAuth code, deleted after the exchange
+InternalSecretName = Literal["gmail:oauth_pending", "gmail:followup_refresh_token"]  # WP9: PKCE verifier + one-time OAuth code, deleted after the exchange
 StoredSecretName = SecretName | InternalSecretName
 USER_SECRET_NAMES: tuple[str, ...] = (
-    "ai:anthropic", "ai:gemini", "apollo", "gmail:client_id", "gmail:client_secret", "gmail:refresh_token",
+    "ai:anthropic", "ai:gemini", "ai:openai_compatible", "apollo", "gmail:client_id", "gmail:client_secret", "gmail:refresh_token",
     "claude_bridge_token",
 )
-INTERNAL_SECRET_NAMES: tuple[str, ...] = ("gmail:oauth_pending",)
+INTERNAL_SECRET_NAMES: tuple[str, ...] = ("gmail:oauth_pending", "gmail:followup_refresh_token")
 SECRET_NAMES: tuple[str, ...] = (*USER_SECRET_NAMES, *INTERNAL_SECRET_NAMES)
 SecretStatus = Literal["untested", "ok", "invalid_key", "no_credit", "rate_limited", "org_not_allowed", "network"]
 
@@ -537,7 +539,10 @@ SpendCaps = Caps
 class AiSettingsUpdate(Contract):
     """What the client may set (PUT /api/settings); `status` is server-owned (key test, circuit breaker)."""
 
-    provider: Literal["anthropic", "gemini", "ollama", "claude_cli"] = "anthropic"
+    provider: Literal["anthropic", "gemini", "ollama", "claude_cli", "openai_compatible"] = "anthropic"
+    compatible_base_url: Annotated[str, AfterValidator(normalize_api_base)] | None = None
+    compatible_model: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200,
+                                                       pattern=r"^[!-~]+$")] | None = None
     models: dict[Tier, str] = Field(default_factory=lambda: dict(DEFAULT_MODELS))
     quality_opus: bool = False
     caps: Caps = Field(default_factory=Caps)
@@ -616,6 +621,7 @@ class SecretPut(Contract):
     """Write-only body of PUT /api/secrets/{name}; the value is never echoed, logged or returned."""
 
     value: SecretStr = Field(min_length=1, max_length=4096)
+    compatible_base_url: Annotated[str, AfterValidator(normalize_api_base)] | None = None
 
 
 class SecretInfo(Contract):

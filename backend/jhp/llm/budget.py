@@ -1,15 +1,17 @@
 """BudgetGuard: pre-call estimate, reservations and per-run / per-day / per-month caps (USD figures are estimates)."""
 from __future__ import annotations
 
+import json
 import math
 import threading
 from dataclasses import dataclass
 from typing import Protocol
 
 from contracts.models import Caps
-from contracts.ports import LLMError, LLMRequest
+from contracts.ports import LLMError, LLMRequest, resolve_output_model
 
 from jhp.llm.catalog import Usage, load_catalog
+from jhp.llm.schema import json_schema_for
 from jhp.pipeline.context import current_run_id, current_task_id
 
 CHARS_PER_TOKEN = 3.5
@@ -50,6 +52,9 @@ def estimate_call(req: LLMRequest, model: str, provider: str) -> Estimate:
     """Worst case: no cache hit, every output token (plus thinking headroom) used, and one repair call."""
     catalog = load_catalog()
     chars = len(req.system) + sum(len(b) for b in req.prefix_blocks) + len(req.untrusted_text) + WRAPPER_OVERHEAD_CHARS
+    if provider == "openai_compatible":
+        schema = json_schema_for(resolve_output_model(req.output_model))
+        chars += 2 * len(json.dumps(schema, ensure_ascii=True, separators=(",", ":")))
     tokens_in = math.ceil(chars / CHARS_PER_TOKEN * SAFETY_FACTOR)
     tokens_out = req.max_output_tokens + catalog.thinking_headroom(model, req.tier)
     one = catalog.estimate_cost(model, provider, Usage(input_tokens=tokens_in, output_tokens=tokens_out))

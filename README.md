@@ -1,8 +1,7 @@
 # Job Hunt Pipeline
 
 A job-search assistant that runs on your own computer. It looks for jobs, compares them with your CV, and prepares
-what you need to apply: a tailored CV, answers to common questions, and message drafts. You check everything and do
-the final click yourself.
+what you need to apply: a tailored CV, answers to common questions, and message drafts. You make the final click to submit the application and track follow-ups from its job page.
 
 It was built for AI and ML roles. Templates for software, data, product, design, marketing and finance are included,
 and you can describe any other job in your own words.
@@ -12,7 +11,7 @@ used it. Expect rough edges.
 
 ## What it never does
 
-- It never applies for a job, sends an email or message, or connects with anyone. It only prepares.
+- You submit applications and send LinkedIn messages yourself. Gmail sends a follow-up only after you enable sending and schedule it for a specific job.
 - It never invents facts for your CV. It uses only facts that you confirmed.
 - It never sends your data to the author. There is no account, no server of ours, no tracking and no crash reports.
 - It never logs in to job sites, types passwords or solves CAPTCHAs.
@@ -60,6 +59,7 @@ Bring your own AI key. It is yours, you pay the provider directly, and nobody el
 | Way | What you need | Good to know |
 |---|---|---|
 | **Your own API key** (recommended) | a key from the [Claude Console](https://platform.claude.com/) or [Google AI Studio](https://aistudio.google.com/) | Does everything. Set a spend limit in the app and also at the provider. On Google's free tier, Google may use your prompts to improve its products. |
+| **OpenAI-compatible** | an API base URL, model name, and API key if required | Works with Chat Completions endpoints such as OpenRouter, OpenAI, Groq, Together, LM Studio and vLLM. [Connection settings and privacy](docs/quickstart.md#openai-compatible-providers). |
 | **Ollama** on your computer | [Ollama](https://ollama.com/) running, with a model pulled | Free and private, but it only does the first quick screening. Reading your CV, scoring in depth and writing need one of the other ways. |
 | **Claude CLI bridge** (experimental) | the `claude` command, logged in with your subscription | EXPERIMENTAL. Use it at your own risk. We have not confirmed that Anthropic permits using a Claude subscription this way for this app; check Anthropic's current terms yourself. It is off by default. Read [docs/CLAUDE_BRIDGE.md](docs/CLAUDE_BRIDGE.md) first. |
 
@@ -68,6 +68,12 @@ project with billing enabled does not have this, so prefer one for your CV. Free
 [docs/gemini.md](docs/gemini.md).
 
 The costs shown in the app are estimates. The provider's own page is the truth.
+
+## Job boards and follow-ups
+
+In **Settings â†’ Sources**, turn on public scans for We Work Remotely, Remote OK, Himalayas, Remotive, Y Combinator, Working Nomads, Jobicy, Real Work From Anywhere, 4 Day Week and Hasjob. The directory covers 50 boards and links to sites you can browse and import from manually. [Sources and import methods](docs/quickstart.md#job-boards).
+
+After applying, add a hiring contact and schedule a follow-up on the job page. The timeline records application statuses, contact changes, and follow-up activity with timestamps. LinkedIn drafts are ready to copy when due. Gmail can send a reply in an existing thread after you grant send access. [Set up follow-ups](docs/quickstart.md#schedule-a-follow-up).
 
 ## Where things are kept
 
@@ -145,8 +151,7 @@ Details: [docs/threat-model.md](docs/threat-model.md). To report a problem priva
 - The full automated test uses a pretend AI and a pretend job scanner. Real providers and real job sites can behave differently.
 - The included employer list covers the United Arab Emirates only (241 entries; 162 are switched on, the rest cannot be read automatically or safely).
   Elsewhere, add careers pages, RSS feeds or single links yourself.
-- A run reads each job board to its end and adds the postings of the last 3 days (and those without a date). It asks a site at
-  most once per second and stops after 20 minutes, so a very long board can be cut short. The run note then names it.
+- A run checks enabled sources and keeps recent postings. The Activity page reports sources that hit a page limit, returned partial results, or could not be read.
 - LinkedIn, Indeed and similar sites are not scanned. The optional tools for them can break those sites' rules; read
   their warnings in [extension/README.md](extension/README.md) and [contrib/README.md](contrib/README.md).
 - A PDF or Word CV is rebuilt with a simple built-in layout. Only a LaTeX CV keeps your own design. The usual resume

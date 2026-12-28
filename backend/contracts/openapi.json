@@ -97,6 +97,31 @@
           "caps": {
             "$ref": "#/components/schemas/Caps"
           },
+          "compatible_base_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compatible Base Url"
+          },
+          "compatible_model": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "pattern": "^[!-~]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compatible Model"
+          },
           "models": {
             "additionalProperties": {
               "type": "string"
@@ -113,7 +138,8 @@
               "anthropic",
               "gemini",
               "ollama",
-              "claude_cli"
+              "claude_cli",
+              "openai_compatible"
             ],
             "title": "Provider",
             "type": "string"
@@ -148,6 +174,31 @@
           "caps": {
             "$ref": "#/components/schemas/Caps"
           },
+          "compatible_base_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compatible Base Url"
+          },
+          "compatible_model": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "pattern": "^[!-~]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compatible Model"
+          },
           "models": {
             "additionalProperties": {
               "type": "string"
@@ -164,7 +215,8 @@
               "anthropic",
               "gemini",
               "ollama",
-              "claude_cli"
+              "claude_cli",
+              "openai_compatible"
             ],
             "title": "Provider",
             "type": "string"
@@ -1368,6 +1420,155 @@
         "title": "FactPatch",
         "type": "object"
       },
+      "FollowUp": {
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "enum": [
+              "gmail",
+              "linkedin"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "contact_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Id"
+          },
+          "draft_body": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Draft Body"
+          },
+          "due_at": {
+            "format": "date-time",
+            "title": "Due At",
+            "type": "string"
+          },
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "job_id": {
+            "pattern": "^J-\\d{4,}$",
+            "title": "Job Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "scheduled",
+              "drafting",
+              "draft_ready",
+              "sending",
+              "sent",
+              "replied",
+              "cancelled",
+              "failed",
+              "delivery_unknown"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "job_id",
+          "contact_id",
+          "channel",
+          "status",
+          "due_at",
+          "updated_at"
+        ],
+        "title": "FollowUp",
+        "type": "object"
+      },
+      "FollowUpAction": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "sent",
+              "replied",
+              "cancelled"
+            ],
+            "title": "Action",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "FollowUpAction",
+        "type": "object"
+      },
+      "FollowUpSchedule": {
+        "additionalProperties": false,
+        "properties": {
+          "channel": {
+            "enum": [
+              "gmail",
+              "linkedin"
+            ],
+            "title": "Channel",
+            "type": "string"
+          },
+          "contact_id": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Contact Id",
+            "type": "integer"
+          },
+          "due_at": {
+            "format": "date-time",
+            "title": "Due At",
+            "type": "string"
+          },
+          "gmail_message_id": {
+            "anyOf": [
+              {
+                "maxLength": 250,
+                "pattern": "^<?[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+>?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gmail Message Id"
+          }
+        },
+        "required": [
+          "contact_id",
+          "due_at",
+          "channel"
+        ],
+        "title": "FollowUpSchedule",
+        "type": "object"
+      },
       "Gate": {
         "additionalProperties": false,
         "properties": {
@@ -1417,6 +1618,11 @@
             "const": "gmail",
             "title": "Name",
             "type": "string"
+          },
+          "send_followups": {
+            "default": false,
+            "title": "Send Followups",
+            "type": "boolean"
           },
           "sender_allowlist": {
             "items": {
@@ -2444,6 +2650,94 @@
           "created_at"
         ],
         "title": "Job",
+        "type": "object"
+      },
+      "JobActivity": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "action"
+        ],
+        "title": "JobActivity",
+        "type": "object"
+      },
+      "JobBoard": {
+        "additionalProperties": false,
+        "properties": {
+          "group": {
+            "enum": [
+              "Worldwide",
+              "Gulf",
+              "India"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "scan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceCustom"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "seed_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed Id"
+          },
+          "url": {
+            "maxLength": 2048,
+            "minLength": 9,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "url",
+          "group"
+        ],
+        "title": "JobBoard",
         "type": "object"
       },
       "JobPatch": {
@@ -4916,6 +5210,7 @@
             "enum": [
               "ai:anthropic",
               "ai:gemini",
+              "ai:openai_compatible",
               "apollo",
               "gmail:client_id",
               "gmail:client_secret",
@@ -4951,6 +5246,17 @@
         "additionalProperties": false,
         "description": "Write-only body of PUT /api/secrets/{name}; the value is never echoed, logged or returned.",
         "properties": {
+          "compatible_base_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compatible Base Url"
+          },
           "value": {
             "format": "password",
             "maxLength": 4096,
@@ -8151,6 +8457,64 @@
         ]
       }
     },
+    "/api/jobs/{id}/activity": {
+      "get": {
+        "operationId": "get_api_jobs_id_activity",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^J-\\d{4,}$",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/JobActivity"
+                  },
+                  "title": "Response Get Api Jobs Id Activity",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "501": {
+            "description": "Not implemented in the contract stub"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
+        "summary": "Timestamped application activity",
+        "tags": [
+          "WP1"
+        ]
+      }
+    },
     "/api/jobs/{id}/contacts": {
       "get": {
         "operationId": "get_api_jobs_id_contacts",
@@ -8492,6 +8856,192 @@
           }
         ],
         "summary": "Status history of a job",
+        "tags": [
+          "WP1"
+        ]
+      }
+    },
+    "/api/jobs/{id}/follow-up": {
+      "get": {
+        "operationId": "get_api_jobs_id_follow_up",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^J-\\d{4,}$",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/FollowUp"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Api Jobs Id Follow Up"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "501": {
+            "description": "Not implemented in the contract stub"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
+        "summary": "Read a job follow-up",
+        "tags": [
+          "WP1"
+        ]
+      },
+      "patch": {
+        "operationId": "patch_api_jobs_id_follow_up",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^J-\\d{4,}$",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FollowUpAction"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "501": {
+            "description": "Not implemented in the contract stub"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
+        "summary": "Record a follow-up outcome",
+        "tags": [
+          "WP1"
+        ]
+      },
+      "put": {
+        "operationId": "put_api_jobs_id_follow_up",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^J-\\d{4,}$",
+              "title": "Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FollowUpSchedule"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUp"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "501": {
+            "description": "Not implemented in the contract stub"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
+        "summary": "Schedule a job follow-up",
         "tags": [
           "WP1"
         ]
@@ -9347,6 +9897,7 @@
               "enum": [
                 "ai:anthropic",
                 "ai:gemini",
+                "ai:openai_compatible",
                 "apollo",
                 "gmail:client_id",
                 "gmail:client_secret",
@@ -9400,6 +9951,7 @@
               "enum": [
                 "ai:anthropic",
                 "ai:gemini",
+                "ai:openai_compatible",
                 "apollo",
                 "gmail:client_id",
                 "gmail:client_secret",
@@ -9835,6 +10387,42 @@
           }
         ],
         "summary": "Source health",
+        "tags": [
+          "WP2"
+        ]
+      }
+    },
+    "/api/sources/job-boards": {
+      "get": {
+        "operationId": "get_api_sources_job_boards",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/JobBoard"
+                  },
+                  "title": "Response Get Api Sources Job Boards",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "501": {
+            "description": "Not implemented in the contract stub"
+          }
+        },
+        "security": [
+          {
+            "AccessToken": []
+          },
+          {
+            "AccessCookie": []
+          }
+        ],
+        "summary": "Job board directory and public scanner presets",
         "tags": [
           "WP2"
         ]

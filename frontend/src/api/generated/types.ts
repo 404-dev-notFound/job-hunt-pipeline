@@ -14,20 +14,24 @@ export interface AdvertisedComp {
 
 export interface AiSettings {
   caps?: Caps;
+  compatible_base_url?: string | null;
+  compatible_model?: string | null;
   models?: {
     [key: string]: string;
   };
-  provider?: "anthropic" | "gemini" | "ollama" | "claude_cli";
+  provider?: "anthropic" | "gemini" | "ollama" | "claude_cli" | "openai_compatible";
   quality_opus?: boolean;
   status?: "untested" | "ok" | "invalid_key" | "no_credit" | "rate_limited" | "org_not_allowed" | "network";
 }
 
 export interface AiSettingsUpdate {
   caps?: Caps;
+  compatible_base_url?: string | null;
+  compatible_model?: string | null;
   models?: {
     [key: string]: string;
   };
-  provider?: "anthropic" | "gemini" | "ollama" | "claude_cli";
+  provider?: "anthropic" | "gemini" | "ollama" | "claude_cli" | "openai_compatible";
   quality_opus?: boolean;
 }
 
@@ -231,6 +235,28 @@ export interface FactPatch {
   status?: "unverified" | "confirmed" | "rejected" | null;
 }
 
+export interface FollowUp {
+  channel: "gmail" | "linkedin";
+  contact_id: number | null;
+  draft_body?: string | null;
+  due_at: string;
+  error_code?: string | null;
+  job_id: string;
+  status: "scheduled" | "drafting" | "draft_ready" | "sending" | "sent" | "replied" | "cancelled" | "failed" | "delivery_unknown";
+  updated_at: string;
+}
+
+export interface FollowUpAction {
+  action: "sent" | "replied" | "cancelled";
+}
+
+export interface FollowUpSchedule {
+  channel: "gmail" | "linkedin";
+  contact_id: number;
+  due_at: string;
+  gmail_message_id?: string | null;
+}
+
 export interface Gate {
   note: string;
   quote?: string | null;
@@ -240,6 +266,7 @@ export interface Gate {
 export interface GmailConfig {
   enabled?: boolean;
   name: "gmail";
+  send_followups?: boolean;
   sender_allowlist?: string[];
 }
 
@@ -379,6 +406,21 @@ export interface Job {
   status: "Needs scoring" | "Below threshold" | "Queued" | "Ready to review" | "Applied" | "Skipped" | "Interview" | "Rejected" | "Offer";
   url?: string | null;
   work_mode?: string | null;
+}
+
+export interface JobActivity {
+  action: string;
+  at: string;
+  id: number;
+}
+
+export interface JobBoard {
+  group: "Worldwide" | "Gulf" | "India";
+  name: string;
+  note?: string | null;
+  scan?: SourceCustom | null;
+  seed_id?: string | null;
+  url: string;
 }
 
 export interface JobPatch {
@@ -722,11 +764,12 @@ export interface ScheduleUpdate {
 
 export interface SecretInfo {
   last4: string | null;
-  name: "ai:anthropic" | "ai:gemini" | "apollo" | "gmail:client_id" | "gmail:client_secret" | "gmail:refresh_token" | "claude_bridge_token";
+  name: "ai:anthropic" | "ai:gemini" | "ai:openai_compatible" | "apollo" | "gmail:client_id" | "gmail:client_secret" | "gmail:refresh_token" | "claude_bridge_token";
   status: "untested" | "ok" | "invalid_key" | "no_credit" | "rate_limited" | "org_not_allowed" | "network";
 }
 
 export interface SecretPut {
+  compatible_base_url?: string | null;
   value: string;
 }
 

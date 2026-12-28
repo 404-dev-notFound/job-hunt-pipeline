@@ -9,10 +9,10 @@ import logging
 from collections.abc import Awaitable, Callable
 
 from contracts.models import Caps, Tier
-from contracts.ports import LLMError, LLMRequest, LLMResult
+from contracts.ports import LLMError, LLMRequest, LLMResult, TestResult
 
 from jhp.llm.attempts import AttemptGate, current_attempt_gate
-from jhp.llm.budget import CALLS_PER_REQUEST, BudgetGuard, estimate_call
+from jhp.llm.budget import CALLS_PER_REQUEST, BudgetGuard, Estimate, estimate_call
 from jhp.llm.catalog import Usage, load_catalog
 from jhp.llm.errors import ProviderError
 from jhp.llm.ledger import UsageLedger
@@ -82,6 +82,26 @@ class Spender:
             if gate_token is not None:
                 current_attempt_gate.reset(gate_token)
             self._guard.settle(reservation, usd, tokens)
+
+    async def capped_probe(self, provider_id: str, model: str, caps: Caps,
+                           probe: Callable[[], Awaitable[TestResult]]) -> TestResult:
+        cost = load_catalog().estimate_cost(model, provider_id, PROBE_USAGE)
+        estimate = Estimate(PROBE_USAGE.total_in, PROBE_USAGE.output_tokens, cost)
+        hold = self._guard.reserve(estimate, caps)
+        spent = False
+        try:
+            result = await probe()
+            spent = result.ok or result.status == "network"
+            return result
+        except asyncio.CancelledError:
+            spent = True
+            raise
+        finally:
+            try:
+                if spent:
+                    self.record_probe(provider_id, model)
+            finally:
+                self._guard.settle(hold, cost if spent else 0, estimate.tokens if spent else 0)
 
     def record_probe(self, provider_id: str, model: str) -> None:
         """Ledger the key-test connection call (a successful probe made one tiny paid request)."""

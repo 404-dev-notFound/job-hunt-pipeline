@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import Engine, and_, case, insert, or_, select, update
@@ -139,21 +139,30 @@ class SourcesStore:
         during an outage on our side, so the row keeps its last known state."""
         now = self._now()
         with write_transaction(self._engine) as conn:
-            row = conn.execute(select(S.c.fail_count, S.c.enabled).where(S.c.id == source_id)).first()
+            row = conn.execute(select(S.c.fail_count, S.c.enabled, S.c.config).where(S.c.id == source_id)).first()
             if row is None:
                 return None
             fails = row.fail_count or 0
+            try:
+                interval = json.loads(row.config or "{}").get("entry", {}).get("min_poll_minutes")
+            except (ValueError, AttributeError):
+                interval = None
+            next_poll = to_iso(now + timedelta(minutes=interval)) if type(interval) is int and 1 <= interval <= 1440 else None
             if not is_failure(status):
                 values: dict[str, Any] = {"scrape_status": status, "status_reason": reason_for(status, count)}
+                if next_poll:
+                    values["next_retry_at"] = next_poll
                 if status in HEALTHY:
                     fails = 0
-                    values |= {"last_ok_at": to_iso(now), "fail_count": 0, "next_retry_at": None}
+                    values |= {"last_ok_at": to_iso(now), "fail_count": 0, "next_retry_at": next_poll}
                 conn.execute(update(S).where(S.c.id == source_id).values(**values))
                 return RecordOutcome(fail_count=fails, auto_disabled=False)
             if not counted:
                 return RecordOutcome(fail_count=fails, auto_disabled=False)
             fails += 1
             values, disabled = self._failure(status, fails, bool(row.enabled), now)
+            if not disabled and next_poll:
+                values["next_retry_at"] = max(next_poll, values.get("next_retry_at") or next_poll)
             conn.execute(update(S).where(S.c.id == source_id).values(**values))
             if disabled:
                 conn.execute(insert(tables.event_log).values(

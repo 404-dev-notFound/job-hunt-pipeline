@@ -33,10 +33,12 @@ Services run as uid/gid 10001.
 |---|---|
 | `ai:anthropic` | Anthropic API key (default AI provider) |
 | `ai:gemini` | Google Gemini API key (alternate provider) |
+| `ai:openai_compatible` | OpenAI-compatible API key with its user-selected origin stored in the encrypted value |
 | `apollo` | Apollo API key (optional) |
 | `gmail:client_id` | OAuth client id of the user's own Google Cloud "Desktop app" client |
 | `gmail:client_secret` | OAuth client secret of that client |
-| `gmail:refresh_token` | Gmail refresh token (scope `gmail.readonly`) |
+| `gmail:refresh_token` | Gmail refresh token with `gmail.readonly` and optional user-authorized `gmail.send` |
+| `gmail:followup_refresh_token` | Internal token from a grant that included follow-up sending |
 | `claude_bridge_token` | Token the app presents to the user-run Claude CLI bridge (AI provider `claude_cli`, WP12) |
 | `gmail:oauth_pending` | Internal: PKCE verifier and one-time OAuth code between the Gmail callback and the exchange task; deleted after use, never listed or accepted by `/api/secrets` |
 

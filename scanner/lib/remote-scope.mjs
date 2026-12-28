@@ -73,27 +73,32 @@ const wordAt = (text, word, flags = "iu") => new RegExp(`(?<![\\p{L}\\p{N}])${es
 
 /**
  * @param {unknown} location
+ * @param {{explicitRemote?: boolean}} [options]
  * @returns {{ scope: string[] | null, remote: boolean, unresolved: boolean }}
  */
-export function remoteScopeOf(location) {
+export function remoteScopeOf(location, { explicitRemote = false } = {}) {
   const verdict = classifyRemote(location);
-  if (!verdict.remote) return { scope: null, remote: false, unresolved: false };
-  const text = String(location).slice(0, MAX_TEXT);
+  if (!explicitRemote && !verdict.remote) return { scope: null, remote: false, unresolved: false };
+  const text = String(location ?? "").slice(0, MAX_TEXT);
   const found = new Set();
 
-  if (verdict.openToUae) {
+  if (!explicitRemote && verdict.openToUae) {
     for (const [re, token] of REGION_WORDS) if (re.test(text)) found.add(token);
     if (found.has("worldwide")) return { scope: ["worldwide"], remote: true, unresolved: false };
     if (found.size === 0) return { scope: ["worldwide"], remote: true, unresolved: false };
     return { scope: [...found].slice(0, MAX_SCOPE), remote: true, unresolved: false };
   }
 
+  if (explicitRemote) {
+    for (const [re, token] of REGION_WORDS) if (re.test(text)) found.add(token);
+  }
   if (/\[US work authorization (?:required|only)\]/i.test(text)) found.add("US");
   for (const [re, codes] of ALIASES) if (re.test(text)) for (const c of codes) found.add(c);
   for (const [name, code] of countryNames()) if (wordAt(text, name)) found.add(code);
   for (const [city, code] of Object.entries(CITIES)) if (wordAt(text, city, "u")) found.add(code);
   for (const m of text.matchAll(CODE_WORDS)) found.add(m[1]);
   for (const [re, code] of SPECIAL_CODES) if (re.test(text)) found.add(code);
+  if (explicitRemote && found.size > 1) found.delete("worldwide");
   const scope = [...found].slice(0, MAX_SCOPE);
   return scope.length ? { scope, remote: true, unresolved: false } : { scope: null, remote: true, unresolved: true };
 }

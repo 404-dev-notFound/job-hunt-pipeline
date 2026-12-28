@@ -17,7 +17,7 @@ export function WelcomeStep() {
       hint={ack ? null : "Tick the box to continue."}
     >
       <Card aria-labelledby="never-heading">
-        <h3 id="never-heading" className="text-base font-medium">What this app never does</h3>
+        <h3 id="never-heading" className="text-base font-medium">Applications and outreach</h3>
         <ul className="mt-2 flex list-disc flex-col gap-2 pl-5">{NEVER_DOES.map((point) => <li key={point}>{point}</li>)}</ul>
       </Card>
       <Card aria-labelledby="privacy-heading">

@@ -13,12 +13,13 @@ from jhp.llm.providers.base import EgressPort
 from jhp.llm.providers.claude_cli import ClaudeCliProvider
 from jhp.llm.providers.gemini import GeminiProvider
 from jhp.llm.providers.ollama import OllamaProvider
+from jhp.llm.providers.openai_compatible import OpenAiCompatibleProvider
 
-PROVIDER_IDS = ("anthropic", "gemini", "ollama", "claude_cli")
+PROVIDER_IDS = ("anthropic", "gemini", "ollama", "claude_cli", "openai_compatible")
 
 
 def build_provider(provider_id: str, models: Mapping[Tier, str], *, secrets: SecretStore, egress: EgressPort,
-                   governor: Governor | None = None) -> LLMProvider:
+                   governor: Governor | None = None, base_url: str | None = None) -> LLMProvider:
     if provider_id == "anthropic":
         return AnthropicProvider(models=models, secrets=secrets, egress=egress)
     if provider_id == "gemini":
@@ -27,13 +28,15 @@ def build_provider(provider_id: str, models: Mapping[Tier, str], *, secrets: Sec
         return OllamaProvider(models=models, egress=egress)
     if provider_id == "claude_cli":
         return ClaudeCliProvider(models=models, secrets=secrets, egress=egress)
-    raise ValueError(f"unknown AI provider {provider_id!r}")
+    if provider_id == "openai_compatible" and base_url:
+        return OpenAiCompatibleProvider(base_url=base_url, models=models, secrets=secrets, egress=egress)
+    raise ValueError(f"AI provider is unknown or missing its base URL: {provider_id!r}")
 
 
 def default_factory(secrets: SecretStore, egress: EgressPort, governor: Governor | None = None):
     """A ProviderFactory for Router: (provider_id, tier->model) -> provider."""
 
-    def factory(provider_id: str, models: Mapping[Tier, str]) -> LLMProvider:
-        return build_provider(provider_id, models, secrets=secrets, egress=egress, governor=governor)
+    def factory(provider_id: str, models: Mapping[Tier, str], *, base_url: str | None = None) -> LLMProvider:
+        return build_provider(provider_id, models, secrets=secrets, egress=egress, governor=governor, base_url=base_url)
 
     return factory

@@ -35,7 +35,7 @@ GATE_POSTINGS = (
     "Senior Data Scientist at Example Labs, remote worldwide. Python, statistics and experimentation. Pay not stated.",
 )
 
-ProviderName = Literal["anthropic", "gemini", "ollama", "claude_cli"]
+ProviderName = Literal["anthropic", "gemini", "ollama", "claude_cli", "openai_compatible"]
 
 
 class TestAiKeyPayload(Contract):
@@ -71,7 +71,7 @@ class KeyTestOutcome(Contract):
     daily: DailyResult | None = None  # Gemini only: what the daily request limits are enough for
 
 
-ProviderFactory = Callable[[str, Mapping[Tier, str]], LLMProvider]
+ProviderFactory = Callable[..., LLMProvider]
 
 
 async def run_key_test(payload: TestAiKeyPayload, *, factory: ProviderFactory, secrets: SecretStore,
@@ -79,25 +79,44 @@ async def run_key_test(payload: TestAiKeyPayload, *, factory: ProviderFactory, s
                        library: PromptLibrary | None = None, daily: DailyCalls | None = None) -> KeyTestOutcome:
     current = settings.get().ai
     provider_id = payload.provider or current.provider
-    models = {tier: model_for_tier(tier, current.models, current.quality_opus, provider_id) for tier in Tier}
-    provider = factory(provider_id, models)
-    result = await provider.test_connection()
     secret_name = SECRET_FOR_PROVIDER.get(provider_id)
-    if secret_name is not None:
-        secrets.set_status(secret_name, result.status, clock.now(), None if result.ok else result.status)
-    if result.ok and provider_id != "claude_cli":  # its probe is a status check, not a call
-        spender.record_probe(provider_id, models[Tier.TRIAGE])
+    base_url = current.compatible_base_url if provider_id == "openai_compatible" else None
+    if provider_id == "openai_compatible":
+        if current.provider != provider_id or not base_url or not current.compatible_model:
+            return KeyTestOutcome(ok=False, status="untested", models=[], detail="Enter the API base URL and model.")
+        models = dict.fromkeys(Tier, current.compatible_model)
+        provider = factory(provider_id, models, base_url=base_url)
+    else:
+        models = {tier: model_for_tier(tier, current.models, current.quality_opus, provider_id) for tier in Tier}
+        provider = factory(provider_id, models)
+    if base_url:
+        try:
+            result = await spender.capped_probe(provider_id, models[Tier.TRIAGE], current.caps, provider.test_connection)
+        except LLMError as exc:
+            return KeyTestOutcome(ok=False, status="untested", models=[], detail=str(exc))
+    else:
+        result = await provider.test_connection()
+        if result.ok and provider_id != "claude_cli":  # its probe is a status check
+            spender.record_probe(provider_id, models[Tier.TRIAGE])
     gate = None
     if result.ok and payload.run_gate and provider_id != "claude_cli":  # the gate would spend subscription quota
         gate = await _model_gate(provider, provider_id, models, current.caps, library or PromptLibrary(), spender)
-    if provider_id == current.provider:
-        patch: dict[str, object] = {"status": result.status}
+    ok, status = result.ok, result.status
+    if base_url and gate is not None and (gate.evaluate == "failed" or (gate.passed == 0 and gate.evaluate != "ok")):
+        ok, status = False, "untested"
+    if secret_name is not None:
+        secrets.set_status(secret_name, status, clock.now(), None if ok else status)
+    latest = settings.get().ai if base_url else current
+    if provider_id == latest.provider and (
+        not base_url or (latest.compatible_base_url, latest.compatible_model) == (base_url, current.compatible_model)
+    ):
+        patch: dict[str, object] = {"status": status}
         if gate is not None and gate.triage_model != models[Tier.TRIAGE]:
             patch["models"] = {t.value: (gate.triage_model if t is Tier.TRIAGE else m) for t, m in models.items()}
         settings.update_section("ai", patch)
-    log.info("ai key test provider=%s status=%s", provider_id, result.status)
+    log.info("ai key test provider=%s status=%s", provider_id, status)
     plan = daily.plan() if daily is not None and result.ok and provider_id == "gemini" else None
-    return KeyTestOutcome(ok=result.ok, status=result.status, models=result.models, detail=result.detail, gate=gate,
+    return KeyTestOutcome(ok=ok, status=status, models=result.models, detail=result.detail, gate=gate,
                           daily=DailyResult(jobs=plan.jobs, better_cvs=plan.better_cvs) if plan else None)
 
 

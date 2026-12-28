@@ -5,6 +5,7 @@ import type { Job } from "@/api/generated/types";
 import { EmptyState, ErrorNotice, EvidenceLine, PageHeader, ScoreMeter, StatusPill } from "@/components/app/primitives";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, Skeleton } from "@/components/ui/misc";
+import { BoardAttribution } from "@/features/sources/BoardAttribution";
 import { useStartRun } from "@/features/activity/use-start-run";
 import { isFinished, isFirstVisit } from "@/features/wizard/steps";
 import { formatDateTime, formatUsd, jobTitle } from "@/lib/jobs";
@@ -85,6 +86,7 @@ export default function TodayPage() {
             )}
             <section aria-labelledby="new-jobs">
               <h2 id="new-jobs" className="mb-2 text-base font-medium">Ready to review ({ready.length})</h2>
+              <BoardAttribution jobs={ready} />
               <ul className="divide-y divide-border rounded-card border border-border bg-surface">
                 {ready.map((job) => (
                   <li key={job.job_id}>

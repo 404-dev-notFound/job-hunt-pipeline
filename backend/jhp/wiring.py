@@ -42,6 +42,9 @@ from jhp.llm.budget import BudgetGuard
 from jhp.llm.factory import default_factory
 from jhp.llm.governor import DailyCalls, Governor, limits_from_env
 from jhp.llm.ledger import CacheStore, SqlEgressLog, UsageLedger
+from jhp.db.followups import FollowUps
+from jhp.integrations.gmail_followups import GmailFollowUps
+from jhp.worker.followups import FollowUpWorker
 from jhp.llm.prompts import SPECS, PromptLibrary
 from jhp.llm.router import Router
 from jhp.onboarding import deps as onboarding_deps
@@ -238,11 +241,14 @@ def assemble_services(wired: WorkerWiring, *, scorer=None, ingest=None, **option
         log.warning("pipeline services are not fully wired (missing: %s); queued runs wait", ", ".join(missing))
         return None
     engine, clock = wired.engine, wired.clock
+    followups = FollowUpWorker(FollowUps(engine, clock.now), SqlContactsRepo(engine), wired.drafts,
+                              GmailFollowUps(wired.integrations.services, wired.integrations.fetcher_for("gmail")),
+                              wired.settings, wired.router.reset_run)
     return Services(
         engine=engine, clock=clock, reads=SqlPipelineReads(engine), jobs=SqlJobsRepo(engine), scorer=scorer, ingest=ingest,
         cv=wired.cv, drafts=wired.drafts, documents=wired.documents, settings=wired.settings, profile=SqlProfileRepo(engine),
         workspace=Path(wired.config.workspace_dir), events=DbEventSink(engine, clock.now), budget=wired.budget, daily_calls=wired.daily,
-        alerts=AlertsSourceImpl(wired.integrations), integrations=wired.integrations, cv_parser=wired.parser,
+        alerts=AlertsSourceImpl(wired.integrations), integrations=wired.integrations, cv_parser=wired.parser, followups=followups,
         scan=SourceScanStage(wired.scanner, wired.sources, InboxSink(engine, clock), NetworkLogSink(engine),
                              prepare=lambda: apply_wizard_choices(engine, wired.settings),
                              results=ScanResultsStore(engine, clock.now)), **optional)

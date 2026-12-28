@@ -23,7 +23,7 @@ class FakeClock:
 
 
 # Names the contract does not list yet (a contract request is open for them); the real store must accept them.
-EXTRA_SECRET_NAMES = ("gmail:oauth_pending",)
+EXTRA_SECRET_NAMES = ("gmail:oauth_pending", "gmail:followup_refresh_token")
 
 
 class FakeSecretStore:

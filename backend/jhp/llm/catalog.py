@@ -95,7 +95,7 @@ class Catalog:
 
     def _prices(self, model: str, provider: str, prompt_tokens: int) -> tuple[float, float, float]:
         row = self._data["models"].get(model)
-        if row is None:
+        if row is None or (provider == "openai_compatible" and row.get("provider") != provider):
             row = self._data["unknown_model_price"].get(provider) or self._data["unknown_model_price"]["anthropic"]
         long_context = prompt_tokens > row.get("long_threshold", 1 << 60)
         price_in = row["in_long"] if long_context else row["in"]

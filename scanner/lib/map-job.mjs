@@ -122,7 +122,7 @@ export function toScannerJob(raw, entry = {}) {
   const locations = (Array.isArray(raw.locations) ? raw.locations : []).slice(0, CAPS.locations)
     .map((l) => cleanText(l, CAPS.locationItem)).filter(Boolean);
   const policy = raw.locationPolicy === REMOTE_REGION_POLICY;
-  const scope = policy ? remoteScopeOf(raw.location) : { scope: null, remote: false, unresolved: false };
+  const scope = policy ? remoteScopeOf(raw.location, { explicitRemote: raw.workplaceType === "remote" }) : { scope: null, remote: false, unresolved: false };
 
   const trust = trustOf({ url, company });
   const flags = [...trust.flags];

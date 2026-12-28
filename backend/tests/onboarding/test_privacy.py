@@ -9,7 +9,8 @@ def test_version_fits_the_settings_column():
 
 def test_notice_states_the_six_plain_claims():
     text = " ".join(privacy_notice().points).lower()
-    for phrase in ("stays on your machine", "job sites", "ai provider", "apollo", "gmail", "telemetry", "network log", "delete"):
+    for phrase in ("stored on your machine", "job sites", "ai service you select", "gmail", "enable sending",
+                   "linkedin", "telemetry", "network log", "delete"):
         assert phrase in text, phrase
     assert len(PRIVACY_POINTS) == 6
 

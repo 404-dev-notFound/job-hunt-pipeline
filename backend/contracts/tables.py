@@ -28,6 +28,7 @@ TABLE_OWNERS: dict[str, str] = {
     "job_sources": "WP1",
     "status_events": "WP1",
     "contacts": "WP1",
+    "job_followups": "WP1",
     "network_log": "WP1",
     "event_log": "WP1",
     "tasks": "WP6",
@@ -192,6 +193,7 @@ job_url_keys: Table = metadata.tables["job_url_keys"]
 job_sources: Table = metadata.tables["job_sources"]
 status_events: Table = metadata.tables["status_events"]
 contacts: Table = metadata.tables["contacts"]
+job_followups: Table = metadata.tables["job_followups"]
 network_log: Table = metadata.tables["network_log"]
 event_log: Table = metadata.tables["event_log"]
 tasks: Table = metadata.tables["tasks"]

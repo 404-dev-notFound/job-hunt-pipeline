@@ -5,6 +5,7 @@ import { Card, Skeleton } from "@/components/ui/misc";
 import { Label } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { SourceManager } from "@/features/sources/SourceManager";
+import { JobBoards } from "@/features/sources/JobBoards";
 import { AddSource } from "@/features/wizard/AddSource";
 import { useAnnouncer } from "@/lib/announcer";
 
@@ -51,6 +52,7 @@ export function SourcesSettings() {
         {sources.isPending ? <div role="status" aria-label="Loading sources"><Skeleton className="h-40 w-full" /></div> : null}
         {sources.data ? <SourceManager sources={sources.data} /> : null}
       </Card>
+      {sources.data ? <JobBoards sources={sources.data} /> : null}
       <AddSource />
     </div>
   );

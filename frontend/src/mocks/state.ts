@@ -12,6 +12,7 @@ export interface MockState {
   parsedFacts: T.FactCard[];
   baseCv: T.BaseCvInfo | null;
   contacts: T.Contact[];
+  followups: Record<string, T.FollowUp>;
   documents: T.DocumentInfo[];
   documentText: Record<number, string>;
   schedule: T.Schedule;
@@ -80,6 +81,7 @@ export function freshState(): MockState {
     parsedFacts: [],
     baseCv: { ...fixtures.baseCv },
     contacts: [{ ...fixtures.contact }],
+    followups: {},
     documents: [
       doc(14, "tailored_pdf", "Alex_Example_Acme_ML_Engineer.pdf", "application/pdf"),
       doc(13, "tailored_tex", "Alex_Example_Acme_ML_Engineer.tex", "application/x-tex"),

@@ -69,6 +69,7 @@ PROMPT_OUTPUT_MODELS: dict[str, str] = {
     "propose_template": _dotted(llm_outputs.ProposedTemplate),
     "answers": _dotted(llm_outputs.AnswersDraft),
     "outreach": _dotted(llm_outputs.OutreachDraft),
+    "follow_up": _dotted(llm_outputs.OutreachDraft),
     "cover": _dotted(llm_outputs.CoverDraft),
 }
 

@@ -114,19 +114,31 @@ class DraftService:
         return self._write(job.ctx, "answers.md", "answers_md", body, [*written_by, *(c for a in judged for c in a.checks)])
 
     async def outreach(self, job_id: str, contact_id: int) -> Path:
+        job = self._outreach_job(job_id, contact_id)
+        subject, body, checks = await self._outreach_text("outreach", job)
+        self.contacts.set_draft(contact_id, subject, body)
+        return self._write(job.ctx, f"outreach-{contact_id}.md", "outreach_md", f"Subject: {subject}\n\n{body}\n", checks)
+
+    async def follow_up(self, job_id: str, contact_id: int) -> str:
+        _, body, _ = await self._outreach_text("follow_up", self._outreach_job(job_id, contact_id))
+        return body
+
+    def _outreach_job(self, job_id: str, contact_id: int) -> _Job:
         contact = self.contact_lookup.get(contact_id)
         if contact is None or contact.job_id != job_id:
             raise DraftError("unknown_contact", "the contact does not belong to this job")
-        job = self._prepare(job_id, contact)
+        return self._prepare(job_id, contact)
 
+    async def _outreach_text(self, name: str, job: _Job) -> tuple[str, str, list[GuardCheck]]:
         def check(draft: OutreachDraft) -> list[GuardCheck]:
             return self._check(draft.subject, draft.fact_ids, job, "subject") + self._check(draft.body, draft.fact_ids, job, "body")
 
-        draft, checks = await self._letter("outreach", OutreachDraft, job, check, lambda d: f"{d.subject}\n{d.body}",
+        draft, checks = await self._letter(name, OutreachDraft, job, check, lambda d: f"{d.subject}\n{d.body}",
                                            "the outreach draft failed the fact check")
-        subject, body = plain(draft.subject), "\n".join(plain(line) for line in draft.body.splitlines() if line.strip())
-        self.contacts.set_draft(contact_id, subject, body)
-        return self._write(job.ctx, f"outreach-{contact_id}.md", "outreach_md", f"Subject: {subject}\n\n{body}\n", checks)
+        body = "\n".join(plain(line) for line in draft.body.splitlines() if line.strip())
+        if not body.strip():
+            raise DraftError("bad_output", "the model returned an empty draft")
+        return plain(draft.subject), body, checks
 
     async def cover(self, job_id: str) -> Path:
         if not self.profile.get().cover_letters_enabled:

@@ -8,6 +8,16 @@ const column = (status: string) => document.querySelector<HTMLElement>(`section[
 const firstReady = () => getMockState().jobs.filter((j) => j.status === "Ready to review")[0]!;
 
 describe("Jobs board", () => {
+  it("queues a URL or posting text from the Jobs page", async () => {
+    renderApp("/jobs");
+    await userEvent.click(await screen.findByText("Import posting"));
+    const input = screen.getByLabelText("Job URL or posting text");
+    await userEvent.type(input, "https://jobs.example.com/analyst");
+    await userEvent.click(screen.getByRole("button", { name: "Queue posting" }));
+    expect(await screen.findByText(/Posting queued/)).toBeInTheDocument();
+    expect(getMockState().requests.some((req) => req.method === "POST" && req.path === "/api/paste")).toBe(true);
+  });
+
   it("renders a column per status with the cards of that status", async () => {
     renderApp("/jobs");
     await screen.findByRole("group", { name: "Pipeline board" });

@@ -164,13 +164,13 @@ export function useSaveSchedule() {
 export function usePutSecret() {
   const client = useQueryClient();
   const mutation = useMutation({
-    mutationFn: ({ name, value }: { name: T.SecretInfo["name"]; value: string }) => call("put_api_secrets_name", { path: { name }, body: { value } }),
+    mutationFn: ({ name, ...body }: { name: T.SecretInfo["name"]; value: string; compatible_base_url?: string }) => call("put_api_secrets_name", { path: { name }, body }),
     onSuccess: () => invalidate(client, keys.secrets, keys.settings),
     gcTime: 0,
   });
   const { mutateAsync, reset } = mutation;
   const putSecret = useCallback(
-    async (variables: { name: T.SecretInfo["name"]; value: string }) => {
+    async (variables: { name: T.SecretInfo["name"]; value: string; compatible_base_url?: string }) => {
       try {
         return await mutateAsync(variables);
       } finally {

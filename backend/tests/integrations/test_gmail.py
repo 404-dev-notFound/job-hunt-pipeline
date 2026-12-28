@@ -142,6 +142,18 @@ def test_pkce_mismatch_stores_nothing(gmail, google, secrets_store, engine):
     assert IntegrationsStore(engine).get("gmail_oauth").config["pending"] == {}
 
 
+def test_opt_in_oauth_grants_read_and_send_scope(gmail, google, secrets_store, engine):
+    from jhp.integrations.gmail_oauth import GMAIL_SEND_SCOPE
+
+    IntegrationsStore(engine).put("gmail", {"name": "gmail", "enabled": True, "send_followups": True})
+    google.granted_scope = f"{GMAIL_SCOPE} {GMAIL_SEND_SCOPE}"
+    fields = google.begin_auth(gmail.start_authorization())
+    assert set(fields["scope"].split()) == {GMAIL_SCOPE, GMAIL_SEND_SCOPE}
+    outcome = gmail.receive_callback(state=fields["state"], code=fields["code"], error=None)
+    gmail.exchange(outcome.state_id)
+    assert secrets_store.get("gmail:followup_refresh_token") == google.refresh_token
+
+
 def test_broader_scope_than_readonly_is_refused_and_revoked(gmail, google, secrets_store):
     google.granted_scope = f"{GMAIL_SCOPE} https://mail.google.com/"
     fields = google.begin_auth(gmail.start_authorization())

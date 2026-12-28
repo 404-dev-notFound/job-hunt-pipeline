@@ -7,14 +7,15 @@ from jhp.llm.providers.claude_cli import ClaudeCliProvider
 from jhp.llm.providers.base import NullEgress
 from jhp.llm.providers.gemini import GeminiProvider
 from jhp.llm.providers.ollama import OllamaProvider
+from jhp.llm.providers.openai_compatible import OpenAiCompatibleProvider
 from tests.llm.helpers import FakeSecrets
 
 
-def test_adapters_are_selectable_by_id_and_openai_is_not_offered():
+def test_adapters_are_selectable_by_id():
     secrets = FakeSecrets()
-    kinds = {pid: type(build_provider(pid, DEFAULT_MODELS, secrets=secrets, egress=NullEgress())) for pid in PROVIDER_IDS}
+    kinds = {pid: type(build_provider(pid, DEFAULT_MODELS, secrets=secrets, egress=NullEgress(), base_url="https://example.com/v1")) for pid in PROVIDER_IDS}
     assert kinds == {"anthropic": AnthropicProvider, "gemini": GeminiProvider, "ollama": OllamaProvider,
-                     "claude_cli": ClaudeCliProvider}
+                     "claude_cli": ClaudeCliProvider, "openai_compatible": OpenAiCompatibleProvider}
     with pytest.raises(ValueError):
         build_provider("openai", DEFAULT_MODELS, secrets=secrets, egress=NullEgress())
 

@@ -22,7 +22,7 @@ from jhp.llm.spend import Spender
 
 log = logging.getLogger("jhp.llm")
 
-ProviderFactory = Callable[[str, dict[Tier, str]], LLMProvider]
+ProviderFactory = Callable[..., LLMProvider]
 OLLAMA_TIERS = frozenset({Tier.TRIAGE})
 BLOCKED_CODE: dict[str, LLMErrorCode] = {"invalid_key": "invalid_key", "no_credit": "no_credit", "org_not_allowed": "invalid_key"}
 
@@ -56,18 +56,25 @@ class Router:
         provider_id = ai.provider
         if provider_id == "ollama" and req.tier not in OLLAMA_TIERS:
             raise LLMError("bad_output", "the local Ollama provider is limited to the triage tier")
-        models = {tier: model_for_tier(tier, ai.models, ai.quality_opus, provider_id) for tier in Tier}
+        base_url = ai.compatible_base_url if provider_id == "openai_compatible" else None
+        if provider_id == "openai_compatible":
+            if not base_url or not ai.compatible_model or ai.status != "ok":
+                raise LLMError("invalid_key", "test the OpenAI-compatible connection before using it")
+            models = dict.fromkeys(Tier, ai.compatible_model)
+        else:
+            models = {tier: model_for_tier(tier, ai.models, ai.quality_opus, provider_id) for tier in Tier}
         better = load_catalog().better_model(provider_id, req.prompt_name, req.tier, models[req.tier])
         model = better[0] if better else models[req.tier]  # the dearest one that may answer: it is what gets reserved
         schema_json = str(json_schema_for(resolve_output_model(req.output_model)))
-        key = cache_key(provider_id, model, req, schema_json)
+        key = cache_key(f"{provider_id}:{base_url}" if base_url else provider_id, model, req, schema_json)
         cached = self._lookup(key, req, model)
         if cached is not None:
             return cached
         self.stats.calls += 1
 
         def call() -> Awaitable[LLMResult]:  # the provider is built only once the budget has been reserved
-            return self._factory(provider_id, models).complete(req)
+            kwargs = {"base_url": base_url} if base_url else {}
+            return self._factory(provider_id, models, **kwargs).complete(req)
 
         try:
             result = await self.spender.run(req, provider_id=provider_id, model=model, caps=ai.caps, call=call)

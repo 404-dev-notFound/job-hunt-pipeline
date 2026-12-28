@@ -41,14 +41,14 @@ computer, so you can close the page and continue later.
 
 | Step | What you do | Needed? |
 |---|---|---|
-| Welcome | read what the app never does (it never applies or sends anything) and accept the privacy points | yes |
-| AI provider | choose Anthropic, Gemini or Ollama, save your key, set spend limits, test the key | yes |
+| Welcome | read and accept the privacy notice | yes |
+| AI provider | choose a provider, enter its connection settings, and test the model | yes |
 | Apollo contacts | add an Apollo key | optional |
 | Your CV | upload a PDF, Word or LaTeX file (or paste LaTeX), then confirm, edit or remove each fact | needed before the first run |
 | Jobs you want | job titles, locations, languages, keywords, work permit note | yes |
 | Schedule | choose the run times; nothing runs by itself until the last step | yes |
 | Job sources | switch all, some or single companies on and off, add an employer's careers page | optional |
-| Gmail alerts, Browser extension | connect them, or skip | optional |
+| Gmail, Browser extension | set up alert imports, follow-up sending, or browser capture | optional |
 | Check and run | check everything, start the first run, switch the schedule on | |
 
 Good to know:
@@ -59,7 +59,7 @@ Good to know:
   [CLAUDE_BRIDGE.md](CLAUDE_BRIDGE.md) first.
 - Your key is write-only: after you save it, the page shows only its last four characters.
 - Gemini: which models the app uses, and what a free key allows, is in [gemini.md](gemini.md).
-- Ollama only does the first quick screening. Reading your CV and writing documents need Anthropic or Gemini.
+- Ollama only does the first quick screening. Use Anthropic, Gemini or a tested OpenAI-compatible model for CV facts, full scoring and drafts.
 - A job qualifies when the score you see is at least your minimum score (4.0 unless you change it). A job shown as 4.0
   qualifies; one shown as 3.9 does not.
 - The score is checked against the facts you confirmed. A requirement counts as matched only when a confirmed fact
@@ -76,6 +76,54 @@ Good to know:
   saved on its own. The next run also checks postings it found earlier against changed job titles, places or keywords.
 - "Select all" in Job sources turns on every company the app can scan. Companies without a reader, or whose robots.txt
   forbids scanning, stay off; use their careers page link.
+
+## OpenAI-compatible providers
+
+Choose **OpenAI-compatible** in the AI step or in **Settings â†’ AI**. Enter the base URL and the exact model name your service lists, check that the address belongs to the service you intend to use, then save its key and test the connection. Use one model for all AI tasks and paste the URL prefix before `/chat/completions`.
+
+| Service | Base URL |
+|---|---|
+| OpenRouter | `https://openrouter.ai/api/v1` |
+| OpenAI | `https://api.openai.com/v1` |
+| Groq | `https://api.groq.com/openai/v1` |
+| Together | `https://api.together.ai/v1` |
+| LM Studio from Docker Desktop | `http://host.docker.internal:1234/v1` |
+| vLLM from Docker Desktop | `http://host.docker.internal:8000/v1` |
+
+For a local server, make sure the worker container can reach it. Use the LAN URL or configure the server to listen on an interface the container can reach. Leave the key empty if the local server has authentication disabled. Remove a previously saved key before testing another host without a key.
+
+The worker sends the key only to the origin you entered. Changing the scheme, host or port requires saving the key for the new origin. Your CV and job postings go to your selected service and may reach an upstream model provider if the service routes requests. Review its retention and training policies.
+
+The app asks for structured JSON and validates and repairs model output. Model IDs are free text. If scoring or drafting fails the JSON check, choose a model with better structured output support. Unknown models use the fallback in [the price catalog](../backend/jhp/llm/catalog.json). Add an `openai_compatible` model entry there if you maintain the deployment and have pricing for the endpoint you use. The ledger and spend caps use estimates.
+
+## Schedule a follow-up
+
+1. Open a job, record it as **Applied**, and add a hiring contact. Add their email for Gmail or their profile URL for LinkedIn.
+2. For **Gmail automatic reply**, enable follow-up sending in **Setup â†’ Gmail** and connect or reconnect to grant read and send access. Open the original email in Gmail Sent, use **Show original**, and copy its **Message-ID**.
+3. On the job page, choose the channel and contact, enter the due time, and confirm that you already reached out. Gmail checks the sent message, recipient, and thread before drafting and checks the thread again before sending. Later activity in that thread suppresses the scheduled reply. The app cannot detect replies in a different thread or channel.
+4. For **LinkedIn draft**, record any reply you receive before the due time. When the draft is ready, copy it and send it from LinkedIn, then mark it sent. The LinkedIn Messages API is available to approved partners. [LinkedIn Messages API](https://learn.microsoft.com/en-us/linkedin/shared/integrations/communications/messages).
+5. Use the jobâ€™s **Timeline** to see when each recorded action happened. If Gmail delivery is unconfirmed, check Gmail Sent before recording the outcome. An unconfirmed send is never automatically repeated.
+
+Follow-ups run when the worker is available. The computer and Docker must be running for an on-time send. The AI drafts from the posting and confirmed CV facts. Gmail thread contents stay out of the AI request.
+
+## Job boards
+
+**Setup â†’ Job sources** and **Settings â†’ Sources** offer these opt-in scans. The existing employer careers scanner and alerts continue to work. The directory also exposes the existing Michael Page UAE scanner.
+
+| Board | Source |
+|---|---|
+| We Work Remotely | [Public RSS feed](https://weworkremotely.com/remote-job-rss-feed) |
+| Remote OK | [Public API](https://remoteok.com/api) |
+| Himalayas | [Public jobs API](https://himalayas.app/api) |
+| Remotive | [Public RSS feed](https://remotive.com/remote-jobs/feed) |
+| Y Combinator Work at a Startup | [Public YC jobs pages](https://www.ycombinator.com/jobs/location/remote) |
+| Working Nomads | [Public exposed jobs feed](https://www.workingnomads.com/api/exposed_jobs/) |
+| Jobicy | [Public jobs API](https://jobicy.com/jobs-rss-feed) |
+| Real Work From Anywhere | [Public RSS feed](https://www.realworkfromanywhere.com/rss-feeds) |
+| 4 Day Week | [Public jobs API](https://4dayweek.io/developers) |
+| Hasjob | [Public Atom feed](https://hasjob.co/feed) |
+
+The 50-board directory also covers LinkedIn, Indeed, Glassdoor, Wellfound, and the other requested worldwide, Gulf and India boards. For a board without an enabled scan, open the site, then use **Jobs â†’ Import posting** to queue a job URL or pasted posting text. You can also capture a posting with the optional extension where the site permits it. Remote.comâ€™s public jobs board has closed. Remote Rocketship offers a separate paid API. [Remote.com Jobs](https://remote.com/jobs), [Remote Rocketship API](https://www.remoterocketship.com/api-docs/).
 
 ## See what the app is doing
 

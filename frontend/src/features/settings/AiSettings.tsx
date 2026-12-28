@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useAnnouncer } from "@/lib/announcer";
 import { BRIDGE_WARNING, KEY_LABEL, SECRET_FOR, STATUS_TEXT, type Provider } from "@/lib/ai-providers";
 import { formatUsd } from "@/lib/jobs";
+import { compatibleBase, CompatibleFields } from "./CompatibleFields";
 
 export function AiSettings() {
   const settings = useSettings();
@@ -19,8 +20,11 @@ export function AiSettings() {
   const delSecret = useDeleteSecret();
   const { toast } = useAnnouncer();
   const [testing, setTesting] = useState(false);
+  const [compatibleDraft, setCompatibleDraft] = useState<{ baseUrl: string; model: string } | null>(null);
   const ai = settings.data?.ai;
+  const compatibleValues = compatibleDraft ?? { baseUrl: ai?.compatible_base_url ?? "", model: ai?.compatible_model ?? "" };
   const provider = (ai?.provider ?? "anthropic") as Provider;
+  const compatible = provider === "openai_compatible";
   const secretName = SECRET_FOR[provider];
   const info = secrets.data?.find((s) => s.name === secretName);
 
@@ -35,7 +39,10 @@ export function AiSettings() {
     try {
       const ref = await call("post_api_wizard_test_ai");
       const task = await waitForTask(ref.task_id);
-      toast(task.status === "succeeded" && task.result?.ok !== false ? "The key works." : "The key test failed. Check the key and your provider account.", task.status === "succeeded" ? "success" : "error");
+      const passed = task.status === "succeeded" && task.result?.ok === true;
+      toast(passed ? (compatible ? "AI connection tested." : "The key works.") : compatible
+        ? "Test failed. Check the endpoint, key and modelâ€™s JSON support."
+        : "The key test failed. Check the key and your provider account.", passed ? "success" : "error");
       void settings.refetch();
     } catch (error) {
       toast(error instanceof Error ? error.message : "The test could not run.", "error");
@@ -57,6 +64,7 @@ export function AiSettings() {
               <SelectContent>
                 <SelectItem value="anthropic">Anthropic</SelectItem>
                 <SelectItem value="gemini">Gemini</SelectItem>
+                <SelectItem value="openai_compatible">OpenAI-compatible</SelectItem>
                 <SelectItem value="ollama">Ollama (local, scoring only)</SelectItem>
                 <SelectItem value="claude_cli">Claude subscription (experimental bridge)</SelectItem>
               </SelectContent>
@@ -67,17 +75,32 @@ export function AiSettings() {
               {BRIDGE_WARNING}
             </p>
           ) : null}
+          {compatible ? (
+            <>
+              <CompatibleFields {...compatibleValues}
+                onBaseUrl={(baseUrl) => setCompatibleDraft({ ...compatibleValues, baseUrl })}
+                onModel={(model) => setCompatibleDraft({ ...compatibleValues, model })} />
+              <Button className="self-start" variant="secondary"
+                disabled={!compatibleDraft || !compatibleValues.baseUrl.trim() || !compatibleValues.model.trim() || save.isPending}
+                onClick={() => update({ compatible_base_url: compatibleValues.baseUrl.trim(), compatible_model: compatibleValues.model.trim() })}>
+                Save endpoint and model
+              </Button>
+            </>
+          ) : null}
           {secretName ? (
             <SecretField
+              key={secretName}
               id="ai-key"
               label={KEY_LABEL[provider]}
               info={info}
-              onSave={(value) => putSecret.mutateAsync({ name: secretName, value }).then(() => toast("Key saved.", "success"), (e: Error) => toast(e.message, "error"))}
+              onSave={(value) => putSecret.mutateAsync({ name: secretName, value, ...(compatible ? { compatible_base_url: compatibleValues.baseUrl.trim() } : {}) }).then(() => toast("Key saved.", "success"), (e: Error) => toast(e.message, "error"))}
               onDelete={() => delSecret.mutateAsync(secretName).then(() => toast("Key removed.", "success"))}
             />
           ) : <p className="text-text-secondary">Ollama needs no key. It is used for the cheapest scoring step only.</p>}
           <div className="flex flex-wrap items-center gap-3">
-            <Button variant="secondary" onClick={() => void test()} disabled={testing}>{testing ? "Testing" : "Test connection"}</Button>
+            <Button variant="secondary" onClick={() => void test()} disabled={testing || (compatible && (!ai?.compatible_base_url || !ai.compatible_model || save.isPending
+              || compatibleBase(compatibleValues.baseUrl) !== ai.compatible_base_url
+              || compatibleValues.model.trim() !== ai.compatible_model))}>{testing ? "Testing" : "Test connection"}</Button>
             {ai ? <Badge tone={ai.status === "ok" ? "success" : ai.status === "untested" ? "neutral" : "danger"}>{STATUS_TEXT[ai.status ?? "untested"]}</Badge> : null}
           </div>
         </div>

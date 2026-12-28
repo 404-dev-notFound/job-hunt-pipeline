@@ -248,11 +248,11 @@ def test_slot_text_needs_a_fact():
 
 def test_secret_names_registry():
     user_names = {
-        "ai:anthropic", "ai:gemini", "apollo", "gmail:client_id", "gmail:client_secret", "gmail:refresh_token",
+        "ai:anthropic", "ai:gemini", "ai:openai_compatible", "apollo", "gmail:client_id", "gmail:client_secret", "gmail:refresh_token",
         "claude_bridge_token",
     }
     assert set(models.USER_SECRET_NAMES) == user_names
-    assert set(models.SECRET_NAMES) == user_names | {"gmail:oauth_pending"}
+    assert set(models.SECRET_NAMES) == user_names | {"gmail:oauth_pending", "gmail:followup_refresh_token"}
     assert set(typing.get_args(models.SecretName)) == user_names  # what the API accepts and lists
     stored = {name for literal in typing.get_args(models.StoredSecretName) for name in typing.get_args(literal)}
     assert stored == set(models.SECRET_NAMES)
@@ -294,7 +294,7 @@ def test_llm_request_output_model_must_be_an_llm_output_model(dotted):
 
 def test_every_wp4_prompt_has_an_llm_output_model():
     assert set(ports.PROMPT_OUTPUT_MODELS) == {
-        "triage", "evaluate", "tailor", "parse_cv", "propose_template", "answers", "outreach", "cover",
+        "triage", "evaluate", "tailor", "parse_cv", "propose_template", "answers", "outreach", "follow_up", "cover",
     }
     assert set(ports.PROMPT_OUTPUT_MODELS.values()) == set(ports.LLM_OUTPUT_MODELS)
     assert ports.resolve_output_model("contracts.models.TriageOutput") is models.TriageOutput

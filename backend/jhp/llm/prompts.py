@@ -43,6 +43,7 @@ CONTEXT_PROVENANCE: dict[str, frozenset[str]] = {
     "propose_template": frozenset(),
     "answers": frozenset({"facts_block", "repair_rules"}),
     "outreach": frozenset({"facts_block", "repair_rules"}),
+    "follow_up": frozenset({"facts_block", "repair_rules"}),
     "cover": frozenset({"facts_block", "repair_rules"}),
 }
 MAX_CONTEXT_CHARS = 20_000
@@ -67,6 +68,7 @@ SPECS: dict[str, PromptSpec] = {
     "propose_template": PromptSpec(Tier.SCORE, 1500, 90),
     "answers": PromptSpec(Tier.TAILOR, 1500, 120),
     "outreach": PromptSpec(Tier.TAILOR, 500, 90),
+    "follow_up": PromptSpec(Tier.TAILOR, 500, 90),
     "cover": PromptSpec(Tier.TAILOR, 900, 90),
 }
 
