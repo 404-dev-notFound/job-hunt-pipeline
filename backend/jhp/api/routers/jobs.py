@@ -5,9 +5,14 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Response
 
-from contracts.api_models import MAX_PAGE_LIMIT, Contact, ContactCreate, JobsPage, StatusEvent
+from contracts.api_models import (
+    MAX_PAGE_LIMIT, Contact, ContactCreate, FollowUp, FollowUpAction, FollowUpSchedule, JobActivity, JobsPage, StatusEvent,
+)
 from contracts.models import Job, JobPatch, JobStatus
 from jhp.api.deps import IntIdParam, JobIdParam, ServicesDep
+from jhp.db.followups import FollowUps
+from jhp.integrations.store import IntegrationsStore
+from jhp.onboarding.privacy import PRIVACY_VERSION
 
 router = APIRouter()
 
@@ -50,10 +55,43 @@ def add_contact(id: JobIdParam, body: ContactCreate, services: ServicesDep) -> C
     contact_id = services.contacts.add(id, body, "manual")
     contact = services.contacts.get(contact_id)
     assert contact is not None
+    services.events.append("contact.added", "job", id)
     return contact
 
 
 @router.delete("/api/contacts/{id}", status_code=204)
 def delete_contact(id: IntIdParam, services: ServicesDep) -> Response:
+    contact = services.contacts.get(id)
     services.contacts.delete(id)
+    if contact:
+        services.events.append("contact.deleted", "job", contact.job_id)
     return Response(status_code=204)
+
+
+@router.get("/api/jobs/{id}/activity", response_model=list[JobActivity])
+def job_activity(id: JobIdParam, services: ServicesDep) -> list[JobActivity]:
+    read_job(id, services)
+    return FollowUps(services.engine).activities(id)
+
+
+@router.get("/api/jobs/{id}/follow-up", response_model=FollowUp | None)
+def read_followup(id: JobIdParam, services: ServicesDep) -> FollowUp | None:
+    read_job(id, services)
+    return FollowUps(services.engine).get(id)
+
+
+@router.put("/api/jobs/{id}/follow-up", response_model=FollowUp)
+def schedule_followup(id: JobIdParam, body: FollowUpSchedule, services: ServicesDep) -> FollowUp:
+    if services.settings.get().privacy_ack_version != PRIVACY_VERSION:
+        raise HTTPException(409, "Acknowledge the privacy notice before scheduling AI drafts.")
+    if body.channel == "gmail":
+        gmail = IntegrationsStore(services.engine).get("gmail")
+        if not (gmail and gmail.status == "ok" and gmail.config.get("enabled") and gmail.config.get("send_followups")
+                and services.secrets.get("gmail:followup_refresh_token")):
+            raise HTTPException(409, "Enable Gmail follow-up sending and reconnect Gmail in setup first.")
+    return FollowUps(services.engine).schedule(id, body)
+
+
+@router.patch("/api/jobs/{id}/follow-up", response_model=FollowUp)
+def act_on_followup(id: JobIdParam, body: FollowUpAction, services: ServicesDep) -> FollowUp:
+    return FollowUps(services.engine).act(id, body.action)

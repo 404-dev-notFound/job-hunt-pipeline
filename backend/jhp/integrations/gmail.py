@@ -30,7 +30,7 @@ from jhp.integrations.gmail_cursor import RetryEntry, SyncCursor
 from jhp.integrations.postings import client_id_for
 from jhp.integrations.safe_http import FetchError, SafeFetcher
 from jhp.integrations.gmail_oauth import (
-    CALLBACK_PATH, GMAIL_SCOPE, CallbackOutcome, GmailAuthorization, GmailError,
+    CALLBACK_PATH, GMAIL_SCOPE, GMAIL_SEND_SCOPE, CallbackOutcome, GmailAuthorization, GmailError,
 )
 from jhp.integrations.store import InboxWriter
 from jhp.integrations.wiring import IntegrationServices
@@ -201,13 +201,22 @@ class GmailIntegration(GmailAuthorization):
             raise GmailError("Google refused the sign-in (" + str(reason)[:40] + ").")
         refresh_token = data.get("refresh_token")
         granted = set(str(data.get("scope", "")).split())
-        if granted != {GMAIL_SCOPE}:
+        expected = {GMAIL_SCOPE, GMAIL_SEND_SCOPE} if entry.get("send_followups") else {GMAIL_SCOPE}
+        if granted != expected:
             self._revoke_quietly(refresh_token or data.get("access_token"))
-            self._set_status("error", "Google granted a different scope than gmail.readonly")
-            raise GmailError("Google granted a different scope than read-only Gmail; nothing was stored.")
+            self._set_status("error", "Google granted different Gmail permissions than requested")
+            raise GmailError("Google granted different Gmail scopes than requested.")
         if not refresh_token:
             self._set_status("error", "Google returned no refresh token")
             raise GmailError("Google returned no refresh token; remove the app at myaccount.google.com and retry.")
+        if entry.get("send_followups"):
+            config = self._config()
+            if not (config.get("enabled") and config.get("send_followups")):
+                self._revoke_quietly(refresh_token)
+                raise GmailError("Gmail sending permissions changed during sign-in.")
+            self._svc.secrets.put("gmail:followup_refresh_token", refresh_token)
+        else:
+            self._svc.secrets.delete("gmail:followup_refresh_token")
         self._svc.secrets.put("gmail:refresh_token", refresh_token)
         self._svc.secrets.set_status("gmail:refresh_token", "ok", self._svc.clock.now())
         self._set_status("ok", ok=True)
@@ -230,8 +239,9 @@ class GmailIntegration(GmailAuthorization):
         except FetchError:
             pass
 
-    def _access_token(self) -> str:
-        refresh = self._svc.secrets.get("gmail:refresh_token")
+    def _access_token(self, *, sending: bool = False) -> str:
+        name = "gmail:followup_refresh_token" if sending else "gmail:refresh_token"
+        refresh = self._svc.secrets.get(name)
         if not refresh:
             raise ReconnectNeeded("Gmail is not connected.")
         client_id, client_secret = self._client_credentials()
@@ -469,6 +479,7 @@ class GmailIntegration(GmailAuthorization):
 
     def _forget_everything_local(self) -> None:
         self._svc.secrets.delete("gmail:refresh_token")
+        self._svc.secrets.delete("gmail:followup_refresh_token")
         self._store.delete("gmail_oauth")  # first the states, so a late callback finds nothing to claim
         self._store.delete("gmail_state")
         self.forget_pending_secret()

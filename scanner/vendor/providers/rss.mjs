@@ -35,6 +35,7 @@ import {
   assertSourceUrl, resolveJobUrl, requestOpts, allowHostsOf, buildJob, parseDateLoose, pacedCtx,
   sharedHostPacer, hostIntervalMs, createBudget, budgetMs, assertRobotsAllowed, MAX_JOBS_PER_SOURCE, MAX_PAGES_CAP,
 } from './_generic-source.mjs';
+import { REMOTE_REGION_POLICY } from '../lib/remote-region.mjs';
 import { markTruncated } from '../lib/board-truncation.mjs';
 
 const ID = 'rss';
@@ -67,6 +68,13 @@ export function resolveRssConfig(entry) {
   }
   return {
     name: String(entry?.name ?? ''), url, locationRe, paging,
+    companyFromTitle: cfg.company_from_title === 'prefix' || cfg.company_from_title === 'suffix' ? cfg.company_from_title : null,
+    companyFromSummary: cfg.company_from_summary === true,
+    companyTag: typeof cfg.company_tag === 'string' ? cfg.company_tag : null,
+    locationTag: typeof cfg.location_tag === 'string' ? cfg.location_tag : null,
+    defaultLocation: typeof cfg.default_location === 'string' ? cfg.default_location : '',
+    includeDescription: cfg.include_description === true,
+    remoteRegion: cfg.remote_region === true,
     allowHosts: allowHostsOf(cfg), budgetMs: budgetMs(cfg.budget_ms), intervalMs: hostIntervalMs(cfg.min_host_interval_ms),
   };
 }
@@ -142,11 +150,19 @@ export function parseFeed(xml, cfg) {
   const items = [];
   for (const block of blocks) {
     const t = tag(block, 'title');
-    const title = t ? fieldText(t.inner, /type\s*=\s*["']html["']/i.test(t.attrs)) : '';
+    let title = t ? fieldText(t.inner, /type\s*=\s*["']html["']/i.test(t.attrs)) : '';
     const url = resolveJobUrl(linkOf(block, atom), { base: cfg.url.href, allowHosts: cfg.allowHosts });
+    const companyTag = cfg.companyTag ? tag(block, cfg.companyTag) : null;
+    let company = companyTag ? fieldText(companyTag.inner) : '';
+    const separator = cfg.companyFromTitle === 'prefix' ? ': ' : ' at ';
+    const split = cfg.companyFromTitle === 'prefix' ? title.indexOf(separator) : title.lastIndexOf(separator);
+    if (cfg.companyFromTitle && split > 0 && split + separator.length < title.length) {
+      const before = title.slice(0, split), after = title.slice(split + separator.length);
+      [title, company] = cfg.companyFromTitle === 'prefix' ? [after, before] : [before, after];
+    }
     let location = '';
-    for (const name of ['job_listing:location', 'job:location', 'location']) {
-      const l = tag(block, name);
+    for (const name of [cfg.locationTag, 'job_listing:location', 'job:location', 'location'].filter(Boolean)) {
+      const l = tag(block, String(name));
       if (l) { location = fieldText(l.inner); break; }
     }
     if (!location && cfg.locationRe) {
@@ -160,8 +176,22 @@ export function parseFeed(xml, cfg) {
       const d = tag(block, name);
       if (d) { postedAt = parseDateLoose(fieldText(d.inner).trim()); if (postedAt !== undefined) break; }
     }
-    const job = buildJob({ title, url, location, postedAt }, { name: cfg.name });
-    if (job) items.push(job);
+    const description = cfg.includeDescription
+      ? ['content:encoded', 'description', 'summary', 'content'].map((name) => tag(block, name)).find(Boolean)
+      : null;
+    const html = description ? decodeEntities(unwrap(description.inner)).slice(0, 60_000) : '';
+    if (!company && html && cfg.companyFromSummary) {
+      const firstParagraph = firstElement(html, 'p');
+      const label = firstParagraph ? firstElement(firstParagraph.inner, 'strong') : null;
+      if (label) company = fieldText(label.inner);
+    }
+    const locationText = location || cfg.defaultLocation;
+    const job = buildJob({ title, url, company, location: locationText, postedAt }, { name: cfg.name });
+    if (job) {
+      items.push({ ...job,
+        ...(html ? { description: htmlToText(html) } : {}),
+        ...(cfg.remoteRegion ? { locationPolicy: REMOTE_REGION_POLICY, workplaceType: 'remote' } : {}) });
+    }
   }
   return { items, rawCount: blocks.length };
 }

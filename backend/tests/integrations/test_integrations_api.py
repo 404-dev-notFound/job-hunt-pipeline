@@ -51,7 +51,7 @@ def test_put_alerts_and_gmail_round_trip(client):
     assert client.put("/api/integrations/alerts", json=alerts).json()["config"] == alerts
     assert client.get("/api/integrations/alerts").json()["config"] == alerts
     gmail = {"name": "gmail", "enabled": True, "sender_allowlist": ["jobalerts-noreply@linkedin.com"]}
-    assert client.put("/api/integrations/gmail", json=gmail).json()["config"] == gmail
+    assert client.put("/api/integrations/gmail", json=gmail).json()["config"] == {**gmail, "send_followups": False}
 
 
 def test_name_in_path_must_match_body(client):

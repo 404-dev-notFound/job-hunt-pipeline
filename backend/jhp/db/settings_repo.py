@@ -81,7 +81,12 @@ class SqlSettingsRepo:
             current = _row_to_settings(row)
             ai = body.ai.model_dump(mode="json")
             # A key tested for another provider says nothing about the new one.
-            ai["status"] = current.ai.status if body.ai.provider == current.ai.provider else "untested"
+            same_provider = body.ai.provider == current.ai.provider
+            if body.ai.provider == "openai_compatible":
+                same_provider = same_provider and (
+                    body.ai.compatible_base_url, body.ai.compatible_model
+                ) == (current.ai.compatible_base_url, current.ai.compatible_model)
+            ai["status"] = current.ai.status if same_provider else "untested"
             ack_version = body.privacy_ack_version
             ack_at = current.ack_at if ack_version == current.privacy_ack_version else (
                 self._now().replace(microsecond=0) if ack_version else None)

@@ -8,6 +8,7 @@ const REASONS: Record<string, string> = {
   no_target_titles: "Add at least one job title first.",
   no_target_locations: "Add at least one location first.",
   no_key_saved: "Save a key first.",
+  compatible_settings_missing: "Enter an API base URL and model name.",
 };
 
 /** Messages the server is known to send, rewritten for the user. Anything else is never shown. */
@@ -20,6 +21,10 @@ const KNOWN_DETAILS: ReadonlyArray<readonly [RegExp, string]> = [
   [/^this fact cannot be confirmed/, "This fact cannot be confirmed as it is. Edit it first."],
   [/^this text cannot be used as a fact$/, "That text cannot be used as a fact. Reword it."],
   [/^value must be a single line/, "Paste the key as one line, without line breaks."],
+  [/^Enable Gmail follow-up sending/, "Enable follow-up sending in Gmail setup and reconnect your account."],
+  [/^Gmail needs a contact email/, "Add a contact email and the original sent messageâ€™s Message-ID."],
+  [/^Choose a future time/, "Choose a future follow-up time."],
+  [/^Resolve the current follow-up/, "Resolve the current follow-up before scheduling another."],
   [/^at most \d+ custom sources$/, "You have reached the limit for your own sources. Remove one first."],
 ];
 
@@ -28,6 +33,7 @@ const FIELD_LABELS: Record<string, string> = {
   languages: "languages", visa: "work permit note", template_id: "job type", other_description: "job description", slot_times: "run times",
   tz: "time zone", catch_up_window_h: "catch-up window", caps: "spend limits", credits_per_run: "credits per run",
   max_per_company: "contacts per company", sender_allowlist: "alert senders", url: "web address", value: "key",
+  compatible_base_url: "API base URL", compatible_model: "model name", gmail_message_id: "Gmail Message-ID",
 };
 
 const STATUS_MESSAGES: Record<number, string> = {

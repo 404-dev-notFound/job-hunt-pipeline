@@ -53,13 +53,14 @@ class Services:
     # Read by task handlers (ctx.services): WP9's HandlerContext and WP5's CvParser, bound by jhp/wiring.py.
     integrations: Any = None
     cv_parser: Any = None
+    followups: Any = None
 
 
-async def acall(fn: Any, *args: Any) -> Any:
+async def acall(fn: Any, *args: Any, **kwargs: Any) -> Any:
     """Call a port method: coroutine functions are awaited, blocking ones run in a thread (context is copied)."""
     if inspect.iscoroutinefunction(fn):
-        return await fn(*args)
-    result = await asyncio.to_thread(fn, *args)
+        return await fn(*args, **kwargs)
+    result = await asyncio.to_thread(fn, *args, **kwargs)
     if inspect.isawaitable(result):
         return await result
     return result

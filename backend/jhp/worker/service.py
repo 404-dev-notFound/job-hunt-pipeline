@@ -25,9 +25,10 @@ SHUTDOWN_GRACE_S = 25.0
 
 class WorkerService:
     def __init__(self, store: RunStore, clock: Clock, scheduler: Scheduler, queue: TaskQueue,
-                 runner: PipelineRunner | None, maintenance: Maintenance) -> None:
+                 runner: PipelineRunner | None, maintenance: Maintenance, followups=None) -> None:
         self.store, self.clock, self.scheduler, self.queue = store, clock, scheduler, queue
         self.runner, self.maintenance = runner, maintenance
+        self.followups = followups
         self._current: asyncio.Task | None = None
         self._warned_unwired = False
         self._recovered = False
@@ -41,6 +42,8 @@ class WorkerService:
         await asyncio.to_thread(self._guarded, self.scheduler.tick)
         await self._supervise_runs()
         await self.queue.drain()
+        if self.followups and self._current is None and self.store.active_run() is None:
+            await self.followups.tick()
         await asyncio.to_thread(self._guarded, self._housekeeping)
 
     def _guarded(self, fn) -> None:

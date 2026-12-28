@@ -69,6 +69,39 @@ class Contact(Contract):
     created_at: datetime
 
 
+FollowUpState = Literal["scheduled", "drafting", "draft_ready", "sending", "sent", "replied", "cancelled",
+                        "failed", "delivery_unknown"]
+
+
+class FollowUpSchedule(Contract):
+    contact_id: int = Field(ge=1, le=2**63 - 1)
+    due_at: datetime
+    channel: Literal["gmail", "linkedin"]
+    gmail_message_id: Annotated[str, StringConstraints(max_length=250,
+        pattern=r"^<?[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+>?$")] | None = None
+
+
+class FollowUpAction(Contract):
+    action: Literal["sent", "replied", "cancelled"]
+
+
+class FollowUp(Contract):
+    job_id: JobId
+    contact_id: int | None
+    channel: Literal["gmail", "linkedin"]
+    status: FollowUpState
+    due_at: datetime
+    updated_at: datetime
+    draft_body: str | None = None
+    error_code: str | None = None
+
+
+class JobActivity(Contract):
+    id: int
+    at: datetime
+    action: str
+
+
 class StatusEvent(Contract):
     id: int
     job_id: JobId
@@ -295,6 +328,15 @@ class SourceCustom(Contract):
     location_policy: LocationPolicy = "standard"
 
 
+class JobBoard(Contract):
+    name: str
+    url: HttpsUrl
+    group: Literal["Worldwide", "Gulf", "India"]
+    scan: SourceCustom | None = None
+    seed_id: str | None = None
+    note: str | None = None
+
+
 class AddSourceUrl(Contract):
     """Body of POST /api/sources/add-url: queues a detect_source task (the worker fetches the page)."""
 
@@ -327,6 +369,7 @@ class GmailConfig(Contract):
     name: Literal["gmail"]
     enabled: bool = False
     sender_allowlist: list[EmailAddress] = Field(default_factory=list, max_length=50)
+    send_followups: bool = False
 
 
 class ApolloConfig(Contract):

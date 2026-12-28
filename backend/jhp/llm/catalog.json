@@ -43,6 +43,7 @@
     "anthropic": {"in": 8.00, "out": 40.00, "cache_read": 0.80},
     "gemini": {"in": 4.00, "out": 20.00, "cache_read": 0.40},
     "ollama": {"in": 0.0, "out": 0.0, "cache_read": 0.0},
-    "claude_cli": {"in": 0.0, "out": 0.0, "cache_read": 0.0}
+    "claude_cli": {"in": 0.0, "out": 0.0, "cache_read": 0.0},
+    "openai_compatible": {"in": 8.00, "out": 40.00, "cache_read": 8.00}
   }
 }

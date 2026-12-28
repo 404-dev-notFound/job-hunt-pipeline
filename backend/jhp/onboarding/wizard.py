@@ -166,7 +166,9 @@ class WizardService:
     @staticmethod
     def _ai_changed(settings: Settings, step: AiStep) -> bool:
         current = settings.ai
-        return step.provider != current.provider or step.models != current.models
+        return (step.provider, step.models, step.compatible_base_url, step.compatible_model) != (
+            current.provider, current.models, current.compatible_base_url, current.compatible_model
+        )
 
     def _check_enable_gate(self, blocks: dict[str, BaseModel], effective: Settings, profile: Profile) -> None:
         enable = blocks.get("enable")
@@ -282,6 +284,8 @@ class WizardService:
         self._require_outbound_allowed(settings)
         provider = settings.ai.provider
         secret = AI_SECRET_FOR.get(provider)  # ollama needs none
+        if provider == "openai_compatible" and not (settings.ai.compatible_base_url and settings.ai.compatible_model):
+            raise WizardBlocked(["compatible_settings_missing"])
         if secret is not None and not self._has_secret(secret):
             raise WizardBlocked(["no_key_saved"])
         return self._queue("test_ai", TaskKind.TEST_AI_KEY, {"provider": provider}, settings)

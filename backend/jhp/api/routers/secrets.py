@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Response
 
+from contracts.compatible import bind_api_key
 from contracts.models import SecretInfo, SecretPut
 from jhp.api.deps import SecretNameParam, ServicesDep
 
@@ -24,7 +25,14 @@ def list_secrets(services: ServicesDep) -> list[SecretInfo]:
 
 @router.put("/api/secrets/{name}", response_model=SecretInfo)
 def put_secret(name: SecretNameParam, body: SecretPut, services: ServicesDep) -> SecretInfo:
-    services.secrets.put(name, _clean_value(body.value.get_secret_value()))
+    value = _clean_value(body.value.get_secret_value())
+    if name == "ai:openai_compatible":
+        if body.compatible_base_url is None:
+            raise HTTPException(status_code=422, detail="enter the API base URL before saving this key")
+        value = bind_api_key(value, body.compatible_base_url)
+    elif body.compatible_base_url is not None:
+        raise HTTPException(status_code=422, detail="only an OpenAI-compatible key uses a base URL")
+    services.secrets.put(name, value)
     services.events.append("secret.put", "secret", name)
     return next(info for info in services.secrets.list_info() if info.name == name)
 

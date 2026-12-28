@@ -25,6 +25,7 @@ from jhp.integrations.store import EventLog, IntegrationsStore, TaskQueue, iso, 
 from jhp.integrations.wiring import IntegrationServices
 
 GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
+GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send"
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 CALLBACK_PATH = "/api/oauth/gmail/callback"
 STATE_TTL = timedelta(minutes=10)
@@ -147,6 +148,8 @@ class GmailAuthorization:
         client_id, _ = self._client_credentials()
         now = self._svc.clock.now()
         self.prune_expired()
+        config = self._config()
+        send = bool(config.get("enabled") and config.get("send_followups"))
         state = token_source.token_urlsafe(32)
         state_id = _state_id(state)
         verifier = token_source.token_urlsafe(32)  # 43 characters, random: independent of the state and of any secret
@@ -157,7 +160,7 @@ class GmailAuthorization:
             pending = {k: v for k, v in raw.get("pending", {}).items() if parse_iso(v["expires_at"]) > now}
             while len(pending) >= MAX_PENDING:
                 pending.pop(min(pending, key=lambda k: pending[k]["expires_at"]))
-            pending[state_id] = {"expires_at": iso(now + STATE_TTL), "code": False}
+            pending[state_id] = {"expires_at": iso(now + STATE_TTL), "code": False, **({"send_followups": True} if send else {})}
             kept.clear()
             kept.update(pending)
             return {"pending": pending}
@@ -166,7 +169,7 @@ class GmailAuthorization:
         self._change_secret_entries(lambda entries: [entries.pop(k) for k in list(entries) if k not in kept])
         query = urlencode({
             "client_id": client_id, "redirect_uri": self._svc.public_origin + CALLBACK_PATH, "response_type": "code",
-            "scope": GMAIL_SCOPE, "state": state, "code_challenge": _challenge(verifier), "code_challenge_method": "S256",
+            "scope": f"{GMAIL_SCOPE} {GMAIL_SEND_SCOPE}" if send else GMAIL_SCOPE, "state": state, "code_challenge": _challenge(verifier), "code_challenge_method": "S256",
             "access_type": "offline", "prompt": "consent", "include_granted_scopes": "false",
         })
         return f"{AUTH_URL}?{query}"

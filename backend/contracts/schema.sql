@@ -56,6 +56,12 @@ CREATE TABLE job_sources(job_id TEXT REFERENCES jobs(job_id), source_id INTEGER,
 CREATE TABLE status_events(id INTEGER PRIMARY KEY, job_id TEXT NOT NULL, from_status TEXT, to_status TEXT NOT NULL,
   source TEXT CHECK(source IN ('user','system','import')), note TEXT, at TEXT NOT NULL);
 -- owner WP1
+CREATE TABLE job_followups(job_id TEXT PRIMARY KEY REFERENCES jobs(job_id) ON DELETE CASCADE,
+  contact_id INTEGER REFERENCES contacts(id) ON DELETE SET NULL, channel TEXT NOT NULL, status TEXT NOT NULL,
+  due_at TEXT NOT NULL, updated_at TEXT NOT NULL, revision INTEGER NOT NULL, gmail_message_id TEXT,
+  draft_body TEXT, error_code TEXT);
+CREATE INDEX ix_job_followups_due ON job_followups(status, due_at);
+
 CREATE TABLE contacts(id INTEGER PRIMARY KEY, job_id TEXT REFERENCES jobs(job_id), name TEXT, title TEXT, email TEXT,
   email_status TEXT, linkedin_url TEXT, source TEXT CHECK(source IN ('manual','apollo')), apollo_person_id TEXT,
   credit_used INTEGER DEFAULT 0, email_subject TEXT, email_body TEXT, contacted_at TEXT, created_at TEXT NOT NULL);

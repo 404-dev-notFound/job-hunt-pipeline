@@ -189,6 +189,14 @@ export interface OperationTypes {
     body: T.JobPatch;
     response: T.Job;
   };
+  get_api_jobs_id_activity: {
+    path: {
+      id: string;
+    };
+    query: undefined;
+    body: undefined;
+    response: T.JobActivity[];
+  };
   get_api_jobs_id_contacts: {
     path: {
       id: string;
@@ -236,6 +244,30 @@ export interface OperationTypes {
     query: undefined;
     body: undefined;
     response: T.StatusEvent[];
+  };
+  get_api_jobs_id_follow_up: {
+    path: {
+      id: string;
+    };
+    query: undefined;
+    body: undefined;
+    response: T.FollowUp | null;
+  };
+  patch_api_jobs_id_follow_up: {
+    path: {
+      id: string;
+    };
+    query: undefined;
+    body: T.FollowUpAction;
+    response: T.FollowUp;
+  };
+  put_api_jobs_id_follow_up: {
+    path: {
+      id: string;
+    };
+    query: undefined;
+    body: T.FollowUpSchedule;
+    response: T.FollowUp;
   };
   get_api_jobs_id_guard_report: {
     path: {
@@ -356,7 +388,7 @@ export interface OperationTypes {
   };
   delete_api_secrets_name: {
     path: {
-      name: "ai:anthropic" | "ai:gemini" | "apollo" | "gmail:client_id" | "gmail:client_secret" | "gmail:refresh_token" | "claude_bridge_token";
+      name: "ai:anthropic" | "ai:gemini" | "ai:openai_compatible" | "apollo" | "gmail:client_id" | "gmail:client_secret" | "gmail:refresh_token" | "claude_bridge_token";
     };
     query: undefined;
     body: undefined;
@@ -364,7 +396,7 @@ export interface OperationTypes {
   };
   put_api_secrets_name: {
     path: {
-      name: "ai:anthropic" | "ai:gemini" | "apollo" | "gmail:client_id" | "gmail:client_secret" | "gmail:refresh_token" | "claude_bridge_token";
+      name: "ai:anthropic" | "ai:gemini" | "ai:openai_compatible" | "apollo" | "gmail:client_id" | "gmail:client_secret" | "gmail:refresh_token" | "claude_bridge_token";
     };
     query: undefined;
     body: T.SecretPut;
@@ -423,6 +455,12 @@ export interface OperationTypes {
     query: undefined;
     body: undefined;
     response: T.SourceHealth[];
+  };
+  get_api_sources_job_boards: {
+    path: undefined;
+    query: undefined;
+    body: undefined;
+    response: T.JobBoard[];
   };
   get_api_tasks_id: {
     path: {
@@ -516,12 +554,16 @@ export const operations = {
   get_api_jobs: { method: "GET", path: "/api/jobs", success: 200, kind: "json", body: "none" },
   get_api_jobs_id: { method: "GET", path: "/api/jobs/{id}", success: 200, kind: "json", body: "none" },
   patch_api_jobs_id: { method: "PATCH", path: "/api/jobs/{id}", success: 200, kind: "json", body: "json" },
+  get_api_jobs_id_activity: { method: "GET", path: "/api/jobs/{id}/activity", success: 200, kind: "json", body: "none" },
   get_api_jobs_id_contacts: { method: "GET", path: "/api/jobs/{id}/contacts", success: 200, kind: "json", body: "none" },
   post_api_jobs_id_contacts: { method: "POST", path: "/api/jobs/{id}/contacts", success: 201, kind: "json", body: "json" },
   get_api_jobs_id_cv_diff: { method: "GET", path: "/api/jobs/{id}/cv/diff", success: 200, kind: "json", body: "none" },
   get_api_jobs_id_documents: { method: "GET", path: "/api/jobs/{id}/documents", success: 200, kind: "json", body: "none" },
   get_api_jobs_id_evaluation: { method: "GET", path: "/api/jobs/{id}/evaluation", success: 200, kind: "json", body: "none" },
   get_api_jobs_id_events: { method: "GET", path: "/api/jobs/{id}/events", success: 200, kind: "json", body: "none" },
+  get_api_jobs_id_follow_up: { method: "GET", path: "/api/jobs/{id}/follow-up", success: 200, kind: "json", body: "none" },
+  patch_api_jobs_id_follow_up: { method: "PATCH", path: "/api/jobs/{id}/follow-up", success: 200, kind: "json", body: "json" },
+  put_api_jobs_id_follow_up: { method: "PUT", path: "/api/jobs/{id}/follow-up", success: 200, kind: "json", body: "json" },
   get_api_jobs_id_guard_report: { method: "GET", path: "/api/jobs/{id}/guard-report", success: 200, kind: "json", body: "none" },
   post_api_jobs_id_reviewed: { method: "POST", path: "/api/jobs/{id}/reviewed", success: 200, kind: "json", body: "none" },
   get_api_jobs_id_scores: { method: "GET", path: "/api/jobs/{id}/scores", success: 200, kind: "json", body: "none" },
@@ -549,6 +591,7 @@ export const operations = {
   post_api_sources_add_url: { method: "POST", path: "/api/sources/add-url", success: 202, kind: "json", body: "json" },
   post_api_sources_custom: { method: "POST", path: "/api/sources/custom", success: 201, kind: "json", body: "json" },
   get_api_sources_health: { method: "GET", path: "/api/sources/health", success: 200, kind: "json", body: "none" },
+  get_api_sources_job_boards: { method: "GET", path: "/api/sources/job-boards", success: 200, kind: "json", body: "none" },
   get_api_tasks_id: { method: "GET", path: "/api/tasks/{id}", success: 200, kind: "json", body: "none" },
   get_api_templates: { method: "GET", path: "/api/templates", success: 200, kind: "json", body: "none" },
   get_api_time: { method: "GET", path: "/api/time", success: 200, kind: "json", body: "none" },

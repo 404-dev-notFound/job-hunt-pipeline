@@ -13,6 +13,7 @@ import { BRIDGE_WARNING, KEY_LABEL, SECRET_FOR, STATUS_TEXT, type Provider } fro
 import { friendlyError } from "@/lib/friendly-error";
 import { taskResult, type BlockInput } from "../api";
 import { CapsFields, capsText, parseCaps, useCapsDraft } from "../CapsFields";
+import { compatibleBase, CompatibleFields } from "@/features/settings/CompatibleFields";
 import { useWizard } from "../controller";
 import { asBlock } from "../steps";
 import { StepFrame } from "../StepFrame";
@@ -21,8 +22,9 @@ const STEP = 1;
 const TEST_WAIT_MS = 300_000;
 const MAIN_PROVIDERS: ReadonlyArray<{ id: Provider; name: string; note: string }> = [
   { id: "anthropic", name: "Anthropic (recommended)", note: "Needs an API key from the Anthropic console. You pay for what you use." },
+  { id: "openai_compatible", name: "OpenAI-compatible", note: "Use OpenRouter, OpenAI, Groq, Together, LM Studio or vLLM." },
   { id: "gemini", name: "Google Gemini", note: "Needs an API key from Google AI Studio." },
-  { id: "ollama", name: "Ollama (local model)", note: "Free and stays on this computer, but it only does the first quick screening. Reading your CV, full scoring and drafts need Anthropic or Gemini." },
+  { id: "ollama", name: "Ollama (local model)", note: "Free and stays on this computer, but it only does the first quick screening. Reading your CV, full scoring and drafts need a provider that supports those tasks." },
 ];
 
 function ProviderOption({ id, name, note, checked, onSelect }: { id: Provider; name: string; note: string; checked: boolean; onSelect: () => void }) {
@@ -59,6 +61,10 @@ function GeminiPrivacy() {
 /** What a finished key test means. Only fixed texts are shown, never the provider's own message. */
 function readTest(result: Record<string, unknown>, succeeded: boolean): TestState {
   if (!succeeded || result.ok !== true) {
+    const gate = asBlock(result.gate);
+    if (gate.evaluate === "failed" || gate.passed === 0) {
+      return { kind: "failed", note: "The connection answered, but the model did not pass the structured JSON check. Check your limits or try a different model." };
+    }
     const reason = typeof result.status === "string" ? STATUS_TEXT[result.status] : undefined;
     return { kind: "failed", note: reason ? `Test failed: ${reason}.` : "Test failed. Check the key and your provider account, then try again." };
   }
@@ -79,6 +85,9 @@ export function AiStep() {
   const putSecret = usePutSecret();
   const { toast, announce } = useAnnouncer();
   const [provider, setProvider] = useState<Provider>(ai.provider ?? "anthropic");
+  const [baseUrl, setBaseUrl] = useState(ai.compatible_base_url ?? "");
+  const [model, setModel] = useState(ai.compatible_model ?? "");
+  const compatible = provider === "openai_compatible";
   const [opus, setOpus] = useState(ai.quality_opus ?? false);
   // What the last save sent: the switch is sent only when it differs from this, so another tab's choice is not turned back.
   const [opusSaved, setOpusSaved] = useState(opus);
@@ -87,13 +96,15 @@ export function AiStep() {
 
   const secretName = SECRET_FOR[provider];
   const info = secrets.data?.find((s: SecretInfo) => s.name === secretName);
-  const hasKey = secretName === null || Boolean(info?.last4);
+  const hasKey = compatible ? Boolean(baseUrl.trim() && model.trim()) : secretName === null || Boolean(info?.last4);
   const parsedCaps = parseCaps(caps, ai.caps ?? {});
   // Built from the live settings at the moment of saving: a limit changed in Settings or another tab is kept unless it was edited here.
   const edited = editedCaps();
-  const block: Record<string, BlockInput> = { ai: ({ settings: live }) => ({ provider, models: live.ai?.models ?? {}, quality_opus: opus === opusSaved ? live.ai?.quality_opus : opus, caps: { ...live.ai?.caps, ...edited } }) };
+  const block: Record<string, BlockInput> = { ai: ({ settings: live }) => ({ provider, models: live.ai?.models ?? {}, compatible_base_url: compatible ? baseUrl.trim() : live.ai?.compatible_base_url, compatible_model: compatible ? model.trim() : live.ai?.compatible_model, quality_opus: opus === opusSaved ? live.ai?.quality_opus : opus, caps: { ...live.ai?.caps, ...edited } }) };
   // A replaced key goes back to "untested" on its own record, so both must be fine.
-  const working = ai.provider === provider && ai.status === "ok" && (secretName === null || info?.status === "ok");
+  const working = ai.provider === provider && ai.status === "ok"
+    && (secretName === null || info?.status === "ok" || (compatible && !info))
+    && (!compatible || (ai.compatible_base_url === compatibleBase(baseUrl) && ai.compatible_model === model.trim()));
   const running = test.kind === "running";
 
   const runTest = async () => {
@@ -118,6 +129,10 @@ export function AiStep() {
     setTest(outcome);
     if (outcome.kind !== "idle" && outcome.kind !== "running") announce(outcome.note);
   };
+  const updateCompatible = (setter: (value: string) => void) => (value: string) => {
+    setter(value);
+    setTest({ kind: "idle" });
+  };
   const choose = (next: Provider) => {
     setProvider(next);
     setTest({ kind: "idle" });
@@ -138,6 +153,8 @@ export function AiStep() {
           <div className="mt-3"><ProviderOption id="claude_cli" name="Claude subscription (experimental bridge)" note={BRIDGE_WARNING} checked={provider === "claude_cli"} onSelect={() => choose("claude_cli")} /></div>
         </details>
       </fieldset>
+      {compatible ? <CompatibleFields baseUrl={baseUrl} model={model}
+        onBaseUrl={updateCompatible(setBaseUrl)} onModel={updateCompatible(setModel)} /> : null}
       {provider === "gemini" ? <GeminiPrivacy /> : null}
       <p className="font-medium">A Claude subscription is not an API key.</p>
       {secretName ? (
@@ -147,7 +164,7 @@ export function AiStep() {
           label={KEY_LABEL[provider]}
           info={info}
           onSave={(value) =>
-            putSecret.mutateAsync({ name: secretName, value }).then(
+            putSecret.mutateAsync({ name: secretName, value, ...(compatible ? { compatible_base_url: baseUrl.trim() } : {}) }).then(
               () => {
                 setTest({ kind: "idle" });
                 toast("Key saved. Now test it.", "success");
@@ -170,7 +187,7 @@ export function AiStep() {
       {provider === "claude_cli" ? <p className="text-text-secondary">The bridge uses your plan, not money: these limits do not apply to it. It stops after 200 calls a day.</p> : null}
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-3">
-          <Button variant="secondary" onClick={() => void runTest()} disabled={running || saving || !hasKey || !parsedCaps}>{running ? "Testing" : provider === "ollama" || provider === "claude_cli" ? "Test connection" : "Test key"}</Button>
+          <Button variant="secondary" onClick={() => void runTest()} disabled={running || saving || !hasKey || !parsedCaps}>{running ? "Testing" : provider === "ollama" || provider === "claude_cli" || compatible ? "Test connection" : "Test key"}</Button>
           <Badge tone={working ? "success" : "neutral"}>{working ? STATUS_TEXT.ok : STATUS_TEXT.untested}</Badge>
         </div>
         <p className="text-meta text-text-muted">The test makes a few small calls.</p>

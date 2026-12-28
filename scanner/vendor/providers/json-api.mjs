@@ -46,10 +46,13 @@ import {
   sharedHostPacer, hostIntervalMs, createBudget, budgetMs, assertRobotsAllowed, getPath, renderTemplate,
   MAX_JOBS_PER_SOURCE, MAX_PAGES_CAP,
 } from './_generic-source.mjs';
+import { htmlToText } from './_html-to-text.mjs';
+import { REMOTE_REGION_POLICY } from '../lib/remote-region.mjs';
 import { markTruncated } from '../lib/board-truncation.mjs';
 
 const ID = 'json-api';
 const RETRY_POLICY = { retries: 2 };
+const MAX_FUTURE_CLOSE_MS = 3 * 365 * 86_400_000;
 const ALLOWED_HEADERS = new Set(['accept', 'accept-language', 'content-type', 'tz']); // scanner patch: Taleo answers 500 without `tz`
 const FORBIDDEN_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
 
@@ -122,7 +125,14 @@ export function resolveJsonApiConfig(entry) {
     url, method, headers, body: cfg.body ?? null, list: cfg.list ?? '',
     title: template(entry, cfg, 'title', true),
     link: linkTemplates(entry, cfg),
+    applyLink: template(entry, cfg, "apply_link", false),
+    closesField: typeof cfg.closes_field === "string" ? cfg.closes_field : null,
     location: template(entry, cfg, 'location', false),
+    locationList: typeof cfg.location_list === 'string' ? cfg.location_list : null,
+    locationItem: template(entry, cfg, 'location_item', false),
+    descriptionField: typeof cfg.description_field === 'string' ? cfg.description_field : null,
+    workplace: template(entry, cfg, 'workplace', false),
+    remoteRegion: cfg.remote_region === true,
     date: template(entry, cfg, 'date', false),
     company: template(entry, cfg, 'company', false),
     total: typeof cfg.total === 'string' ? cfg.total : null,
@@ -179,14 +189,29 @@ export function parseJsonApiPage(json, cfg) {
       url = resolveJobUrl(renderTemplate(tpl, row, { url: true }), { base: cfg.baseUrl, allowHosts: cfg.allowHosts });
       if (url) break;
     }
+    const places = cfg.locationList ? getPath(row, cfg.locationList) : null;
+    const locations = Array.isArray(places) ? places.slice(0, 100).map((place) =>
+      cfg.locationItem ? renderTemplate(cfg.locationItem, place) : typeof place === 'string' ? place : '').filter(Boolean) : [];
+    const location = locations.length ? locations.join(', ') : cfg.location ? renderTemplate(cfg.location, row) : '';
     const job = buildJob({
       title: renderTemplate(cfg.title, row),
       url,
-      location: cfg.location ? renderTemplate(cfg.location, row) : '',
+      location,
       company: cfg.company ? renderTemplate(cfg.company, row) : '',
       postedAt: cfg.date ? parseDateLoose(getPath(row, cfg.date.replace(/^\{|\}$/g, '')) ?? renderTemplate(cfg.date, row)) : undefined,
     }, { name: cfg.name });
-    if (job) items.push(job);
+    if (job) {
+      const content = cfg.descriptionField ? getPath(row, cfg.descriptionField) : null;
+      const mode = cfg.workplace ? renderTemplate(cfg.workplace, row) : '';
+      const applyUrl = cfg.applyLink ? resolveJobUrl(renderTemplate(cfg.applyLink, row, { url: true }),
+        { base: cfg.baseUrl, allowHosts: cfg.allowHosts }) : "";
+      const closesAt = cfg.closesField ? parseDateLoose(getPath(row, cfg.closesField), MAX_FUTURE_CLOSE_MS) : undefined;
+      items.push({ ...job, ...(locations.length ? { locations } : {}),
+        ...(applyUrl ? { applyUrl } : {}), ...(closesAt ? { closesAt } : {}),
+        ...(typeof content === 'string' ? { description: htmlToText(content.slice(0, 60_000)) } : {}),
+        ...(mode ? { workplaceType: mode } : {}),
+        ...(cfg.remoteRegion && mode === 'remote' ? { locationPolicy: REMOTE_REGION_POLICY } : {}) });
+    }
   }
   const totalRaw = cfg.total ? Number(getPath(json, cfg.total)) : NaN;
   const nextRaw = cfg.paging?.next ? getPath(json, cfg.paging.next) : null;

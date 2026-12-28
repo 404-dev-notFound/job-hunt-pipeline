@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { getMockState } from "@/mocks/state";
@@ -41,6 +41,21 @@ describe("Job detail", () => {
     renderApp("/jobs/J-0042");
     await userEvent.click(await screen.findByRole("button", { name: "I applied, record it" }));
     await waitFor(() => expect(getMockState().jobs.find((j) => j.job_id === "J-0042")?.status).toBe("Applied"));
+  });
+
+  it("schedules a LinkedIn draft and records a reply before it is due", async () => {
+    getMockState().jobs.find((j) => j.job_id === "J-0042")!.status = "Applied";
+    renderApp("/jobs/J-0042");
+    const contact = await screen.findByLabelText("Hiring contact");
+    const contactId = getMockState().contacts.find((c) => c.job_id === "J-0042")!.id;
+    await waitFor(() => expect(within(contact).getAllByRole("option")).toHaveLength(2));
+    await userEvent.selectOptions(contact, String(contactId));
+    fireEvent.change(screen.getByLabelText("Follow-up date and time"), { target: { value: "2027-01-02T10:00" } });
+    await userEvent.click(screen.getByRole("checkbox", { name: /I already contacted/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Schedule follow-up" }));
+    expect(await screen.findByText("Scheduled Â· LinkedIn")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Record a reply" }));
+    expect(await screen.findByText("Conversation continued Â· LinkedIn")).toBeInTheDocument();
   });
 
   it("lists documents with download links", async () => {

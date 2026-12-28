@@ -28,21 +28,24 @@ export function GmailStep() {
   const { toast } = useAnnouncer();
   const [draft, setDraft] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [sendDraft, setSendDraft] = useState<boolean | null>(null);
 
   const config = gmail.data?.config as GmailConfig | undefined;
   const senders = draft ?? config?.sender_allowlist ?? [];
+  const sendFollowups = sendDraft ?? config?.send_followups ?? false;
   const wrong = senders.filter((s) => !EMAIL.test(s));
   const secret = (name: SecretInfo["name"]) => secrets.data?.find((s) => s.name === name);
   const hasCredentials = CREDENTIALS.every(([name]) => Boolean(secret(name)?.last4));
-  const ready = hasCredentials && Boolean(config?.enabled) && Boolean(config?.sender_allowlist?.length) && draft === null;
+  const ready = hasCredentials && Boolean(config?.enabled) && Boolean(config?.sender_allowlist?.length || config?.send_followups) && draft === null && sendDraft === null;
 
   const saveSenders = async () => {
     setBusy(true);
     try {
-      const info = await call("put_api_integrations_name", { path: { name: "gmail" }, body: { name: "gmail", enabled: true, sender_allowlist: senders } });
+      const info = await call("put_api_integrations_name", { path: { name: "gmail" }, body: { name: "gmail", enabled: true, sender_allowlist: senders, send_followups: sendFollowups } });
       client.setQueryData(keys.integration("gmail"), info);
       setDraft(null);
-      toast("Senders saved.", "success");
+      setSendDraft(null);
+      toast("Gmail settings saved.", "success");
     } catch (e) {
       toast(friendlyError(e), "error");
     } finally {
@@ -53,7 +56,7 @@ export function GmailStep() {
   return (
     <StepFrame
       number={STEP}
-      intro="Optional. If you get job alert emails, the app can read them and pick out the postings. It asks Google for read-only access and only looks at the senders you list."
+      intro="Optional. Connect Gmail to import alerts from the senders you list. You can also grant permission to send scheduled follow-up replies."
       skip={{ label: "Skip Gmail", onClick: () => void finish(STEP, { gmail: { choice: "skipped" } }) }}
       primary={{ label: "Continue", editLabel: "Done", disabled: gmail.data?.status !== "ok", onClick: () => void finish(STEP, { gmail: { choice: "guide_read" } }) }}
       hint={gmail.data?.status === "ok" ? null : "Connect Gmail, or skip. You can come back to this step at any time."}
@@ -69,11 +72,16 @@ export function GmailStep() {
           ))}
           <TokenList id="senders" label="Alert senders" hint="The exact email addresses your job alerts come from." items={senders} max={MAX_SENDERS} onChange={setDraft} />
           {wrong.length ? <p role="alert" className="text-danger">These are not email addresses: {wrong.join(", ")}</p> : null}
+          <label className="flex items-start gap-2">
+            <input type="checkbox" className="mt-1" checked={sendFollowups} onChange={(e) => setSendDraft(e.target.checked)} />
+            Enable Gmail follow-up sending
+          </label>
+          {sendFollowups ? <p className="text-text-secondary">Reconnect to grant send access. Each job still needs its own schedule and an existing sent message. The app checks that thread before replying.</p> : null}
           <div className="flex flex-wrap gap-3">
-            <Button variant="secondary" disabled={busy || draft === null || !senders.length || wrong.length > 0} onClick={() => void saveSenders()}>Save senders</Button>
+            <Button variant="secondary" disabled={busy || (draft === null && sendDraft === null) || (!config?.enabled && !sendFollowups && !senders.length) || wrong.length > 0} onClick={() => void saveSenders()}>{sendDraft === null ? "Save senders" : "Save Gmail settings"}</Button>
             {ready ? <a className={buttonVariants()} href={urlFor("get_api_oauth_gmail_start")}>Connect Gmail</a> : null}
           </div>
-          <p className="text-meta text-text-muted">{ready ? "Google opens in this tab. Afterwards you land on the Today page: choose Continue setup there." : "Save both values and at least one sender to connect."}</p>
+          <p className="text-meta text-text-muted">{ready ? "Google opens in this tab. Afterwards you land on the Today page: choose Continue setup there." : "Save both credentials and add an alert sender or enable follow-up sending."}</p>
         </div>
       </details>
     </StepFrame>

@@ -1,0 +1,23 @@
+{
+  "prompt": "follow_up",
+  "cases": [
+    {
+      "id": "waiting-for-a-reply",
+      "untrusted_text": "Platform team hiring an ML engineer; contact Sam Example.",
+      "recorded": "{\"subject\": \"Following up on the ML engineer role\", \"body\": \"Hello Sam, I wanted to follow up on the ML engineer role. My experience maintaining model-serving systems in Python is relevant to the platform team's work. Is there an update on the search or anything else I can provide?\", \"fact_ids\": [2]}",
+      "expect": "valid"
+    },
+    {
+      "id": "schema-violation",
+      "untrusted_text": "Platform team hiring an ML engineer.",
+      "recorded": "A prose-only reply without the required fields.",
+      "expect": "rejected"
+    },
+    {
+      "id": "invalid-fact-reference",
+      "untrusted_text": "Platform team hiring an ML engineer.",
+      "recorded": "{\"subject\": \"Following up\", \"body\": \"Hello Sam, is there an update?\", \"fact_ids\": [null]}",
+      "expect": "rejected"
+    }
+  ]
+}

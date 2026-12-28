@@ -9,15 +9,21 @@ import json
 
 from fastapi import APIRouter, HTTPException
 
-from contracts.api_models import AddSourceUrl, Source, SourceCustom, SourceHealth, SourcePatch, SourcePatchResult
+from contracts.api_models import AddSourceUrl, JobBoard, Source, SourceCustom, SourceHealth, SourcePatch, SourcePatchResult
 from contracts.models import TaskKind, TaskRef
 from jhp.api.deps import ServicesDep
 from jhp.sources.entry_check import entry_problem
+from jhp.sources.job_boards import JOB_BOARDS
 from jhp.sources.store import SourcesStore, TooManySources
 
 router = APIRouter(tags=["sources"])
 MAX_ENTRY_CHARS = 2000
 MAX_SOURCE_ID = 2**63 - 1  # SQLite INTEGER
+
+
+@router.get("/api/sources/job-boards", response_model=list[JobBoard])
+def list_job_boards(_services: ServicesDep) -> tuple[JobBoard, ...]:
+    return JOB_BOARDS
 
 
 @router.get("/api/sources", response_model=list[Source])

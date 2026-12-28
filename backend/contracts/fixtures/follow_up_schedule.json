@@ -1,0 +1,6 @@
+{
+  "contact_id": 1,
+  "due_at": "2026-12-30T10:00:00Z",
+  "channel": "gmail",
+  "gmail_message_id": "<original@example.com>"
+}

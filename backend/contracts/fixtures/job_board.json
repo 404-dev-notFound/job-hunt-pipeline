@@ -1,0 +1,11 @@
+{
+  "name": "Example Job Board",
+  "url": "https://jobs.example.com/",
+  "group": "Worldwide",
+  "scan": {
+    "name": "Example Job Board",
+    "kind": "rss",
+    "provider": "rss",
+    "entry": {"rss": {"url": "https://jobs.example.com/feed"}}
+  }
+}

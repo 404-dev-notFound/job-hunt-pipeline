@@ -99,9 +99,10 @@ export const wizardHandlers = (addTask: AddTask): HttpHandler[] => [
   http.post("/api/wizard/test-ai", () => {
     const state = getMockState();
     const provider = state.settings.ai?.provider ?? "anthropic";
-    const name = { anthropic: "ai:anthropic", gemini: "ai:gemini", claude_cli: "claude_bridge_token", ollama: null }[provider];
+    const name = { anthropic: "ai:anthropic", gemini: "ai:gemini", claude_cli: "claude_bridge_token", openai_compatible: "ai:openai_compatible", ollama: null }[provider];
     if (state.settings.privacy_ack_version === null) return blocked("privacy_not_acknowledged");
-    if (name && !hasKey(name)) return blocked("no_key_saved");
+    if (provider === "openai_compatible" && (!state.settings.ai?.compatible_base_url || !state.settings.ai.compatible_model)) return blocked("compatible_settings_missing");
+    if (name && provider !== "openai_compatible" && !hasKey(name)) return blocked("no_key_saved");
     // A key containing "bad" is rejected, like a provider would.
     const status = name && state.receivedSecrets[name]?.includes("bad") ? "invalid_key" : "ok";
     state.settings = { ...state.settings, ai: { ...state.settings.ai, status } };
