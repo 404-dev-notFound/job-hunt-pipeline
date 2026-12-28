@@ -37,6 +37,7 @@ def default_factory(secrets: SecretStore, egress: EgressPort, governor: Governor
     """A ProviderFactory for Router: (provider_id, tier->model) -> provider."""
 
     def factory(provider_id: str, models: Mapping[Tier, str], *, base_url: str | None = None) -> LLMProvider:
-        return build_provider(provider_id, models, secrets=secrets, egress=egress, governor=governor, base_url=base_url)
+        options = {"base_url": base_url} if base_url is not None else {}
+        return build_provider(provider_id, models, secrets=secrets, egress=egress, governor=governor, **options)
 
     return factory

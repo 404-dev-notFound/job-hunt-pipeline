@@ -25,6 +25,19 @@ def test_default_factory_binds_secrets_and_egress():
     assert provider.id == "anthropic"
 
 
+def test_default_factory_preserves_legacy_builder_signature(monkeypatch):
+    from jhp.llm import factory
+
+    provider = object()
+
+    def build(provider_id, models, *, secrets, egress, governor):
+        assert provider_id == "anthropic"
+        return provider
+
+    monkeypatch.setattr(factory, "build_provider", build)
+    assert factory.default_factory(FakeSecrets(), NullEgress())("anthropic", DEFAULT_MODELS) is provider
+
+
 def test_environment_base_urls_cannot_redirect_the_key(monkeypatch):
     import asyncio
     import json
