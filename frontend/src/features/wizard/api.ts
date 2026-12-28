@@ -38,7 +38,14 @@ export interface WizardChange {
   step: number;
 }
 
-export const aiBlock = (ai: T.AiSettings): Block => ({ provider: ai.provider, models: ai.models, quality_opus: ai.quality_opus, caps: ai.caps });
+export const aiBlock = (ai: T.AiSettings): Block => ({
+  provider: ai.provider,
+  models: ai.models,
+  compatible_base_url: ai.compatible_base_url,
+  compatible_model: ai.compatible_model,
+  quality_opus: ai.quality_opus,
+  caps: ai.caps,
+});
 
 /** The source tiers as the wizard saves them: a tier that is on was switched on next to its warning, here or in Settings. */
 export function tiersBlock(tiers: T.SourceTiers | undefined, override: Partial<T.SourceTiers> = {}): { tiers: T.SourceTiers; tos_acknowledged: string[] } {
