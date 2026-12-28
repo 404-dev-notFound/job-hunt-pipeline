@@ -14,7 +14,9 @@ export const WIZARD_KEYS = ["privacy", "ai", "apollo", "cv", "hunt", "schedule",
 export const WIZARD_REQUIRED = [0, 1, 4, 5];
 const SERVER_KEYS = ["tasks", "proposal", "proposal_for"];
 const FIELDS: Record<string, string[]> = {
-  privacy: ["acknowledged", "version"], ai: ["provider", "models", "quality_opus", "caps"], apollo: ["skipped", "credits_per_run", "max_per_company"],
+  privacy: ["acknowledged", "version"],
+  ai: ["provider", "models", "compatible_base_url", "compatible_model", "quality_opus", "caps"],
+  apollo: ["skipped", "credits_per_run", "max_per_company"],
   cv: ["choice"], hunt: ["template_id", "other_description", "proposal_confirmed"], schedule: ["slot_times", "tz", "catch_up_window_h"],
   sources: ["disabled_seed_ids", "tiers", "tos_acknowledged"], gmail: ["choice"], boards: ["choice"], enable: ["enable_schedule"],
 };
@@ -57,7 +59,12 @@ export function putWizard(incoming: T.WizardState, addTask: AddTask) {
   if ((["t2", "t3", "t4"] as const).some((tier) => tiers[tier] && !acks.includes(tier))) return invalid(["data", "sources"], "needs its terms-of-service warning acknowledged");
 
   const ai = state.settings.ai ?? {};
-  const aiChanged = data.ai !== undefined && (data.ai.provider !== ai.provider || JSON.stringify(data.ai.models) !== JSON.stringify(ai.models));
+  const aiChanged = data.ai !== undefined && (
+    data.ai.provider !== ai.provider
+    || JSON.stringify(data.ai.models) !== JSON.stringify(ai.models)
+    || (data.ai.compatible_base_url ?? null) !== (ai.compatible_base_url ?? null)
+    || (data.ai.compatible_model ?? null) !== (ai.compatible_model ?? null)
+  );
   const aiStatus = aiChanged ? "untested" : ai.status;
   const acknowledged = data.privacy !== undefined || state.settings.privacy_ack_version === PRIVACY_VERSION;
   if (data.enable?.enable_schedule && !state.schedule.enabled) {

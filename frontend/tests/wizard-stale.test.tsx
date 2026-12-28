@@ -81,6 +81,26 @@ describe("a schedule changed in Settings is not undone by the wizard", () => {
 });
 
 describe("limits and source choices changed elsewhere are not undone", () => {
+  it("skips Apollo while keeping the tested OpenAI-compatible connection", async () => {
+    almostDone();
+    const state = getMockState();
+    const ai = {
+      ...state.settings.ai,
+      provider: "openai_compatible",
+      compatible_base_url: "https://inference.example.test/v1",
+      compatible_model: "example/chat-model",
+    } as const;
+    state.settings = { ...state.settings, ai };
+    state.wizard = { ...state.wizard, step: 2, completed_steps: [0, 1] };
+
+    renderApp("/setup/2");
+    await click("Skip Apollo");
+
+    await screen.findByRole("heading", { level: 2, name: "Your CV" });
+    expect(state.settings.ai).toMatchObject({ ...ai, status: "ok" });
+    expect(state.wizard.data?.apollo).toMatchObject({ skipped: true });
+  });
+
   it("keeps a spend limit changed in another tab when the last step finishes, and sends only what was edited here", async () => {
     const state = finishedOnce(false);
     renderApp("/setup/9");
