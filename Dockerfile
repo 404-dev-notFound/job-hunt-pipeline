@@ -6,7 +6,7 @@
 # Base images pinned by digest (Dependabot docker ecosystem keeps it current).
 
 # Stage 1: build the single-page app from the lockfile (no install scripts); `npm run build` also enforces the bundle budget.
-FROM node:22-trixie-slim@sha256:45721e27b64d8e502e2f73c1662ecc4ec1e21da6c750402cbff7b508b4e42298 AS frontend
+FROM node:26-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS frontend
 WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --ignore-scripts
