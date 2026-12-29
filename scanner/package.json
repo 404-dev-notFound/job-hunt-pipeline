@@ -16,7 +16,7 @@
     "lint": "node tools/lint.mjs"
   },
   "dependencies": {
-    "undici": "7.30.5"
+    "undici": "8.14.1"
   },
   "devDependencies": {
     "yaml": "2.9.0"
