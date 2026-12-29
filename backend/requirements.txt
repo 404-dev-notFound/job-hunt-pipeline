@@ -5,7 +5,7 @@ alembic==1.20.1
 anthropic==2.21.0
 cryptography==51.0.1
 defusedxml==0.7.1
-fastapi==0.166.0
+fastapi==0.168.4
 feedparser==6.0.14
 google-genai==3.9.0
 httpx==0.29.0
