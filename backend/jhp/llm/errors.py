@@ -57,6 +57,7 @@ class ProviderError(LLMError):
         self.status: SecretStatus | None = status or _STATUS_FOR_CODE.get(code)
         self.retry_after = retry_after
         self.spent = spent
+        self.spent_usd: float | None = None
         self.rejected = rejected  # the provider refused the request (HTTP 4xx): a bug of this app, nothing was generated
         self.model = model
         self.quota_resets_at = quota_resets_at  # set only when the daily limit is used up
@@ -69,10 +70,12 @@ class ProviderError(LLMError):
     def retryable(self) -> bool:
         return self.code in RETRYABLE and not self.maybe_billed
 
-    def with_spent(self, spent: Usage, model: str) -> ProviderError:
-        return ProviderError(self.code, str(self), status=self.status, retry_after=self.retry_after, spent=spent, model=model,
+    def with_spent(self, spent: Usage, model: str, usd: float | None = None) -> ProviderError:
+        error = ProviderError(self.code, str(self), status=self.status, retry_after=self.retry_after, spent=spent, model=model,
                              maybe_billed=self.maybe_billed, rejected=self.rejected,
                              unanswered=self.unanswered, quota_resets_at=self.quota_resets_at)
+        error.spent_usd = usd
+        return error
 
 
 def request_rejected() -> ProviderError:

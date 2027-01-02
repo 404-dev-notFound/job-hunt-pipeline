@@ -132,7 +132,7 @@ describe("Activity labels", () => {
     expect(groupOf({ ...source, status: "robots_disallowed" })).toBe("failed");
     expect(groupOf({ ...source, status: "timeout", truncated: true })).toBe("failed");
     expect(sourceNote(source)).toBe("");
-    expect(sourceNote({ ...source, postings_recent: 0 })).toBe("All postings are too old to look at.");
+    expect(sourceNote({ ...source, postings_recent: 0 })).toBe("No postings fell within this run's lookback window.");
     expect(sourceNote({ ...source, status: "blocked", truncated: true, truncation_reason: "response-too-large" })).toBe("The answer was too large to read.");
     expect(sourceNote({ ...source, status: "robots_disallowed" })).toMatch(/robots\.txt does not allow scanning/);
   });

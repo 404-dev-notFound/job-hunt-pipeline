@@ -24,6 +24,34 @@ def one_call_estimate(**over):
     return estimate_call(req, "claude-haiku-5-5", "anthropic")
 
 
+def test_run_eight_pricing_is_scoped_to_exact_route():
+    from jhp.llm.catalog import OPENROUTER_BASE
+
+    catalog = load_catalog()
+    usage = Usage(input_tokens=64521, output_tokens=3170)
+    model = "anthropic/claude-sonnet-5.6"
+    provider = "openai_compatible"
+    cost = catalog.estimate_cost(model, provider, usage, OPENROUTER_BASE)
+    assert cost == pytest.approx(0.160742)
+    assert catalog.estimate_cost(model, provider, usage, "https://other.example/v1") == pytest.approx(0.642968)
+    assert catalog.estimate_cost(model + ":other", provider, usage, OPENROUTER_BASE) == pytest.approx(0.642968)
+    request = make_request()
+    assert estimate_call(request, model, provider, OPENROUTER_BASE).usd == pytest.approx(estimate_call(request, model, provider).usd / 4)
+    assert cost + 0.467120 / 4 == pytest.approx(0.277522)
+
+
+def test_provider_cost_is_accepted_only_from_openrouter_with_valid_usage():
+    from jhp.llm.catalog import OPENROUTER_BASE
+    from jhp.llm.providers.openai_compatible import _parse_reply
+
+    data = {"choices": [{"message": {"content": "{}"}}], "usage": {"cost": 0.012, "prompt_tokens": 42, "completion_tokens": 2}}
+    assert _parse_reply(data, [], 50, OPENROUTER_BASE).reported_usd == 0.012
+    assert _parse_reply(data, [], 50, "https://other.example/v1").reported_usd is None
+    for bad in (-1, True, float("nan"), float("inf"), "0", None):
+        data["usage"]["cost"] = bad
+        assert _parse_reply(data, [], 50, OPENROUTER_BASE).reported_usd is None
+
+
 def test_estimate_covers_the_repair_call():
     est = one_call_estimate()
     single = load_catalog().estimate_cost("claude-haiku-5-5", "anthropic", Usage(
@@ -37,6 +65,7 @@ def test_cap_between_one_and_two_calls_blocks_the_call(engine):
     with pytest.raises(LLMError) as err:
         h.call()
     assert err.value.code == "budget_stopped" and h.provider.requests == []
+    assert "available $" in str(err.value) and "next reservation $" in str(err.value)
 
 
 def test_concurrent_calls_cannot_overshoot_the_run_cap(engine):

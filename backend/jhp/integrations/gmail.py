@@ -24,7 +24,7 @@ from email.utils import parseaddr
 from urllib.parse import urlencode
 
 from contracts.models import NormalizedPosting
-from jhp.integrations.email_alerts import AlertTemplates, parse_alert_mail
+from jhp.integrations.email_alerts import AlertTemplates, parse_alert_mail, supports_sender
 from jhp.integrations.eml import EmlRejected, parse_eml
 from jhp.integrations.gmail_cursor import RetryEntry, SyncCursor
 from jhp.integrations.postings import client_id_for
@@ -75,6 +75,10 @@ class GmailPollResult:
     messages_read: int = 0
     skipped: int = 0  # messages given up on (too large, or failing again and again); never block the sync
     waiting: int = 0  # listed messages not read yet; the next poll continues with them
+    checked: int = 0
+    sender_matches: int = 0
+    unsupported: int = 0
+    unmatched: int = 0
     untrusted: int = 0  # allow-listed sender but spam/trash or failing DMARC: never turned into postings
 
 
@@ -437,8 +441,10 @@ class GmailIntegration(GmailAuthorization):
             header_list = meta.get("payload", {}).get("headers", [])
             headers = {h.get("name", "").lower(): h.get("value", "") for h in reversed(header_list)}  # first occurrence wins
             from_address = parseaddr(headers.get("from", ""))[1].lower()
+            result.checked += 1
             if from_address not in allow:
                 return []
+            result.sender_matches += 1
             if not _trusted_sender(meta, header_list, from_address):
                 result.untrusted += 1
                 return []
@@ -451,10 +457,16 @@ class GmailIntegration(GmailAuthorization):
             return []
         except (LookupError, EmlRejected, ValueError):
             return []  # deleted meanwhile, or not a readable mail
-        if mail.sender not in allow:
+        if mail.sender != from_address or mail.sender not in allow:
             return []
         result.messages_read += 1
-        return parse_alert_mail(mail, origin="gmail", templates=self._templates)
+        if not supports_sender(mail.sender, self._templates):
+            result.unsupported += 1
+            return []
+        postings = parse_alert_mail(mail, origin="gmail", templates=self._templates)
+        if not postings:
+            result.unmatched += 1
+        return postings
 
     def revoke(self) -> None:
         """Revoke at Google, then forget everything local: token, half-finished sign-ins (verifier, code) and sync state.

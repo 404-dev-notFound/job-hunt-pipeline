@@ -41,7 +41,8 @@ A scan reads every board to its end. These bounds stop a walk early (`lib/scan-l
 | postings per source | 5000 | `posting-cap` |
 | pages of one board | see below | `page-cap` |
 | size of one response | see below | `response-too-large` |
-| the host answered 429 and retrying did not help | 2 or 3 retries | `rate-limited` |
+| the host limited requests | stop after two 429 responses per source | `rate-limited` |
+| Oracle listings are ordered newest first and a whole page falls outside the window | at least two fully dated pages | `recent-window` |
 | a later page failed (what was read before it is kept) | 2 or 3 retries | `fetch-error` |
 | the source repeats a page before its own total | | `page-repeat` |
 
@@ -79,7 +80,7 @@ Per provider. "Config" is a key of the source's entry:
 A response size without a note here is limited to 2 MiB. `max_pages` in a scan request is for a quick probe of a new
 source (at most 10); a normal scan leaves it out. A probe's own page limit is not always reported as a short read.
 
-Postings older than `since_days` (3 for a normal run) are counted in `postings_found` but not sent. Undated ones are sent.
+Postings older than `since_days` (10 for a normal run) are counted in `postings_found` but not sent. Undated ones are sent.
 
 ## Tests
 

@@ -401,7 +401,7 @@ export default {
           ? ` (eightfold_host ${JSON.stringify(entry.eightfold_host)} must be one bare hostname, e.g. careers.example.com)`
           : ` (eightfold_host is ${brandedHost(entry)}, so careers_url or api must be an https:// URL on that host)`;
       }
-      throw new Error(`eightfold: cannot derive API URL for ${entry.name}${hint}`);
+      throw Object.assign(new Error(`eightfold: cannot derive API URL for ${entry.name}${hint}`), { code: "invalid_config" });
     }
     const branded = brandedHost(entry);
 

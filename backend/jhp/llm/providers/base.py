@@ -23,6 +23,7 @@ from jhp.llm.pacing import CallPolicy, Pacer, call_time_limit, default_policy
 from jhp.llm.redact import harden_sdk_logging, redact
 from jhp.llm.schema import json_schema_for, parse_output, violation_summary
 from jhp.llm.untrusted import new_nonce, wrap_untrusted
+from jhp.pipeline.context import pricing_sources
 
 log = logging.getLogger("jhp.llm")
 
@@ -83,6 +84,7 @@ class Reply:
     usage: Usage
     truncated: bool = False
     refused: bool = False
+    reported_usd: float | None = None
 
 
 @dataclass(frozen=True)
@@ -113,9 +115,14 @@ class Call:
     def __post_init__(self) -> None:
         self.primary = self.models[0]
 
-    def book(self, provider: str, model: str, usage: Usage) -> None:
+    def book(self, provider: str, model: str, usage: Usage, base_url: str | None = None, reported_usd: float | None = None) -> None:
         self.spent += usage
-        self.cost += load_catalog().estimate_cost(model, provider, usage)
+        if reported_usd is not None:
+            self.cost += reported_usd
+        else:
+            self.cost += load_catalog().estimate_cost(model, provider, usage, base_url)
+        if provider == "openai_compatible" and (labels := pricing_sources.get()) is not None:
+            labels.add("OpenRouter reported cost" if reported_usd is not None else load_catalog().pricing_label(model, base_url))
 
 
 def repair_text(repair: Repair) -> str:
@@ -130,6 +137,7 @@ def prepare(req: LLMRequest) -> Prepared:
 
 
 class BaseProvider(ABC):
+    pricing_base: str | None = None
     id: str
     secret_name: SecretName | None = None
     host: str = ""
@@ -192,7 +200,7 @@ class BaseProvider(ABC):
         try:
             for _ in range(2):  # the original call and at most one repair
                 reply = await self._send_available(call)
-                call.book(self.id, call.models[0], reply.usage)
+                call.book(self.id, call.models[0], reply.usage, self.pricing_base, reply.reported_usd)
                 if reply.truncated and not reply.refused and self.repeats_cut_off_answers and call.repair is None:
                     log.warning("llm answer cut off provider=%s prompt=%s model=%s tokens_out=%d", self.id, req.prompt_name,
                                 call.models[0], reply.usage.output_tokens)
@@ -216,7 +224,7 @@ class BaseProvider(ABC):
             if call.secret is not None:
                 call.secret.clear()  # the key lives only for this call
         # raised outside the except block: a fresh error with no __context__ and no frames of the failed call
-        raise failure.with_spent(call.spent, call.primary)
+        raise failure.with_spent(call.spent, call.primary, call.cost if self.id == "openai_compatible" else None)
 
     async def test_connection(self) -> TestResult:
         secret = None
@@ -257,8 +265,8 @@ class BaseProvider(ABC):
         """The budget guard reserved two sends. When a lost request is already booked, the repair goes to a cheaper model if
         there is one. It is never left out: an answer that only needed a repair would count against the job. So a call
         without a cheaper model can end one small-model request above its reservation."""
-        price = {model: _one_send(self.id, model, call.req)[1] for model in call.models}
-        if call.lost and call.cost + price[call.models[0]] > 2 * _one_send(self.id, call.primary, call.req)[1]:
+        price = {model: _one_send(self.id, model, call.req, self.pricing_base)[1] for model in call.models}
+        if call.lost and call.cost + price[call.models[0]] > 2 * _one_send(self.id, call.primary, call.req, self.pricing_base)[1]:
             cheaper = [i for i, model in enumerate(call.models) if price[model] < price[call.models[0]]]
             call.models = call.models[cheaper[0]:] if cheaper else call.models
 
@@ -286,7 +294,7 @@ class BaseProvider(ABC):
         """A request that got no answer may have been generated and billed: booked at its worst case, once per call."""
         if not call.lost:
             call.lost = True
-            call.book(self.id, call.models[0], _one_send(self.id, call.models[0], call.req)[0])
+            call.book(self.id, call.models[0], _one_send(self.id, call.models[0], call.req, self.pricing_base)[0], self.pricing_base)
 
     async def _send_with_retries(self, call: Call, ends: float, attempt_s: float) -> Reply:
         policy, model = call.policy, call.models[0]
@@ -373,8 +381,8 @@ class BaseProvider(ABC):
         raise error
 
 
-def _one_send(provider: str, model: str, req: LLMRequest) -> tuple[Usage, float]:
+def _one_send(provider: str, model: str, req: LLMRequest, base_url: str | None = None) -> tuple[Usage, float]:
     """The worst case of a single request, as the budget guard estimates it."""
-    estimate = estimate_call(req, model, provider)
+    estimate = estimate_call(req, model, provider, base_url)
     usage = Usage(input_tokens=estimate.tokens_in // CALLS_PER_REQUEST, output_tokens=estimate.tokens_out // CALLS_PER_REQUEST)
     return usage, estimate.usd / CALLS_PER_REQUEST

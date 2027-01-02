@@ -848,7 +848,7 @@ class ScanSource(Contract):
 class ScanRequest(Contract):
     scan_id: UUID
     budget_s: int = Field(600, ge=1, le=3600)
-    since_days: int = Field(3, ge=1, le=60)
+    since_days: int = Field(10, ge=1, le=60)
     sources: list[ScanSource] = Field(max_length=1000)
 
 

@@ -27,7 +27,7 @@ from pydantic import ValidationError
 from contracts.models import ScannerJobLine, ScannerNetLine, ScanRequest, SourceResultLine
 from contracts.ports import ScannerClient
 from jhp.pipeline.ports import NetLogSink, PostingSink, ScanSummary
-from jhp.pipeline.scan_stage import MAX_POSTINGS_PER_SCAN, to_normalized
+from jhp.pipeline.scan_stage import DEFAULT_LOOKBACK_DAYS, MAX_POSTINGS_PER_SCAN, to_normalized
 from jhp.sources.health import NOT_A_FAILURE, is_failure, is_outage
 from jhp.sources.results import ScannedSource, ScanResultsStore
 from jhp.sources.store import SourcesStore
@@ -41,7 +41,7 @@ NOT_REACHED = frozenset({"run-budget", "host-budget"})  # the scan ran out befor
 
 class SourceScanStage:
     def __init__(self, scanner: ScannerClient, store: SourcesStore, sink: PostingSink, netlog: NetLogSink | None = None,
-                 budget_s: int = SCAN_BUDGET_S, since_days: int = 3, prepare: Callable[[], object] | None = None,
+                 budget_s: int = SCAN_BUDGET_S, since_days: int = DEFAULT_LOOKBACK_DAYS, prepare: Callable[[], object] | None = None,
                  results: ScanResultsStore | None = None) -> None:
         self.scanner, self.store, self.sink, self.netlog = scanner, store, sink, netlog
         self.prepare = prepare  # runs before each scan (e.g. apply the wizard's source choices)
@@ -89,7 +89,10 @@ class SourceScanStage:
                     if is_failure(line.status):
                         failures.append(line)
                         continue
-                    self.store.record_result(line.source_id, line.status, line.count)
+                    if line.truncation_reason == "rate-limited":
+                        self.store.record_result(line.source_id, line.status, line.count, rate_limited=True)
+                    else:
+                        self.store.record_result(line.source_id, line.status, line.count)
                     ok, rate_limited = ok + (line.status not in NOT_A_FAILURE), rate_limited + (line.status in NOT_A_FAILURE)
         finally:
             health_notes = self._record_failures(failures, ok + rate_limited)
@@ -107,7 +110,10 @@ class SourceScanStage:
         outage = is_outage(["reachable"] * answered + [line.status for line in failures])
         switched_off = 0
         for line in failures:
-            outcome = self.store.record_result(line.source_id, line.status, counted=not outage)
+            if line.status == "network" and line.error_code == "robots_disallow":
+                outcome = self.store.record_result(line.source_id, line.status, counted=not outage, robots_unreadable=True)
+            else:
+                outcome = self.store.record_result(line.source_id, line.status, counted=not outage)
             if outcome is not None and outcome.auto_disabled:
                 switched_off += 1
                 log.warning("source disabled after repeated failures", extra={"source_id": line.source_id, "status": line.status})

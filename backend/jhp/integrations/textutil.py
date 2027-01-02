@@ -10,6 +10,18 @@ from __future__ import annotations
 import re
 import unicodedata
 from html.parser import HTMLParser
+from urllib.parse import urlsplit
+
+_SPLIT = re.compile(r"\s+(?:-|\||\u2013|\u2014|at|@)\s+")
+
+
+def alert_title_and_company(raw_title: str, url: str) -> tuple[str, str]:
+    title = html_to_text(raw_title, max_chars=400).replace("\n", " ")
+    parts = _SPLIT.split(title, maxsplit=1) if title else []
+    if len(parts) == 2 and parts[0].strip() and parts[1].strip():
+        return parts[0].strip(), parts[1].strip()
+    return title, urlsplit(url).hostname or "unknown"
+
 
 MAX_INPUT_CHARS = 2_000_000
 DEFAULT_MAX_CHARS = 60_000

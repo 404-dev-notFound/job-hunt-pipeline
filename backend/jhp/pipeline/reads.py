@@ -114,8 +114,8 @@ def _scored_by(scorer: str, job_id_column):
 
 
 def _waits_for_text(j):
-    """SQL: triaged on its title only. It is triaged again when a description arrives, not in every run."""
-    return and_(_without_description(j.c.posting_id), _scored_by("triage", j.c.job_id))
+    """Hold title-only jobs until usable text arrives, even before the first paid call."""
+    return _without_description(j.c.posting_id)
 
 
 def _fresh_first(candidates: list[str], failed: dict[str, Failures], now: datetime) -> list[str]:
@@ -186,7 +186,8 @@ class SqlPipelineReads:
         j = tables.jobs
         with self.engine.connect() as conn:
             candidates = [r.job_id for r in conn.execute(
-                select(j.c.job_id).where(j.c.status == "Queued", ~_evaluated(j.c.job_id), ~_exhausted("evaluate", j.c.job_id))
+                select(j.c.job_id).where(j.c.status == "Queued", ~_without_description(j.c.posting_id),
+                                         ~_evaluated(j.c.job_id), ~_exhausted("evaluate", j.c.job_id))
                 .order_by(_has_failed("evaluate", j.c.job_id), j.c.created_at, j.c.job_id).limit(limit * CANDIDATE_FACTOR)).all()]
             if not candidates:
                 return []

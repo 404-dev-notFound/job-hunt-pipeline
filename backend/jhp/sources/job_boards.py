@@ -30,7 +30,7 @@ HIMALAYAS = api("Himalayas", "https://himalayas.app/jobs", "https://himalayas.ap
                 title="{title}", company="{companyName}", location_list="locationRestrictions", link="{guid}",
                 apply_link="{applicationLink}", closes_field="expiryDate",
                 date="{pubDate}", description_field="description", total="totalCount",
-                pages={"in": "query", "path": "offset", "step": 20, "size": 20, "max": 4})
+                min_poll_minutes=120, pages={"in": "query", "path": "cursor", "next": "nextCursor", "max": 10})
 REMOTIVE = rss("Remotive", "https://remotive.com/remote-jobs", "https://remotive.com/remote-jobs/feed",
                company_tag="company")
 YC = SourceCustom(name="Y Combinator remote jobs", kind="careers_page", provider="yc-jobs",
@@ -47,8 +47,52 @@ REAL_WORK = rss("Real Work From Anywhere", "https://www.realworkfromanywhere.com
 FOUR_DAY = api("4 Day Week", "https://4dayweek.io/", "https://4dayweek.io/api/v2/jobs?limit=100", list="data",
                remote=False, title="{title}", company="{company.name}", workplace="{work_arrangement}",
                location_list="locations", location_item="{city}, {country}", date="{posted_at}",
-               description_field="description", closes_field="expires_at", total="total", pages={"in": "query", "path": "page", "start": 1, "max": 3})
+               description_field="description", closes_field="expires_at", total="total", min_poll_minutes=30,
+               pages={"in": "query", "path": "page", "start": 1, "has_more": "has_more", "max": 10})
 HASJOB = rss("Hasjob", "https://hasjob.co/", "https://hasjob.co/feed", remote=False, company_from_summary=True)
+
+def effective_entry(provider: str | None, entry: dict) -> dict:
+    """Upgrade only exact shipped recipes. A switch toggle also sets user_modified."""
+    if provider == "json-api":
+        for board, old_pages in (
+            (HIMALAYAS, {"in": "query", "path": "offset", "step": 20, "size": 20, "max": 4}),
+            (FOUR_DAY, {"in": "query", "path": "page", "start": 1, "max": 3}),
+        ):
+            original = dict(board.entry)
+            original.pop("min_poll_minutes")
+            original["json_api"] = {**original["json_api"], "pages": old_pages}
+            if entry == original:
+                return board.model_copy(deep=True).entry
+    return entry
+
+
+# Retire only known broken recipes. Keep the stored settings intact for edits and later verified replacements.
+_MANUAL = {
+    "axiom-recruit": ("html-list", {"name": "Axiom Recruit", "careers_url": "https://www.axiomrecruit.com/job-search/",
+                                    "html_list": {}}, "https://www.axiomrecruit.com/"),
+    "lockheed-martin": ("eightfold", {"name": "Lockheed Martin", "careers_url": "https://www.lockheedmartinjobs.com/"},
+                        "https://www.lockheedmartinjobs.com/"),
+    "capgemini": ("json-api", {
+        "name": "Capgemini", "careers_url": "https://www.capgemini.com/careers/join-capgemini/job-search/?country_code=en-ae",
+        "json_api": {"url": "https://www.capgemini.com/wp-json/macs/v1/jobs?country_code=en-ae&size=50&page=1",
+                     "list": "data", "title": "{title}", "link": "{apply_job_url}", "location": "{location}",
+                     "date": "{indexed_at}", "total": "total",
+                     "pages": {"in": "query", "path": "page", "start": 1, "step": 1, "size": 50}}},
+        "https://jobs.capgemini.com/"),
+    "totalenergies": ("avature", {"name": "TotalEnergies", "careers_url": "https://careers.totalenergies.com/en"},
+                      "https://totalenergies.com/careers"),
+    "virgin-mobile-uae-beyond-one": ("greenhouse", {"name": "Virgin Mobile UAE (Beyond ONE)", "slug": "beyondone"},
+                                     "https://beyond.one/about-us/"),
+    "emirates-group": ("avature", {"name": "Emirates Group", "careers_url":
+                                   "https://www.emiratesgroupcareers.com/search-and-apply/?location=United%20Arab%20Emirates"},
+                       "https://www.emiratesgroupcareers.com/search-and-apply/"),
+}
+
+
+def manual_url(seed_id: str | None, provider: str | None, entry: dict) -> str | None:
+    recipe = _MANUAL.get(seed_id or "")
+    return recipe[2] if recipe and (provider, entry) == recipe[:2] else None
+
 
 JOB_BOARDS = (
     JobBoard(name="LinkedIn Jobs", url="https://www.linkedin.com/jobs/", group="Worldwide"),

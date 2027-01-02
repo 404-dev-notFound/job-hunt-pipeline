@@ -86,18 +86,29 @@ def test_a_posting_with_its_text_is_not_fetched(world):
     assert world.scanner.calls == [] and scorers(world) == ["triage", "evaluate"]
 
 
+def test_small_batches_give_a_waiting_evaluation_the_first_reservation(world):
+    world.h.svc.budget.triage_batch_size = lambda: 3
+    for n in range(1, 6):
+        list_job(world, n, text=ML_TEXT)
+    world.h.svc.jobs.set_status("J-0001", "Queued", "system", "waiting for evaluation")
+    run(world)
+    assert calls(world, TRIAGE) == [] and len(calls(world, EVALUATION)) == 1
+    run(world)
+    assert len(calls(world, TRIAGE)) == 3
+
+
 def test_an_unreadable_posting_is_never_evaluated_or_discarded_and_says_why(world):
     list_job(world)
     refuse(world, "robots_disallowed")
     done = run(world)
     assert done.status == "succeeded"  # a page we may not read is not a failure of the run
     row = job(world)
-    assert row.status == "Needs scoring" and row.score_5 > 0
+    assert row.status == "Needs scoring" and row.score_5 == 0
     assert row.fit_summary.startswith("Needs description: the site does not allow automated reading")
-    assert calls(world, EVALUATION) == [] and scorers(world) == ["triage"]
+    assert world.router.requests == [] and scorers(world) == []
     assert "1 not available (the site does not allow automated reading: 1)" in done.notes
     with world.engine.connect() as conn:
-        assert conn.execute(select(tables.job_scores.c.confidence)).scalars().all() == ["low"]
+        assert conn.execute(select(tables.job_scores.c.confidence)).scalars().all() == []
 
 
 def test_a_triage_that_says_no_on_the_title_alone_does_not_discard_the_job(world):
@@ -121,7 +132,7 @@ def test_retries_wait_longer_each_time_stop_after_five_and_cost_no_model_calls(w
     for _ in range(12):
         run(world, hours=48)
     assert len(world.scanner.calls) == 5
-    assert len(calls(world, TRIAGE)) == 1 and calls(world, EVALUATION) == []
+    assert calls(world, TRIAGE) == [] and calls(world, EVALUATION) == []
 
 
 def test_a_page_that_becomes_readable_is_scored_then(world):
@@ -130,7 +141,7 @@ def test_a_page_that_becomes_readable_is_scored_then(world):
     run(world)
     world.scanner.answers.clear()
     run(world, hours=4)
-    assert scorers(world) == ["triage", "triage", "evaluate"]
+    assert scorers(world) == ["triage", "evaluate"]
     assert not job(world).fit_summary.startswith("Needs description")
 
 
@@ -140,7 +151,7 @@ def test_pasted_text_gets_the_job_scored_in_the_next_run(world):
     run(world)
     world.h.inbox.add(posting_from_text(f"Title: {ROLE}\nCompany: Acme 1\nhttps://jobs.example.com/job/1\n\n{ML_TEXT}"))
     run(world)
-    assert len(world.scanner.calls) == 1 and scorers(world, job_id) == ["triage", "triage", "evaluate"]
+    assert len(world.scanner.calls) == 1 and scorers(world, job_id) == ["triage", "evaluate"]
 
 
 def test_when_the_scanner_is_down_the_jobs_wait_and_nothing_is_counted_against_them(world):
@@ -249,6 +260,8 @@ def test_only_jobs_judged_on_nothing_are_taken_back(world):
 async def test_the_scorer_refuses_to_evaluate_without_a_text_whoever_asks(world):
     from jhp.domain.description import DescriptionMissing
     job_id = list_job(world)
+    with pytest.raises(DescriptionMissing):
+        await world.h.svc.scorer.triage(job_id)
     with pytest.raises(DescriptionMissing):
         await world.h.svc.scorer.evaluate(job_id)
     assert world.router.requests == [] and job(world, job_id).fit_summary.startswith("Needs description")

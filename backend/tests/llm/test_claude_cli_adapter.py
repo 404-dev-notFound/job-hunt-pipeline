@@ -228,6 +228,8 @@ class Server:
 
         class Handler(BaseHTTPRequestHandler):
             def _answer(self):
+                # Windows resets a connection closed with an unread POST body, discarding the mock response.
+                self.rfile.read(int(self.headers.get("Content-Length", "0")))
                 outer.hits.append((self.command, self.path, dict(self.headers)))
                 self.send_response(status)
                 for key, value in (headers or {}).items():

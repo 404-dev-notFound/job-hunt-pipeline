@@ -27,6 +27,32 @@ def provider(recorder, base=BASE, secrets=None):
                                     }))
 
 
+@pytest.mark.parametrize("valid", [True, False])
+def test_openrouter_counts_both_reported_costs_even_if_repair_fails(valid):
+    from jhp.llm.catalog import OPENROUTER_BASE
+    from jhp.pipeline.context import pricing_sources
+
+    def answer(text, usd):
+        data = reply(text).json()
+        data["usage"]["cost"] = usd
+        return httpx.Response(200, json=data)
+
+    recorder = Recorder(answer("invalid", 0.01), answer(json.dumps(GOOD_TRIAGE) if valid else "invalid", 0.02), lib=httpx)
+    secrets = FakeSecrets({"ai:openai_compatible": bind_api_key(KEY, OPENROUTER_BASE)})
+    client = provider(recorder, OPENROUTER_BASE, secrets)
+    token = pricing_sources.set(set())
+    try:
+        if valid:
+            assert asyncio.run(client.complete(make_request())).est_cost_usd == pytest.approx(0.03)
+        else:
+            with pytest.raises(ProviderError) as err:
+                asyncio.run(client.complete(make_request()))
+            assert err.value.spent_usd == pytest.approx(0.03)
+        assert pricing_sources.get() == {"OpenRouter reported cost"}
+    finally:
+        pricing_sources.reset(token)
+
+
 def test_schema_fallback_validates_repairs_and_accounts_for_both_calls():
     recorder = Recorder(httpx.Response(400), reply("invalid response with private data"),
                         reply(json.dumps(GOOD_TRIAGE)), lib=httpx)

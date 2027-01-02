@@ -91,7 +91,7 @@ async def run_key_test(payload: TestAiKeyPayload, *, factory: ProviderFactory, s
         provider = factory(provider_id, models)
     if base_url:
         try:
-            result = await spender.capped_probe(provider_id, models[Tier.TRIAGE], current.caps, provider.test_connection)
+            result = await spender.capped_probe(provider_id, models[Tier.TRIAGE], current.caps, provider.test_connection, base_url)
         except LLMError as exc:
             return KeyTestOutcome(ok=False, status="untested", models=[], detail=str(exc))
     else:
@@ -128,7 +128,7 @@ async def _model_gate(provider: LLMProvider, provider_id: str, models: Mapping[T
         try:
             with limit_call_time(TRIAGE_CALL_S):  # capped and ledgered like any other call
                 await spender.run(request, provider_id=provider_id, model=models[Tier.TRIAGE], caps=caps,
-                                  call=lambda r=request: provider.complete(r))
+                                  base_url=getattr(provider, "pricing_base", None), call=lambda r=request: provider.complete(r))
             passed += 1
         except LLMError as exc:
             invalid += stored_code(exc) == "bad_output"  # rate limits, network and rejected requests say nothing about the model
@@ -151,7 +151,8 @@ async def _evaluate_check(provider: LLMProvider, provider_id: str, tier: Tier, m
                                     tier=tier)
     try:
         with limit_call_time(EVALUATE_CALL_S):
-            await spender.run(request, provider_id=provider_id, model=model, caps=caps, call=lambda: provider.complete(request))
+            await spender.run(request, provider_id=provider_id, model=model, caps=caps,
+                              base_url=getattr(provider, "pricing_base", None), call=lambda: provider.complete(request))
     except LLMError as exc:
         log.warning("model gate evaluation failed code=%s", stored_code(exc))
         if exc.code == "budget_stopped":

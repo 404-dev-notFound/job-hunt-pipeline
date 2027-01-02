@@ -25,6 +25,7 @@ from contracts.api_models import Source, SourceCustom, SourceHealth
 from contracts.models import ScanSource
 from jhp.db.engine import read_connection, write_transaction
 from jhp.pipeline.clock import from_iso, to_iso
+from jhp.sources.job_boards import effective_entry, manual_url
 from jhp.sources.health import AUTO_DISABLE_AFTER, HEALTHY, PERMANENT, is_failure, reason_for, retry_delay
 from jhp.sources.links import careers_url
 
@@ -51,16 +52,19 @@ class RecordOutcome:
 def _source(row: Any) -> Source:
     config = json.loads(row.config or "{}")
     entry, fails = config.get("entry", {}), row.fail_count or 0
+    manual = manual_url(row.seed_id, row.provider, entry)
+    entry = effective_entry(row.provider, entry)
+    denied = row.scrape_status == "robots_disallowed" and fails > 0
     # The marker of the health rules above: a choice of the user always starts from fail_count 0.
     auto_disabled = not row.enabled and not row.retired and fails >= AUTO_DISABLE_AFTER
     return Source(
         id=row.id, seed_id=row.seed_id, seed_version=row.seed_version, scope=row.scope, region=row.region, name=row.name or "",
-        sector=row.sector, tier=row.tier, is_agency=bool(row.is_agency), kind=row.kind, provider=row.provider,
+        sector=row.sector, tier=row.tier, is_agency=bool(row.is_agency), kind=row.kind, provider=None if manual else row.provider,
         config={"entry": entry, "location_policy": config.get("location_policy", "standard")},
-        evidence=row.evidence, scrape_status=row.scrape_status, verified_on=row.verified_on, enabled=bool(row.enabled),
+        evidence=row.evidence, scrape_status=row.scrape_status, verified_on=row.verified_on, enabled=bool(row.enabled) and not (manual or denied),
         user_modified=bool(row.user_modified), retired=bool(row.retired), last_ok_at=from_iso(row.last_ok_at),
-        fail_count=fails, job_family=row.job_family, status_reason=row.status_reason, next_retry_at=from_iso(row.next_retry_at),
-        auto_disabled=auto_disabled, careers_url=careers_url(row.provider, entry, row.evidence))
+        fail_count=fails, job_family=row.job_family, status_reason="no_adapter" if manual else row.status_reason, next_retry_at=from_iso(row.next_retry_at),
+        auto_disabled=auto_disabled, careers_url=manual or careers_url(row.provider, entry, row.evidence))
 
 
 class SourcesStore:
@@ -96,6 +100,9 @@ class SourcesStore:
         is_choice = case((or_(S.c.enabled != int(enabled), never_scanned), 1), else_=S.c.user_modified)
         values: dict[str, Any] = {"enabled": int(enabled), "fail_count": 0, "next_retry_at": None, "user_modified": is_choice}
         with write_transaction(self._engine) as conn:
+            if enabled:
+                ids = [r.id for r in conn.execute(select(S).where(S.c.id.in_(ids)))
+                       if not manual_url(r.seed_id, r.provider, json.loads(r.config or "{}").get("entry", {}))]
             return conn.execute(update(S).where(S.c.id.in_(ids), S.c.retired == 0).values(**values)).rowcount
 
     def add_custom(self, body: SourceCustom) -> Source:
@@ -129,27 +136,37 @@ class SourcesStore:
         found = []
         for row in rows:
             try:
-                found.append(ScanSource(source_id=row.id, provider=row.provider, entry=json.loads(row.config or "{}").get("entry", {})))
+                entry = json.loads(row.config or "{}").get("entry", {})
+                if manual_url(row.seed_id, row.provider, entry) or (row.scrape_status == "robots_disallowed" and row.fail_count):
+                    continue
+                found.append(ScanSource(source_id=row.id, provider=row.provider, entry=effective_entry(row.provider, entry)))
             except ValueError:
                 continue
         return found
 
-    def record_result(self, source_id: int, status: str, count: int | None = None, *, counted: bool = True) -> RecordOutcome | None:
+    def record_result(self, source_id: int, status: str, count: int | None = None, *, counted: bool = True,
+                      rate_limited: bool = False, robots_unreadable: bool = False) -> RecordOutcome | None:
         """Apply one `source_result` line. None when the source no longer exists. `counted=False`: the failure happened
         during an outage on our side, so the row keeps its last known state."""
         now = self._now()
         with write_transaction(self._engine) as conn:
-            row = conn.execute(select(S.c.fail_count, S.c.enabled, S.c.config).where(S.c.id == source_id)).first()
+            row = conn.execute(select(S.c.fail_count, S.c.enabled, S.c.config, S.c.provider).where(S.c.id == source_id)).first()
             if row is None:
                 return None
             fails = row.fail_count or 0
             try:
-                interval = json.loads(row.config or "{}").get("entry", {}).get("min_poll_minutes")
+                interval = effective_entry(row.provider, json.loads(row.config or "{}").get("entry", {})).get("min_poll_minutes")
+                if rate_limited or status == "rate_limited":
+                    interval = max(interval if type(interval) is int else 0, 60)
+                if robots_unreadable:
+                    interval = max(interval if type(interval) is int else 0, 360)
             except (ValueError, AttributeError):
                 interval = None
             next_poll = to_iso(now + timedelta(minutes=interval)) if type(interval) is int and 1 <= interval <= 1440 else None
             if not is_failure(status):
                 values: dict[str, Any] = {"scrape_status": status, "status_reason": reason_for(status, count)}
+                if rate_limited:
+                    values["status_reason"] = "rate_limited"
                 if next_poll:
                     values["next_retry_at"] = next_poll
                 if status in HEALTHY:

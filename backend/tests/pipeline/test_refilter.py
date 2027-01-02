@@ -13,6 +13,7 @@ from jhp.integrations.postings import client_id_for
 from jhp.integrations.store import IntegrationsStore
 from jhp.pipeline import refilter
 from jhp.pipeline.refilter import CLAIM_TTL, STATE_ROW, StoredPostingRefilter, filter_fingerprint, main
+from tests.description_texts import FILLER
 from tests.pipeline.harness import make_harness
 from tests.sources.test_describe import BLANK
 
@@ -59,9 +60,9 @@ def world(engine, clock):
     return World(engine, clock)
 
 
-def rejected_under_the_old_profile(world):
+def rejected_under_the_old_profile(world, text=""):
     """200 postings without a job: 12 fit the new profile, 4 of them because of their title AND their work mode."""
-    fits = [posting(n, "Data Engineer", workplace="remote" if n < 4 else "onsite") for n in range(12)]
+    fits = [posting(n, "Data Engineer", description_text=text, workplace="remote" if n < 4 else "onsite") for n in range(12)]
     others = [posting(n, workplace="hybrid" if n % 2 else None) for n in range(12, 200)]
     results = [world.ingest.ingest(p) for p in fits + others]
     assert {r.status for r in results} == {"rejected"} and world.rows(tables.jobs) == []
@@ -297,7 +298,7 @@ def run(h):
 
 def test_the_run_reports_it_and_the_new_jobs_are_triaged_in_the_same_run(world, engine, clock, tmp_path):
     h = make_harness(engine, clock, tmp_path, max_prepare_per_run=0)
-    rejected_under_the_old_profile(world)
+    rejected_under_the_old_profile(world, text=FILLER)
     h.svc.ingest, h.svc.refilter = world.ingest, world.refilter()
     world.profile = NEW
     done = run(h)

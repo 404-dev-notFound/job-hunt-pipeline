@@ -183,6 +183,9 @@ class SqlScorer:
             self._store(job_id, "rules", record, filter_fail=failed, profile=profile)
             self._move(job, "Below threshold", "filtered: " + ", ".join(failed)[:150])
             return record
+        if not has_description(posting["description_text"]):
+            self._hold(job, posting, job["score_5"] or 0.0)
+            raise DescriptionMissing(job_id)
         guarded = guard_text_for_llm(posting["description_text"] or "")
         untrusted = _untrusted(job, guarded)
         spec, sheet = self.prompts.triage(), self._sheet()
@@ -197,9 +200,7 @@ class SqlScorer:
                              weights_used={k: float(v * 100) for k, v in TRIAGE_WEIGHTS.items()})
         self._store(job_id, "triage", record, triage_5=triage_5, result=result, spec=spec, profile=profile,
                     input_hash=self._hash(untrusted, profile, sheet), risk=[{"code": c, "severity": "soft"} for c in out.soft_flags])
-        if not has_description(posting["description_text"]):
-            self._hold(job, posting, triage_5)
-        elif verdict == "FAIL":
+        if verdict == "FAIL":
             self.jobs.set_score(job_id, triage_5, sanitize_model_text(out.reason), None)
             self._move(job, "Below threshold", f"triage {triage_5}")
         else:  # PASS and MARGINAL go on to the full evaluation (the pipeline plans `evaluate` for Queued jobs)

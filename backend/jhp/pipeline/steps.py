@@ -11,7 +11,8 @@ from contracts.api_models import SseRunStep
 from contracts.models import Run
 from contracts.ports import LLMError
 from jhp.llm.errors import PROVIDER_REJECTED, QUOTA_EXHAUSTED, stored_code
-from jhp.pipeline.context import current_run_id, current_run_step_id
+from jhp.llm.budget import RunSpendLimit
+from jhp.pipeline.context import current_run_id, current_run_step_id, pricing_sources
 from jhp.pipeline.redact import error_detail
 from jhp.pipeline.services import Services, acall
 from jhp.pipeline.store import RUN_LEVEL, RunStore
@@ -43,6 +44,7 @@ class StepRunner:
         self.ai_stop: str | None = None
         self.failures: list[str] = []
         self.notes: list[str] = []
+        self.prices: set[str] = set()
         self._rejected = 0
 
     @property
@@ -81,6 +83,7 @@ class StepRunner:
             self._emit(name, "budget_stopped", job_id)
             return StepResult("budget_stopped", error_code=code)
         self._emit(name, "running", job_id)
+        token_prices = pricing_sources.set(self.prices)
         token_step = current_run_step_id.set(state.id)
         token_run = current_run_id.set(self.run.id)
         try:
@@ -90,6 +93,7 @@ class StepRunner:
         except Exception as exc:  # a failing step never aborts the run: it is recorded and the run goes on
             return self._failed(state.id, name, job_id, type(exc).__name__, exc)
         finally:
+            pricing_sources.reset(token_prices)
             current_run_step_id.reset(token_step)
             current_run_id.reset(token_run)
         if isinstance(value, Skip):
@@ -103,6 +107,8 @@ class StepRunner:
     def _stops_ai(self, exc: LLMError) -> bool:
         """Whether this error ends the AI work of the whole run."""
         code = stored_code(exc)
+        if isinstance(exc, RunSpendLimit):
+            self.notes.insert(0, str(exc))
         if code == QUOTA_EXHAUSTED:
             self.notes.append(str(exc))  # one of our own texts: it says when the day starts again
         if code != PROVIDER_REJECTED:

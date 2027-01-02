@@ -39,6 +39,27 @@ def test_a_healthy_result_stamps_last_ok_and_forgives_the_streak(engine, store, 
     assert got.fail_count == 0 and got.last_ok_at == "2026-12-23T06:00:00Z" and got.scrape_status == status
 
 
+def test_legacy_recipe_is_manual_but_user_edits_survive(engine, store):
+    old = {"name": "Virgin Mobile UAE (Beyond ONE)", "slug": "beyondone"}
+    sid = add(engine, seed_id="virgin-mobile-uae-beyond-one", user_modified=1, config=json.dumps({"entry": old}))
+    assert not store.get(sid).enabled and store.get(sid).provider is None and not store.scannable()
+    with engine.begin() as conn:
+        conn.execute(tables.sources.update().where(tables.sources.c.id == sid).values(config=json.dumps({"entry": {**old, "slug": "changed"}})))
+    assert store.scannable()[0].entry["slug"] == "changed"
+
+
+def test_robots_pause_and_throttled_partial_cooldown(engine, store):
+    denied = add(engine, name="denied")
+    slow = add(engine, name="slow")
+    unreadable = add(engine, name="unreadable")
+    store.record_result(denied, "robots_disallowed")
+    store.record_result(slow, "partial", 32, rate_limited=True)
+    store.record_result(unreadable, "network", robots_unreadable=True)
+    assert not store.scannable() and not store.get(denied).enabled
+    assert store.get(slow).status_reason == "rate_limited" and store.get(slow).next_retry_at > NOW
+    assert store.get(unreadable).next_retry_at > NOW
+
+
 def test_rate_limited_never_counts_as_a_failure_and_never_resets_one(engine, store):
     sid = add(engine, fail_count=2)
     for _ in range(AUTO_DISABLE_AFTER + 3):

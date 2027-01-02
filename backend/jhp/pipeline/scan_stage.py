@@ -18,6 +18,7 @@ from jhp.pipeline.ports import NetLogSink, PostingSink, ScanSummary
 log = logging.getLogger("jhp.pipeline")
 HEALTHY = frozenset({"reachable", "empty", "partial", "unverified_zero", "rate_limited"})
 MAX_POSTINGS_PER_SCAN = 5000
+DEFAULT_LOOKBACK_DAYS = 10
 
 
 def to_normalized(line: ScannerJobLine, label: str) -> NormalizedPosting:
@@ -32,7 +33,7 @@ def to_normalized(line: ScannerJobLine, label: str) -> NormalizedPosting:
 
 class ScannerScanStage:
     def __init__(self, scanner: ScannerClient, sources: Callable[[], list[ScanSource]], sink: PostingSink,
-                 netlog: NetLogSink | None = None, budget_s: int = 600, since_days: int = 3) -> None:
+                 netlog: NetLogSink | None = None, budget_s: int = 600, since_days: int = DEFAULT_LOOKBACK_DAYS) -> None:
         self.scanner, self.sources, self.sink, self.netlog = scanner, sources, sink, netlog
         self.budget_s, self.since_days = budget_s, since_days
 

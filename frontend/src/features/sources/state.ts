@@ -67,6 +67,7 @@ export function stateHint(source: Source, state: SourceState): string | null {
   const retry = formatDateTime(source.next_retry_at);
   switch (state) {
     case "working":
+      if (why === "rate_limited") return "The site limited requests. Saved the available results and paused further checks.";
       if (source.scrape_status === "partial") return "The site lists more postings than the app reads in one run.";
       return why === "no_recent_postings" ? "It has openings, but none was posted recently." : null;
     case "empty": return "The site was read, but it lists nothing right now.";
