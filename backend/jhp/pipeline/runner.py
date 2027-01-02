@@ -73,6 +73,8 @@ class PipelineRunner:
         svc, now = self.svc, self.svc.clock.now()
         usage = svc.budget.usage(run.id) if svc.budget is not None else None
         current = self.store.get_run(run.id)
+        if ctx.prices:
+            ctx.notes.insert(0, "AI usage based on " + " and ".join(sorted(ctx.prices)))
         notes = "; ".join(x for x in [note, *ctx.notes, *ctx.failures[:5]] if x) or None
         self.store.finish_run(
             run.id, status, now, skipped=ctx.failures[:50],

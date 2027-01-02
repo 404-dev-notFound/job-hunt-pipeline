@@ -98,13 +98,24 @@ def stage_result(name: str, counts: Mapping[str, int]) -> str | None:
     """What a finished stage produced."""
     n = counts.get
     if name == "scan" and "scanned" in counts:
-        return f"Read {plural(n('scanned', 0), 'posting')}."
+        days = n("lookback_days", 0)
+        window = f" Lookback of {days} days, including undated postings." if days else ""
+        return f"Read {plural(n('scanned', 0), 'posting')}." + window
     if name == "ingest" and "rejected" in counts:
         return f"{plural(n('new', 0), 'new job')}, {n('rejected', 0):,} filtered out."
     if name == "refilter" and "refiltered" in counts:
         return f"Checked {plural(n('refiltered', 0), 'older posting')}: {n('refilter_new', 0):,} now match."
     if name == "alerts" and "alerts" in counts:
-        return f"{plural(n('alerts', 0), 'posting')} from alerts."
+        result = f"{plural(n('alerts', 0), 'posting')} from alerts."
+        if n("gmail_failed"):
+            return result + " Gmail check failed. Check the connection in Settings."
+        if "gmail_checked" in counts:
+            result += (f" Gmail checked {n('gmail_checked')} messages, {n('gmail_matches')} sender matches, "
+                       f"{n('gmail_untrusted')} untrusted, {n('gmail_unsupported')} unsupported templates, "
+                       f"{n('gmail_unmatched')} without recognized links, {n('gmail_postings')} postings received.")
+            if n("gmail_waiting") or n("gmail_skipped"):
+                result += f" {n('gmail_waiting')} pending, {n('gmail_skipped')} skipped."
+        return result
     if name == "select_top" and "qualified" in counts:
         return f"{plural(n('qualified', 0), 'job')} chosen."
     return None

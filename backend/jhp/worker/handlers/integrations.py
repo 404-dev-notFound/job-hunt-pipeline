@@ -186,6 +186,7 @@ class AlertsSourceImpl:
 
     def poll(self) -> list[NormalizedPosting]:
         ctx = self._ctx
+        self.last_counts: dict[str, int] = {}
         postings: list[NormalizedPosting] = []
         # One source failing, for any reason, must never take the other down: each is isolated and only the
         # exception class is logged (messages can carry URLs or response text).
@@ -204,8 +205,15 @@ class AlertsSourceImpl:
                 for posting in found[room:]:
                     inbox.add(posting, client_id_for("gmail", posting.url))
 
-            postings.extend(_gmail(ctx).read_new_postings(queue_overflow)[0][:room])
+            found, report = _gmail(ctx).read_new_postings(queue_overflow)
+            postings.extend(found[:room])
+            if report is not None:
+                self.last_counts = {"gmail_checked": report.checked, "gmail_matches": report.sender_matches,
+                                    "gmail_unsupported": report.unsupported, "gmail_unmatched": report.unmatched,
+                                    "gmail_untrusted": report.untrusted, "gmail_postings": len(found[:room]),
+                                    "gmail_waiting": report.waiting, "gmail_skipped": report.skipped}
         except Exception as error:
+            self.last_counts["gmail_failed"] = 1
             log.warning("alerts: Gmail source failed (%s)", type(error).__name__)
         return postings
 

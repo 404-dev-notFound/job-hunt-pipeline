@@ -61,7 +61,7 @@ export function JobBoards({ sources }: { sources: readonly Source[] }) {
         </ul>
         <details className="mt-3 border-t border-border pt-3">
           <summary className="cursor-pointer font-medium">Boards for manual import</summary>
-          <p className="my-3 text-text-secondary">Open a posting, then use Import posting on the <Link to="/jobs" className="text-accent-text underline">Jobs page</Link>. You can also use the browser extension where the site permits it.</p>
+          <p className="my-3 text-text-secondary">LinkedIn, Indeed and Glassdoor are manual sources. For LinkedIn and Indeed, you can also connect email alerts in <Link to="/setup/7" className="text-accent-text underline">Gmail alerts</Link>. Open a posting, then use Import posting on the <Link to="/jobs" className="text-accent-text underline">Jobs page</Link>. You can also use the browser extension where the site permits it.</p>
           <Field id="job-board-search" label="Find a board">
             <Input id="job-board-search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
           </Field>

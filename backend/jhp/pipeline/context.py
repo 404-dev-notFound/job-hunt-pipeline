@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from contextvars import ContextVar
 
+pricing_sources: ContextVar[set[str] | None] = ContextVar("pricing_sources", default=None)
+
 # The run_steps.id of the step currently executing; WP4's router copies it into LLMRequest.run_step_id
 # and ai_usage.run_step_id so spend is attributable to a step. None outside a pipeline step.
 current_run_step_id: ContextVar[int | None] = ContextVar("jhp_current_run_step_id", default=None)

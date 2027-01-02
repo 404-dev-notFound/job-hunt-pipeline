@@ -94,7 +94,9 @@ For a local server, make sure the worker container can reach it. Use the LAN URL
 
 The worker sends the key only to the origin you entered. Changing the scheme, host or port requires saving the key for the new origin. Your CV and job postings go to your selected service and may reach an upstream model provider if the service routes requests. Review its retention and training policies.
 
-The app asks for structured JSON and validates and repairs model output. Model IDs are free text. If scoring or drafting fails the JSON check, choose a model with better structured output support. Unknown models use the fallback in [the price catalog](../backend/jhp/llm/catalog.json). Add an `openai_compatible` model entry there if you maintain the deployment and have pricing for the endpoint you use. The ledger and spend caps use estimates.
+The app asks for structured JSON and validates and repairs model output. Model IDs are free text. If scoring or drafting fails the JSON check, choose a model with better structured output support. Before sending a request, the app reserves the estimated cost of the request and a possible repair. The standard OpenRouter endpoint uses [model-specific prices](../backend/jhp/llm/catalog.json) for exact matches. Unknown models and unpriced aliases use a fallback estimate. For completed requests at that endpoint, the ledger uses [OpenRouter's reported cost](https://openrouter.ai/docs/cookbook/administration/usage-accounting) when available. Activity shows which prices were used. Earlier runs keep their original amounts.
+
+With a compatible provider, the app screens up to three new jobs per run. If a job with a description already awaits detailed scoring, it gives that queue priority and defers new screening. Jobs with fewer than 300 characters of description wait for text before paid screening. Use **Jobs > Import posting** to supply text or a verified official posting URL.
 
 ## Schedule a follow-up
 
@@ -124,6 +126,14 @@ Follow-ups run when the worker is available. The computer and Docker must be run
 | Hasjob | [Public Atom feed](https://hasjob.co/feed) |
 
 The 50-board directory also covers LinkedIn, Indeed, Glassdoor, Wellfound, and the other requested worldwide, Gulf and India boards. For a board without an enabled scan, open the site, then use **Jobs â†’ Import posting** to queue a job URL or pasted posting text. You can also capture a posting with the optional extension where the site permits it. Remote.comâ€™s public jobs board has closed. Remote Rocketship offers a separate paid API. [Remote.com Jobs](https://remote.com/jobs), [Remote Rocketship API](https://www.remoterocketship.com/api-docs/).
+
+Normal scans include postings from the last 10 days and postings without a date. A longer window can bring in more results, but your title, location and other filters still apply. If robots.txt denies access, the app pauses the source. If the rules are temporarily unreadable, the app waits before checking again and skips the listings until access is allowed.
+
+### Import alerts by email
+
+LinkedIn, Indeed and Glassdoor have no automatic scanner here. **Setup > Gmail alerts** accepts exact sender addresses for LinkedIn, Indeed, Wellfound and HiringCafe. For Google Alerts, use an RSS feed when available or add `googlealerts-noreply@google.com`. Only recognized job links to those four boards are imported from Google Alerts email. The parser decodes Google links locally and discards unrecognized destinations. Adding an email sender does not grant permission to scan a site.
+
+The Activity page shows counts of messages checked, sender matches, untrusted messages, unsupported templates, messages without recognized links and postings received. Gmail checks new mail since the saved position. Connecting a new template does not replay old messages.
 
 ## See what the app is doing
 

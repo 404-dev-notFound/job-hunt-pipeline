@@ -39,6 +39,9 @@
     "gemini-3.8-flash": {"provider": "gemini", "in": 1.50, "out": 7.50, "cache_read": 0.15, "thinks": true,
       "thinking_levels": ["LOW", "MEDIUM", "HIGH"]}
   },
+  "openrouter_prices": {
+    "anthropic/claude-sonnet-5.6": {"in": 2.0, "out": 10.0, "cache_read": 0.10}
+  },
   "unknown_model_price": {
     "anthropic": {"in": 8.00, "out": 40.00, "cache_read": 0.80},
     "gemini": {"in": 4.00, "out": 20.00, "cache_read": 0.40},

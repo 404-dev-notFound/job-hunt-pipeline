@@ -259,6 +259,8 @@ export default {
 
     const all = [];
     let total = null;
+    let ordered = Number.isFinite(ctx.sinceMs);
+    let lastDate = Infinity;
     let capped = true; // flips to false whenever a stop condition ends the walk
     for (let page = 0; page < maxPages; page++) {
       const offset = page * PAGE_SIZE;
@@ -290,6 +292,20 @@ export default {
         }
       }
       const listLen = item && Array.isArray(item.requisitionList) ? item.requisitionList.length : 0;
+
+      // The request specifies POSTING_DATES_DESC. Require consecutive fully dated pages
+      // in that order, including the page boundary, before stopping at the lookback.
+      if (ordered && listLen > 0) {
+        ordered = parsed.length === listLen;
+        for (const job of parsed) {
+          if (!Number.isFinite(job.postedAt) || job.postedAt > lastDate) { ordered = false; break; }
+          lastDate = job.postedAt;
+        }
+        if (ordered && page > 0 && parsed[0].postedAt < ctx.sinceMs && offset + PAGE_SIZE < total) {
+          /** @type {any} */ (all).truncated = { reason: 'recent-window', fetched: all.length, total };
+          return all;
+        }
+      }
 
       // Stop conditions. NOTE: `hasMore` is unreliable on some tenants (e.g.
       // JPMC returns hasMore:false on EVERY page even with 7000+ jobs), so it's

@@ -397,7 +397,7 @@
           "type": "string"
         },
         "since_days": {
-          "default": 3,
+          "default": 10,
           "maximum": 60,
           "minimum": 1,
           "title": "Since Days",

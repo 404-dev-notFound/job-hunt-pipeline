@@ -71,7 +71,7 @@ export function validateScanRequest(body) {
   if (typeof body.scan_id !== "string" || !UUID.test(body.scan_id)) fail("scan_id must be a uuid");
   const budget = body.budget_s ?? 600;
   if (!Number.isInteger(budget) || budget < 1 || budget > 3600) fail("budget_s out of range");
-  const since = body.since_days ?? 3;
+  const since = body.since_days ?? 10;
   if (!Number.isInteger(since) || since < 1 || since > 60) fail("since_days out of range");
   if (!Array.isArray(body.sources) || body.sources.length > MAX_SOURCES) fail("sources must be a list of at most 1000");
   const seen = new Set();
@@ -121,6 +121,7 @@ const ROBOTS_UNREACHABLE = new Set(["robots_timeout", "robots_fetch_error", "rob
 export function classifyError(err) {
   const status = Number.isInteger(err?.status) ? err.status : null;
   const code = err?.code ?? err?.cause?.code;
+  if (code === "invalid_config") return { status: "blocked", http: null };
   if (code === "robots_disallow") return { status: ROBOTS_UNREACHABLE.has(err.robotsCode) ? "network" : "robots_disallowed", http: null };
   if (status === 429) return { status: "rate_limited", http: 429 };
   if (status === 401) return { status: "auth", http: 401 };

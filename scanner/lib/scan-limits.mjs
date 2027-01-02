@@ -43,7 +43,9 @@ function reasonOfError(err) {
 export function meterContext(ctx, { run, softDeadline, deadlineReason, now }) {
   const stats = { requests: 0, pages: 0, refused: null, failure: null };
   const { limits } = run;
+  let rateLimits = 0;
   const overLimit = (host) => {
+    if (rateLimits >= 2) return "rate-limited";
     if (run.total >= limits.requestsPerRun) return "run-budget";
     if ((run.hosts.get(host) ?? 0) >= limits.requestsPerHost) return "host-budget";
     if (stats.requests >= limits.requestsPerSource) return "request-budget";
@@ -71,6 +73,7 @@ export function meterContext(ctx, { run, softDeadline, deadlineReason, now }) {
         return out;
       } catch (err) {
         stats.failure = reasonOfError(err);
+        if (stats.failure === "rate-limited" && ++rateLimits >= 2) stats.refused = "rate-limited";
         throw err;
       }
     };

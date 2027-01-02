@@ -16,10 +16,11 @@ from typing import Any, Literal
 from urllib.parse import urlsplit
 
 from contracts.models import PostingOrigin
+from jhp.integrations.alerts_rss import _title_and_company
 from jhp.integrations.eml import ParsedEmail
 from jhp.integrations.postings import PostingError, build_posting
 from jhp.integrations.textutil import is_hidden_element
-from jhp.integrations.urls import clean_https_url
+from jhp.integrations.urls import clean_https_url, unwrap_google_redirect
 
 CONFIG_PATH = Path(__file__).with_name("config") / "alert_templates.json"
 UNKNOWN_COMPANY = "Unknown company"
@@ -187,9 +188,45 @@ def _fields(template: AlertTemplate, followers: list[str]) -> dict[str, str]:
     return {name: values[i] for i, name in enumerate(template.fields) if i < len(values) and values[i]}
 
 
+GOOGLE_ALERTS = "googlealerts-noreply@google.com"
+
+
+def supports_sender(sender: str, templates: AlertTemplates | None = None) -> bool:
+    return sender == GOOGLE_ALERTS or any(t.accepts_sender(sender) for t in (templates or AlertTemplates.load_default()).templates)
+
+
+def _google_jobs(mail: ParsedEmail, origin: PostingOrigin, templates: AlertTemplates) -> list:
+    """Decode a known Google wrapper locally. Only emit canonical links matched by a supported board."""
+    tokens = _html_tokens(mail.html_raw) if mail.html_raw.strip() else _text_tokens(mail.text)
+    postings = []
+    seen: set[str] = set()
+    for kind, href, text in tokens:
+        if kind != "link" or not text or not (target := unwrap_google_redirect(href)):
+            continue
+        for template in templates.templates:
+            match = _job_id(template, target)
+            if not match:
+                continue
+            url = template.canonical_url.format(id=match[0], host=match[1])
+            if url in seen:
+                break
+            title, company = _title_and_company(text, url)
+            try:
+                postings.append(build_posting(origin=origin, source_label="Google Alerts", title=title, company=company, url=url))
+            except PostingError:
+                break
+            seen.add(url)
+            if len(postings) >= templates.max_postings_per_mail:
+                return postings
+            break
+    return postings
+
+
 def parse_alert_mail(mail: ParsedEmail, origin: PostingOrigin, templates: AlertTemplates | None = None) -> list:
     """Postings found in one parsed alert mail ([] when no template applies to the sender)."""
     templates = templates or AlertTemplates.load_default()
+    if mail.sender == GOOGLE_ALERTS:
+        return _google_jobs(mail, origin, templates)
     template = next((t for t in templates.templates if t.accepts_sender(mail.sender)), None)
     if template is None:
         return []

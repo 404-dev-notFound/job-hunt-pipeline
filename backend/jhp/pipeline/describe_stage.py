@@ -45,10 +45,9 @@ def _plan(ctx: StepRunner) -> None:
 
 
 def _show_reason(ctx: StepRunner, job_id: str, reason: str) -> None:
-    """A job triaged on its title keeps that score; the summary says what is missing. One never triaged gets both from triage."""
+    """Preserve earlier triage scores and show why a new job is waiting."""
     score = ctx.svc.reads.triage_scores([job_id]).get(job_id)
-    if score is not None:
-        ctx.svc.jobs.set_score(job_id, score, needs_description_summary(reason), None)
+    ctx.svc.jobs.set_score(job_id, score or 0.0, needs_description_summary(reason), None)
 
 
 async def describe(ctx: StepRunner) -> None:

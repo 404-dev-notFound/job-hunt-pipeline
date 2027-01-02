@@ -14,6 +14,7 @@ from typing import Any
 from contracts.models import DEFAULT_MODELS, QUALITY_MODEL, Tier
 
 CATALOG_PATH = Path(__file__).with_name("catalog.json")
+OPENROUTER_BASE = "https://openrouter.ai/api/v1"
 PRICE_UNIT = 1_000_000
 
 
@@ -93,17 +94,24 @@ class Catalog:
         """The provider's own models that take over, in order."""
         return tuple(self._data["fallback_models"].get(provider, ()))
 
-    def _prices(self, model: str, provider: str, prompt_tokens: int) -> tuple[float, float, float]:
+    def pricing_label(self, model: str, base_url: str | None) -> str:
+        if base_url == OPENROUTER_BASE and model in self._data.get("openrouter_prices", {}):
+            return "OpenRouter catalog estimate"
+        return "fallback estimate"
+
+    def _prices(self, model: str, provider: str, prompt_tokens: int, base_url: str | None = None) -> tuple[float, float, float]:
         row = self._data["models"].get(model)
         if row is None or (provider == "openai_compatible" and row.get("provider") != provider):
             row = self._data["unknown_model_price"].get(provider) or self._data["unknown_model_price"]["anthropic"]
+        if provider == "openai_compatible" and base_url == OPENROUTER_BASE:
+            row = self._data.get("openrouter_prices", {}).get(model, row)
         long_context = prompt_tokens > row.get("long_threshold", 1 << 60)
         price_in = row["in_long"] if long_context else row["in"]
         price_out = row["out_long"] if long_context else row["out"]
         return float(price_in), float(price_out), float(row["cache_read"])
 
-    def estimate_cost(self, model: str, provider: str, usage: Usage) -> float:
-        price_in, price_out, price_cache = self._prices(model, provider, usage.total_in)
+    def estimate_cost(self, model: str, provider: str, usage: Usage, base_url: str | None = None) -> float:
+        price_in, price_out, price_cache = self._prices(model, provider, usage.total_in, base_url)
         multiplier = float(self._data["cache_write_multiplier"])
         total = (
             usage.input_tokens * price_in

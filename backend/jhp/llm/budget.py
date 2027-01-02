@@ -48,7 +48,11 @@ class Reservation:
     run_key: int | None
 
 
-def estimate_call(req: LLMRequest, model: str, provider: str) -> Estimate:
+class RunSpendLimit(LLMError):
+    """Only locally formatted amounts may be shown in run notes."""
+
+
+def estimate_call(req: LLMRequest, model: str, provider: str, base_url: str | None = None) -> Estimate:
     """Worst case: no cache hit, every output token (plus thinking headroom) used, and one repair call."""
     catalog = load_catalog()
     chars = len(req.system) + sum(len(b) for b in req.prefix_blocks) + len(req.untrusted_text) + WRAPPER_OVERHEAD_CHARS
@@ -57,7 +61,7 @@ def estimate_call(req: LLMRequest, model: str, provider: str) -> Estimate:
         chars += 2 * len(json.dumps(schema, ensure_ascii=True, separators=(",", ":")))
     tokens_in = math.ceil(chars / CHARS_PER_TOKEN * SAFETY_FACTOR)
     tokens_out = req.max_output_tokens + catalog.thinking_headroom(model, req.tier)
-    one = catalog.estimate_cost(model, provider, Usage(input_tokens=tokens_in, output_tokens=tokens_out))
+    one = catalog.estimate_cost(model, provider, Usage(input_tokens=tokens_in, output_tokens=tokens_out), base_url)
     return Estimate(tokens_in * CALLS_PER_REQUEST, tokens_out * CALLS_PER_REQUEST, one * CALLS_PER_REQUEST)
 
 
@@ -104,6 +108,10 @@ class BudgetGuard:
             )
             for name, projected, limit in limits:
                 if projected > limit:
+                    if name == "run spend cap":
+                        left = max(0, limit - run_usd - run_pending_usd)
+                        raise RunSpendLimit("budget_stopped", f"stopped at your run spend cap. Recorded ${run_usd:.4f}, "
+                                            f"available ${left:.4f}, next reservation ${est.usd:.4f} including repair.")
                     raise LLMError("budget_stopped", f"stopped at your {name}")
             self._pending_usd, self._pending_tokens = all_usd, all_tokens
             self._pending_run[key] = (run_pending_usd + est.usd, run_pending_tokens + est.tokens)

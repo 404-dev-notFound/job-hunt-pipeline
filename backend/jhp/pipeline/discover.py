@@ -33,7 +33,8 @@ async def scan(ctx: StepRunner) -> None:
 
     def body():
         summary = stage.run(ctx.run.id)
-        ctx.store.add_counts(ctx.run.id, {"scanned": summary.postings, "scan_skipped_lines": summary.skipped_lines})
+        ctx.store.add_counts(ctx.run.id, {"scanned": summary.postings, "scan_skipped_lines": summary.skipped_lines,
+                                          "lookback_days": getattr(stage, "since_days", 0)})
         if summary.sources_failed:
             ctx.notes.append(f"scan: {summary.sources_failed} source(s) failed")
         ctx.notes.extend(summary.notes[:5])
@@ -58,7 +59,8 @@ async def alerts(ctx: StepRunner) -> None:
             except Exception:
                 errors += 1
                 log.exception("alert posting ingest failed")
-        ctx.store.add_counts(ctx.run.id, {"alerts": len(postings), "alert_errors": errors, **_count(results)})
+        ctx.store.add_counts(ctx.run.id, {"alerts": len(postings), "alert_errors": errors, **_count(results),
+                                          **getattr(source, "last_counts", {})})
         if errors:
             ctx.notes.append(f"alerts: {errors} posting(s) could not be ingested")
 

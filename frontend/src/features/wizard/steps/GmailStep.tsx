@@ -70,7 +70,7 @@ export function GmailStep() {
           {CREDENTIALS.map(([name, label]) => (
             <SecretField key={name} id={name.replace(":", "-")} label={label} info={secret(name)} onSave={(value) => putSecret.mutateAsync({ name, value }).then(() => toast("Saved.", "success"), (e: unknown) => toast(friendlyError(e), "error"))} />
           ))}
-          <TokenList id="senders" label="Alert senders" hint="The exact email addresses your job alerts come from." items={senders} max={MAX_SENDERS} onChange={setDraft} />
+          <TokenList id="senders" label="Alert senders" hint="Add exact sender addresses for LinkedIn, Indeed, Wellfound or HiringCafe. Google Alerts (googlealerts-noreply@google.com) can import recognized links to these boards. You can also use a Google Alerts RSS feed." items={senders} max={MAX_SENDERS} onChange={setDraft} />
           {wrong.length ? <p role="alert" className="text-danger">These are not email addresses: {wrong.join(", ")}</p> : null}
           <label className="flex items-start gap-2">
             <input type="checkbox" className="mt-1" checked={sendFollowups} onChange={(e) => setSendDraft(e.target.checked)} />

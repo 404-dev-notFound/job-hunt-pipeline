@@ -68,14 +68,18 @@ const SHORT_READ: Record<string, string> = {
   "response-too-large": "The answer was too large to read.",
   "rate-limited": "The site asked us to slow down.",
   "fetch-error": "A later page could not be loaded.",
+  "recent-window": "Stopped after reaching older listings on a newest-first board.",
   "page-repeat": "The site sent the same page again.",
 };
 
 /** What happened to one source, in a sentence or two. Empty when everything went well. */
 export function sourceNote(source: RunSourceResult): string {
   const reason = source.truncation_reason ? SHORT_READ[source.truncation_reason] : undefined;
+  if (source.error_code === "invalid_config") return "This source needs a corrected listing address or page selector.";
+  if (source.error_code === "redirect_refused") return "The listing address redirected. Check the official careers page.";
+  if (source.status === "network" && source.error_code === "robots_disallow") return "The scanner could not read robots.txt. Listings were skipped.";
   if (source.status === "blocked" && reason) return reason; // our own limit, not a refusal by the site
-  if (source.status === "reachable" && source.postings_recent === 0) return "All postings are too old to look at.";
+  if (source.status === "reachable" && source.postings_recent === 0) return "No postings fell within this run's lookback window.";
   return [SOURCE_TEXT[source.status], reason].filter(Boolean).join(" ");
 }
 

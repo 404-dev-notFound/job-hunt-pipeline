@@ -57,7 +57,7 @@ const MAX_CARDS_PER_PAGE = 1_000;
 const RETRY_POLICY = { retries: 2 };
 
 function configError(entry, why) {
-  return new Error(`${ID}: ${entry?.name ?? '(unnamed)'}: ${why}`);
+  return Object.assign(new Error(`${ID}: ${entry?.name ?? '(unnamed)'}: ${why}`), { code: "invalid_config" });
 }
 
 function compile(entry, cfg, key, required = false) {

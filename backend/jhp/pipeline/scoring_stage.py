@@ -57,12 +57,27 @@ async def triage(ctx: StepRunner, profile: Profile) -> None:
         for job_id in ctx.svc.reads.jobs_triage_exhausted(EXHAUSTED_BATCH):
             _park(ctx, job_id, "triage")
         room, now = _affordable(ctx, "triage", cap, TRIAGE_CALLS), ctx.svc.clock.now()
+        batch = getattr(ctx.svc.budget, "triage_batch_size", lambda: None)()
+        if batch is not None and room:
+            # A queued, fully described job gets the first reservation, including its repair allowance.
+            if ctx.svc.reads.jobs_needing_evaluation(1, now):
+                ctx.notes.append("Detailed scoring takes priority over new triage this run.")
+                room = 0
+            else:
+                room = min(room, batch)
         # Their page has not been read yet (limits of the describe step): triaged next run, with the text.
         unread = {t.job_id for t in ctx.svc.reads.jobs_needing_description(now)} if ctx.svc.describer else set()
         _plan(ctx, "triage", room, [j for j in ctx.svc.reads.jobs_needing_scoring(room + len(unread), now) if j not in unread])
 
     await ctx.step("triage_plan", plan)
-    await _work_jobs(ctx, "triage", ctx.svc.scorer.triage, "triaged")
+
+    async def screen(job_id: str):
+        try:
+            return await ctx.svc.scorer.triage(job_id)
+        except DescriptionMissing:
+            return Skip(NO_DESCRIPTION_FOUND)
+
+    await _work_jobs(ctx, "triage", screen, "triaged")
 
 
 async def evaluate(ctx: StepRunner, profile: Profile) -> None:

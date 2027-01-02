@@ -77,7 +77,7 @@ class Router:
             return self._factory(provider_id, models, **kwargs).complete(req)
 
         try:
-            result = await self.spender.run(req, provider_id=provider_id, model=model, caps=ai.caps, call=call)
+            result = await self.spender.run(req, provider_id=provider_id, model=model, caps=ai.caps, call=call, base_url=base_url)
         except LLMError as exc:
             if exc.code != "budget_stopped":
                 self.stats.errors[exc.code] = self.stats.errors.get(exc.code, 0) + 1

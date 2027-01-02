@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -10,7 +11,7 @@ from contracts.compatible import api_origin, is_local_api_host, normalize_api_ba
 from contracts.models import SecretName
 from contracts.ports import LLMRequest
 
-from jhp.llm.catalog import Usage
+from jhp.llm.catalog import OPENROUTER_BASE, Usage
 from jhp.llm.errors import ProviderError, connection_failure, request_rejected
 from jhp.llm.providers.base import BaseProvider, KeyHolder, Prepared, Repair, Reply, repair_text
 
@@ -26,6 +27,7 @@ class OpenAiCompatibleProvider(BaseProvider):
     def __init__(self, *, base_url: str, transport: httpx.AsyncBaseTransport | None = None, **kwargs: Any) -> None:
         super().__init__(**kwargs)
         self._base = normalize_api_base(base_url)
+        self.pricing_base = self._base
         self.host = urlsplit(self._base).hostname or ""
         self._transport = transport
         self._format_index = 0
@@ -86,7 +88,7 @@ class OpenAiCompatibleProvider(BaseProvider):
                             if len(body) + len(chunk) > MAX_RESPONSE_BYTES:
                                 raise ProviderError("bad_output", maybe_billed=True)
                             body.extend(chunk)
-                        return _parse_reply(json.loads(body), messages, limit)
+                        return _parse_reply(json.loads(body), messages, limit, self._base)
                 raise request_rejected()
         except httpx.TimeoutException:
             raise ProviderError("timeout") from None
@@ -111,7 +113,7 @@ def _check_status(response: httpx.Response) -> None:
     raise request_rejected()
 
 
-def _parse_reply(data: dict, messages: list[dict[str, str]], limit: int) -> Reply:
+def _parse_reply(data: dict, messages: list[dict[str, str]], limit: int, base_url: str | None = None) -> Reply:
     choice = data["choices"][0]
     message = choice["message"]
     content = message.get("content")
@@ -120,9 +122,14 @@ def _parse_reply(data: dict, messages: list[dict[str, str]], limit: int) -> Repl
     output = _count(usage.get("completion_tokens"), limit)
     details = usage.get("prompt_tokens_details") or {}
     cached = min(prompt, _count(details.get("cached_tokens"), 0))
+    cost = usage.get("cost")
+    reported = None
+    if (base_url == OPENROUTER_BASE and type(cost) in (int, float) and 0 <= cost < 1e100 and math.isfinite(cost)
+            and all(_count(usage.get(key), -1) >= 0 for key in ("prompt_tokens", "completion_tokens"))):
+        reported = float(cost)
     return Reply(content if isinstance(content, str) else "", Usage(input_tokens=prompt - cached,
                  output_tokens=output, cache_read_tokens=cached), truncated=choice.get("finish_reason") == "length",
-                 refused=bool(message.get("refusal")) or choice.get("finish_reason") == "content_filter")
+                 reported_usd=reported, refused=bool(message.get("refusal")) or choice.get("finish_reason") == "content_filter")
 
 
 def _count(value: object, fallback: int) -> int:

@@ -126,6 +126,10 @@ class LlmBudget:
         self._ledger = ledger
         self._settings = settings
 
+    def triage_batch_size(self) -> int | None:
+        ai = self._settings.get().ai
+        return 3 if ai.provider == "openai_compatible" else None
+
     def usage(self, run_id: int) -> RunUsage:
         spend, steps = tables.ai_usage, tables.run_steps
         query = (select(func.coalesce(func.sum(spend.c.tokens_in), 0), func.coalesce(func.sum(spend.c.tokens_out), 0),

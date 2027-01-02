@@ -116,6 +116,7 @@ export function resolveJsonApiConfig(entry) {
     const int = (v, d) => (Number.isInteger(v) && v >= 0 ? v : d);
     paging = {
       in: p.in, path: p.path, start: int(p.start, 0), step: Math.max(1, int(p.step, 1)), size: int(p.size, 0),
+      hasMore: typeof p.has_more === 'string' && p.has_more ? p.has_more : null,
       next: typeof p.next === 'string' && p.next ? p.next : null,
       max: Math.min(Number.isInteger(p.max) && p.max > 0 ? p.max : MAX_PAGES_CAP, MAX_PAGES_CAP),
     };
@@ -251,7 +252,8 @@ export function createJsonApiProvider({ robotsGate = robotsAllows, pacer = share
       const cursors = new Set();
       for (let n = 0; n < maxPages; n++) {
         if (n > 0 && budget.exceeded()) { stop = 'budget'; break; }
-        const { url, opts } = requestFor(cfg, pagingValue(cfg, n, rawSeen, cursor));
+        const requested = pagingValue(cfg, n, rawSeen, cursor);
+        const { url, opts } = requestFor(cfg, requested);
         let json;
         try {
           json = probing ? await ctx.fetchJson(url, opts) : await fetchJsonWithRetry(ctx, url, opts, RETRY_POLICY);
@@ -273,13 +275,18 @@ export function createJsonApiProvider({ robotsGate = robotsAllows, pacer = share
         }
         if (stop === 'cap') break;
         if (!cfg.paging || page.rawCount === 0) break;
-        if (page.total !== null && rawSeen >= page.total) break;
+        if (cfg.paging.hasMore && getPath(json, cfg.paging.hasMore) === false) break;
         if (fresh === 0 && page.items.length > 0) { // the source ignored the page parameter, or is past its end
-          if (page.total !== null) stop = 'page-repeat'; // it says there is more than it serves
+          if (page.total !== null || cfg.paging.next || cfg.paging.hasMore) stop = 'page-repeat';
+          const returned = getPath(json, 'pagingData.pageNo');
+          const numeric = (v) => Number.isSafeInteger(v) ? v : 'unknown';
+          console.error(`json-api repeated page requested=${numeric(requested)} returned=${numeric(returned)} unique=${seen.size}`);
           break;
         }
+        if (page.total !== null && rawSeen >= page.total && !cfg.paging.hasMore) break;
         if (cfg.paging.next) {
-          if (page.next === '' || cursors.has(page.next)) break;
+          if (page.next === '') break;
+          if (cursors.has(page.next)) { stop = 'page-repeat'; break; }
           cursors.add(page.next);
           cursor = page.next;
         } else if (page.total === null && cfg.paging.size && page.rawCount < cfg.paging.size) {

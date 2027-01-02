@@ -113,6 +113,13 @@ test("json-api: a source that serves smaller pages than asked has no rows skippe
   assert.equal(raw.length, 90);
 });
 
+test("json-api: has_more false stops at the last page even with a stale total", async () => {
+  const entry = apiEntry({ in: "query", path: "page", start: 1, has_more: "has_more", max: 10 }, { total: "total" });
+  const serve = (url) => ({ rows: [row(param(url, "page"))], has_more: param(url, "page") < 4, total: 88 });
+  const { raw, calls } = await configDriven("json-api", entry, [[/example\.com/, serve]]);
+  assert.deepEqual([raw.length, calls.length, tag(raw)], [4, 4, null]);
+});
+
 test("json-api: a cursor is followed until it is missing or repeats", async () => {
   const entry = apiEntry({ in: "query", path: "cursor", next: "meta.next" });
   const chain = { "": ["a", 0], a: ["b", 2], b: [null, 4] };
@@ -126,6 +133,7 @@ test("json-api: a cursor is followed until it is missing or repeats", async () =
   const looping = await configDriven("json-api", entry, [[/example\.com/, serve("a")]]);
   assert.equal(looping.raw.length, 6);
   assert.equal(looping.calls.length, 3);
+  assert.equal(tag(looping.raw), "page-repeat");
 });
 
 test("json-api: a source that repeats a page before its own total is reported, and an endless one is stopped", async () => {
@@ -166,6 +174,35 @@ const LATE_FAILURES = {
   avature: [{ name: "A", careers_url: "https://acme.avature.net/careers/SearchJobs" }, (n) => range(n * 6, n * 6 + 6).map(ARTICLE).join("")],
   teamtailor: [{ name: "A", careers_url: "https://acme.teamtailor.com" }, (n) => `<rss><channel>${range(n * 100, n * 100 + 100).map((i) => `<item><title>R</title><link>https://a.example.com/${i}</link></item>`).join("")}</channel></rss>`],
 };
+
+test("oraclecloud: stop on ordered old pages only, never on missing or out-of-order dates", async () => {
+  const [entry, page] = LATE_FAILURES.oraclecloud;
+  for (const kind of ["ordered", "undated", "unsorted"]) {
+    let n = 0;
+    const { result, calls } = await scanOne("oraclecloud", entry, [[/./, () => {
+      const data = page(n++);
+      const rows = data.items[0].requisitionList;
+      for (const job of rows) job.PostedDate = "2020-01-01";
+      if (kind === "undated") delete rows[0].PostedDate;
+      if (kind === "unsorted") rows[1].PostedDate = "2020-01-02";
+      return data;
+    }]]);
+    assert.equal(calls.length, kind === "ordered" ? 2 : 3);
+    if (kind === "ordered") assert.equal(result.truncation_reason, "recent-window");
+  }
+});
+
+test("two 429s stop the source without losing its first page", async () => {
+  const [entry, page] = LATE_FAILURES.eightfold;
+  let n = 0;
+  const { result } = await scanOne("eightfold", entry, [[/./, () => {
+    if (n++ > 0) throw httpError(429);
+    return page(0);
+  }]]);
+  assert.equal(n, 3);
+  assert.equal(result.truncation_reason, "rate-limited");
+  assert.equal(result.postings_found, 10);
+});
 
 for (const [id, [entry, page]] of Object.entries(LATE_FAILURES)) {
   test(`${id}: a later page that fails keeps the postings already read and says why`, async () => {
@@ -285,10 +322,12 @@ test("workday: the walk ends at the first page older than the window, and '30+ D
     const { offset } = JSON.parse(opts.body);
     return { total: 400, facets: [], jobPostings: range(offset, offset + 20).map((n) => ({ title: `Role ${n}`, externalPath: `/job/Dubai/Role_R${n}`, locationsText: "Dubai", postedOn: offset < 40 ? "Posted Today" : label })) };
   };
-  for (const label of ["Posted 9 Days Ago", "Posted 30+ Days Ago"]) {
+  for (const label of ["Posted 13 Days Ago", "Posted 30+ Days Ago"]) {
     const { result, calls } = await scanOne("workday", entry, [[/wday\/cxs/, board(label)]]);
     assert.deepEqual([calls.length, result.count, result.postings_found, result.truncated], [3, 40, 60, false], label);
   }
+  const recent = await scanOne("workday", entry, [[/wday\/cxs/, board("Posted 9 Days Ago")]]);
+  assert.equal(recent.result.count, 400, "nine days is inside the default ten-day window");
   const undated = await scanOne("workday", entry, [[/wday\/cxs/, board(undefined)]]);
   assert.equal(undated.result.postings_found, 400, "undated postings say nothing about age: read to the end");
 });

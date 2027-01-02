@@ -165,6 +165,41 @@ def test_broader_scope_than_readonly_is_refused_and_revoked(gmail, google, secre
 
 # ------------------------------------------------------------------------------------------------ sync
 
+def test_google_alert_counters_and_authentication(gmail, google, services):
+    from email.message import EmailMessage
+
+    from jhp.integrations.email_alerts import GOOGLE_ALERTS
+
+    unsupported = "other@example.org"
+    IntegrationsStore(services.engine, services.clock).put(
+        "gmail", {"name": "gmail", "enabled": True, "sender_allowlist": [GOOGLE_ALERTS, unsupported]}, status="off")
+    connect(gmail, google)
+    google.add_message("unsupported", alert_mail(unsupported))
+    google.add_message("trusted", alert_mail(GOOGLE_ALERTS))
+    google.add_message("spoof", alert_mail(GOOGLE_ALERTS))
+    google.meta["spoof"] = {"auth": "mx.google.com; dmarc=fail header.from=google.com"}
+    message = EmailMessage()
+    message["From"] = GOOGLE_ALERTS
+    message.set_content("https://example.org/story")
+    google.add_message("unmatched", message.as_bytes())
+    report = gmail.poll()
+    assert (report.checked, report.sender_matches, report.unsupported, report.untrusted, report.unmatched) == (4, 4, 1, 1, 1)
+    assert report.queued == 2 and "spoof" not in google.raw_fetches
+
+
+def test_google_alert_accepts_only_known_job_targets_and_deduplicates():
+    from jhp.integrations.email_alerts import GOOGLE_ALERTS, parse_alert_mail
+    from jhp.integrations.eml import ParsedEmail
+
+    html = ('<a href="https://www.google.com/url?url=https%3A%2F%2Fwww.linkedin.com%2Fjobs%2Fview%2F12345678">Engineer - Acme</a>'
+            '<a href="https://www.linkedin.com/jobs/view/12345678/">Duplicate</a>'
+            '<a href="https://www.google.com/url?url=http://127.0.0.1/jobs/view/23456789">Private</a>'
+            '<a href="https://www.linkedin.com.example.org/jobs/view/12345679">Other</a>')
+    mail = ParsedEmail(GOOGLE_ALERTS, "", "", html, "")
+    assert [p.url for p in parse_alert_mail(mail, "gmail")] == ["https://www.linkedin.com/jobs/view/12345678/"]
+    assert parse_alert_mail(ParsedEmail("other@google.com", "", "", html, ""), "gmail") == []
+
+
 def test_only_allowlisted_senders_are_read(gmail, google):
     connect(gmail, google)
     google.add_message("m1", alert_mail(ALLOWED, marker="BODYMARK1"))
@@ -172,6 +207,7 @@ def test_only_allowlisted_senders_are_read(gmail, google):
     result = gmail.poll()
     assert google.raw_fetches == ["m1"]  # the other mail's body was never downloaded
     assert result.queued == 2 and result.messages_read == 1
+    assert result.checked >= result.sender_matches == 1 and not result.unmatched
 
 
 def test_bodies_and_subjects_are_not_stored(gmail, google, engine):
