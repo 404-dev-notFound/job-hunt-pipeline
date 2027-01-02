@@ -16,10 +16,9 @@ from typing import Any, Literal
 from urllib.parse import urlsplit
 
 from contracts.models import PostingOrigin
-from jhp.integrations.alerts_rss import _title_and_company
 from jhp.integrations.eml import ParsedEmail
 from jhp.integrations.postings import PostingError, build_posting
-from jhp.integrations.textutil import is_hidden_element
+from jhp.integrations.textutil import alert_title_and_company, is_hidden_element
 from jhp.integrations.urls import clean_https_url, unwrap_google_redirect
 
 CONFIG_PATH = Path(__file__).with_name("config") / "alert_templates.json"
@@ -210,7 +209,7 @@ def _google_jobs(mail: ParsedEmail, origin: PostingOrigin, templates: AlertTempl
             url = template.canonical_url.format(id=match[0], host=match[1])
             if url in seen:
                 break
-            title, company = _title_and_company(text, url)
+            title, company = alert_title_and_company(text, url)
             try:
                 postings.append(build_posting(origin=origin, source_label="Google Alerts", title=title, company=company, url=url))
             except PostingError:

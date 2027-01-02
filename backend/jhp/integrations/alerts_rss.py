@@ -7,11 +7,9 @@ must itself be a public https URL, tracking parameters of the wrapper are droppe
 """
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
-from urllib.parse import urlsplit
 
 from defusedxml import ElementTree
 from defusedxml.common import DefusedXmlException
@@ -20,14 +18,13 @@ from contracts.models import NormalizedPosting
 from jhp.integrations.postings import PostingError, build_posting, client_id_for
 from jhp.integrations.safe_http import FetchError, SafeFetcher
 from jhp.integrations.store import InboxWriter
-from jhp.integrations.textutil import html_to_text
+from jhp.integrations.textutil import alert_title_and_company, html_to_text
 from jhp.integrations.urls import unwrap_google_redirect
 
 MAX_ENTRIES_PER_FEED = 100
 MAX_FEEDS = 50
 SOURCE_LABEL = "Google Alerts"
 _ATOM = "{http://www.w3.org/2005/Atom}"
-_SPLIT = re.compile(r"\s+(?:-|\||\u2013|\u2014|at|@)\s+")
 
 
 def _text(element, *names: str) -> str:
@@ -51,14 +48,6 @@ def _date(value: str) -> datetime | None:
         return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
     except (TypeError, ValueError, IndexError):
         return None
-
-
-def _title_and_company(raw_title: str, url: str) -> tuple[str, str]:
-    title = html_to_text(raw_title, max_chars=400).replace("\n", " ")
-    parts = _SPLIT.split(title, maxsplit=1) if title else []
-    if len(parts) == 2 and parts[0].strip() and parts[1].strip():
-        return parts[0].strip(), parts[1].strip()
-    return title, urlsplit(url).hostname or "unknown"
 
 
 def _entries(root) -> list[tuple[str, str, str, str]]:
@@ -89,7 +78,7 @@ def parse_feed(data: bytes, origin: str = "alerts_rss") -> list[NormalizedPostin
         url = unwrap_google_redirect(link)
         if url is None:
             continue
-        title, company = _title_and_company(raw_title, url)
+        title, company = alert_title_and_company(raw_title, url)
         try:
             postings.append(build_posting(
                 origin="alerts_rss", source_label=SOURCE_LABEL, title=title, company=company, url=url,
